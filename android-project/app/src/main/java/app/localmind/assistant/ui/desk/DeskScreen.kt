@@ -87,7 +87,9 @@ fun DeskScreen(
     onBack: () -> Unit,
     onOpenLobster: () -> Unit,
     /** Your record (1.45: reached from the places calls are made, not Home). */
-    onRecord: () -> Unit = {}
+    onRecord: () -> Unit = {},
+    /** (1.62) Econometrics on the Desk's prices, from the Calculators tab. */
+    onEconometrics: (() -> Unit)? = null
 ) {
     val ui by viewModel.ui.collectAsStateWithLifecycle()
     val message by viewModel.message.collectAsStateWithLifecycle()
@@ -216,7 +218,7 @@ fun DeskScreen(
                             dailyMissing = dailyMissing, onUpdateDaily = viewModel::updateDaily)
                     })
                 }
-                else -> BoxWithConstraints(Modifier.fillMaxSize()) { TradingPane(trading, tab, maxWidth >= WIDE, snackbar) }
+                else -> BoxWithConstraints(Modifier.fillMaxSize()) { TradingPane(trading, tab, maxWidth >= WIDE, snackbar, onEconometrics) }
             }
         }
         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))

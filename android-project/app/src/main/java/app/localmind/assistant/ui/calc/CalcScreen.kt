@@ -73,7 +73,15 @@ import app.localmind.assistant.ui.theme.SlothPalette as P
  * used: the phone in Simple, a tablet in Graphing, the first time. A keyboard types into it too.
  */
 @Composable
-fun CalcScreen(viewModel: CalcViewModel, graphViewModel: GraphViewModel, onBack: () -> Unit, onAskTutor: ((String) -> Unit)? = null) {
+fun CalcScreen(
+    viewModel: CalcViewModel,
+    graphViewModel: GraphViewModel,
+    onBack: () -> Unit,
+    onAskTutor: ((String) -> Unit)? = null,
+    onEconometrics: (() -> Unit)? = null,
+    /** (1.62) Back from econometrics: open on the tools it was reached from. */
+    toolsAtStart: Boolean = false
+) {
     val saved by viewModel.saved.collectAsStateWithLifecycle()
     val entry by viewModel.entry.collectAsStateWithLifecycle()
     val preview by viewModel.preview.collectAsStateWithLifecycle()
@@ -99,7 +107,7 @@ fun CalcScreen(viewModel: CalcViewModel, graphViewModel: GraphViewModel, onBack:
     }
 
     // (1.58) The tools page, over whichever mode is open.
-    var toolsOpen by rememberSaveable { mutableStateOf(false) }
+    var toolsOpen by rememberSaveable { mutableStateOf(toolsAtStart) }
     androidx.activity.compose.BackHandler(enabled = toolsOpen) { toolsOpen = false }
 
     BoxWithConstraints(keys.fillMaxSize().background(P.Canvas)) {
@@ -130,20 +138,20 @@ fun CalcScreen(viewModel: CalcViewModel, graphViewModel: GraphViewModel, onBack:
         Column(Modifier.fillMaxSize()) {
             SlothTopBar(
                 title = if (toolsOpen) "Tools" else "Calculator",
-                subtitle = if (toolsOpen) "Solve, statistics, probability, finance, units" else "On this device" + if (mode != CalcMode.SIMPLE) " · ${if (saved.degrees) "degrees" else "radians"}" else "",
+                subtitle = if (toolsOpen) "Solve, statistics, probability, finance, units, econometrics" else "On this device" + if (mode != CalcMode.SIMPLE) " · ${if (saved.degrees) "degrees" else "radians"}" else "",
                 onBack = { if (toolsOpen) toolsOpen = false else onBack() }
             ) {
                 if (mode != CalcMode.SIMPLE && !toolsOpen) {
                     Pill(if (saved.degrees) "DEG" else "RAD", "Angles in ${if (saved.degrees) "degrees" else "radians"}; tap to switch", onClick = viewModel::toggleDegrees)
                 }
-                if (!toolsOpen) Pill("Tools", "Tools: solve, statistics, probability, finance, units", onClick = { toolsOpen = true })
+                if (!toolsOpen) Pill("Tools", "Tools: solve, statistics, probability, finance, units, econometrics", onClick = { toolsOpen = true })
             }
             if (toolsOpen) {
                 ToolsPane(onGraph = { sides ->
                     graphViewModel.addCurves(sides)
                     viewModel.setMode(CalcMode.GRAPHING)
                     toolsOpen = false
-                }, onAskTutor = onAskTutor)
+                }, onAskTutor = onAskTutor, onEconometrics = onEconometrics)
                 return@Column
             }
             ModeSwitch(mode, viewModel::setMode, Modifier.padding(horizontal = 12.dp, vertical = if (short) 4.dp else 10.dp))

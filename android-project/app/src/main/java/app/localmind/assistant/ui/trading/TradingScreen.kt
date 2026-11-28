@@ -101,7 +101,7 @@ fun DeskTabs(tab: DeskTab, onTab: (DeskTab) -> Unit, modifier: Modifier = Modifi
  * you knew how it went, and the desk's sums. Paper only; nothing here reaches a broker.
  */
 @Composable
-fun TradingPane(viewModel: TradingViewModel, tab: DeskTab, wide: Boolean, snackbar: SnackbarHostState) {
+fun TradingPane(viewModel: TradingViewModel, tab: DeskTab, wide: Boolean, snackbar: SnackbarHostState, onEconometrics: (() -> Unit)? = null) {
     val ideas by viewModel.ideas.collectAsStateWithLifecycle()
     val stats by viewModel.stats.collectAsStateWithLifecycle()
     val draft by viewModel.draft.collectAsStateWithLifecycle()
@@ -125,7 +125,7 @@ fun TradingPane(viewModel: TradingViewModel, tab: DeskTab, wide: Boolean, snackb
                 .padding(horizontal = 24.dp)
         ) {
             when (tab) {
-                DeskTab.SUMS -> Calculators(viewModel.inputs, facts, wide, onAsk = viewModel::askAboutNumbers)
+                DeskTab.SUMS -> Calculators(viewModel.inputs, facts, wide, onAsk = viewModel::askAboutNumbers, onEconometrics = onEconometrics)
                 else -> IdeasTab(ideas, stats, onNew = viewModel::newIdea, onOpen = { shownId = it.id })
             }
             Spacer(Modifier.height(48.dp))

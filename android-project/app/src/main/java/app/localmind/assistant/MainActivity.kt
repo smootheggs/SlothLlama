@@ -210,7 +210,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private enum class Destination { HOME, CHAT, PERSONAS, MODELS, BENCHMARK, SETTINGS, FLASHCARDS, DICTIONARY, LIBRARY, NOTES, LOBSTER, READER, DESK, CORE, BOOKS, EDITION, ATLAS, PROJECTS, FORECASTS, MUSIC, SPORTS, WORLD, CALC }
+private enum class Destination { HOME, CHAT, PERSONAS, MODELS, BENCHMARK, SETTINGS, FLASHCARDS, DICTIONARY, LIBRARY, NOTES, LOBSTER, READER, DESK, CORE, BOOKS, EDITION, ATLAS, PROJECTS, FORECASTS, MUSIC, SPORTS, WORLD, CALC, ECON }
 
 /**
  * Home (or the last chat, per Settings) on a fresh start. Screens open on top of each other and
@@ -259,6 +259,8 @@ private fun SlothRoot(
     // Leaving a chat for something it opened (Personas → "chat with") lands back in the chat.
     val goToChat: () -> Unit = { navigate(Destination.CHAT) }
     val goHome = goBack
+    // (1.62) Econometrics is reached from the calculator's tools; back from it, the tools are open again.
+    var calcTools by rememberSaveable { mutableStateOf(false) }
 
     // "Ask SlothLlama" from another app, or a home-screen shortcut.
     val pendingLaunch by askInbox.pending.collectAsStateWithLifecycle()
@@ -293,6 +295,12 @@ private fun SlothRoot(
     }
     // SlothDesk's ideas and calculators: one for the whole app, so a Trader card saved from a chat lands in its editor.
     val trading: TradingViewModel = hiltViewModel()
+    // (1.59) A question about the graph, an equation or a regression, ready in the maths tutor's box.
+    val askTutor: (String) -> Unit = { prompt ->
+        chatViewModel.startConversationWith(app.localmind.assistant.domain.persona.BuiltInPersonas.MATHS_TUTOR.id)
+        chatViewModel.onInputTextChanged(prompt)
+        goToChat()
+    }
     // SlothBooks: one for the whole app, so a gist saved from a Librarian chat finds its book.
     val books: app.localmind.assistant.ui.books.BooksViewModel = hiltViewModel()
     // The edition: one for the whole app, so a desk persona's reply from a chat lands on its edition.
@@ -357,7 +365,7 @@ private fun SlothRoot(
                     onSports = { navigate(Destination.SPORTS) },
                     onWorld = { navigate(Destination.WORLD) },
                     onNotes = { navigate(Destination.NOTES) },
-                    onCalc = { navigate(Destination.CALC) },
+                    onCalc = { calcTools = false; navigate(Destination.CALC) },
                     onDesk = { navigate(Destination.DESK) },
                     onLater = {
                         reader.close()
@@ -464,7 +472,8 @@ private fun SlothRoot(
                     trading = trading,
                     onBack = goHome,
                     onOpenLobster = { navigate(Destination.LOBSTER) },
-                    onRecord = { navigate(Destination.FORECASTS) }
+                    onRecord = { navigate(Destination.FORECASTS) },
+                    onEconometrics = { navigate(Destination.ECON) }
                 )
                 Destination.EDITION -> app.localmind.assistant.ui.edition.EditionScreen(
                     viewModel = edition, reader = expressReader, onBack = goHome, onPlace = showPlace, onRecord = { navigate(Destination.FORECASTS) },
@@ -482,10 +491,16 @@ private fun SlothRoot(
                 Destination.CALC -> app.localmind.assistant.ui.calc.CalcScreen(
                     viewModel = hiltViewModel(), graphViewModel = hiltViewModel(), onBack = goHome,
                     // (1.59) A question about the graph or an equation, ready in the maths tutor's box.
-                    onAskTutor = { prompt ->
-                        chatViewModel.startConversationWith(app.localmind.assistant.domain.persona.BuiltInPersonas.MATHS_TUTOR.id)
-                        chatViewModel.onInputTextChanged(prompt)
-                        goToChat()
+                    onAskTutor = askTutor,
+                    onEconometrics = { calcTools = true; navigate(Destination.ECON) },
+                    toolsAtStart = calcTools
+                )
+                // (1.62) Econometrics: from the calculator's tools or SlothDesk's Calculators, never Home.
+                Destination.ECON -> app.localmind.assistant.ui.econ.EconScreen(
+                    viewModel = hiltViewModel(), onBack = goBack, onAskTutor = askTutor,
+                    onKeepOnDesk = { line ->
+                        trading.newPathIdea(line)
+                        navigate(Destination.DESK)
                     }
                 )
                 Destination.WORLD -> app.localmind.assistant.ui.world.WorldScreen(

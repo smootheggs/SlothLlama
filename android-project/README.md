@@ -402,6 +402,12 @@ the pictures to `app/build/outputs/roborazzi/`.
   standard deviations, quartiles; a straight-line fit with r), Probability (normal and its
   inverse, binomial, Poisson), Finance (N, I/Y, PV, PMT, FV with BGN, as on a BA II Plus) and Units
   and constants (troy ounces included). Every box takes a sum (6/12 for a monthly rate).
+  (1.62) **Econometrics** (Tools → Econometrics ›, or SlothDesk → Calculators): open a CSV,
+  paste a table or use SlothDesk's prices; describe, plot and make new columns (lny = log(y));
+  fit y ~ x1 + log(x2) + C(group) on chosen rows with classic, robust (HC1, HC3), Newey–West or
+  clustered errors; read the checks (residual and Q-Q plots, Breusch–Pagan, Durbin–Watson,
+  Jarque–Bera, RESET, Cook's distance, VIF); test restrictions, predict, compare kept models side
+  by side, and keep the workspace and its command history on the device.
 - **Maths and physics tutors** (1.59, Personas → Assistants). They ask before they tell, give
   hints one at a time and the worked answer last; "just answer" gets it straight away. **Check my
   working** (a chip under the box) checks each line of your working against the one before with the
@@ -483,6 +489,9 @@ the pictures to `app/build/outputs/roborazzi/`.
   Read it clean or Save for later. Both ways need the Lobster's signature-level permission, and
   each app also checks the other is signed with your key (1.45). The Lobster opens only links it
   brought; SlothLlama acts only on stories in a paper here. It carries a link, never data.
+- **Files you open are data** (1.62). Econometrics reads only the file you pick, up to 16 MB and
+  no further, refuses anything that isn't text, and parses it with row and column caps; a CSV it
+  saves for a spreadsheet keeps cells that would start a formula as text.
 - **Web content is data.** Clean text and pictures come from web pages through the Lobster: the
   text is shown and never run, links in it can only be fetched by the Lobster (which refuses
   private addresses) or copied, and every picture is decoded and drawn again by both apps. Chat

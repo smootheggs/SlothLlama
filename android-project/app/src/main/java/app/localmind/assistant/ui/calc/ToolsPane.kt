@@ -62,7 +62,13 @@ enum class CalcTool(val label: String, val line: String) {
  * a time on a phone. Every number box takes a sum too (6/12 for a monthly rate).
  */
 @Composable
-fun ToolsPane(onGraph: (List<String>) -> Unit, modifier: Modifier = Modifier, onAskTutor: ((String) -> Unit)? = null) {
+fun ToolsPane(
+    onGraph: (List<String>) -> Unit,
+    modifier: Modifier = Modifier,
+    onAskTutor: ((String) -> Unit)? = null,
+    /** (1.62) Econometrics, a workspace of its own: reached from here (and SlothDesk), not Home. */
+    onEconometrics: (() -> Unit)? = null
+) {
     var open by rememberSaveable { mutableStateOf<String?>(null) }
     val tool = open?.let { name -> CalcTool.entries.firstOrNull { it.name == name } }
     BoxWithConstraints(modifier.fillMaxSize()) {
@@ -70,6 +76,7 @@ fun ToolsPane(onGraph: (List<String>) -> Unit, modifier: Modifier = Modifier, on
         val list = @Composable { m: Modifier ->
             Column(m, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 CalcTool.entries.forEach { t -> ToolRow(t, t == tool) { open = t.name } }
+                onEconometrics?.let { go -> ToolRow(ECONOMETRICS, ECONOMETRICS_LINE, chosen = false, opens = true, onClick = go) }
             }
         }
         val form = @Composable { t: CalcTool, m: Modifier ->
@@ -103,8 +110,15 @@ fun ToolsPane(onGraph: (List<String>) -> Unit, modifier: Modifier = Modifier, on
     }
 }
 
+private const val ECONOMETRICS = "Econometrics"
+private const val ECONOMETRICS_LINE = "regressions on your data: robust errors, tests and checks, models side by side"
+
 @Composable
-private fun ToolRow(t: CalcTool, chosen: Boolean, onClick: () -> Unit) {
+private fun ToolRow(t: CalcTool, chosen: Boolean, onClick: () -> Unit) = ToolRow(t.label, t.line, chosen, opens = false, onClick = onClick)
+
+/** [opens]: the row leads to a screen of its own, so it says so with a ›. */
+@Composable
+private fun ToolRow(label: String, line: String, chosen: Boolean, opens: Boolean, onClick: () -> Unit) {
     val shape = RoundedCornerShape(14.dp)
     Column(
         Modifier.fillMaxWidth().heightIn(min = 44.dp).clip(shape).background(if (chosen) P.AccentSoft else P.Card)
@@ -112,8 +126,8 @@ private fun ToolRow(t: CalcTool, chosen: Boolean, onClick: () -> Unit) {
             .clickable(onClick = onClick).semantics { role = Role.Button }.padding(horizontal = 14.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
-        Text(t.label, color = P.Text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
-        Text(t.line, color = P.Muted, fontSize = 12.sp)
+        Text(if (opens) "$label  ›" else label, color = P.Text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+        Text(line, color = P.Muted, fontSize = 12.sp)
     }
 }
 

@@ -4,6 +4,46 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 1.62.0 — 2026-11-28
+
+**Econometrics: regressions on your own data, with the essentials of Stata, EViews and RStudio**
+
+Reached from the calculator's Tools (Econometrics ›) and from SlothDesk's Calculators tab, not
+Home, which stays as it was. Everything runs on the device, checked against NIST's Longley data
+and statsmodels to 8 or more digits.
+
+- **Data:** open a CSV file (comma, semicolon with decimal commas, or tab; up to 16 MB, 100,000
+  rows and 60 columns), paste a table, try the Longley sample, or use **SlothDesk's prices**:
+  each series' level and daily move (log returns for prices, changes for rates) on the dates
+  they share. Each column's summary (tap for its histogram, skew and kurtosis), a sheet to browse,
+  correlations, and scatter, line and histogram plots. **New columns** as Stata's generate
+  (lny = log(y), d = diff(x), lag(x, 2)); a name in use is replaced. Save the data as CSV.
+- **Model:** y ~ x1 + x2 as in R, with log(), C() for groups, x1:x2 and x1*x2, I(), lag() and
+  diff(); chips add or take away terms. **Rows to use** as Stata's if (year >= 1950 & region ==
+  "West"). Standard errors: classic, robust HC1 (Stata's robust) and HC3, Newey–West with its
+  automatic lags, or **clustered** by a column (CR1, as Stata's vce(cluster), t and F on the
+  clusters less one). Results follow as you type.
+- **Results:** R², adjusted R², F, the coefficients with quiet ●●○ marks for significance, and t
+  and 95% intervals where there's room. When robust errors change what's significant at 5%, a
+  line says which and how (p 0.0030 → 0.079).
+- **Checks:** residuals against fitted (the row that pulls hardest in amber), a normal Q-Q plot,
+  Breusch–Pagan, Durbin–Watson, Jarque–Bera, RESET, Cook's distance, VIF and the condition
+  number, with what's worth knowing written out first.
+- **After the fit:** test restrictions (b1 = 0, x2 = x3, several at once) by Wald F; predict at
+  chosen values with both intervals; add fitted values and residuals as columns; keep models and
+  compare them side by side (esttab style, with stars); copy the report; ask the maths tutor to
+  read it; or keep a line about it on SlothDesk as an idea.
+- **Your work stays:** the data, the model, the kept models and a command history (as Stata's
+  Review window) are kept on the device between visits, out of backups.
+- **Layouts:** a phone shows Data, Model and Checks as tabs; on its side, the model beside its
+  results; a tablet in portrait one long page; the Y700 in landscape the model, results and checks
+  side by side; the Tab S11 Ultra all three columns at once.
+- **Safety:** a picked file is read up to its limit and no further, and refused if it isn't text;
+  a CSV saved for a spreadsheet keeps cells that would start a formula (=, +, @) as text; the
+  report sent to the tutor is marked as data. SlothDesk's own prices import now also stops reading
+  at its limit instead of reading the whole file first.
+- 16 new tests (EconUnitTests).
+
 ## SlothLlama 1.61.0 — 2026-11-28
 
 **Calculus in the number engine, and Check my working reads it**

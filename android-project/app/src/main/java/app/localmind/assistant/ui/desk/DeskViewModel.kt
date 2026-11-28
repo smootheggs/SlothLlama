@@ -17,6 +17,7 @@ import app.localmind.assistant.data.desk.PriceBundle
 import app.localmind.assistant.data.desk.PaperRun
 import app.localmind.assistant.data.desk.SavedRule
 import app.localmind.assistant.data.desk.WeekReview
+import app.localmind.assistant.data.files.readAtMost
 import app.localmind.assistant.data.forecasts.ForecastBook
 import app.localmind.assistant.data.trading.IdeaBook
 import app.localmind.assistant.domain.desk.DeskPath
@@ -743,8 +744,8 @@ class DeskViewModel @Inject constructor(
     fun importFile(uri: Uri) = act {
         val text = withContext(Dispatchers.IO) {
             context.contentResolver.openInputStream(uri)?.use { input ->
-                val bytes = input.readBytes()
-                require(bytes.size <= MAX_FILE_BYTES) { "That file is too big for a prices file" }
+                // (1.62) Read no more than the limit, rather than all of it and then check.
+                val bytes = requireNotNull(input.readAtMost(MAX_FILE_BYTES)) { "That file is too big for a prices file" }
                 String(bytes, Charsets.UTF_8)
             } ?: error("Couldn't open that file")
         }

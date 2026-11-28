@@ -1,16 +1,23 @@
 package app.localmind.assistant.ui.trading
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -42,7 +49,7 @@ private class Sheet(val title: String, val inputs: List<Pair<String, String>>, v
  * On a wide screen the inputs sit on the left and the results, live, on the right.
  */
 @Composable
-internal fun Calculators(inputs: CalcInputs, facts: DeskFacts?, wide: Boolean, onAsk: (String, String) -> Unit) {
+internal fun Calculators(inputs: CalcInputs, facts: DeskFacts?, wide: Boolean, onAsk: (String, String) -> Unit, onEconometrics: (() -> Unit)? = null) {
     val calc = Calc.entries.firstOrNull { it.name == inputs.get("calc") } ?: Calc.FORWARD
     Row(Modifier.padding(top = 16.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Calc.entries.forEach { c -> Pill(c.label, selected = c == calc, quiet = true, small = true) { inputs.set("calc", c.name) } }
@@ -56,6 +63,18 @@ internal fun Calculators(inputs: CalcInputs, facts: DeskFacts?, wide: Boolean, o
     } else {
         sheet = calcInputs(calc, inputs, facts)
         Results(sheet, onAsk, first = false)
+    }
+    // (1.62) The throughline to econometrics: the Desk's prices, as data for a regression.
+    onEconometrics?.let { go ->
+        Box(
+            Modifier.padding(top = 20.dp).heightIn(min = 44.dp).clip(RoundedCornerShape(8.dp)).clickable(onClick = go)
+                .semantics { role = Role.Button }.padding(vertical = 8.dp)
+        ) {
+            Column {
+                Text("Econometrics  ›", color = P.Accent, fontSize = 14.sp)
+                Text("Regressions on these prices: returns on rates, betas, robust errors", color = P.Muted, fontSize = 12.sp)
+            }
+        }
     }
 }
 
