@@ -1,8 +1,8 @@
 package app.localmind.assistant.data.inference
 
+import app.localmind.assistant.domain.tools.Calculator
 import javax.inject.Inject
 import javax.inject.Singleton
-import kotlin.math.pow
 
 data class CalculationResult(
     val expression: String,
@@ -12,57 +12,17 @@ data class CalculationResult(
 
 /**
  * Deterministic calculator tool for the Math Tutor and General Assistant so arithmetic is never
- * guessed or hallucinated. Separate from the future SymbolicMathEngine interface.
+ * guessed or hallucinated. (1.55) It used to have its own parser that knew only + − × ÷ ^ on plain
+ * numbers; it now asks the same engine as the offline tools ([Calculator], domain/math), so both
+ * model engines get the same, fuller answers.
  */
 @Singleton
 class DeterministicCalculatorTool @Inject constructor() {
 
-    fun tryEvaluateArithmetic(prompt: String): CalculationResult? {
-        val mathRegex = Regex("([0-9]+(?:\\.[0-9]+)?\\s*[+\\-*/^]\\s*[0-9]+(?:\\.[0-9]+)?(?:\\s*[+\\-*/^]\\s*[0-9]+(?:\\.[0-9]+)?)*)")
-        val match = mathRegex.find(prompt) ?: return null
-        val expr = match.value.trim()
-        return runCatching {
-            val value = evaluateSimpleExpression(expr)
-            val formatted = if (value % 1.0 == 0.0) value.toLong().toString() else "%.6f".format(value).trimEnd('0').trimEnd('.')
-            CalculationResult(expr, value, formatted)
-        }.getOrNull()
-    }
+    fun tryEvaluateArithmetic(prompt: String): CalculationResult? =
+        Calculator.find(prompt)?.let { CalculationResult(it.expression, it.value, it.formatted) }
 
-    fun evaluateSimpleExpression(expr: String): Double {
-        val tokens = expr.replace(" ", "")
-        // Recursive descent parser for +, -, *, /, ^
-        var pos = 0
-        fun parseNumber(): Double {
-            val start = pos
-            while (pos < tokens.length && (tokens[pos].isDigit() || tokens[pos] == '.')) pos++
-            return tokens.substring(start, pos).toDouble()
-        }
-        fun parseFactor(): Double {
-            var base = parseNumber()
-            while (pos < tokens.length && tokens[pos] == '^') {
-                pos++
-                val exp = parseNumber()
-                base = base.pow(exp)
-            }
-            return base
-        }
-        fun parseTerm(): Double {
-            var value = parseFactor()
-            while (pos < tokens.length && (tokens[pos] == '*' || tokens[pos] == '/')) {
-                val op = tokens[pos++]
-                val right = parseFactor()
-                value = if (op == '*') value * right else value / right
-            }
-            return value
-        }
-        var result = parseTerm()
-        while (pos < tokens.length && (tokens[pos] == '+' || tokens[pos] == '-')) {
-            val op = tokens[pos++]
-            val right = parseTerm()
-            result = if (op == '+') result + right else result - right
-        }
-        return result
-    }
+    fun evaluateSimpleExpression(expr: String): Double = Calculator.evaluate(expr)
 }
 
 /**

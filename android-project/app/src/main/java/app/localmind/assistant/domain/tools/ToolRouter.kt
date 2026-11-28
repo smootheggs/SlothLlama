@@ -97,7 +97,9 @@ object ToolRouter {
         if (out.none { it is ToolRequest.Computed }) {
             Calculator.find(text)?.let {
                 val label = "${it.expression} = ${it.formatted}"
-                out += ToolRequest.Computed(ToolResult(ToolNames.CALCULATOR, label, "$label (computed exactly${if (TRIG.containsMatchIn(it.expression)) "; angles in degrees" else ""})."))
+                // (1.55) "Exactly" only when it was: sums with π, roots or trig are to 10 digits.
+                val how = if (it.exact) "computed exactly" else "computed to 10 significant digits"
+                out += ToolRequest.Computed(ToolResult(ToolNames.CALCULATOR, label, "$label ($how${if (TRIG.containsMatchIn(it.expression)) "; angles in degrees" else ""})."))
             }
         }
         TimeTools.find(text, now)?.let {

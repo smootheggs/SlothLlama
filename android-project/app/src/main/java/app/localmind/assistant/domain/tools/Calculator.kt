@@ -1,14 +1,12 @@
 package app.localmind.assistant.domain.tools
 
+import app.localmind.assistant.domain.math.AngleUnit
+import app.localmind.assistant.domain.math.MathContext
+import app.localmind.assistant.domain.math.MathEngine
 import java.util.Locale
 import kotlin.math.abs
-import kotlin.math.cbrt
 import kotlin.math.floor
-import kotlin.math.ln
 import kotlin.math.log10
-import kotlin.math.pow
-import kotlin.math.round
-import kotlin.math.sqrt
 
 /**
  * Exact arithmetic for the assistant, so sums are computed rather than guessed: + − × ÷ ^,
@@ -17,7 +15,8 @@ import kotlin.math.sqrt
  */
 object Calculator {
 
-    class Result(val expression: String, val value: Double) {
+    /** [exact]: worked out as an exact fraction, not to a number of digits (1.55). */
+    class Result(val expression: String, val value: Double, val exact: Boolean = false) {
         val formatted: String get() = format(value)
     }
 
@@ -30,11 +29,19 @@ object Calculator {
             .map { it.value.trim().trimEnd('=', '?', ' ') }
             .filter { looksLikeMath(it, cue) }
             .sortedByDescending { it.length }
-            .firstNotNullOfOrNull { expr -> runCatching { Result(pretty(expr), evaluate(expr)) }.getOrNull()?.takeIf { it.value.isFinite() } }
+            .firstNotNullOfOrNull { expr ->
+                runCatching { MathEngine.evaluate(expr, DEGREES).let { Result(pretty(expr), it.value, it.exact) } }.getOrNull()?.takeIf { it.value.isFinite() }
+            }
     }
 
-    /** Evaluates [expression]; throws on anything it can't read. */
-    fun evaluate(expression: String): Double = Parser(expression.replace(" ", "")).parseAll()
+    /**
+     * Evaluates [expression], angles in degrees; throws on anything it can't read or work out.
+     * (1.55) The app's number engine does the work, so a chat and the calculator always agree:
+     * −2² is −4, 100 + 15% is 115, and 0.1 + 0.2 is exactly 0.3.
+     */
+    fun evaluate(expression: String): Double = MathEngine.evaluate(expression, DEGREES).value
+
+    private val DEGREES = MathContext(angle = AngleUnit.DEGREES)
 
     fun format(value: Double): String {
         if (value == floor(value) && abs(value) < 1e15) return "%,d".format(Locale.US, value.toLong())
@@ -63,7 +70,7 @@ object Calculator {
         val m = PERCENT_OF.find(text) ?: return null
         val p = m.groupValues[1].toDouble()
         val of = m.groupValues[2].toDouble()
-        return Result("${format(p)}% of ${format(of)}", p / 100 * of)
+        return Result("${format(p)}% of ${format(of)}", p / 100 * of, exact = true)
     }
 
     private fun looksLikeMath(expr: String, cue: Boolean): Boolean {
@@ -118,114 +125,4 @@ object Calculator {
         expr.replace("*", " × ").replace("/", " ÷ ").replace("+", " + ")
             .replace(Regex("(?<=[\\d)])-"), " − ")
             .replace(Regex("\\s+"), " ").trim()
-
-    // --- evaluating ---
-
-    private class Parser(val s: String) {
-        var pos = 0
-
-        fun parseAll(): Double {
-            val v = sum()
-            require(pos == s.length) { "Unexpected '${s.getOrNull(pos)}'" }
-            return v
-        }
-
-        fun sum(): Double {
-            var v = product()
-            while (pos < s.length && (s[pos] == '+' || s[pos] == '-')) {
-                val op = s[pos++]
-                val r = product()
-                v = if (op == '+') v + r else v - r
-            }
-            return v
-        }
-
-        fun product(): Double {
-            var v = power()
-            while (pos < s.length) {
-                val c = s[pos]
-                v = when {
-                    c == '*' -> { pos++; v * power() }
-                    c == '/' -> { pos++; v / power() }
-                    // Implicit multiplication: 2(3+4), 2pi, (1+2)(3+4).
-                    c == '(' || c.isLetter() || c == 'π' -> v * power()
-                    else -> return v
-                }
-            }
-            return v
-        }
-
-        fun power(): Double {
-            val base = unary()
-            if (pos < s.length && s[pos] == '^') {
-                pos++
-                // Right-associative: 2^3^2 = 2^9.
-                return base.pow(power())
-            }
-            return base
-        }
-
-        fun unary(): Double {
-            if (pos < s.length && s[pos] == '-') { pos++; return -unary() }
-            if (pos < s.length && s[pos] == '+') { pos++; return unary() }
-            return postfix(atom())
-        }
-
-        fun postfix(value: Double): Double {
-            var v = value
-            while (pos < s.length) {
-                when (s[pos]) {
-                    '%' -> { pos++; v /= 100 }
-                    '!' -> {
-                        pos++
-                        require(v >= 0 && v == floor(v) && v <= 170) { "Factorial needs a whole number up to 170" }
-                        var f = 1.0
-                        for (i in 2..v.toInt()) f *= i
-                        v = f
-                    }
-                    else -> return v
-                }
-            }
-            return v
-        }
-
-        fun atom(): Double {
-            require(pos < s.length) { "Unexpected end" }
-            val c = s[pos]
-            if (c == '(') {
-                pos++
-                val v = sum()
-                require(pos < s.length && s[pos] == ')') { "Missing )" }
-                pos++
-                return v
-            }
-            if (c.isDigit() || c == '.') {
-                val start = pos
-                while (pos < s.length && (s[pos].isDigit() || s[pos] == '.')) pos++
-                return s.substring(start, pos).toDouble()
-            }
-            if (c == 'π') { pos++; return Math.PI }
-            val start = pos
-            while (pos < s.length && s[pos].isLetter()) pos++
-            val name = s.substring(start, pos)
-            if (name == "pi") return Math.PI
-            if (name == "e") return Math.E
-            val arg = if (pos < s.length && s[pos] == '(') atom() else unary()
-            return when (name) {
-                "sqrt" -> sqrt(arg)
-                "cbrt" -> cbrt(arg)
-                "abs" -> abs(arg)
-                "ln" -> ln(arg)
-                "log" -> log10(arg)
-                "sin" -> clean(kotlin.math.sin(Math.toRadians(arg)))
-                "cos" -> clean(kotlin.math.cos(Math.toRadians(arg)))
-                "tan" -> clean(kotlin.math.tan(Math.toRadians(arg)))
-                "round" -> round(arg)
-                else -> throw IllegalArgumentException("Unknown function $name")
-            }
-        }
-
-        /** sin(180) is 1.2e-16 in floating point; call it 0. */
-        private fun clean(v: Double) = if (abs(v) < 1e-12) 0.0 else v
-    }
 }

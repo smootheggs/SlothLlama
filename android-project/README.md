@@ -381,6 +381,10 @@ the pictures to `app/build/outputs/roborazzi/`.
   about wifi?", and a Notes page), your calendar (read only, switched on in Settings), the
   Chinese dictionary, and "look up … in my library / Wikipedia". Each result shows as a chip on
   your message. Settings → Assistant → Offline tools; tutors don't use them unless you allow it.
+  Since 1.55 every sum goes through one number engine (`domain/math`), the one the calculator and
+  its graphs will use: sums of written numbers come out exact (0.1 + 0.2 is 0.3, ¾ + ⅙ is 11⁄12),
+  the rest to 10 significant digits, and the chip says which. A formula is read as data, never
+  run, and capped at 2,000 characters, 64 levels of brackets and 200,000 steps.
 - **Share to SlothLlama.** Share text, a link, a photo, a PDF or a book from any app: a small
   sheet offers what fits (explain, summarize, translate, read a photo's text, save to Notes,
   add to the Library, keep a PDF or EPUB in SlothBooks, or send a link to the Lobster). Chats

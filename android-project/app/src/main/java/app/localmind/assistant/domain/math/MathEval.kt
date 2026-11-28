@@ -1,0 +1,307 @@
+package app.localmind.assistant.domain.math
+
+import java.math.BigDecimal
+import java.math.BigInteger
+import kotlin.math.abs
+import kotlin.math.floor
+import kotlin.math.pow
+import kotlin.math.round
+
+/** Why a formula couldn't be worked out, in words for the person, and where if it's a typing slip. */
+class MathError(val kind: Kind, message: String, val at: Int? = null) : Exception(message) {
+    enum class Kind {
+        SYNTAX, UNCLOSED, ARGUMENTS, UNKNOWN, TOO_LONG, TOO_DEEP, TOO_MANY_STEPS,
+        DIVIDE_BY_ZERO, NOT_REAL, DOMAIN, UNDEFINED, OVERFLOW, LOOP
+    }
+}
+
+enum class AngleUnit { RADIANS, DEGREES }
+
+/** A function the person defined: f(x) = x² ⁄ 4 − a. */
+data class UserFunction(val name: String, val params: List<String>, val body: Node)
+
+/** What a formula can see: the angle setting, values (a = 1, ans) and defined functions. */
+data class MathContext(
+    val angle: AngleUnit = AngleUnit.RADIANS,
+    val values: Map<String, Double> = emptyMap(),
+    val functions: Map<String, UserFunction> = emptyMap()
+)
+
+/**
+ * Works out a formula with ordinary (double) numbers.
+ *
+ * [strict] (the calculator): a sum that has no answer says why ("Can't divide by 0").
+ * Not strict (a graph): it gives NaN for that point, so the curve just has a gap there.
+ * Either way, the work is capped at [MAX_STEPS] so nothing runs away.
+ */
+class Evaluator(private val ctx: MathContext, private val strict: Boolean = true) {
+    private var steps = 0
+    private val active = ArrayDeque<String>()
+
+    /** Works [n] out; [locals] are a function's arguments, or x for a graph. */
+    fun eval(n: Node, locals: Map<String, Double> = emptyMap()): Double {
+        steps = 0
+        active.clear()
+        return go(n, locals)
+    }
+
+    private fun go(n: Node, locals: Map<String, Double>): Double {
+        if (++steps > MAX_STEPS) throw MathError(MathError.Kind.TOO_MANY_STEPS, "That takes too many steps to work out")
+        val v = when (n) {
+            is Node.Num -> n.value
+            is Node.Name -> name(n.name, locals)
+            is Node.Neg -> -go(n.x, locals)
+            is Node.Percent -> go(n.x, locals) / 100
+            is Node.Degrees -> go(n.x, locals).let { if (ctx.angle == AngleUnit.DEGREES) it else Math.toRadians(it) }
+            is Node.Factorial -> factorial(go(n.x, locals))
+            is Node.Bin -> bin(n, locals)
+            is Node.Call -> call(n, locals)
+        }
+        if (v.isInfinite()) return fail(MathError.Kind.OVERFLOW, "Too large to show (beyond 10³⁰⁸)")
+        return v
+    }
+
+    private fun fail(kind: MathError.Kind, message: String): Double {
+        if (strict) throw MathError(kind, message)
+        return Double.NaN
+    }
+
+    private fun name(name: String, locals: Map<String, Double>): Double {
+        locals[name]?.let { return it }
+        ctx.values[name]?.let { return it }
+        return when (name) {
+            "pi" -> Math.PI
+            "e" -> Math.E
+            "ans" -> throw MathError(MathError.Kind.UNKNOWN, "There's no earlier answer yet")
+            else -> throw MathError(MathError.Kind.UNKNOWN, "$name has no value here")
+        }
+    }
+
+    private fun bin(n: Node.Bin, locals: Map<String, Double>): Double {
+        // 86.40 + 15% adds 15% of 86.40, as on any shop calculator; 86.40 × 15% is 12.96.
+        if ((n.op == '+' || n.op == '-') && n.b is Node.Percent) {
+            val a = go(n.a, locals)
+            val p = go(n.b.x, locals) / 100
+            return if (n.op == '+') a + a * p else a - a * p
+        }
+        val a = go(n.a, locals)
+        val b = go(n.b, locals)
+        return when (n.op) {
+            '+' -> a + b
+            '-' -> a - b
+            '*' -> a * b
+            '/' -> if (b == 0.0) fail(MathError.Kind.DIVIDE_BY_ZERO, "Can't divide by 0") else a / b
+            '^' -> power(a, b)
+            else -> throw MathError(MathError.Kind.SYNTAX, "Unknown operation ${n.op}")
+        }
+    }
+
+    private fun power(a: Double, b: Double): Double {
+        if (a == 0.0 && b < 0) return fail(MathError.Kind.DIVIDE_BY_ZERO, "0 to a negative power divides by 0")
+        if (a < 0 && b != floor(b)) {
+            // (−8)^(1/3) = −2: a negative number has a real odd root.
+            val q = (1..99 step 2).firstOrNull { abs(b * it - round(b * it)) < 1e-9 }
+                ?: return fail(MathError.Kind.NOT_REAL, "A negative number to that power isn't a real number")
+            val pOdd = round(b * q).toLong() % 2L != 0L
+            val m = (-a).pow(b)
+            return if (pOdd) -m else m
+        }
+        return a.pow(b)
+    }
+
+    private fun factorial(x: Double): Double {
+        if (x < 0 || x != floor(x)) return fail(MathError.Kind.DOMAIN, "n! needs a whole number of 0 or more")
+        if (x > 170) return fail(MathError.Kind.OVERFLOW, "n! above 170! is too large to show")
+        var f = 1.0
+        for (i in 2..x.toInt()) f *= i
+        return f
+    }
+
+    private fun angleIn(x: Double) = if (ctx.angle == AngleUnit.DEGREES) Math.toRadians(x) else x
+    private fun angleOut(x: Double) = if (ctx.angle == AngleUnit.DEGREES) Math.toDegrees(x) else x
+
+    /** How far [x] (radians) is from a whole number of half-turns; near 0 means sin x is exactly 0. */
+    private fun nearMultipleOfPi(x: Double, offset: Double = 0.0): Boolean {
+        val k = x / Math.PI - offset
+        return abs(k - round(k)) < 1e-12 * maxOf(1.0, abs(k))
+    }
+
+    private fun sin(x: Double) = if (nearMultipleOfPi(x)) 0.0 else kotlin.math.sin(x)
+    private fun cos(x: Double) = if (nearMultipleOfPi(x, 0.5)) 0.0 else kotlin.math.cos(x)
+    private fun tan(x: Double): Double {
+        if (nearMultipleOfPi(x)) return 0.0
+        if (nearMultipleOfPi(x, 0.5)) return fail(MathError.Kind.UNDEFINED, "tan isn't defined there (a quarter turn)")
+        return kotlin.math.tan(x)
+    }
+
+    private fun call(n: Node.Call, locals: Map<String, Double>): Double {
+        ctx.functions[n.name]?.let { return user(it, n, locals) }
+        val a = n.args.map { go(it, locals) }
+        val x = a.firstOrNull() ?: 0.0
+        fun domain(ok: Boolean, why: String, f: () -> Double) = if (ok) f() else fail(MathError.Kind.DOMAIN, why)
+        fun whole(v: Double) = v == floor(v) && abs(v) < 1e15
+        return when (n.name) {
+            "sin" -> sin(angleIn(x))
+            "cos" -> cos(angleIn(x))
+            "tan" -> tan(angleIn(x))
+            "sec" -> cos(angleIn(x)).let { if (it == 0.0) fail(MathError.Kind.UNDEFINED, "sec isn't defined there") else 1 / it }
+            "csc" -> sin(angleIn(x)).let { if (it == 0.0) fail(MathError.Kind.UNDEFINED, "csc isn't defined there") else 1 / it }
+            "cot" -> sin(angleIn(x)).let { if (it == 0.0) fail(MathError.Kind.UNDEFINED, "cot isn't defined there") else cos(angleIn(x)) / it }
+            "asin", "arcsin" -> domain(x in -1.0..1.0, "asin needs a number from −1 to 1") { angleOut(kotlin.math.asin(x)) }
+            "acos", "arccos" -> domain(x in -1.0..1.0, "acos needs a number from −1 to 1") { angleOut(kotlin.math.acos(x)) }
+            "atan", "arctan" -> angleOut(kotlin.math.atan(x))
+            "sinh" -> kotlin.math.sinh(x)
+            "cosh" -> kotlin.math.cosh(x)
+            "tanh" -> kotlin.math.tanh(x)
+            "sqrt" -> if (x < 0) fail(MathError.Kind.NOT_REAL, "√ of a negative number isn't a real number") else kotlin.math.sqrt(x)
+            "cbrt" -> kotlin.math.cbrt(x)
+            "abs" -> abs(x)
+            "ln" -> domain(x > 0, "ln needs a number above 0") { kotlin.math.ln(x) }
+            "log" -> domain(x > 0, "log needs a number above 0") { kotlin.math.log10(x) }
+            "exp" -> kotlin.math.exp(x)
+            "floor" -> floor(x)
+            "ceil" -> kotlin.math.ceil(x)
+            "round" -> round(x)
+            "sign" -> kotlin.math.sign(x)
+            "mod" -> if (a[1] == 0.0) fail(MathError.Kind.DIVIDE_BY_ZERO, "mod by 0 divides by 0") else (a[0] % a[1]).let { if (it != 0.0 && (it < 0) != (a[1] < 0)) it + a[1] else it }
+            "gcd", "lcm" -> domain(whole(a[0]) && whole(a[1]), "${n.name} needs whole numbers") {
+                val g = BigInteger.valueOf(a[0].toLong()).gcd(BigInteger.valueOf(a[1].toLong())).toDouble()
+                if (n.name == "gcd") g else if (g == 0.0) 0.0 else abs(a[0] / g * a[1])
+            }
+            "nCr", "nPr" -> domain(whole(a[0]) && whole(a[1]) && a[0] >= 0 && a[1] >= 0 && a[1] <= a[0], "${n.name} needs whole numbers, with the second no bigger than the first") {
+                Exact.choose(n.name, a[0].toLong(), a[1].toLong())?.toDouble() ?: fail(MathError.Kind.OVERFLOW, "${n.name} of those is too large to show")
+            }
+            "min" -> a.min()
+            "max" -> a.max()
+            else -> throw MathError(MathError.Kind.UNKNOWN, "${n.name} isn't a function here")
+        }
+    }
+
+    private fun user(f: UserFunction, n: Node.Call, locals: Map<String, Double>): Double {
+        if (n.args.size != f.params.size) {
+            throw MathError(MathError.Kind.ARGUMENTS, "${f.name} takes ${f.params.size} ${if (f.params.size == 1) "number" else "numbers"}")
+        }
+        if (f.name in active) throw MathError(MathError.Kind.LOOP, "${f.name} uses itself, so it never finishes")
+        if (active.size >= MAX_CALL_DEPTH) throw MathError(MathError.Kind.TOO_DEEP, "Too many functions inside functions")
+        val args = n.args.map { go(it, locals) }
+        active.addLast(f.name)
+        try {
+            return go(f.body, f.params.zip(args).toMap())
+        } finally {
+            active.removeLast()
+        }
+    }
+
+    companion object {
+        const val MAX_STEPS = 200_000
+        const val MAX_CALL_DEPTH = 32
+    }
+}
+
+/** An exact fraction n/d, d > 0, in lowest terms. */
+class Fraction private constructor(val n: BigInteger, val d: BigInteger) {
+    operator fun plus(o: Fraction) = of(n * o.d + o.n * d, d * o.d)
+    operator fun minus(o: Fraction) = of(n * o.d - o.n * d, d * o.d)
+    operator fun times(o: Fraction) = of(n * o.n, d * o.d)
+    operator fun div(o: Fraction): Fraction? = if (o.n.signum() == 0) null else of(n * o.d, d * o.n)
+    operator fun unaryMinus() = of(-n, d)
+    val isWhole get() = d == BigInteger.ONE
+    fun toDouble(): Double = BigDecimal(n).divide(BigDecimal(d), java.math.MathContext.DECIMAL64).toDouble()
+
+    /** Whether it ends as a decimal (the bottom is made of 2s and 5s only). */
+    val terminates: Boolean get() {
+        var x = d
+        for (p in listOf(BigInteger.TWO, BigInteger.valueOf(5))) while (x.mod(p).signum() == 0) x /= p
+        return x == BigInteger.ONE
+    }
+
+    companion object {
+        fun of(n: BigInteger, d: BigInteger): Fraction {
+            require(d.signum() != 0)
+            val g = n.gcd(d).let { if (it.signum() == 0) BigInteger.ONE else it }
+            val s = if (d.signum() < 0) -1 else 1
+            return Fraction(n / g * BigInteger.valueOf(s.toLong()), d / g * BigInteger.valueOf(s.toLong()))
+        }
+        fun whole(v: Long) = of(BigInteger.valueOf(v), BigInteger.ONE)
+        fun parse(text: String): Fraction? = runCatching {
+            val bd = BigDecimal(text)
+            if (bd.scale() > 0) of(bd.unscaledValue(), BigInteger.TEN.pow(bd.scale()))
+            else of(bd.toBigIntegerExact(), BigInteger.ONE)
+        }.getOrNull()
+    }
+}
+
+/**
+ * Works a formula out exactly, as a fraction, when it's only + − × ÷, whole powers, %, n! and
+ * nCr/nPr on written numbers: then 0.1 + 0.2 is exactly 0.3 and ¾ + ⅙ is 11⁄12. Anything else
+ * (π, roots, sin…) gives null and the [Evaluator] works it out to 15 or so digits instead.
+ * Numbers are capped at [MAX_BITS] so a power tower can't eat the memory.
+ */
+object Exact {
+    const val MAX_BITS = 4_096
+
+    fun of(n: Node): Fraction? = runCatching { go(n) }.getOrNull()
+
+    private fun small(f: Fraction): Fraction? = f.takeIf { it.n.bitLength() <= MAX_BITS && it.d.bitLength() <= MAX_BITS }
+
+    private fun go(n: Node): Fraction? = when (n) {
+        is Node.Num -> Fraction.parse(n.text)
+        is Node.Neg -> go(n.x)?.let { -it }
+        is Node.Percent -> go(n.x)?.let { it * Fraction.of(BigInteger.ONE, BigInteger.valueOf(100)) }
+        is Node.Factorial -> go(n.x)?.takeIf { it.isWhole && it.n.signum() >= 0 && it.n <= BigInteger.valueOf(170) }
+            ?.let { f -> Fraction.of((2..f.n.toInt()).fold(BigInteger.ONE) { acc, i -> acc * BigInteger.valueOf(i.toLong()) }, BigInteger.ONE) }
+        is Node.Bin -> bin(n)
+        is Node.Call -> when (n.name) {
+            "abs" -> go(n.args[0])?.let { if (it.n.signum() < 0) -it else it }
+            "nCr", "nPr" -> {
+                val a = go(n.args[0]); val b = go(n.args[1])
+                if (a != null && b != null && a.isWhole && b.isWhole && a.n.signum() >= 0 && b.n.signum() >= 0 && a.n.bitLength() < 32 && b.n.bitLength() < 32) {
+                    choose(n.name, a.n.toLong(), b.n.toLong())?.let { Fraction.of(it, BigInteger.ONE) }
+                } else null
+            }
+            else -> null
+        }
+        else -> null
+    }?.let(::small)
+
+    private fun bin(n: Node.Bin): Fraction? {
+        if ((n.op == '+' || n.op == '-') && n.b is Node.Percent) {
+            val a = go(n.a) ?: return null
+            val p = go(n.b.x)?.times(Fraction.of(BigInteger.ONE, BigInteger.valueOf(100))) ?: return null
+            return if (n.op == '+') a + a * p else a - a * p
+        }
+        val a = go(n.a) ?: return null
+        val b = go(n.b) ?: return null
+        return when (n.op) {
+            '+' -> a + b
+            '-' -> a - b
+            '*' -> a * b
+            '/' -> a / b
+            '^' -> {
+                if (!b.isWhole || b.n.bitLength() > 31) return null
+                val e = b.n.toInt()
+                // Check the size before working it out: 9^9^9 is not a number to build.
+                if (maxOf(a.n.bitLength(), a.d.bitLength()).toLong() * abs(e) > MAX_BITS) return null
+                when {
+                    e >= 0 -> Fraction.of(a.n.pow(e), a.d.pow(e))
+                    a.n.signum() == 0 -> null
+                    else -> Fraction.of(a.d.pow(-e), a.n.pow(-e))
+                }
+            }
+            else -> null
+        }
+    }
+
+    /** nCr or nPr exactly, or null when r > n or the answer would be enormous. */
+    fun choose(kind: String, n: Long, r: Long): BigInteger? {
+        if (r > n || n > 10_000) return null
+        var out = BigInteger.ONE
+        for (i in 0 until r) {
+            out = out * BigInteger.valueOf(n - i)
+            // nCr is at least nPr / r!; give up as soon as the product can't come back under the cap.
+            if (out.bitLength() > MAX_BITS * 4) return null
+        }
+        if (kind == "nCr") for (i in 2..r) out /= BigInteger.valueOf(i)
+        return out.takeIf { it.bitLength() <= MAX_BITS }
+    }
+}

@@ -4,6 +4,37 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 1.55.0 — 2026-11-28
+
+**One number engine for every sum**
+
+The first part of the calculator: the engine underneath it, which chats use from today. The
+calculator's screens and graphs come next, built on it.
+
+- **One engine, not two.** SlothLlama had two calculators: the offline tools' one, and a smaller
+  one for the other kind of model, which knew only + − × ÷ ^ on plain numbers. Both now hand
+  their sums to the same engine, so every chat gets the same answers whichever model runs it.
+- **Fixed on the way:** −2² is −4 (it was 4: the minus was taken before the power), and
+  100 + 15% is 115, as on a shop calculator (it was 100.15). 86.40 × 15% is still 12.96.
+- **Exact when it can be.** Sums of written numbers are worked out as fractions: 0.1 + 0.2 is
+  exactly 0.3, ¾ + ⅙ is 11⁄12, 20! is every digit. Anything with π, roots or trigonometry is
+  worked to 10 significant digits, and the chip in a chat now says which ("computed exactly"
+  only when it was).
+- **Reads what people type:** 2x, xy and 3(a + b) multiply; sin 2x is sin(2x), sin²x is
+  (sin x)², sinx and √2 work without brackets; |x| for absolute values; 30° in any angle setting;
+  2.5E3 for 2,500 (a small e is always 2.718…). It says how it read a formula, so 1/2x shows as
+  (1 ⁄ 2)·x, with a note to add brackets for one over 2x. sin 30 in radians gets a note too.
+- **Says why, in words,** when a sum has no answer: can't divide by 0; √ of a negative number
+  isn't a real number; tan isn't defined at a quarter turn; n! needs a whole number; a bracket
+  isn't closed, with where it starts. (−8)^(1/3) is −2, the real cube root.
+- **Functions you define** (f(x) = x² ⁄ 4 − a) and values (a = 1.5), for graphs and sliders; a
+  function that uses itself is caught rather than run forever.
+- **Safe with any input.** A formula can come from a chat, a paste or the Lobster, so it's read
+  as data and never run as code, and capped at 2,000 characters, 64 levels of brackets and
+  200,000 steps; numbers worked exactly stop at 4,096 bits, so 9^9^9 is refused, not built. No
+  outside library, nothing new on the network side (there is none).
+- 13 new tests, alongside the old calculator tests, which pass unchanged.
+
 ## SlothLlama 1.54.2 · SlothLobster 1.14.0 — 2026-11-24
 
 **The morning edition on time, and tried again when it fails**
