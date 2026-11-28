@@ -81,6 +81,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.localmind.assistant.data.models.LocalModel
 import app.localmind.assistant.data.models.ModelLibrary
 import app.localmind.assistant.domain.persona.ChineseScript
+import app.localmind.assistant.domain.persona.BuiltInPersonas
 import app.localmind.assistant.domain.persona.Persona
 import app.localmind.assistant.domain.persona.TutorLevel
 import app.localmind.assistant.ui.home.practisedAgo
@@ -216,10 +217,12 @@ data class PersonaSection(val key: String, val title: String, val language: Spee
 
 private const val ASSISTANTS = "assistants"
 private const val FAVOURITES = "favourites"
+private const val SUBJECTS = "subjects"
+private val SUBJECT_TUTORS = listOf(BuiltInPersonas.MATHS_TUTOR.id, BuiltInPersonas.PHYSICS_TUTOR.id)
 
 /**
  * Your favourites first (in Home's order), then tutors by language (partner first), then the
- * assistants (built-in first). A favourite shows once, under Favourites.
+ * subject tutors, then the assistants (built-in first). A favourite shows once, under Favourites.
  */
 fun personaSections(all: List<Persona>, favourites: List<String> = emptyList()): List<PersonaSection> {
     val starred = favourites.mapNotNull { id -> all.firstOrNull { it.id == id } }
@@ -231,8 +234,11 @@ fun personaSections(all: List<Persona>, favourites: List<String> = emptyList()):
         .map { (language, list) ->
             PersonaSection(language.name, language.label, language, list.sortedBy { if (roleName(it, language) == "Partner") 0 else 1 })
         }
-    val assistants = personas.filter { it.speech == null }.sortedBy { if (it.isBuiltIn) 0 else 1 }
-    return favs + tutors + PersonaSection(ASSISTANTS, "Assistants", null, assistants)
+    // (1.60) The maths and physics tutors beside the language tutors, not among the assistants.
+    val subjects = personas.filter { it.speech == null && it.id in SUBJECT_TUTORS }.sortedBy { SUBJECT_TUTORS.indexOf(it.id) }
+    val subjectSection = if (subjects.isEmpty()) emptyList() else listOf(PersonaSection(SUBJECTS, "Subjects", null, subjects))
+    val assistants = personas.filter { it.speech == null && it.id !in SUBJECT_TUTORS }.sortedBy { if (it.isBuiltIn) 0 else 1 }
+    return favs + tutors + subjectSection + PersonaSection(ASSISTANTS, "Assistants", null, assistants)
 }
 
 /** "Mandarin Teacher" → "Teacher"; a tutor named just for its language is the partner. */

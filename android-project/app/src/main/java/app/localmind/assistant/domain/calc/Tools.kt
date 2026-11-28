@@ -29,7 +29,8 @@ object Tools {
     // --- Solve ---
 
     sealed class Solved {
-        data class Roots(val xs: List<Double>, val from: Double, val to: Double) : Solved()
+        /** [complete] is false when a closer look found more: then there are at least [xs].size. */
+        data class Roots(val xs: List<Double>, val from: Double, val to: Double, val complete: Boolean = true) : Solved()
         /** A system's one solution: each letter's value. */
         data class System(val values: Map<String, Double>) : Solved()
         data class Problem(val why: String) : Solved()
@@ -43,6 +44,7 @@ object Tools {
         val lines = text.lines().map { it.trim() }.filter { it.isNotEmpty() }
         if (lines.isEmpty()) return Solved.Problem("Type an equation, like x² − 2 = 0")
         if (lines.size > 1) return system(lines, ctx)
+        if (!from.isFinite() || !to.isFinite()) return Solved.Problem("The range needs two numbers")
         if (from >= to) return Solved.Problem("The range needs its start below its end")
         val (left, right) = try { sides(lines[0]) } catch (e: MathError) { return Solved.Problem(e.message ?: "Can't read that") }
         val others = (Graph.letters(left, emptySet()) + Graph.letters(right, emptySet())) - ctx.values.keys
@@ -51,8 +53,28 @@ object Tools {
         val r = MathEngine.curveOf(right, ctx)
         val f = { x: Double -> l(x) - r(x) }
         val w = Window(from, to, -1.0, 1.0)
-        val xs = Graph.roots(f, w, 4_000)
-        return Solved.Roots(xs, from, to)
+        // (1.60) Roots closer together than the sampling step are missed (sin x = 0 over a million
+        // either side had claimed 3,381 solutions of about 636,620). Two signs of that: the samples
+        // turn up and down at many of the steps, or a closer look (at a step that doesn't divide
+        // evenly into the first, so a wave can't line up with both) finds more.
+        val xs = Graph.roots(f, w, SAMPLES)
+        val closer = Graph.roots(f, w, SAMPLES * 4 + 1)
+        val coarse = turns(f, w, SAMPLES) > SAMPLES / 8
+        val best = if (closer.size > xs.size) closer else xs
+        return Solved.Roots(best, from, to, complete = !coarse && closer.size <= xs.size)
+    }
+
+    private const val SAMPLES = 4_000
+
+    /** How many times the sampled values turn from rising to falling or back. */
+    private fun turns(f: (Double) -> Double, w: Window, samples: Int): Int {
+        val ys = DoubleArray(samples + 1) { f(w.xMin + w.width * it / samples) }
+        var count = 0
+        for (i in 1 until samples) {
+            val (a, b, c) = Triple(ys[i - 1], ys[i], ys[i + 1])
+            if (a.isFinite() && b.isFinite() && c.isFinite() && (b - a) * (c - b) < 0) count++
+        }
+        return count
     }
 
     private fun sides(line: String): Pair<Node, Node> = when (val s = MathSyntax.read(line, setOf("x"))) {
@@ -149,7 +171,9 @@ object Tools {
         if (xs.isEmpty()) return null
         val s = xs.sorted()
         val n = s.size
-        val mean = s.sum() / n
+        // (1.60) A running mean, so numbers near 10³⁰⁸ don't overflow the sum.
+        var mean = 0.0
+        s.forEachIndexed { i, x -> mean += (x - mean) / (i + 1) }
         val ss = s.sumOf { (it - mean) * (it - mean) }
         return Summary(
             n, s.sum(), mean, quantile(s, 0.5), s.first(), s.last(), quantile(s, 0.25), quantile(s, 0.75),
@@ -260,7 +284,11 @@ object Tools {
      * PV·(1+i)^N + PMT·(1 + i·begin)·((1+i)^N − 1)/i + FV = 0. [rate] is percent per period.
      * Give four, get the fifth.
      */
-    fun tvm(find: Tvm, n: Double?, rate: Double?, pv: Double?, pmt: Double?, fv: Double?, begin: Boolean = false): Double? {
+    /** (1.60) Null rather than ∞ or NaN when the inputs leave no finite answer (a 1E300 future value). */
+    fun tvm(find: Tvm, n: Double?, rate: Double?, pv: Double?, pmt: Double?, fv: Double?, begin: Boolean = false): Double? =
+        solveTvm(find, n, rate, pv, pmt, fv, begin)?.takeIf { it.isFinite() }
+
+    private fun solveTvm(find: Tvm, n: Double?, rate: Double?, pv: Double?, pmt: Double?, fv: Double?, begin: Boolean): Double? {
         fun balance(n: Double, ratePct: Double, pv: Double, pmt: Double, fv: Double): Double {
             val i = ratePct / 100
             if (abs(i) < 1e-14) return pv + pmt * n + fv

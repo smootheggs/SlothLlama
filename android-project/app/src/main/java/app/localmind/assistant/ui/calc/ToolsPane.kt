@@ -24,6 +24,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -43,6 +44,9 @@ import app.localmind.assistant.domain.calc.Tools
 import app.localmind.assistant.domain.math.MathEngine
 import app.localmind.assistant.domain.tools.Units
 import app.localmind.assistant.ui.theme.SlothPalette as P
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 
 /** The tools, with a line each on what they're for. */
 enum class CalcTool(val label: String, val line: String) {
@@ -180,6 +184,8 @@ private fun f(v: Double, digits: Int = 10) = MathEngine.format(v, digits)
 
 // --- Solve ---
 
+private const val SOLVE_PAUSE_MS = 250L
+
 @Composable
 private fun SolveForm(onGraph: (List<String>) -> Unit, onAskTutor: ((String) -> Unit)?) {
     var text by rememberSaveable { mutableStateOf("") }
@@ -199,14 +205,24 @@ private fun SolveForm(onGraph: (List<String>) -> Unit, onAskTutor: ((String) -> 
     }
     val lo = Tools.number(from) ?: -10.0
     val hi = Tools.number(to) ?: 10.0
-    val solved = Tools.solve(text, lo, hi)
+    // (1.60) Solved off the main thread, a moment after typing stops: a wide range takes a while.
+    val solving by produceState<Tools.Solved?>(null, text, lo, hi) {
+        delay(SOLVE_PAUSE_MS)
+        value = withContext(Dispatchers.Default) { Tools.solve(text, lo, hi) }
+    }
+    val solved = solving ?: run {
+        Card { Note("Solving…", P.Muted) }
+        return
+    }
     Card {
         when (val r = solved) {
             is Tools.Solved.Roots -> {
                 if (r.xs.isEmpty()) Note("No solutions between ${f(r.from)} and ${f(r.to)}. Try a wider range.", P.Muted)
                 r.xs.take(20).forEach { Answer("x ≈", f(it)) }
                 if (r.xs.size > 20) Note("And ${r.xs.size - 20} more.")
-                Note("${r.xs.size} ${if (r.xs.size == 1) "solution" else "solutions"} between ${f(r.from)} and ${f(r.to)}, to about 12 digits.")
+                // (1.60) "At least" when a closer look kept finding more.
+                if (r.complete) Note("${r.xs.size} ${if (r.xs.size == 1) "solution" else "solutions"} between ${f(r.from)} and ${f(r.to)}, to about 12 digits.")
+                else Note("At least ${r.xs.size} solutions between ${f(r.from)} and ${f(r.to)}: they're too close together to find them all in a range this wide. Narrow the range to see every one.", P.Warning)
             }
             is Tools.Solved.System -> r.values.forEach { (k, v) -> Answer("$k =", f(v)) }
             is Tools.Solved.Problem -> Note(r.why, P.Warning)

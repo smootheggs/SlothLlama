@@ -82,7 +82,7 @@ object QuickActions {
         return when {
             language != null -> tutor(language, reply)
             persona.id == TRADER_ID -> trader() + general(reply)
-            persona.id == BuiltInPersonas.MATHS_TUTOR.id || persona.id == BuiltInPersonas.PHYSICS_TUTOR.id -> maths()
+            isMathsTutor(persona) -> maths()
             else -> general(reply)
         }
     }
@@ -110,6 +110,12 @@ object QuickActions {
     )
 
     private const val TRADER_ID = "persona-trader"
+
+    /** (1.60) Chips before any reply: only the maths tutors' Check my working, which starts a message. */
+    fun opening(persona: Persona): List<QuickAction> =
+        if (isMathsTutor(persona)) maths().filter { it.kind == QuickAction.Kind.FILL } else emptyList()
+
+    fun isMathsTutor(persona: Persona) = persona.id == BuiltInPersonas.MATHS_TUTOR.id || persona.id == BuiltInPersonas.PHYSICS_TUTOR.id
 
     /**
      * (1.59) The maths and physics tutors: "Check my working" starts a message for your lines,

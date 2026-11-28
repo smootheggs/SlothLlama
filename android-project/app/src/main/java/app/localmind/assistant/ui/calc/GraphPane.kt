@@ -243,19 +243,26 @@ private fun GraphCanvas(
                 if (x == 0.0) return@forEach
                 val t = measurer.measure(MathEngine.format(x, 6), style)
                 val top = (ax + 4 * density).coerceAtMost(this.size.height - t.size.height - 2 * density)
-                drawText(t, topLeft = Offset(px(x) - t.size.width / 2f, top))
+                val left = px(x) - t.size.width / 2f
+                // (1.60) A label that would be cut by the edge is left out: "−6" showed as "6".
+                if (left < 2 * density || left + t.size.width > this.size.width - 2 * density) return@forEach
+                drawText(t, topLeft = Offset(left, top))
             }
             ys.forEach { y ->
                 if (y == 0.0) return@forEach
                 val t = measurer.measure(MathEngine.format(y, 6), style)
                 val left = (ay - t.size.width - 6 * density).coerceAtLeast(2 * density)
-                drawText(t, topLeft = Offset(left, py(y) - t.size.height / 2f))
+                val top = py(y) - t.size.height / 2f
+                if (top < 2 * density || top + t.size.height > this.size.height - 2 * density) return@forEach
+                drawText(t, topLeft = Offset(left, top))
             }
 
             // Area between curves, shaded under the lines.
             val area = if (tool == GraphTool.AREA && picked != null) areaFor(plots, picked, w) else null
             if (area != null) {
-                val (top, bottom, range) = area
+                val top = area.top
+                val bottom = area.bottom
+                val range = area.from to area.to
                 val shadePath = Path()
                 val n = 80
                 for (i in 0..n) {
@@ -340,17 +347,34 @@ private fun DrawScope.label(measurer: TextMeasurer, text: String, at: Offset, ca
 }
 
 /** The area tool's curves and range: the picked curve against the next one shown (or the x-axis). */
-private fun areaFor(plots: List<Plot>, picked: Picked, w: Window): Triple<(Double) -> Double, ((Double) -> Double)?, Pair<Double, Double>>? {
+/** (1.60) The shaded area and the curves around it, by name: [lower] null means the x-axis. */
+private class AreaPick(val upper: Plot, val lower: Plot?, val from: Double, val to: Double) {
+    val top: (Double) -> Double = { x -> upper.curve!!(x) }
+    val bottom: ((Double) -> Double)? = lower?.let { l -> { x: Double -> l.curve!!(x) } }
+    val value: Double by lazy { abs(Graph.integral({ x -> top(x) - (bottom?.invoke(x) ?: 0.0) }, from, to)) }
+
+    /** "between f = sin x and g = cos x", or "under f = sin x (down to the x-axis)". */
+    fun between(): String = if (lower == null) "under ${label(upper)} (down to the x-axis)" else "between ${label(upper)} and ${label(lower)}"
+}
+
+private fun label(p: Plot) = "${p.name} = ${p.fn.text.substringAfter('=').trim()}"
+
+private fun areaFor(plots: List<Plot>, picked: Picked, w: Window): AreaPick? {
     val shown = plots.filter { it.drawable }
     val a = shown.firstOrNull { it.index == picked.curve } ?: return null
-    val b = shown.firstOrNull { it.index != a.index }
-    val fa: (Double) -> Double = a.curve!!::invoke
+    // (1.60) The other curve nearest the tap, not just the first in the list.
+    val fax = a.curve!!(picked.x)
+    val b = shown.filter { it.index != a.index }
+        .map { it to abs(it.curve!!(picked.x) - fax) }
+        .filter { it.second.isFinite() }
+        .minByOrNull { it.second }?.first
+    val fa: (Double) -> Double = a.curve::invoke
     val fb: ((Double) -> Double)? = b?.curve?.let { c -> { x: Double -> c(x) } }
     val found = Graph.areaAround(fa, fb, picked.x, w) ?: return null
     val mid = (found.first + found.second) / 2
-    val upper = if (fb == null || fa(mid) >= fb(mid)) fa else fb
-    val lower = if (fb == null) null else if (upper === fa) fb else fa
-    return Triple(upper, lower, found.first to found.second)
+    val aOnTop = fb == null || fa(mid) >= fb(mid)
+    return if (b == null) AreaPick(a, null, found.first, found.second)
+    else if (aOnTop) AreaPick(a, b, found.first, found.second) else AreaPick(b, a, found.first, found.second)
 }
 
 @Composable
@@ -421,10 +445,12 @@ private fun Readout(plots: List<Plot>, pois: List<Poi>, picked: Picked?, tool: G
                     if (found == null) {
                         Text("Tap a curve between two places where it meets the next curve (or the x-axis): the area between is shaded.", color = P.Muted, fontSize = 13.sp)
                     } else {
-                        val (top, bottom, range) = found
-                        val a = abs(Graph.integral({ x -> top(x) - (bottom?.invoke(x) ?: 0.0) }, range.first, range.second))
-                        Text("Area from x = ${MathEngine.format(range.first, 5)} to ${MathEngine.format(range.second, 5)}", color = P.Muted, fontSize = 12.sp)
-                        Text("≈ " + MathEngine.format(a), color = P.Text, fontSize = 17.sp, fontFamily = FontFamily.Monospace)
+                        // (1.60) Which curves, and exact forms where they show: the tutor misread an
+                        // area between two curves as the area under each.
+                        Text("Area ${found.between()}", color = P.Muted, fontSize = 12.sp)
+                        Text("from x = ${Graph.withForm(found.from, 5)} to ${Graph.withForm(found.to, 5)}", color = P.Muted, fontSize = 12.sp)
+                        Text("≈ " + MathEngine.format(found.value), color = P.Text, fontSize = 17.sp, fontFamily = FontFamily.Monospace)
+                        Graph.closedForm(found.value)?.let { Text("looks like $it", color = P.Muted, fontSize = 12.sp) }
                     }
                 }
                 GraphTool.TABLE -> Table(plots, view)
@@ -455,18 +481,25 @@ private fun tutorPrompt(plots: List<Plot>, picked: Picked, tool: GraphTool, view
             val poi = picked.poi
             if (poi != null) {
                 val who = if (poi.kind == Poi.Kind.CROSSING) "${plots.getOrNull(poi.a)?.name} and ${plots.getOrNull(poi.b ?: -1)?.name} meet" else "${plots.getOrNull(poi.a)?.name} ${poi.kind.label}"
-                "The app found that $who at (${n(poi.x)}, ${n(poi.y)})."
-            } else "At x = ${n(picked.x, 5)}, ${p.name} is ${n(p.curve!!(picked.x))}."
+                "The app found that $who at (${Graph.withForm(poi.x)}, ${Graph.withForm(poi.y)})."
+            } else "At x = ${Graph.withForm(picked.x, 5)}, ${p.name} is ${Graph.withForm(p.curve!!(picked.x))}."
         }
         GraphTool.SLOPE -> {
             val s = Graph.slope(p.curve!!::invoke, picked.x)
             if (s.isNaN()) "The app found no single slope of ${p.name} at x = ${n(picked.x, 5)}."
-            else "The app found the slope of ${p.name} at x = ${n(picked.x, 5)} is ${n(s)}. Help me find the derivative and check it against that."
+            else "The app found the slope of ${label(p)} at x = ${Graph.withForm(picked.x, 5)} is ${Graph.withForm(s)}. Help me find the derivative and check it against that."
         }
         GraphTool.AREA -> {
-            val (top, bottom, range) = areaFor(plots, picked, Graph.window(view, 0.75)) ?: return null
-            val a = abs(Graph.integral({ x -> top(x) - (bottom?.invoke(x) ?: 0.0) }, range.first, range.second))
-            "The app found the area from x = ${n(range.first, 5)} to ${n(range.second, 5)} is about ${n(a)}. Help me set up the integral and check it against that."
+            val area = areaFor(plots, picked, Graph.window(view, 0.75)) ?: return null
+            val lower = area.lower
+            val integrand = if (lower == null) area.upper.fn.text.substringAfter('=').trim()
+                else "(${area.upper.fn.text.substringAfter('=').trim()}) − (${lower.fn.text.substringAfter('=').trim()})"
+            // (1.60) Everything the app knows, so a small model doesn't have to guess the set-up.
+            "The shaded area is ${area.between()}, from x = ${Graph.withForm(area.from)} to x = ${Graph.withForm(area.to)}" +
+                (if (lower == null) ", where the curve meets the x-axis or the edge of the graph. " else ", where they meet. ") +
+                "On that range ${area.upper.name} is on top" + (if (lower == null) " of the x-axis" else "") +
+                ", so the area is the integral of $integrand from ${Graph.closedForm(area.from) ?: n(area.from)} to ${Graph.closedForm(area.to) ?: n(area.to)}. " +
+                "The app's number for it is ${Graph.withForm(area.value)}. Help me set up and work out that integral, and check my answer against the app's."
         }
         GraphTool.TABLE -> return null
     }

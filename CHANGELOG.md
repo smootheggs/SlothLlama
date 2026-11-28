@@ -4,6 +4,52 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 1.60.0 — 2026-11-28
+
+**The review's fixes: no more silent wrong answers, honest checks, tutors set up properly**
+
+A fuzzer run on 1.59 (28,000 formulas against a reference, 120,000 random strings, hostile curves,
+tools and key presses) found no crashes but some wrong answers. All are fixed here, each with a
+test, plus what your graph-and-tutor screenshots showed.
+
+- **1e-6 is 0.000001.** A small e between a number and digits (1e-6, 2.5e-3, 3e+2, 1e6) is now
+  scientific notation, in the calculator, the Tools boxes and chats. It read as 1 × e − 6 = −3.28
+  before. Euler's e still works as e, 2e, e^x and 3e − 2.
+- **The sums line leaves algebra alone.** "y = 3x + 2 − 1 = 3x + 1" showed "⚠ 2 − 1 is 1, not 3":
+  numbers at the tail of a term with letters (3x − 2 + 1, a² + 2 × 3, 2x(3 + 4), f(3 + 4)) and
+  answers that are terms (= 3x, = 2π) are no longer checked. LaTeX is read, so π/2 ≈ 1.57 is.
+- **Check my working looks further and accepts rounding.** Equations are solved out to ±10 million
+  (and x = 1,199.10 exactly), not only ±50, so far answers no longer pass by default. An answer
+  rounded to the decimals written follows and says so (ln x = 1 → x = 2.718, "rounded to 3
+  decimals"); x ≈ 1.41 is read. Two lines with no solution found are "can't tell", not "follows".
+- **Solve says "at least".** Over a range too wide for its sampling it claimed a complete count
+  (3,381 solutions of sin x = 0 where there are about 636,620). It now spots coarse sampling and
+  says "At least N … narrow the range to see every one". It also runs off the main thread, a
+  moment after typing stops.
+- **Big angles.** cos(6^18) showed 0 (it's 0.791): the clean-answer snap grew with the angle. Its
+  tolerance is now fixed, and angles above 10¹⁵ say they're too large to work out accurately.
+- **Graph area names its curves.** "Area between f = sin x and g = cos x, from x = −2.35619 (−3π/4)
+  to 0.785398 (π/4) ≈ 2.828427125, looks like 2√2". The other curve is the one nearest your tap.
+  Ask the maths tutor now tells the tutor which curves, which is on top, and the integral to set
+  up, after the tutor read an area between two curves as the area under each.
+- **Exact forms.** Points, slopes and areas show π multiples, √2, √3, √5 multiples and small
+  fractions when the number matches to 9 digits, in the readout and in questions to the tutor.
+- **LaTeX in replies shown as plain maths.** $\sin(x)$, \frac{3\pi}{4} and x^{2} show as sin(x),
+  3π/4 and x². Only $…$, $$…$$, \(…\) and \[…\] are touched; prices and code blocks aren't.
+- **Axis labels stay whole.** A label that would be cut at the edge is left out ("−6" showed as
+  "6").
+- **Phone on its side.** The calculator puts the display and history beside four wide rows of
+  keys (functions left, number pad right) when the screen is under 480 dp tall. Scientific needed
+  about 530 dp and the S25+ has about 360.
+- **Smoother chats.** The sums line is worked out off the main thread and remembered for the last
+  64 replies, so scrolling back doesn't redo it.
+- **Tutors easier to find.** Check my working is there from the first message, and the maths and
+  physics tutors have their own Subjects group in Personas.
+- Smaller fixes: round() rounds halves away from zero (round(2.5) = 3); log(x, b) takes a base;
+  finance returns no answer rather than ∞ or NaN; a damaged saved graph view falls back to the
+  standard one; statistics uses a running mean.
+- 10 new tests (FixesUnitTests, and the Subjects group).
+
 ## SlothLlama 1.59.0 — 2026-11-28
 
 **Maths and physics tutors, with the working checked by the app**

@@ -46,6 +46,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -66,7 +67,10 @@ import app.localmind.assistant.ui.study.LocalSaveWordAction
 import app.localmind.assistant.domain.model.MessageNotes
 import app.localmind.assistant.domain.model.hasNote
 import app.localmind.assistant.domain.calc.Checks
+import app.localmind.assistant.domain.calc.PlainMaths
 import app.localmind.assistant.ui.theme.SlothPalette as P
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 @Composable
 fun MessageBubble(
@@ -183,7 +187,8 @@ fun AssistantMessageBubble(
                     ThinkingIndicator("Thinking")
                 } else {
                     SelectionContainer {
-                        MarkdownContent(content = message.content)
+                        // (1.60) LaTeX in a reply shown as plain maths: $\sin(x)$ → sin(x).
+                        MarkdownContent(content = remember(message.content) { PlainMaths.text(message.content) })
                     }
                 }
                 if (message.status == MessageStatus.CANCELLED) {
@@ -265,12 +270,16 @@ private fun ReplyFooter(message: ChatMessage, isLatest: Boolean) {
         )
     }
     // (1.59) The sums written in the reply, checked by the number engine: the model never marks
-    // its own arithmetic. Worked out once per finished reply.
-    val sums = remember(message.content) { runCatching { Checks.replyLine(message.content) }.getOrNull() }
-    if (sums != null) {
+    // its own arithmetic. (1.60) Worked out off the main thread, and remembered, so scrolling
+    // through a long chat doesn't redo it.
+    val sums by produceState<String?>(null, message.content) {
+        value = withContext(Dispatchers.Default) { Checks.replyLineCached(message.content) }
+    }
+    val line = sums
+    if (line != null) {
         Text(
-            sums,
-            color = if (sums.startsWith("⚠")) P.Warning else P.Faint,
+            line,
+            color = if (line.startsWith("⚠")) P.Warning else P.Faint,
             fontSize = 11.sp, lineHeight = 15.sp,
             modifier = Modifier.padding(top = 6.dp)
         )

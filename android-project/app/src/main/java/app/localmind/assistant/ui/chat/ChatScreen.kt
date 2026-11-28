@@ -331,11 +331,12 @@ fun ChatScreen(
                         },
                         onFinishVoice = viewModel::finishVoiceInput,
                         onCancelVoice = viewModel::cancelVoiceInput,
-                        // Follow-ups make sense once the persona has replied at least once.
+                        // Follow-ups make sense once the persona has replied at least once; (1.60) the
+                        // maths tutors' Check my working is there from the first message.
                         quickActions = uiState.messages
                             .lastOrNull { it.role == MessageRole.ASSISTANT && it.status == MessageStatus.COMPLETE }
                             ?.let { last -> QuickActions.forPersona(persona, last.content) }
-                            .orEmpty(),
+                            ?: QuickActions.opening(persona),
                         onQuickAction = { action ->
                             when (action.kind) {
                                 QuickAction.Kind.SAVE_NOTE -> viewModel.saveLastReplyAsNote()

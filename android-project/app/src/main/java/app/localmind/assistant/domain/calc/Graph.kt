@@ -63,7 +63,56 @@ object Graph {
     const val MAX_POIS = 60
     private val NAMES = listOf("f", "g", "h", "p", "q", "r", "u", "w")
 
-    fun window(v: GraphView, aspect: Double): Window {
+    /**
+     * (1.60) A recognisable exact form for [v], when it matches one to 9 digits: a multiple of π
+     * (−3π/4), of √2, √3 or √5 (2√2, √3/2), or a small fraction (1/3). Null otherwise. Shown as
+     * "looks like", since the number itself was found by sampling and stepping.
+     */
+    fun closedForm(v: Double): String? {
+        if (!v.isFinite() || v == 0.0 || abs(v) > 1e4) return null
+        fun close(c: Double) = abs(v - c) <= 1e-9 * maxOf(1.0, abs(v))
+        fun ratio(p: Int, q: Int, unit: String): String {
+            val sign = if (p < 0) "−" else ""
+            val top = when {
+                unit.isEmpty() -> "${abs(p)}"
+                abs(p) == 1 -> unit
+                else -> "${abs(p)}$unit"
+            }
+            return if (q == 1) sign + top else "$sign$top/$q"
+        }
+        fun gcd(a: Int, b: Int): Int = if (b == 0) abs(a) else gcd(b, a % b)
+        val units = listOf(Math.PI to "π", kotlin.math.sqrt(2.0) to "√2", kotlin.math.sqrt(3.0) to "√3", kotlin.math.sqrt(5.0) to "√5")
+        for ((u, name) in units) {
+            for (q in 1..12) {
+                val p = kotlin.math.round(v / u * q)
+                if (p == 0.0 || abs(p) > 96 || gcd(p.toInt(), q) != 1) continue
+                if (close(p * u / q)) return ratio(p.toInt(), q, name)
+            }
+        }
+        if (v == kotlin.math.floor(v)) return null
+        for (q in 2..12) {
+            val p = kotlin.math.round(v * q)
+            if (p != 0.0 && abs(p) <= 999 && gcd(p.toInt(), q) == 1 && close(p / q)) return ratio(p.toInt(), q, "")
+        }
+        return null
+    }
+
+    /** "−2.35619 (−3π/4)": a number with its exact form when it has one. */
+    fun withForm(v: Double, digits: Int = 6): String = MathEngine.format(v, digits) + (closedForm(v)?.let { " ($it)" } ?: "")
+
+    /** (1.60) A view that can't be drawn (zero or negative width, ∞, NaN: a damaged save) is the standard one. */
+    fun usable(v: GraphView): GraphView {
+        val w = v.xMax - v.xMin
+        val ok = v.xMin.isFinite() && v.xMax.isFinite() && w > MIN_WIDTH && w < MAX_WIDTH &&
+            (v.yMin == null || v.yMax == null || (v.yMin.isFinite() && v.yMax.isFinite() && v.yMax - v.yMin > MIN_WIDTH))
+        return if (ok) v else GraphView()
+    }
+
+    private const val MIN_WIDTH = 1e-9
+    private const val MAX_WIDTH = 1e12
+
+    fun window(view: GraphView, aspect: Double): Window {
+        val v = usable(view)
         val w = v.xMax - v.xMin
         if (v.yMin != null && v.yMax != null && v.yMax > v.yMin) return Window(v.xMin, v.xMax, v.yMin, v.yMax)
         val half = w * aspect / 2
@@ -332,6 +381,7 @@ object Graph {
 
     /** Grid positions from [lo] to [hi] at [step]. */
     fun ticks(lo: Double, hi: Double, step: Double): List<Double> {
+        if (!(step > 0) || !step.isFinite() || !lo.isFinite() || !hi.isFinite()) return emptyList()
         val first = ceil(lo / step)
         val last = floor(hi / step)
         if (last - first > 400) return emptyList()
@@ -351,6 +401,7 @@ object Graph {
 
     /** Zooms by [factor] (above 1 closer) around ([cx], [cy]); kept within sane sizes. */
     fun zoom(v: GraphView, w: Window, factor: Double, cx: Double, cy: Double): GraphView {
+        if (!(w.width > 0) || !(w.height > 0) || !w.width.isFinite() || !w.height.isFinite()) return GraphView()
         val f = factor.coerceIn(0.2, 5.0)
         val newWidth = (w.width / f).coerceIn(1e-6, 1e8)
         val k = newWidth / w.width

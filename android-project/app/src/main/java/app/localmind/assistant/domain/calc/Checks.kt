@@ -28,8 +28,13 @@ object Checks {
     /** Awkward values to try the letters at, so a lucky match is unlikely. */
     private val POINTS = listOf(0.37, 1.91, -1.23, 2.64, -0.58, 3.17, -2.71)
 
-    /** Equations are solved for x in this range. */
-    private const val RANGE = 50.0
+    /**
+     * Equations are solved for x in these ranges, widening (1.60): only between −50 and 50 at first,
+     * so finance answers like 1,199.10 passed by default. A periodic equation with many solutions
+     * near 0 isn't searched further out.
+     */
+    private val RANGES = listOf(50.0, 1e4, 1e7)
+    private const val MANY = 20
     private const val MAX_LINES = 12
     private const val MAX_LINE = 300
     private const val MAX_LETTERS = 4
@@ -38,10 +43,25 @@ object Checks {
         /** A formula, or the last part of "… = …" when both sides are always equal. */
         data class Expr(val node: Node) : Line()
         /** An equation in x, kept as its solutions; [letters] other than x make it uncheckable. */
-        data class Eq(val solutions: List<Double>, val letters: Set<String>, val left: Node? = null, val right: Node? = null) : Line()
+        data class Eq(val solutions: List<Sol>, val letters: Set<String>, val left: Node? = null, val right: Node? = null) : Line()
         /** "x = 2 or x = 3". */
-        data class Answers(val solutions: List<Double>) : Line()
+        data class Answers(val solutions: List<Sol>) : Line()
         object Unreadable : Line()
+    }
+
+    /**
+     * A solution, and how near another must be to count as the same: (1.60) an answer written to
+     * [decimals] places matches anything that rounds to it, so ln x = 1 → x = 2.718 follows.
+     */
+    private data class Sol(val x: Double, val decimals: Int? = null) {
+        val tol: Double get() = maxOf(1e-6 * (1 + abs(x)), decimals?.let { 0.5 * 10.0.pow(-it) * 1.0001 } ?: 0.0)
+    }
+
+    /** The decimals written in a plain number, 2.718 or −2.718; null for anything else. */
+    private fun decimals(n: Node): Int? = when (n) {
+        is Node.Num -> n.text.takeIf { '.' in it && 'E' !in it }?.substringAfter('.')?.length
+        is Node.Neg -> decimals(n.x)
+        else -> null
     }
 
     /** The phrases that ask for a check; the button in chat writes the first. */
@@ -76,16 +96,16 @@ object Checks {
 
     private fun readLine(raw: String): Line {
         // A step written as "= …" carries on the formula above.
-        val line = raw.removePrefix("=").trim()
+        val line = raw.removePrefix("=").trim().replace('≈', '=')
         if (prose(line)) return Line.Unreadable
         val parts = line.split(Regex("\\s+(?:or|and)\\s+|,\\s*(?=x\\s*=)|;\\s*")).map { it.trim() }.filter { it.isNotEmpty() }
         if (parts.size > 1) {
             val xs = parts.map { p ->
                 val s = statement(p) as? Statement.Assign ?: return Line.Unreadable
                 if (s.name != "x" || letters(s.node).isNotEmpty()) return Line.Unreadable
-                value(s.node) ?: return Line.Unreadable
+                Sol(value(s.node) ?: return Line.Unreadable, decimals(s.node))
             }
-            return Line.Answers(xs.sorted())
+            return Line.Answers(xs.sortedBy { it.x })
         }
         return when (val s = statement(line) ?: return Line.Unreadable) {
             is Statement.Expression -> Line.Expr(s.node)
@@ -104,10 +124,19 @@ object Checks {
         // Both sides always equal: a rewrite written on one line, "(x+1)² = x² + 2x + 1".
         if (sameEverywhere(left, right) == true) return Line.Expr(right)
         if (names != setOf("x")) return Line.Eq(emptyList(), names, left, right)
+        // x = 1,199.10: the answer itself, exactly, wherever it is.
+        if (left is Node.Name && left.name == "x" && letters(right).isEmpty()) value(right)?.let { return Line.Eq(listOf(Sol(it, decimals(right))), names, left, right) }
+        if (right is Node.Name && right.name == "x" && letters(left).isEmpty()) value(left)?.let { return Line.Eq(listOf(Sol(it, decimals(left))), names, left, right) }
         val l = MathEngine.curveOf(left, MathContext())
         val r = MathEngine.curveOf(right, MathContext())
-        val roots = Graph.roots({ x -> l(x) - r(x) }, Window(-RANGE, RANGE, -1.0, 1.0), 8_000)
-        return Line.Eq(roots, names, left, right)
+        val found = mutableListOf<Double>()
+        for (range in RANGES) {
+            Graph.roots({ x -> l(x) - r(x) }, Window(-range, range, -1.0, 1.0), 8_000).forEach { x ->
+                if (found.none { abs(it - x) < 1e-6 * (1 + abs(x)) }) found += x
+            }
+            if (found.size > MANY) break
+        }
+        return Line.Eq(found.sorted().map { Sol(it) }, names, left, right)
     }
 
     /** All the letters a formula uses, x included, constants (π, e) left out. */
@@ -184,10 +213,10 @@ object Checks {
         }
     }
 
-    private fun solutions(l: Line): Pair<List<Double>, Set<String>> = when (l) {
+    private fun solutions(l: Line): Pair<List<Sol>, Set<String>> = when (l) {
         is Line.Eq -> l.solutions to l.letters
         is Line.Answers -> l.solutions to setOf("x")
-        else -> emptyList<Double>() to emptySet()
+        else -> emptyList<Sol>() to emptySet()
     }
 
     private fun where(p: Map<String, Double>) =
@@ -203,16 +232,26 @@ object Checks {
         }
     }
 
-    private fun sameSolutions(a: List<Double>, b: List<Double>, text: String): Step {
-        fun has(list: List<Double>, x: Double) = list.any { abs(it - x) < 1e-6 * (1 + abs(x)) }
+    private fun sameSolutions(a: List<Sol>, b: List<Sol>, text: String): Step {
+        fun same(p: Sol, q: Sol) = abs(p.x - q.x) <= maxOf(p.tol, q.tol)
+        fun has(list: List<Sol>, x: Sol) = list.any { same(it, x) }
         val lost = a.filter { !has(b, it) }
         val gained = b.filter { !has(a, it) }
+        if (a.isEmpty() && b.isEmpty()) {
+            // (1.60) Nothing found isn't the same as nothing there: say so rather than "follows".
+            return Step(text, Verdict.CANT_TELL, "Neither line has a solution the check could find (it looks from −10,000,000 to 10,000,000), so they can't be compared.")
+        }
         if (lost.isEmpty() && gained.isEmpty()) {
-            return Step(text, Verdict.FOLLOWS, if (a.isEmpty()) "Neither line has a solution between −50 and 50." else "Same solutions as the line before.")
+            val rounded = b.filter { q -> q.decimals != null && a.any { p -> same(p, q) && abs(p.x - q.x) > 1e-6 * (1 + abs(p.x)) } }
+            return Step(
+                text, Verdict.FOLLOWS,
+                if (rounded.isEmpty()) "Same solutions as the line before."
+                else "Same solutions as the line before, with x = ${rounded.joinToString(" and ") { n(it.x) }} rounded to ${rounded.first().decimals} decimal${if (rounded.first().decimals == 1) "" else "s"}."
+            )
         }
         val what = buildList {
-            if (lost.isNotEmpty()) add("loses x = ${lost.joinToString(" and ") { n(it) }}")
-            if (gained.isNotEmpty()) add("gains x = ${gained.joinToString(" and ") { n(it) }}")
+            if (lost.isNotEmpty()) add("loses x = ${lost.joinToString(" and ") { n(it.x) }}")
+            if (gained.isNotEmpty()) add("gains x = ${gained.joinToString(" and ") { n(it.x) }}")
         }.joinToString(" and ")
         return Step(text, Verdict.DOESNT, what.replaceFirstChar { it.uppercase() } + " compared with the line before.")
     }
@@ -251,7 +290,7 @@ object Checks {
 
     private const val MAX_SUMS = 20
     private const val MAX_TEXT = 20_000
-    private val LEFT = Regex("[0-9.,+\\-−×÷*/^()%√ ]{3,120}$")
+    private val LEFT = Regex("[0-9.,+\\-−×÷*/^()%√π ]{3,120}$")
     private val RIGHT = Regex("^\\s*(−|-)?\\s*([0-9][0-9,]*(?:\\.[0-9]+)?)")
     /** After the number: a power of ten, more sum, or a letter that's part of the number (1.2e6). */
     private val NOT_DONE = Regex("^\\s*(?:[×x*·]\\s*10|[eE][+\\-]?\\d|[+\\-−×÷*/^(]\\s*[0-9(]|\\d)")
@@ -265,7 +304,7 @@ object Checks {
      * given ("100/3 = 33.33"); one with no decimals must be exact unless written with ≈.
      */
     fun sums(text: String): List<Sum> {
-        val t = text.take(MAX_TEXT)
+        val t = PlainMaths.text(text.take(MAX_TEXT), forSums = true)
             .replace("\\times", "×").replace("\\cdot", "×").replace("·", "×").replace("\\div", "÷")
             .replace("$", "").replace("**", "").replace("\\approx", "≈")
         val out = mutableListOf<Sum>()
@@ -274,10 +313,15 @@ object Checks {
             val c = t[i]
             if (c != '=' && c != '≈') continue
             if (t.getOrNull(i + 1) == '=' || (i > 0 && t[i - 1] in "=<>!")) continue
-            val m = LEFT.find(t.substring(maxOf(0, i - 120), i)) ?: continue
+            val base = maxOf(0, i - 120)
+            val m = LEFT.find(t.substring(base, i)) ?: continue
+            if (partOfAlgebra(t, base + m.range.first, i)) continue
             val rest = t.substring(i + 1, minOf(t.length, i + 61))
             val r = RIGHT.find(rest) ?: continue
             if (NOT_DONE.containsMatchIn(rest.substring(r.range.last + 1))) continue
+            // "= 3x + 1", "= 2π": the answer is a term, not a number.
+            val after = rest.getOrNull(r.range.last + 1)
+            if (after != null && (after.isLetter() || after in "²³π√")) continue
             val left = m.value.substringAfterLast(", ").trim().trimStart('+', ')', ' ').trim()
             if (left.drop(1).none { it in "+-−×÷*/^%√" } || !left.any(Char::isDigit) || DATE.containsMatchIn(left)) continue
             val percent = rest.substring(r.range.last + 1).trimStart().startsWith("%")
@@ -288,6 +332,23 @@ object Checks {
             out += sum
         }
         return out.distinctBy { it.written + "=" + it.claimed }
+    }
+
+    /**
+     * (1.60) Whether the numbers before an = are the tail of something with letters in it:
+     * "3x − 2 + 1 = 5", "a² + 2 × 3", "2x(3 + 4)". Checked alone they'd be called wrong.
+     */
+    private fun partOfAlgebra(t: String, start: Int, end: Int): Boolean {
+        fun term(c: Char?) = c != null && (c.isLetterOrDigit() || c in "²³)]}!|′'")
+        var k = start
+        while (k < end && t[k] == ' ') k++
+        if (k >= end) return true
+        var p = k - 1
+        while (p >= 0 && t[p] == ' ') p--
+        // Starts with an operator after a term: the sum carries on from what's before it.
+        if (t[k] in "+−-×÷*/^" && term(t.getOrNull(p))) return true
+        // Touching a letter or power with no space: a product, 2x(3 + 4), or a function, f(3).
+        return k == start && term(t.getOrNull(start - 1))
     }
 
     private fun check(left: String, claimedText: String, approx: Boolean, percent: Boolean): Sum? {
@@ -307,6 +368,21 @@ object Checks {
         }
         val ok = fits(number) || (percent && fits(number / 100))
         return Sum(left, claimedText + if (percent) "%" else "", ok, actual.text)
+    }
+
+    /** Recent replies' lines, so scrolling back doesn't work them out again. */
+    private val lines = object : LinkedHashMap<String, Optional>(64, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Optional>?) = size > 64
+    }
+
+    private class Optional(val line: String?)
+
+    /** [replyLine], remembered for the last 64 replies; safe from any thread. */
+    fun replyLineCached(text: String): String? {
+        synchronized(lines) { lines[text]?.let { return it.line } }
+        val line = runCatching { replyLine(text) }.getOrNull()
+        synchronized(lines) { lines[text] = Optional(line) }
+        return line
     }
 
     /** The line under a reply: null when it has no sums to check. */

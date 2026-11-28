@@ -107,12 +107,24 @@ fun CalcScreen(viewModel: CalcViewModel, graphViewModel: GraphViewModel, onBack:
         val phone = maxWidth < 600.dp
         val mode = saved.mode ?: if (phone) CalcMode.SIMPLE else CalcMode.GRAPHING
         SideEffect { keypadKeys = mode != CalcMode.GRAPHING && !toolsOpen }
-        val rows = if (mode == CalcMode.SIMPLE) SIMPLE else SCIENTIFIC
+        // (1.60) A phone on its side: too short for the keys under the display (Scientific needed about
+        // 530 dp of the S25+'s 360), so the display sits beside four wide rows of keys.
+        val short = maxHeight < SHORT
+        val rows = when {
+            short && mode == CalcMode.SIMPLE -> SIMPLE_WIDE
+            short -> SCIENTIFIC_WIDE
+            mode == CalcMode.SIMPLE -> SIMPLE
+            else -> SCIENTIFIC
+        }
         // The keys take what's left after the bar, the switch and the display, within reach sizes.
-        val chrome = if (wide) 250.dp else 330.dp
-        val gap = 8.dp
+        val chrome = when {
+            short -> 150.dp
+            wide -> 250.dp
+            else -> 330.dp
+        }
+        val gap = if (short) 6.dp else 8.dp
         val most = if (mode == CalcMode.SIMPLE) 76.dp else 58.dp
-        val keyHeight = ((maxHeight - chrome) / rows.size - gap).coerceIn(44.dp, most)
+        val keyHeight = ((maxHeight - chrome) / rows.size - gap).coerceIn(if (short) 40.dp else 44.dp, most)
         val last = saved.history.lastOrNull()
 
         Column(Modifier.fillMaxSize()) {
@@ -134,7 +146,7 @@ fun CalcScreen(viewModel: CalcViewModel, graphViewModel: GraphViewModel, onBack:
                 }, onAskTutor = onAskTutor)
                 return@Column
             }
-            ModeSwitch(mode, viewModel::setMode, Modifier.padding(horizontal = 12.dp, vertical = 10.dp))
+            ModeSwitch(mode, viewModel::setMode, Modifier.padding(horizontal = 12.dp, vertical = if (short) 4.dp else 10.dp))
             if (mode == CalcMode.GRAPHING) {
                 GraphPane(graphViewModel, onAskTutor = onAskTutor)
                 return@Column
@@ -145,7 +157,17 @@ fun CalcScreen(viewModel: CalcViewModel, graphViewModel: GraphViewModel, onBack:
             val pad = @Composable { m: Modifier ->
                 Keypad(rows, inverse, keyHeight, gap, viewModel::press, m)
             }
-            if (wide) {
+            if (short) {
+                Row(Modifier.fillMaxSize().padding(horizontal = 12.dp).padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        History(saved.history, viewModel::use, viewModel::clearHistory, Modifier.weight(1f).fillMaxWidth(), compact = true)
+                        display(Modifier.fillMaxWidth())
+                    }
+                    Box(Modifier.weight(if (mode == CalcMode.SIMPLE) 1.2f else 1.6f).fillMaxHeight(), contentAlignment = Alignment.BottomCenter) {
+                        pad(Modifier.fillMaxWidth())
+                    }
+                }
+            } else if (wide) {
                 Row(Modifier.fillMaxSize().padding(horizontal = 16.dp).padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     History(saved.history, viewModel::use, viewModel::clearHistory, Modifier.weight(1f).fillMaxHeight())
                     Column(Modifier.width(if (mode == CalcMode.SIMPLE) 440.dp else 520.dp).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.Bottom)) {
@@ -175,6 +197,25 @@ private val SIMPLE = listOf(
     listOf("1", "2", "3", "+"),
     listOf("0", ".", "⌫", "=")
 )
+
+/** (1.60) The same keys in four rows, for a phone on its side. */
+private val SIMPLE_WIDE = listOf(
+    listOf("7", "8", "9", "÷", "C"),
+    listOf("4", "5", "6", "×", "⌫"),
+    listOf("1", "2", "3", "−", "%"),
+    listOf("0", ".", "±", "+", "=")
+)
+
+/** Functions on the left, the number pad on the right, as phone calculators do on their side. */
+private val SCIENTIFIC_WIDE = listOf(
+    listOf("inv", "π", "e", "x²", "7", "8", "9", "÷", "⌫"),
+    listOf("sin", "cos", "tan", "√", "4", "5", "6", "×", "C"),
+    listOf("ln", "log", "^", "|x|", "1", "2", "3", "−", "("),
+    listOf("n!", "×10ˣ", "ans", "%", "0", ".", ")", "+", "=")
+)
+
+/** Shorter than this, the calculator lays out sideways: a phone on its side. */
+private val SHORT = 480.dp
 
 private val SCIENTIFIC = listOf(
     listOf("inv", "π", "e", "x²", "√", "^"),

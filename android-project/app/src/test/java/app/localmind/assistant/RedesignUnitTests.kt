@@ -1,5 +1,6 @@
 package app.localmind.assistant
 
+import app.localmind.assistant.domain.persona.BuiltInPersonas
 import app.localmind.assistant.data.lobster.LobsterCatch
 import app.localmind.assistant.data.lobster.LobsterSource
 import app.localmind.assistant.domain.persona.ChineseScript
@@ -32,6 +33,21 @@ class RedesignUnitTests {
         assertEquals(listOf("MANDARIN", "CANTONESE", "assistants"), sections.map { it.key })
         assertEquals(listOf("p", "t"), sections[1].personas.map { it.id })
         assertEquals(listOf("g", "mine"), sections[2].personas.map { it.id })
+    }
+
+    @Test
+    fun `the maths and physics tutors get their own section`() {
+        val sections = personaSections(
+            listOf(
+                persona("g", "General Assistant", null),
+                persona(BuiltInPersonas.PHYSICS_TUTOR.id, "Physics tutor", null),
+                persona(BuiltInPersonas.MATHS_TUTOR.id, "Maths tutor", null),
+                persona("m", "Mandarin", SpeechLanguage.MANDARIN)
+            )
+        )
+        assertEquals(listOf("MANDARIN", "subjects", "assistants"), sections.map { it.key })
+        assertEquals(listOf(BuiltInPersonas.MATHS_TUTOR.id, BuiltInPersonas.PHYSICS_TUTOR.id), sections[1].personas.map { it.id })
+        assertEquals(listOf("g"), sections[2].personas.map { it.id })
     }
 
     @Test

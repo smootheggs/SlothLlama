@@ -120,15 +120,24 @@ class Evaluator(private val ctx: MathContext, private val strict: Boolean = true
     private fun angleIn(x: Double) = if (ctx.angle == AngleUnit.DEGREES) Math.toRadians(x) else x
     private fun angleOut(x: Double) = if (ctx.angle == AngleUnit.DEGREES) Math.toDegrees(x) else x
 
-    /** How far [x] (radians) is from a whole number of half-turns; near 0 means sin x is exactly 0. */
+    /**
+     * Whether [x] (radians) is a whole number of half-turns, within rounding: then sin x is exactly
+     * 0. (1.60) The tolerance is fixed, not grown with the angle, which made every angle above
+     * about 10¹³ snap to 0 (cos(6^18) showed 0; it's 0.791).
+     */
     private fun nearMultipleOfPi(x: Double, offset: Double = 0.0): Boolean {
         val k = x / Math.PI - offset
-        return abs(k - round(k)) < 1e-12 * maxOf(1.0, abs(k))
+        return abs(k - round(k)) < 1e-12 * maxOf(1.0, minOf(abs(k), 1e3))
     }
 
-    private fun sin(x: Double) = if (nearMultipleOfPi(x)) 0.0 else kotlin.math.sin(x)
-    private fun cos(x: Double) = if (nearMultipleOfPi(x, 0.5)) 0.0 else kotlin.math.cos(x)
+    /** Above 10¹⁵ radians a Double can't hold the angle to better than a quarter turn. */
+    private fun turn(x: Double): Double =
+        if (abs(x) > MAX_ANGLE) fail(MathError.Kind.OVERFLOW, "That angle is too large to work out accurately (over 10¹⁵)") else x
+
+    private fun sin(x: Double) = turn(x).let { if (nearMultipleOfPi(it)) 0.0 else kotlin.math.sin(it) }
+    private fun cos(x: Double) = turn(x).let { if (nearMultipleOfPi(it, 0.5)) 0.0 else kotlin.math.cos(it) }
     private fun tan(x: Double): Double {
+        turn(x)
         if (nearMultipleOfPi(x)) return 0.0
         if (nearMultipleOfPi(x, 0.5)) return fail(MathError.Kind.UNDEFINED, "tan isn't defined there (a quarter turn)")
         return kotlin.math.tan(x)
@@ -157,11 +166,17 @@ class Evaluator(private val ctx: MathContext, private val strict: Boolean = true
             "cbrt" -> kotlin.math.cbrt(x)
             "abs" -> abs(x)
             "ln" -> domain(x > 0, "ln needs a number above 0") { kotlin.math.ln(x) }
-            "log" -> domain(x > 0, "log needs a number above 0") { kotlin.math.log10(x) }
+            "log" -> if (a.size == 2) {
+                domain(x > 0, "log needs a number above 0") {
+                    domain(a[1] > 0 && a[1] != 1.0, "A log's base must be above 0 and not 1") { kotlin.math.ln(x) / kotlin.math.ln(a[1]) }
+                }
+            } else domain(x > 0, "log needs a number above 0") { kotlin.math.log10(x) }
             "exp" -> kotlin.math.exp(x)
             "floor" -> floor(x)
             "ceil" -> kotlin.math.ceil(x)
-            "round" -> round(x)
+            // (1.60) Halves away from zero, as calculators and spreadsheets do (round(2.5) = 3);
+            // kotlin's round() sends them to the even number.
+            "round" -> if (x.isFinite()) floor(abs(x)).let { f -> kotlin.math.sign(x) * (if (abs(x) - f >= 0.5) f + 1 else f) } else x
             "sign" -> kotlin.math.sign(x)
             "mod" -> if (a[1] == 0.0) fail(MathError.Kind.DIVIDE_BY_ZERO, "mod by 0 divides by 0") else (a[0] % a[1]).let { if (it != 0.0 && (it < 0) != (a[1] < 0)) it + a[1] else it }
             "gcd", "lcm" -> domain(whole(a[0]) && whole(a[1]), "${n.name} needs whole numbers") {
@@ -194,6 +209,7 @@ class Evaluator(private val ctx: MathContext, private val strict: Boolean = true
 
     companion object {
         const val MAX_STEPS = 200_000
+        const val MAX_ANGLE = 1e15
         const val MAX_CALL_DEPTH = 32
     }
 }

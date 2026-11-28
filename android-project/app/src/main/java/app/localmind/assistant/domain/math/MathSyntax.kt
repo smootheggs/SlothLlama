@@ -43,8 +43,10 @@ object MathSyntax {
     val FUNCTIONS: Map<String, IntRange> = buildMap {
         listOf(
             "sin", "cos", "tan", "sec", "csc", "cot", "asin", "acos", "atan", "arcsin", "arccos", "arctan",
-            "sinh", "cosh", "tanh", "sqrt", "cbrt", "abs", "ln", "log", "exp", "floor", "ceil", "round", "sign"
+            "sinh", "cosh", "tanh", "sqrt", "cbrt", "abs", "ln", "exp", "floor", "ceil", "round", "sign"
         ).forEach { put(it, 1..1) }
+        // (1.60) log(x) is base 10; log(x, b) is base b.
+        put("log", 1..2)
         listOf("mod", "gcd", "lcm", "nCr", "nPr").forEach { put(it, 2..2) }
         listOf("min", "max").forEach { put(it, 1..8) }
     }
@@ -117,14 +119,16 @@ object MathSyntax {
                     }
                     i++
                 }
-                // 2.5E3 or 2.5E-3: a capital E right after a number is "× 10 to the".
-                // (A small e is always Euler's number, so 2e is 2 × 2.718….)
-                if (i < s.length && s[i] == 'E') {
+                // 2.5E3, 2.5E-3 and (1.60) 1e-6: E or e right after a number, then digits with no
+                // space, is "× 10 to the". Otherwise a small e is Euler's number: 2e, 2e^2, 3e − 2.
+                if (i < s.length && (s[i] == 'E' || s[i] == 'e')) {
                     var j = i + 1
                     if (j < s.length && (s[j] == '+' || s[j] == '-')) j++
                     if (j < s.length && s[j].isDigit()) {
                         while (j < s.length && s[j].isDigit()) j++
+                        val text = s.substring(start, j).replace('e', 'E')
                         i = j
+                        return Tok(T.NUM, text, start)
                     }
                 }
                 return Tok(T.NUM, s.substring(start, i), start)
