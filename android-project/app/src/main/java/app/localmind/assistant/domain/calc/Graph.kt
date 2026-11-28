@@ -125,10 +125,20 @@ object Graph {
             fn to runCatching { MathSyntax.read(fn.text) }
         }
         val defined = read.mapNotNull { (_, r) -> (r.getOrNull() as? Statement.Define)?.name }.toSet()
+        // (1.61) A curve written without a name gets one (f, g, h…) and can be used by it, as in
+        // Desmos: with sin x as f, f'(x) draws its slope.
+        var auto = 0
+        val autoNames = read.mapIndexedNotNull { i, (_, r) ->
+            if (r.getOrNull() is Statement.Expression) i to NAMES.filter { it !in defined }.getOrElse(auto++) { "f$i" } else null
+        }.toMap()
         // Read again now the names are known, so g(x) = f(x)·2 calls f rather than multiplying.
-        val statements = read.map { (fn, _) -> fn to runCatching { MathSyntax.read(fn.text, defined + "x") } }
-        val functions = statements.mapNotNull { (_, r) ->
-            (r.getOrNull() as? Statement.Define)?.takeIf { it.params == listOf("x") }?.let { it.name to UserFunction(it.name, it.params, it.body) }
+        val statements = read.map { (fn, _) -> fn to runCatching { MathSyntax.read(fn.text, defined + autoNames.values + "x") } }
+        val functions = statements.mapIndexedNotNull { i, (_, r) ->
+            when (val st = r.getOrNull()) {
+                is Statement.Define -> st.takeIf { it.params == listOf("x") }?.let { it.name to UserFunction(it.name, it.params, it.body) }
+                is Statement.Expression -> autoNames[i]?.let { it to UserFunction(it, listOf("x"), st.node) }
+                else -> null
+            }
         }.toMap()
         val ctx = MathContext(
             angle = if (degrees) AngleUnit.DEGREES else AngleUnit.RADIANS,
@@ -156,19 +166,29 @@ object Graph {
     /** The letters in [n] that aren't x, a constant or a function: these get sliders. */
     fun letters(n: Node, functions: Set<String>): Set<String> {
         val out = mutableSetOf<String>()
-        fun walk(m: Node) {
+        fun walk(m: Node, bound: Set<String>) {
             when (m) {
-                is Node.Name -> if (m.name != "x" && m.name !in MathSyntax.CONSTANTS && m.name !in functions) out += m.name
-                is Node.Neg -> walk(m.x)
-                is Node.Bin -> { walk(m.a); walk(m.b) }
-                is Node.Percent -> walk(m.x)
-                is Node.Factorial -> walk(m.x)
-                is Node.Degrees -> walk(m.x)
-                is Node.Call -> m.args.forEach(::walk)
+                is Node.Name -> if (m.name != "x" && m.name !in MathSyntax.CONSTANTS && m.name !in functions && m.name !in bound) out += m.name
+                is Node.Neg -> walk(m.x, bound)
+                is Node.Bin -> { walk(m.a, bound); walk(m.b, bound) }
+                is Node.Percent -> walk(m.x, bound)
+                is Node.Factorial -> walk(m.x, bound)
+                is Node.Degrees -> walk(m.x, bound)
+                // (1.61) The letter a slope or an area works in is its own, not a slider:
+                // integral(t², t, 0, x) needs no t.
+                is Node.Call -> {
+                    val letter = when {
+                        m.name == "deriv" && m.args.size >= 2 -> (m.args[1] as? Node.Name)?.name
+                        m.name == "integral" && m.args.size == 4 -> (m.args[1] as? Node.Name)?.name
+                        else -> null
+                    }
+                    if (letter == null) m.args.forEach { walk(it, bound) }
+                    else m.args.forEachIndexed { i, a -> if (i == 0) walk(a, bound + letter) else if (i != 1) walk(a, bound) }
+                }
                 is Node.Num -> Unit
             }
         }
-        walk(n)
+        walk(n, emptySet())
         return out
     }
 

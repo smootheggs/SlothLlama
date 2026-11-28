@@ -7,6 +7,7 @@ import app.localmind.assistant.domain.math.MathError
 import app.localmind.assistant.domain.math.MathSyntax
 import app.localmind.assistant.domain.math.Node
 import app.localmind.assistant.domain.math.Statement
+import app.localmind.assistant.domain.math.UserFunction
 import kotlin.math.abs
 import kotlin.math.pow
 import kotlin.math.round
@@ -46,6 +47,10 @@ object Checks {
         data class Eq(val solutions: List<Sol>, val letters: Set<String>, val left: Node? = null, val right: Node? = null) : Line()
         /** "x = 2 or x = 3". */
         data class Answers(val solutions: List<Sol>) : Line()
+        /** (1.61) ∫ f dx with no limits: what follows should have f as its slope. */
+        data class Anti(val integrand: Node, val letter: String) : Line()
+        /** (1.61) A line that can be judged alone, "f'(x) = 3x² + 1"; [then] is what the next line is compared with. */
+        data class Claim(val verdict: Verdict, val note: String, val then: Line) : Line()
         object Unreadable : Line()
     }
 
@@ -77,10 +82,17 @@ object Checks {
             .map { it.replace(ASK_LINE, "").trim().trimEnd('.', ',', ';').replace(LEAD, "").trim() }
             .filter { it.isNotEmpty() }
         if (lines.size < 2 || lines.size > MAX_LINES || lines.any { it.length > MAX_LINE }) return null
-        val read = lines.map(::readLine)
+        // (1.61) Functions defined on the way ("f(x) = x³ + x") are known to the lines after.
+        val fns = mutableMapOf<String, UserFunction>()
+        val read = lines.map { readLine(it, fns) }
         if (read.count { it !is Line.Unreadable } < maxOf(2, (lines.size + 1) / 2)) return null
-        val out = mutableListOf(Step(lines[0], Verdict.START))
-        for (i in 1 until lines.size) out += compare(read[i - 1], read[i], lines[i])
+        val out = mutableListOf(
+            (read[0] as? Line.Claim)?.let { Step(lines[0], it.verdict, it.note) } ?: Step(lines[0], Verdict.START)
+        )
+        for (i in 1 until lines.size) {
+            val b = read[i]
+            out += if (b is Line.Claim) Step(lines[i], b.verdict, b.note) else compare(after(read[i - 1]), b, lines[i])
+        }
         return out
     }
 
@@ -91,12 +103,180 @@ object Checks {
         return words.any { it.length >= 4 } || words.size >= 2 || CALCULUS.containsMatchIn(line)
     }
 
-    /** Notation the engine doesn't do (d/dx, ∫ … dx, limits, sums, f'(x)): it would misread it as letters multiplied. */
-    private val CALCULUS = Regex("d\\s*/\\s*d[a-z]|∫|∑|Σ|\\blim\\b|['′]|→|\\bd[a-z]\\b")
+    /**
+     * Notation still not read (limits, sums, arrows, and d/dx or ∫ in a form not recognised): it
+     * would be misread as letters multiplied, so the line is left unchecked.
+     */
+    private val CALCULUS = Regex("d\\s*/\\s*d[a-z]|∫|∑|Σ|\\blim\\b|→|\\bd[a-z]\\b")
 
-    private fun readLine(raw: String): Line {
+    // --- (1.61) calculus, as the engine's deriv and integral ---
+
+    private val D_BY = Regex("""(?<![A-Za-z])d\s*/\s*d([a-z])""")
+    private val DY_BY = Regex("""(?<![A-Za-z])d([a-z])\s*/\s*d([a-z])(?![A-Za-z])""")
+    private val BOUNDED = Regex("""∫\s*_\s*\(?([^\s()^]+?)\)?\s*\^\s*\(?([^\s()]+?)\)?\s+(.+?)\s*d([a-z])(?![A-Za-z])""")
+    private val FROM_TO = Regex("""∫\s*from\s+(\S+)\s+to\s+(\S+)\s+(?:of\s+)?(.+?)\s*d([a-z])(?![A-Za-z])""", RegexOption.IGNORE_CASE)
+    private val INDEFINITE = Regex("""^∫(?!\s*_)(?!\s*from\b)\s*(.+?)\s*d([a-z])(?![A-Za-z])\s*(?:=\s*(.*))?$""")
+
+    private fun closing(t: String, open: Int): Int? {
+        var depth = 0
+        for (i in open until t.length) {
+            when (t[i]) { '(', '[' -> depth++; ')', ']' -> if (--depth == 0) return i }
+        }
+        return null
+    }
+
+    /** d/dx (…), dy/dx (y given earlier), ∫_a^b … dx and ∫ from a to b … dx, written for the engine. */
+    private fun calculus(line: String, given: Map<String, String>): String {
+        var t = line
+        t = DY_BY.replace(t) { m -> given[m.groupValues[1]]?.let { "deriv(($it), ${m.groupValues[2]})" } ?: m.value }
+        repeat(4) {
+            val m = D_BY.find(t) ?: return@repeat
+            var i = m.range.last + 1
+            while (i < t.length && t[i] == ' ') i++
+            val (inner, end) = if (i < t.length && t[i] in "([") {
+                val c = closing(t, i) ?: return t
+                t.substring(i + 1, c) to c + 1
+            } else {
+                val e = t.indexOf('=', i).let { if (it < 0) t.length else it }
+                t.substring(i, e).trim() to e
+            }
+            if (inner.isBlank()) return t
+            t = t.substring(0, m.range.first) + "deriv(($inner), ${m.groupValues[1]})" + (if (end < t.length) " " else "") + t.substring(end)
+        }
+        t = BOUNDED.replace(t) { m -> "integral((${m.groupValues[3]}), ${m.groupValues[4]}, ${m.groupValues[1]}, ${m.groupValues[2]})" }
+        t = FROM_TO.replace(t) { m -> "integral((${m.groupValues[3]}), ${m.groupValues[4]}, ${m.groupValues[1]}, ${m.groupValues[2]})" }
+        return t
+    }
+
+    /** What a line is compared with by the next: a claim's right side, or the line itself. */
+    private fun after(l: Line): Line = if (l is Line.Claim) l.then else l
+
+    /** A function's calls replaced by its formula, and f'(a) by deriv, so no context is needed. */
+    private fun expand(n: Node, fns: Map<String, UserFunction>, depth: Int = 0): Node {
+        if (depth > 8) return n
+        fun go(m: Node) = expand(m, fns, depth)
+        return when (n) {
+            is Node.Call -> {
+                val f = fns[n.name]
+                when {
+                    n.name == "prime" -> {
+                        val order = (n.args[0] as? Node.Num)?.value?.toInt() ?: 1
+                        val inner = n.args[1] as? Node.Call ?: return n
+                        val at = go(inner.args[0])
+                        var body = expand(Node.Call(inner.name, listOf(Node.Name(fresh(0)))), fns, depth + 1)
+                        for (k in 1 until order) body = Node.Call("deriv", listOf(body, Node.Name(fresh(k - 1)), Node.Name(fresh(k))))
+                        Node.Call("deriv", listOf(body, Node.Name(fresh(order - 1)), at))
+                    }
+                    f != null && n.args.size == f.params.size ->
+                        expand(substitute(f.body, f.params.zip(n.args.map(::go)).toMap()), fns, depth + 1)
+                    else -> Node.Call(n.name, n.args.map(::go))
+                }
+            }
+            is Node.Neg -> Node.Neg(go(n.x))
+            is Node.Bin -> Node.Bin(n.op, go(n.a), go(n.b), n.implicit)
+            is Node.Percent -> Node.Percent(go(n.x))
+            is Node.Factorial -> Node.Factorial(go(n.x))
+            is Node.Degrees -> Node.Degrees(go(n.x))
+            else -> n
+        }
+    }
+
+    private fun fresh(k: Int) = "\u0000$k"
+
+    /** [body] with its letters replaced; a slope's or an area's own letter is left alone inside it. */
+    private fun substitute(body: Node, with: Map<String, Node>): Node = when (body) {
+        is Node.Name -> with[body.name] ?: body
+        is Node.Neg -> Node.Neg(substitute(body.x, with))
+        is Node.Bin -> Node.Bin(body.op, substitute(body.a, with), substitute(body.b, with), body.implicit)
+        is Node.Percent -> Node.Percent(substitute(body.x, with))
+        is Node.Factorial -> Node.Factorial(substitute(body.x, with))
+        is Node.Degrees -> Node.Degrees(substitute(body.x, with))
+        is Node.Call -> {
+            val letter = when {
+                body.name == "deriv" && body.args.size >= 2 -> (body.args[1] as? Node.Name)?.name
+                body.name == "integral" && body.args.size == 4 -> (body.args[1] as? Node.Name)?.name
+                else -> null
+            }
+            if (letter == null) Node.Call(body.name, body.args.map { substitute(it, with) })
+            else {
+                val inner = substitute(body.args[0], with - letter)
+                val rest = body.args.drop(2).map { substitute(it, with) }
+                // deriv(e, x) means "at x": once x is given a value, say so.
+                val at = if (body.name == "deriv" && body.args.size == 2) listOfNotNull(with[letter]) else emptyList()
+                Node.Call(body.name, listOf(inner, body.args[1]) + rest + at)
+            }
+        }
+        else -> body
+    }
+
+    private fun hasCalculus(n: Node): Boolean = when (n) {
+        is Node.Call -> n.name == "deriv" || n.name == "integral" || n.name == "prime" || n.args.any(::hasCalculus)
+        is Node.Neg -> hasCalculus(n.x)
+        is Node.Bin -> hasCalculus(n.a) || hasCalculus(n.b)
+        is Node.Percent -> hasCalculus(n.x)
+        is Node.Factorial -> hasCalculus(n.x)
+        is Node.Degrees -> hasCalculus(n.x)
+        else -> false
+    }
+
+    /** "f'(x) = 3x² + 1", "∫_0^1 2x dx = 1", "f(2) = 10": both sides should agree wherever they're tried. */
+    private fun claim(left: Node, right: Node): Line.Claim {
+        val then = Line.Expr(right)
+        val names = (letters(left) + letters(right)).sorted()
+        if (names.size > MAX_LETTERS) return Line.Claim(Verdict.CANT_TELL, "Too many letters to check.", then)
+        val dec = decimals(right)
+        var tried = 0
+        var rounded = false
+        for (k in POINTS.indices) {
+            val p = point(names, k)
+            val (va, vb) = at(left, p) to at(right, p)
+            if (!va.isFinite() || !vb.isFinite()) continue
+            tried++
+            val tight = 1e-7 * (1 + abs(va) + abs(vb))
+            val tol = maxOf(tight, dec?.let { 0.5 * 10.0.pow(-it) * 1.0001 } ?: 0.0)
+            if (abs(va - vb) > tol) {
+                return Line.Claim(Verdict.DOESNT, "Not right: ${where(p)}the left side is ${n(va)} but the right is ${n(vb)}.", then)
+            }
+            if (abs(va - vb) > tight) rounded = true
+            if (names.isEmpty()) break
+        }
+        val enough = if (names.isEmpty()) tried >= 1 else tried >= 3
+        return when {
+            !enough -> Line.Claim(Verdict.CANT_TELL, "Couldn't try enough values to be sure.", then)
+            rounded -> Line.Claim(Verdict.FOLLOWS, "Right, rounded to $dec decimal${if (dec == 1) "" else "s"}.", then)
+            else -> Line.Claim(Verdict.FOLLOWS, "Right: both sides agree at every value tried.", then)
+        }
+    }
+
+    /** Whether [f] is a slope of [big]: its derivative should be [f] wherever both are tried. */
+    private fun antiderivative(f: Node, letter: String, big: Node, text: String): Step {
+        val slope = Node.Call("deriv", listOf(big, Node.Name(letter)))
+        val d = difference(slope, f)
+        val constant = letters(big).any { it in setOf("C", "c", "K", "k") }
+        return when {
+            d != null -> Step(text, Verdict.DOESNT, "Its slope isn't the one being integrated: ${where(d.first)}the slope of this line is ${n(d.second)} but the integrand is ${n(d.third)}.")
+            tries(slope, f) < 3 -> Step(text, Verdict.CANT_TELL, "Couldn't try enough values to be sure.")
+            constant -> Step(text, Verdict.FOLLOWS, "Its slope is the integrand, so it's an antiderivative.")
+            else -> Step(text, Verdict.FOLLOWS, "Its slope is the integrand, so it's an antiderivative. Add + C for the constant.")
+        }
+    }
+
+    private fun readLine(raw: String, fns: MutableMap<String, UserFunction>): Line {
         // A step written as "= …" carries on the formula above.
-        val line = raw.removePrefix("=").trim().replace('≈', '=')
+        val stripped = raw.removePrefix("=").trim().replace('≈', '=')
+        // ∫ f dx, with or without "= F" after it.
+        INDEFINITE.find(stripped)?.let { m ->
+            val f = statement(m.groupValues[1], fns) as? Statement.Expression ?: return Line.Unreadable
+            val letter = m.groupValues[2]
+            val integrand = expand(f.node, fns)
+            val rhs = m.groupValues[3].trim()
+            if (rhs.isEmpty()) return Line.Anti(integrand, letter)
+            val big = (statement(rhs, fns) as? Statement.Expression)?.let { expand(it.node, fns) } ?: return Line.Unreadable
+            val step = antiderivative(integrand, letter, big, raw)
+            return Line.Claim(step.verdict, step.note, Line.Expr(big))
+        }
+        val given = fns.mapValues { (_, f) -> MathSyntax.reading(f.body) }
+        val line = calculus(stripped, given)
         if (prose(line)) return Line.Unreadable
         val parts = line.split(Regex("\\s+(?:or|and)\\s+|,\\s*(?=x\\s*=)|;\\s*")).map { it.trim() }.filter { it.isNotEmpty() }
         if (parts.size > 1) {
@@ -107,15 +287,34 @@ object Checks {
             }
             return Line.Answers(xs.sortedBy { it.x })
         }
-        return when (val s = statement(line) ?: return Line.Unreadable) {
-            is Statement.Expression -> Line.Expr(s.node)
-            is Statement.Assign -> equation(Node.Name(s.name), s.node)
-            is Statement.Equation -> equation(s.left, s.right)
-            is Statement.Define -> Line.Unreadable
+        return when (val s = statement(line, fns) ?: return Line.Unreadable) {
+            is Statement.Expression -> Line.Expr(expand(s.node, fns))
+            is Statement.Assign -> {
+                val right = expand(s.node, fns)
+                // y = x³ + x: y can be used in dy/dx later.
+                if (s.name != "x" && letters(right) == setOf("x")) {
+                    fns[s.name] = UserFunction(s.name, emptyList(), right)
+                    Line.Expr(right)
+                } else equation(Node.Name(s.name), right)
+            }
+            is Statement.Equation -> {
+                val left = expand(s.left, fns)
+                val right = expand(s.right, fns)
+                // f'(x) = …, f(2) = …, ∫… = …: a line that can be judged on its own.
+                if (hasCalculus(s.left) || (s.left is Node.Call && s.left.name in fns)) claim(left, right) else equation(left, right)
+            }
+            is Statement.Define -> {
+                // f(x) = x³ + x: f is known from here on, and the line is its formula.
+                if (s.params.size != 1) return Line.Unreadable
+                val body = expand(s.body, fns)
+                fns[s.name] = UserFunction(s.name, s.params, body)
+                Line.Expr(if (s.params[0] == "x") body else substitute(body, mapOf(s.params[0] to Node.Name("x"))))
+            }
         }
     }
 
-    private fun statement(s: String): Statement? = try { MathSyntax.read(s) } catch (e: MathError) { null } catch (e: RuntimeException) { null }
+    private fun statement(s: String, fns: Map<String, UserFunction> = emptyMap()): Statement? =
+        try { MathSyntax.read(s, fns.keys) } catch (e: MathError) { null } catch (e: RuntimeException) { null }
 
     private fun value(n: Node): Double? = try { MathEngine.answer(n, MathContext()).value.takeIf { it.isFinite() } } catch (e: MathError) { null }
 
@@ -180,10 +379,13 @@ object Checks {
     private fun difference(a: Node, b: Node): Triple<Map<String, Double>, Double, Double>? {
         val names = (letters(a) + letters(b)).sorted()
         if (names.size > MAX_LETTERS) return null
+        // Slopes and areas are found by number, good to about 10 digits, not 15.
+        val loose = hasCalculus(a) || hasCalculus(b)
         for (k in POINTS.indices) {
             val p = point(names, k)
             val (va, vb) = at(a, p) to at(b, p)
-            if (va.isFinite() && vb.isFinite() && !close(va, vb)) return Triple(p, va, vb)
+            val same = if (loose) abs(va - vb) <= 1e-7 * (1 + abs(va) + abs(vb)) else close(va, vb)
+            if (va.isFinite() && vb.isFinite() && !same) return Triple(p, va, vb)
         }
         return null
     }
@@ -193,6 +395,11 @@ object Checks {
     private fun compare(a: Line, b: Line, text: String): Step {
         if (a is Line.Unreadable) return Step(text, Verdict.CANT_TELL, "The line before couldn't be read as maths, so this one isn't compared with it.")
         if (b is Line.Unreadable) return Step(text, Verdict.CANT_TELL, "This line couldn't be read as maths, so it isn't checked.")
+        if (a is Line.Anti) {
+            return if (b is Line.Expr) antiderivative(a.integrand, a.letter, b.node, text)
+            else Step(text, Verdict.CANT_TELL, "After an integral, the next line should be its answer, like x² + C.")
+        }
+        if (b is Line.Anti) return Step(text, Verdict.CANT_TELL, "A new integral starts here.")
         return when {
             a is Line.Expr && b is Line.Expr -> sameExpression(a.node, b.node, text)
             a is Line.Expr && b is Line.Eq && b.left != null && b.right != null -> {
@@ -224,6 +431,14 @@ object Checks {
 
     private fun sameExpression(a: Node, b: Node, text: String): Step {
         if ((letters(a) + letters(b)).size > MAX_LETTERS) return Step(text, Verdict.CANT_TELL, "Too many letters to check.")
+        // (1.61) A number rounded to the decimals it shows: 1/3 → 0.333 follows.
+        val dec = decimals(b)
+        if (dec != null && (letters(a) + letters(b)).isEmpty()) {
+            val (va, vb) = at(a, emptyMap()) to at(b, emptyMap())
+            if (va.isFinite() && vb.isFinite() && !close(va, vb) && abs(va - vb) <= 0.5 * 10.0.pow(-dec) * 1.0001) {
+                return Step(text, Verdict.FOLLOWS, "Equal to the line before, rounded to $dec decimal${if (dec == 1) "" else "s"}.")
+            }
+        }
         val d = difference(a, b)
         return when {
             d != null -> Step(text, Verdict.DOESNT, "Not equal to the line before: ${where(d.first)}the line before is ${n(d.second)} but this one is ${n(d.third)}.")
@@ -258,10 +473,10 @@ object Checks {
 
     /** The chip's words and the plain text the model is given, which it's told to trust. */
     fun describe(steps: List<Step>): Pair<String, String> {
-        val checked = steps.drop(1)
-        val wrong = checked.indexOfFirst { it.verdict == Verdict.DOESNT }
+        val checked = steps.filter { it.verdict != Verdict.START }
+        val wrong = steps.indexOfFirst { it.verdict == Verdict.DOESNT }
         val label = when {
-            wrong >= 0 -> "Working checked: line ${wrong + 2} doesn't follow"
+            wrong >= 0 -> "Working checked: line ${wrong + 1} doesn't follow"
             checked.all { it.verdict == Verdict.FOLLOWS } -> "Working checked: every line follows"
             else -> "Working checked: ${checked.count { it.verdict == Verdict.FOLLOWS }} of ${checked.size} lines follow"
         }
@@ -279,7 +494,7 @@ object Checks {
                 )
                 append('\n')
             }
-            if (wrong >= 0) append("Point the learner to line ${wrong + 2} and ask what changed there; don't give the fix unless they ask for it.")
+            if (wrong >= 0) append("Point the learner to line ${wrong + 1} and ask what changed there; don't give the fix unless they ask for it.")
         }
         return label to text.trim()
     }

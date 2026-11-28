@@ -4,6 +4,31 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 1.61.0 — 2026-11-28
+
+**Calculus in the number engine, and Check my working reads it**
+
+- **Slopes:** deriv(f, x, a) is the slope of f at x = a; deriv(f, x) is the slope at x's own
+  value, so a curve deriv(sin x, x) draws cos x; f'(x), f''(x) and f'''(x) work for any function
+  of one number, sin'(0) included. Worked out by Ridders' method (central differences at shrinking
+  steps, extrapolated), good to about 10 digits. A corner (|x| at 0), a jump (floor at 1) or an
+  edge (√x at 0) says there's no single value rather than guessing.
+- **Areas:** integral(f, a, b), or integral(f, t, a, b) in another letter, by adaptive
+  Gauss–Kronrod (7 and 15 points, as QUADPACK does), with ∞ or inf as a limit:
+  integral(e^(−x²/2)/√(2π), −∞, 1.645) = 0.9500. An area that doesn't settle (1/x from 0) says so.
+  A result that's only rounding (8 × 10⁻¹⁵ for a total of 0) shows as 0.
+- **Curves by name:** a curve typed without a name is f, g, h… and can be used by that name, as in
+  Desmos: with sin x as f, the curve f'(x) draws its slope. A slope's or an area's own letter isn't
+  made a slider.
+- **Check my working reads calculus:** d/dx (…) and d/dx […] lines, f(x) = … then f'(x) = … or
+  f'(2) = 13, y = … then dy/dx = …, ∫ f dx followed by its answer (its slope must be the integrand;
+  a missing + C is pointed out), and ∫_a^b f dx or ∫ from a to b of f dx with their values. A
+  number rounded to the decimals it shows follows (1/3 → 0.333). Limits and sums are still left
+  unchecked rather than misread.
+- The tutors are asked to write slopes and integrals in those forms, without LaTeX.
+- 6 new tests (CalculusUnitTests); the 1.59 test that expected d/dx and ∫ to be skipped now
+  uses limits and sums.
+
 ## SlothLlama 1.60.0 — 2026-11-28
 
 **The review's fixes: no more silent wrong answers, honest checks, tutors set up properly**

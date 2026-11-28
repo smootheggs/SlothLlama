@@ -66,13 +66,14 @@ class ChecksUnitTests {
         val mixed = Checks.working("x + 1 = 3\nsubtract one from both sides\nx = 2")!!
         assertEquals(Verdict.CANT_TELL, mixed[1].verdict)
         assertEquals(Verdict.CANT_TELL, mixed[2].verdict)
-        // Calculus notation isn't read as letters multiplied; the plain lines after it still are.
-        val calc = Checks.working("d/dx (x^3 + x)\n= 3x^2 + 1\n= 1 + 3x^2")!!
-        assertEquals(Verdict.CANT_TELL, calc[1].verdict)
-        assertEquals(Verdict.FOLLOWS, calc[2].verdict)
-        assertEquals(listOf(Verdict.START, Verdict.CANT_TELL, Verdict.FOLLOWS), verdicts("∫ 2x dx\n= x^2 + C\n= C + x^2"))
+        // Notation still not read (limits, sums) isn't read as letters multiplied; the plain
+        // lines after it still are. (d/dx and ∫ are read from 1.61: CalculusUnitTests.)
+        val lim = Checks.working("lim x→0 (x^2 + x)/x\n= x + 1\n= 1 + x")!!
+        assertEquals(Verdict.CANT_TELL, lim[1].verdict)
+        assertEquals(Verdict.FOLLOWS, lim[2].verdict)
+        assertEquals(listOf(Verdict.START, Verdict.CANT_TELL, Verdict.FOLLOWS), verdicts("Σ k for k = 1 to n\n= n(n + 1)/2\n= (n^2 + n)/2"))
         // Too little maths to call it working.
-        assertNull(Checks.working("∫ 2x dx\nx^2 + C"))
+        assertNull(Checks.working("lim x→0 sin(x)/x\n1"))
         // An equation with another letter isn't solved for x.
         assertEquals(Verdict.CANT_TELL, verdicts("y = 2x + 1\ny - 1 = 2x")[1])
         // Not working at all.

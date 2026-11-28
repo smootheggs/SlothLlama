@@ -47,10 +47,15 @@ object MathSyntax {
         ).forEach { put(it, 1..1) }
         // (1.60) log(x) is base 10; log(x, b) is base b.
         put("log", 1..2)
+        // (1.61) deriv(f, x, a): the slope of f at x = a (a left out: at x's own value).
+        // integral(f, x, a, b), or integral(f, a, b) in x: the area under f from a to b; ±∞ allowed.
+        put("deriv", 1..3)
+        put("integral", 3..4)
         listOf("mod", "gcd", "lcm", "nCr", "nPr").forEach { put(it, 2..2) }
         listOf("min", "max").forEach { put(it, 1..8) }
     }
-    val CONSTANTS = setOf("pi", "e", "ans")
+    /** inf (∞) only means something as an integral's limit. */
+    val CONSTANTS = setOf("pi", "e", "ans", "inf")
 
     fun read(input: String, known: Set<String> = emptySet()): Statement {
         if (input.length > MAX_LENGTH) throw MathError(MathError.Kind.TOO_LONG, "That's too long to work out (over $MAX_LENGTH characters)")
@@ -75,7 +80,12 @@ object MathSyntax {
             is Node.Percent -> print(n.x, 5) + "%"
             is Node.Factorial -> print(n.x, 5) + "!"
             is Node.Degrees -> print(n.x, 5) + "°"
-            is Node.Call -> n.name + "(" + n.args.joinToString(", ") { print(it, 0) } + ")"
+            is Node.Call -> when {
+                // (1.61) f''(x), as written.
+                n.name == "prime" && n.args.size == 2 && n.args[1] is Node.Call ->
+                    (n.args[1] as Node.Call).let { c -> c.name + "'".repeat(n.args[0].let { (it as? Node.Num)?.value?.toInt() ?: 1 }) + "(" + c.args.joinToString(", ") { print(it, 0) } + ")" }
+                else -> n.name + "(" + n.args.joinToString(", ") { print(it, 0) } + ")"
+            }
             is Node.Bin -> {
                 val p = prec(n)
                 // ^ groups to the right, the others to the left.
@@ -144,6 +154,8 @@ object MathSyntax {
                 '−', '–', '-' -> "-"
                 '+', '^', '(', ')', ',', '=', '!', '%', '|', '°' -> c.toString()
                 'π' -> return Tok(T.NAME, "pi", start)
+                '∞' -> return Tok(T.NAME, "inf", start)
+                '\'', '′' -> "'"
                 '√' -> return Tok(T.NAME, "sqrt", start)
                 '∛' -> return Tok(T.NAME, "cbrt", start)
                 '²' -> "²"
@@ -319,6 +331,17 @@ object MathSyntax {
                 toks.addAll(p, parts.map { part -> Tok(T.NAME, part, at).also { at += part.length } })
             }
             val n = take()
+            // (1.61) f'(x), f''(x): the slope of a function, by number.
+            var primes = 0
+            while (isOp("'")) { take(); primes++ }
+            if (primes > 0) {
+                val isFunction = FUNCTIONS[n.text]?.first == 1 || (n.text in known && n.text !in CONSTANTS)
+                if (!isFunction || !isOp("(")) throw MathError(MathError.Kind.SYNTAX, "' means a slope: write f'(x) for a function f", n.at)
+                if (primes > 3) throw MathError(MathError.Kind.SYNTAX, "Up to three marks: f'''(x)", n.at)
+                val inner = call(n.text, n.at)
+                if (inner !is Node.Call || inner.args.size != 1) throw MathError(MathError.Kind.ARGUMENTS, "f'(x) works for a function of one number", n.at)
+                return Node.Call("prime", listOf(Node.Num("$primes", primes.toDouble()), inner))
+            }
             return when {
                 n.text in FUNCTIONS -> call(n.text, n.at)
                 n.text in known && n.text !in CONSTANTS && isOp("(") -> call(n.text, n.at)

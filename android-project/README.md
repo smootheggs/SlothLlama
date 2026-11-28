@@ -409,6 +409,9 @@ the pictures to `app/build/outputs/roborazzi/`.
   is told which line slips. Under any reply, the sums it writes out (12 × 7 = 84) are checked by
   the calculator: ✓ when they're right, ⚠ with the right answer when not. **Ask the maths tutor**
   in Graphing and Solve writes what you're looking at, with the app's numbers, into the tutor's box.
+  (1.61) **Calculus by number:** deriv(f, x, a) and f'(x) for slopes, integral(f, a, b) (±∞
+  allowed) for areas, in the calculator, curves (f'(x) draws the slope of curve f) and chats; Check
+  my working reads d/dx (…), f'(x) = …, dy/dx, ∫ f dx and ∫_a^b f dx lines.
   (1.60) The maths and physics tutors have their own **Subjects** group in Personas; LaTeX in
   any reply is shown as plain maths (sin(x), 3π/4, x²), with prices and code left as written.
 - **Share to SlothLlama.** Share text, a link, a photo, a PDF or a book from any app: a small

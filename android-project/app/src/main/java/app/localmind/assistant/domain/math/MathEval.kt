@@ -73,6 +73,7 @@ class Evaluator(private val ctx: MathContext, private val strict: Boolean = true
             "pi" -> Math.PI
             "e" -> Math.E
             "ans" -> throw MathError(MathError.Kind.UNKNOWN, "There's no earlier answer yet")
+            "inf" -> throw MathError(MathError.Kind.UNKNOWN, "∞ only works as an integral's limit")
             else -> throw MathError(MathError.Kind.UNKNOWN, "$name has no value here")
         }
     }
@@ -145,6 +146,11 @@ class Evaluator(private val ctx: MathContext, private val strict: Boolean = true
 
     private fun call(n: Node.Call, locals: Map<String, Double>): Double {
         ctx.functions[n.name]?.let { return user(it, n, locals) }
+        when (n.name) {
+            "deriv" -> return deriv(n, locals)
+            "integral" -> return integral(n, locals)
+            "prime" -> return prime(n, locals)
+        }
         val a = n.args.map { go(it, locals) }
         val x = a.firstOrNull() ?: 0.0
         fun domain(ok: Boolean, why: String, f: () -> Double) = if (ok) f() else fail(MathError.Kind.DOMAIN, why)
@@ -190,6 +196,57 @@ class Evaluator(private val ctx: MathContext, private val strict: Boolean = true
             "max" -> a.max()
             else -> throw MathError(MathError.Kind.UNKNOWN, "${n.name} isn't a function here")
         }
+    }
+
+    // --- (1.61) calculus: the formula is worked out at many values of its letter ---
+
+    /** [node] as a function of [name]; a value it can't take (√ of −1) is NaN, not a stop. */
+    private fun along(node: Node, name: String, locals: Map<String, Double>): (Double) -> Double = { t ->
+        try {
+            go(node, locals + (name to t))
+        } catch (e: MathError) {
+            // A letter with no value is a mistake in the formula, not a gap in it.
+            if (e.kind == MathError.Kind.TOO_MANY_STEPS || e.kind == MathError.Kind.LOOP || e.kind == MathError.Kind.TOO_DEEP || e.kind == MathError.Kind.UNKNOWN) throw e
+            Double.NaN
+        }
+    }
+
+    private fun letterOf(n: Node, what: String): String =
+        (n as? Node.Name)?.name?.takeIf { it !in MathSyntax.CONSTANTS }
+            ?: throw MathError(MathError.Kind.ARGUMENTS, "$what's second part is the letter it works in, like x")
+
+    private fun estimate(e: Calculus.Estimate, what: String): Double =
+        if (e.ok) e.value else fail(MathError.Kind.UNDEFINED, "The $what ${e.why}")
+
+    private fun deriv(n: Node.Call, locals: Map<String, Double>): Double {
+        val letter = n.args.getOrNull(1)?.let { letterOf(it, "deriv") } ?: "x"
+        val at = n.args.getOrNull(2)?.let { go(it, locals) } ?: name(letter, locals)
+        return estimate(Calculus.derivative(along(n.args[0], letter, locals), at), "slope")
+    }
+
+    private fun limit(n: Node, locals: Map<String, Double>): Double = when {
+        n is Node.Name && n.name == "inf" -> Double.POSITIVE_INFINITY
+        n is Node.Neg && n.x is Node.Name && n.x.name == "inf" -> Double.NEGATIVE_INFINITY
+        else -> go(n, locals)
+    }
+
+    private fun integral(n: Node.Call, locals: Map<String, Double>): Double {
+        val (letter, a, b) = if (n.args.size == 4) Triple(letterOf(n.args[1], "integral"), n.args[2], n.args[3]) else Triple("x", n.args[1], n.args[2])
+        return estimate(Calculus.integral(along(n.args[0], letter, locals), limit(a, locals), limit(b, locals)), "area")
+    }
+
+    /** f'(a): the slope of the one-number function f at a, up to the third. */
+    private fun prime(n: Node.Call, locals: Map<String, Double>): Double {
+        val order = (n.args[0] as Node.Num).value.toInt()
+        val inner = n.args[1] as Node.Call
+        val at = go(inner.args[0], locals)
+        val t = "\u0000t"
+        var f: (Double) -> Double = along(Node.Call(inner.name, listOf(Node.Name(t))), t, locals)
+        repeat(order - 1) {
+            val g = f
+            f = { x -> Calculus.derivative(g, x).let { if (it.ok) it.value else Double.NaN } }
+        }
+        return estimate(Calculus.derivative(f, at), "slope")
     }
 
     private fun user(f: UserFunction, n: Node.Call, locals: Map<String, Double>): Double {
