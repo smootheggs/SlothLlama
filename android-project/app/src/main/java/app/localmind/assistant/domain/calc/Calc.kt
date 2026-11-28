@@ -12,7 +12,7 @@ import kotlinx.serialization.json.Json
  * no Android in them, so they can be checked off the tablet; the sums themselves go to the number
  * engine ([MathEngine]).
  */
-enum class CalcMode(val label: String) { SIMPLE("Simple"), SCIENTIFIC("Scientific") }
+enum class CalcMode(val label: String) { SIMPLE("Simple"), SCIENTIFIC("Scientific"), GRAPHING("Graphing") }
 
 /** A sum worked out, as kept in the history. */
 @Serializable
@@ -29,10 +29,12 @@ data class CalcLine(
 @Serializable
 data class CalcSaved(
     val v: Int = 1,
-    /** Null until chosen: then the phone opens in Simple and a tablet in Scientific. */
+    /** Null until chosen: then the phone opens in Simple and a tablet in Graphing (1.57; Scientific in 1.56). */
     val mode: CalcMode? = null,
     val degrees: Boolean = false,
-    val history: List<CalcLine> = emptyList()
+    val history: List<CalcLine> = emptyList(),
+    /** (1.57) The curves, their sliders and the view. */
+    val graph: GraphSaved = GraphSaved()
 )
 
 /**

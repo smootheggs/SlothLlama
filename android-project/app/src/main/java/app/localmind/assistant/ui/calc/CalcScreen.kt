@@ -23,8 +23,11 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -65,11 +68,11 @@ import app.localmind.assistant.ui.theme.SlothPalette as P
 /**
  * (1.56) The calculator: Simple (big keys, % and ±, the answer as you type) and Scientific
  * (functions, powers, degrees or radians, exact fractions), with the history beside the keys on a
- * wide screen and above them on a phone. Each device opens in the mode it last used: the phone in
- * Simple, a tablet in Scientific, the first time. A keyboard types into it too.
+ * wide screen and above them on a phone; and (1.57) Graphing. Each device opens in the mode it last
+ * used: the phone in Simple, a tablet in Graphing, the first time. A keyboard types into it too.
  */
 @Composable
-fun CalcScreen(viewModel: CalcViewModel, onBack: () -> Unit) {
+fun CalcScreen(viewModel: CalcViewModel, graphViewModel: GraphViewModel, onBack: () -> Unit) {
     val saved by viewModel.saved.collectAsStateWithLifecycle()
     val entry by viewModel.entry.collectAsStateWithLifecycle()
     val preview by viewModel.preview.collectAsStateWithLifecycle()
@@ -79,8 +82,10 @@ fun CalcScreen(viewModel: CalcViewModel, onBack: () -> Unit) {
 
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+    // In Graphing the keyboard types into the curves' boxes, not the keypad.
+    var keypadKeys by remember { mutableStateOf(true) }
     val keys = Modifier.focusRequester(focus).focusable().onPreviewKeyEvent { e ->
-        if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+        if (!keypadKeys || e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
         // By the character typed, not the key: on most keyboards + is Shift and the = key.
         val c = e.utf16CodePoint.takeIf { it > 0 }?.toChar()
         when {
@@ -95,7 +100,8 @@ fun CalcScreen(viewModel: CalcViewModel, onBack: () -> Unit) {
     BoxWithConstraints(keys.fillMaxSize().background(P.Canvas)) {
         val wide = maxWidth >= WIDE
         val phone = maxWidth < 600.dp
-        val mode = saved.mode ?: if (phone) CalcMode.SIMPLE else CalcMode.SCIENTIFIC
+        val mode = saved.mode ?: if (phone) CalcMode.SIMPLE else CalcMode.GRAPHING
+        SideEffect { keypadKeys = mode != CalcMode.GRAPHING }
         val rows = if (mode == CalcMode.SIMPLE) SIMPLE else SCIENTIFIC
         // The keys take what's left after the bar, the switch and the display, within reach sizes.
         val chrome = if (wide) 250.dp else 330.dp
@@ -107,14 +113,18 @@ fun CalcScreen(viewModel: CalcViewModel, onBack: () -> Unit) {
         Column(Modifier.fillMaxSize()) {
             SlothTopBar(
                 title = "Calculator",
-                subtitle = "On this device" + if (mode == CalcMode.SCIENTIFIC) " · ${if (saved.degrees) "degrees" else "radians"}" else "",
+                subtitle = "On this device" + if (mode != CalcMode.SIMPLE) " · ${if (saved.degrees) "degrees" else "radians"}" else "",
                 onBack = onBack
             ) {
-                if (mode == CalcMode.SCIENTIFIC) {
+                if (mode != CalcMode.SIMPLE) {
                     Pill(if (saved.degrees) "DEG" else "RAD", "Angles in ${if (saved.degrees) "degrees" else "radians"}; tap to switch", onClick = viewModel::toggleDegrees)
                 }
             }
             ModeSwitch(mode, viewModel::setMode, Modifier.padding(horizontal = 12.dp, vertical = 10.dp))
+            if (mode == CalcMode.GRAPHING) {
+                GraphPane(graphViewModel)
+                return@Column
+            }
             val display = @Composable { m: Modifier ->
                 Display(entry, preview, error, last, asDecimal, mode, viewModel::toggleDecimal, m)
             }

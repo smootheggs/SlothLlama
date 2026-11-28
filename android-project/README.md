@@ -391,7 +391,12 @@ the pictures to `app/build/outputs/roborazzi/`.
   ×10ˣ, π, e, ans, brackets that close themselves, degrees or radians). Exact answers stay exact
   (11⁄12, with "As a decimal"), others say they're to 10 digits. The last 100 sums stay on the
   device (not in backups); tap one to use its answer. A keyboard types into it (Enter for =,
-  Backspace, Esc to clear). Graphing comes next, on the same engine.
+  Backspace, Esc to clear). **Graphing** (1.57, a tablet's first choice): up to eight curves
+  (y = 2x + 1, f(x) = sin x, or just x² − 1; g(x) = f(x) + 1 uses f), each letter that isn't x
+  gets a slider with Play, and the grid drags and pinches. Grey dots mark roots, highs and lows,
+  where a curve meets the y-axis and where curves meet; tap one for its numbers, or tap a curve to
+  trace it. Slope draws the tangent there, Area shades and measures between two crossings, Table
+  lists values. Lines break at gaps and jumps (√ of a negative, tan x) rather than joining them.
 - **Share to SlothLlama.** Share text, a link, a photo, a PDF or a book from any app: a small
   sheet offers what fits (explain, summarize, translate, read a photo's text, save to Notes,
   add to the Library, keep a PDF or EPUB in SlothBooks, or send a link to the Lobster). Chats

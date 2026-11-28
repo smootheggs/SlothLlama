@@ -479,7 +479,7 @@ private fun SlothRoot(
                 Destination.SPORTS -> app.localmind.assistant.ui.sports.SportsScreen(
                     viewModel = hiltViewModel(), onBack = goHome, onForecasts = { navigate(Destination.FORECASTS) }
                 )
-                Destination.CALC -> app.localmind.assistant.ui.calc.CalcScreen(viewModel = hiltViewModel(), onBack = goHome)
+                Destination.CALC -> app.localmind.assistant.ui.calc.CalcScreen(viewModel = hiltViewModel(), graphViewModel = hiltViewModel(), onBack = goHome)
                 Destination.WORLD -> app.localmind.assistant.ui.world.WorldScreen(
                     viewModel = hiltViewModel(), onBack = goHome, onRecord = { navigate(Destination.FORECASTS) }
                 )

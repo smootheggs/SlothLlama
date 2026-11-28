@@ -32,13 +32,16 @@ object MathEngine {
 
     /** A formula read once, to be worked out for many x: a graph's curve. NaN where it has no value. */
     class Curve internal constructor(private val node: Node, private val ctx: MathContext, private val variable: String) {
-        private val evaluator = Evaluator(ctx, strict = false)
+        // A fresh evaluator each time: a curve is drawn on one thread while its points are found on another.
         operator fun invoke(x: Double): Double = try {
-            evaluator.eval(node, mapOf(variable to x))
+            Evaluator(ctx, strict = false).eval(node, mapOf(variable to x))
         } catch (e: MathError) {
             Double.NaN
         }
     }
+
+    /** A curve from a formula already read (graphs read their lines together). */
+    fun curveOf(node: Node, ctx: MathContext, variable: String = "x"): Curve = Curve(node, ctx, variable)
 
     fun read(input: String, ctx: MathContext = MathContext()): Statement =
         MathSyntax.read(input, ctx.functions.keys + ctx.values.keys)

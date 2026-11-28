@@ -4,6 +4,41 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 1.57.0 — 2026-11-28
+
+**The calculator: Graphing**
+
+The third mode, beside Simple and Scientific, on the same number engine. A tablet now opens the
+calculator in Graphing the first time; the phone still opens in Simple.
+
+- **Curves as you'd write them.** Up to eight: y = 2x + 1, f(x) = sin x, or just x² − 1 (named f,
+  g, h… in order). Curves can use each other (g(x) = f(x) + 1). A curve that can't be drawn says
+  why under it ("One bracket isn't closed yet"; x² + y² = 4 asks for y = … for now). Tap a curve's
+  line sample to hide it or show it again.
+- **Sliders.** Any letter that isn't x (a, b, k…) gets a slider from −5 to 5, starting at 1, and
+  goes when no curve uses it. Play sweeps it end to end; only where it stops is saved.
+- **A grid you move.** Drag to pan, pinch to zoom around your fingers, and +, −, fit to the curves
+  (the middle 90% of their values, so an asymptote doesn't flatten the rest) and back to the
+  standard view. Round-number labels stay on screen when an axis is off it. The view is kept.
+- **Points worth a dot.** Roots (also where a curve only touches 0, as x² does), highs and lows,
+  where a curve meets the y-axis, and where two curves meet, found in view to about 12 digits.
+  Grey dots, crossings ringed; tap one for its numbers, or tap a curve to trace it there.
+- **Slope, Area, Table.** Slope gives the steepness where you tapped and draws the tangent (and
+  says so at a corner, as |x| has at 0). Area shades and measures between the two crossings on
+  either side of where you tapped, the curve against the next one shown or the x-axis. Table lists
+  about a dozen round x values across the view for up to three curves.
+- **Lines that don't lie.** Steep parts are drawn finer and a jump that stays a jump is a break,
+  so tan x and 1⁄(x − 1) don't get vertical lines; gaps (√x left of 0) are left empty. A sign
+  change across an asymptote isn't counted as a root.
+- **Layouts.** On the Tab S11 Ultra sideways: curves left, graph in the middle, readout and table
+  right. On the Y700 sideways: readout and curves left, graph right. On a phone and upright
+  tablets: the graph on top, then the readout and the curves. The graph describes itself to
+  TalkBack (its curves and where they meet), and every control has a spoken name.
+- Not yet: audio trace, curves like x² + y² = 4, polar and parametric curves, and holes drawn as
+  open circles. They come with the tools (Solve, Statistics, Probability).
+- 12 new tests for the graph (roots, touching roots, asymptotes, gaps, crossings, area, slope at a
+  corner, sliders, zoom and pan).
+
 ## SlothLlama 1.56.0 — 2026-11-28
 
 **The calculator: Simple and Scientific**
