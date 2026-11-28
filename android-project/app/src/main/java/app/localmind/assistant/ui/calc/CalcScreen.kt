@@ -1,0 +1,382 @@
+package app.localmind.assistant.ui.calc
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.key.utf16CodePoint
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.localmind.assistant.domain.calc.CalcEntry
+import app.localmind.assistant.domain.calc.CalcLine
+import app.localmind.assistant.domain.calc.CalcMode
+import app.localmind.assistant.domain.math.MathEngine
+import app.localmind.assistant.ui.common.SlothTopBar
+import app.localmind.assistant.ui.home.WIDE
+import app.localmind.assistant.ui.theme.SlothPalette as P
+
+/**
+ * (1.56) The calculator: Simple (big keys, % and ±, the answer as you type) and Scientific
+ * (functions, powers, degrees or radians, exact fractions), with the history beside the keys on a
+ * wide screen and above them on a phone. Each device opens in the mode it last used: the phone in
+ * Simple, a tablet in Scientific, the first time. A keyboard types into it too.
+ */
+@Composable
+fun CalcScreen(viewModel: CalcViewModel, onBack: () -> Unit) {
+    val saved by viewModel.saved.collectAsStateWithLifecycle()
+    val entry by viewModel.entry.collectAsStateWithLifecycle()
+    val preview by viewModel.preview.collectAsStateWithLifecycle()
+    val error by viewModel.error.collectAsStateWithLifecycle()
+    val inverse by viewModel.inverse.collectAsStateWithLifecycle()
+    val asDecimal by viewModel.asDecimal.collectAsStateWithLifecycle()
+
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+    val keys = Modifier.focusRequester(focus).focusable().onPreviewKeyEvent { e ->
+        if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+        // By the character typed, not the key: on most keyboards + is Shift and the = key.
+        val c = e.utf16CodePoint.takeIf { it > 0 }?.toChar()
+        when {
+            e.key == Key.Enter || e.key == Key.NumPadEnter || c == '=' -> { viewModel.press("="); true }
+            e.key == Key.Backspace -> { viewModel.press("⌫"); true }
+            e.key == Key.Escape || e.key == Key.Delete -> { viewModel.press("C"); true }
+            c != null -> viewModel.typed(c)
+            else -> false
+        }
+    }
+
+    BoxWithConstraints(keys.fillMaxSize().background(P.Canvas)) {
+        val wide = maxWidth >= WIDE
+        val phone = maxWidth < 600.dp
+        val mode = saved.mode ?: if (phone) CalcMode.SIMPLE else CalcMode.SCIENTIFIC
+        val rows = if (mode == CalcMode.SIMPLE) SIMPLE else SCIENTIFIC
+        // The keys take what's left after the bar, the switch and the display, within reach sizes.
+        val chrome = if (wide) 250.dp else 330.dp
+        val gap = 8.dp
+        val most = if (mode == CalcMode.SIMPLE) 76.dp else 58.dp
+        val keyHeight = ((maxHeight - chrome) / rows.size - gap).coerceIn(44.dp, most)
+        val last = saved.history.lastOrNull()
+
+        Column(Modifier.fillMaxSize()) {
+            SlothTopBar(
+                title = "Calculator",
+                subtitle = "On this device" + if (mode == CalcMode.SCIENTIFIC) " · ${if (saved.degrees) "degrees" else "radians"}" else "",
+                onBack = onBack
+            ) {
+                if (mode == CalcMode.SCIENTIFIC) {
+                    Pill(if (saved.degrees) "DEG" else "RAD", "Angles in ${if (saved.degrees) "degrees" else "radians"}; tap to switch", onClick = viewModel::toggleDegrees)
+                }
+            }
+            ModeSwitch(mode, viewModel::setMode, Modifier.padding(horizontal = 12.dp, vertical = 10.dp))
+            val display = @Composable { m: Modifier ->
+                Display(entry, preview, error, last, asDecimal, mode, viewModel::toggleDecimal, m)
+            }
+            val pad = @Composable { m: Modifier ->
+                Keypad(rows, inverse, keyHeight, gap, viewModel::press, m)
+            }
+            if (wide) {
+                Row(Modifier.fillMaxSize().padding(horizontal = 16.dp).padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    History(saved.history, viewModel::use, viewModel::clearHistory, Modifier.weight(1f).fillMaxHeight())
+                    Column(Modifier.width(if (mode == CalcMode.SIMPLE) 440.dp else 520.dp).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.Bottom)) {
+                        display(Modifier.fillMaxWidth())
+                        pad(Modifier.fillMaxWidth())
+                    }
+                }
+            } else {
+                Column(
+                    Modifier.fillMaxSize().padding(horizontal = 12.dp).padding(bottom = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    History(saved.history, viewModel::use, viewModel::clearHistory, Modifier.weight(1f).fillMaxWidth().widthIn(max = 600.dp), compact = true)
+                    display(Modifier.fillMaxWidth().widthIn(max = 600.dp))
+                    pad(Modifier.fillMaxWidth().widthIn(max = 600.dp))
+                }
+            }
+        }
+    }
+}
+
+private val SIMPLE = listOf(
+    listOf("C", "±", "%", "÷"),
+    listOf("7", "8", "9", "×"),
+    listOf("4", "5", "6", "−"),
+    listOf("1", "2", "3", "+"),
+    listOf("0", ".", "⌫", "=")
+)
+
+private val SCIENTIFIC = listOf(
+    listOf("inv", "π", "e", "x²", "√", "^"),
+    listOf("sin", "cos", "tan", "ln", "log", "|x|"),
+    listOf("7", "8", "9", "(", ")", "⌫"),
+    listOf("4", "5", "6", "×", "÷", "n!"),
+    listOf("1", "2", "3", "+", "−", "%"),
+    listOf("0", ".", "×10ˣ", "ans", "C", "=")
+)
+
+/** What a screen reader says for keys that are symbols. */
+private val SPOKEN = mapOf(
+    "⌫" to "Delete", "±" to "Change sign", "C" to "Clear", "÷" to "Divide", "×" to "Times", "−" to "Minus",
+    "+" to "Plus", "=" to "Equals", "%" to "Percent", "^" to "To the power", "√" to "Square root",
+    "x²" to "Squared", "|x|" to "Absolute value", "n!" to "Factorial", "×10ˣ" to "Times ten to the power",
+    "π" to "Pi", "inv" to "Inverse functions", "ans" to "Last answer", "(" to "Open bracket", ")" to "Close bracket",
+    "." to "Point"
+)
+
+private val INVERSE_LABEL = mapOf("sin" to "sin⁻¹", "cos" to "cos⁻¹", "tan" to "tan⁻¹", "ln" to "eˣ", "log" to "10ˣ")
+
+private enum class KeyKind { DIGIT, OP, EQUALS, FUNCTION, CLEAR }
+
+private fun kindOf(k: String) = when {
+    k.length == 1 && k[0].isDigit() || k == "." -> KeyKind.DIGIT
+    k == "=" -> KeyKind.EQUALS
+    k == "C" || k == "⌫" -> KeyKind.CLEAR
+    k in setOf("+", "−", "×", "÷") -> KeyKind.OP
+    else -> KeyKind.FUNCTION
+}
+
+@Composable
+private fun ModeSwitch(mode: CalcMode, onPick: (CalcMode) -> Unit, modifier: Modifier = Modifier) {
+    Row(
+        modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(P.Card).padding(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        CalcMode.entries.forEach { m ->
+            val on = m == mode
+            Box(
+                Modifier
+                    .weight(1f)
+                    .heightIn(min = 44.dp)
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(if (on) P.AccentSoft else Color.Transparent)
+                    .border(1.dp, if (on) P.Accent.copy(alpha = 0.5f) else Color.Transparent, RoundedCornerShape(20.dp))
+                    .clickable { onPick(m) }
+                    .semantics { role = Role.Tab },
+                contentAlignment = Alignment.Center
+            ) {
+                Text(m.label, color = if (on) P.Accent else P.Muted, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+            }
+        }
+    }
+}
+
+@Composable
+private fun Pill(text: String, spoken: String, onClick: () -> Unit) {
+    Box(
+        Modifier
+            .padding(end = 8.dp)
+            .heightIn(min = 40.dp)
+            .clip(RoundedCornerShape(20.dp))
+            .border(1.dp, P.BorderStrong, RoundedCornerShape(20.dp))
+            .clickable(onClick = onClick)
+            .semantics { contentDescription = spoken; role = Role.Button }
+            .padding(horizontal = 14.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(text, color = P.Muted, fontSize = 12.sp, letterSpacing = 0.5.sp)
+    }
+}
+
+@Composable
+private fun Display(
+    entry: CalcEntry,
+    preview: MathEngine.Answer?,
+    error: String?,
+    last: CalcLine?,
+    asDecimal: Boolean,
+    mode: CalcMode,
+    onToggleDecimal: () -> Unit,
+    modifier: Modifier
+) {
+    val clipboard = LocalClipboardManager.current
+    val showingAnswer = entry.fresh && last != null
+    val top = if (showingAnswer) last!!.input else entry.text.ifEmpty { "0" }
+    val big = if (showingAnswer) (if (asDecimal) last!!.decimal else last!!.text) else top
+    val size = when {
+        big.length > 22 -> 22.sp
+        big.length > 14 -> 28.sp
+        mode == CalcMode.SIMPLE -> 40.sp
+        else -> 34.sp
+    }
+    Column(
+        modifier.clip(RoundedCornerShape(16.dp)).background(P.Card).border(1.dp, P.Border, RoundedCornerShape(16.dp)).padding(horizontal = 16.dp, vertical = 12.dp),
+        horizontalAlignment = Alignment.End,
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        if (showingAnswer) {
+            Text(top, color = P.Faint, fontSize = 15.sp, fontFamily = FontFamily.Monospace, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        Text(
+            big, color = P.Text, fontSize = size, fontFamily = FontFamily.Monospace, textAlign = TextAlign.End, maxLines = 3,
+            modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite }
+        )
+        when {
+            error != null -> Text(error, color = P.Warning, fontSize = 13.sp, textAlign = TextAlign.End)
+            !showingAnswer && preview != null -> Text("= " + preview.text, color = P.Muted, fontSize = 18.sp, fontFamily = FontFamily.Monospace, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            else -> Unit
+        }
+        preview?.hints?.firstOrNull()?.takeIf { !showingAnswer && error == null }?.let {
+            Text(it, color = P.Faint, fontSize = 12.sp, textAlign = TextAlign.End)
+        }
+        if (showingAnswer) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (!last!!.exact) Text("to 10 digits", color = P.Faint, fontSize = 12.sp)
+                if (last.text != last.decimal) SmallAction(if (asDecimal) "As a fraction" else "As a decimal", onToggleDecimal)
+                SmallAction("Copy") { clipboard.setText(AnnotatedString(if (asDecimal) last.decimal else last.text)) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SmallAction(label: String, onClick: () -> Unit) {
+    Box(
+        Modifier.heightIn(min = 40.dp).clip(RoundedCornerShape(20.dp)).border(1.dp, P.BorderStrong, RoundedCornerShape(20.dp))
+            .clickable(onClick = onClick).semantics { role = Role.Button }.padding(horizontal = 14.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(label, color = P.Text, fontSize = 13.sp)
+    }
+}
+
+@Composable
+private fun Keypad(rows: List<List<String>>, inverse: Boolean, keyHeight: Dp, gap: Dp, onKey: (String) -> Unit, modifier: Modifier) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(gap)) {
+        rows.forEach { row ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap)) {
+                row.forEach { k ->
+                    val label = if (inverse) INVERSE_LABEL[k] ?: k else k
+                    CalcKey(label, kindOf(k), on = k == "inv" && inverse, height = keyHeight, spoken = SPOKEN[k], modifier = Modifier.weight(1f)) { onKey(k) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CalcKey(label: String, kind: KeyKind, on: Boolean, height: Dp, spoken: String?, modifier: Modifier, onClick: () -> Unit) {
+    val (bg, fg) = when {
+        on -> P.Accent to P.OnAccent
+        kind == KeyKind.EQUALS -> P.Accent to P.OnAccent
+        kind == KeyKind.DIGIT -> P.Elevated to P.Text
+        kind == KeyKind.OP -> P.AccentSoft to P.Accent
+        kind == KeyKind.CLEAR -> P.Card to P.Muted
+        else -> P.Card to P.Text
+    }
+    val italic = label in setOf("π", "e")
+    val size = when {
+        label.length > 3 -> 14.sp
+        kind == KeyKind.FUNCTION -> 17.sp
+        height >= 64.dp -> 26.sp
+        else -> 21.sp
+    }
+    Box(
+        modifier
+            .height(height)
+            .clip(RoundedCornerShape(if (height >= 64.dp) 22.dp else 12.dp))
+            .background(bg)
+            .border(1.dp, P.Border, RoundedCornerShape(if (height >= 64.dp) 22.dp else 12.dp))
+            .clickable(onClick = onClick)
+            .semantics {
+                role = Role.Button
+                if (spoken != null) contentDescription = spoken
+            },
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            label, color = fg, fontSize = size,
+            fontWeight = if (kind == KeyKind.EQUALS) FontWeight.SemiBold else FontWeight.Normal,
+            fontStyle = if (italic) FontStyle.Italic else FontStyle.Normal,
+            fontFamily = if (italic) FontFamily.Serif else FontFamily.Default
+        )
+    }
+}
+
+@Composable
+private fun History(lines: List<CalcLine>, onUse: (CalcLine) -> Unit, onClear: () -> Unit, modifier: Modifier, compact: Boolean = false) {
+    val scroll = rememberScrollState()
+    // Newest at the bottom, beside the keys, and in view.
+    LaunchedEffect(lines.size) { scroll.scrollTo(scroll.maxValue) }
+    Column(modifier) {
+        if (lines.isNotEmpty() && !compact) {
+            Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("HISTORY", color = P.Faint, fontSize = 11.sp, letterSpacing = 1.2.sp, modifier = Modifier.weight(1f))
+                SmallAction("Clear", onClear)
+            }
+        }
+        Column(
+            Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll),
+            verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.Bottom)
+        ) {
+            if (lines.isEmpty() && !compact) {
+                Text("Sums you work out stay here, on this device. Tap one to use its answer.", color = P.Faint, fontSize = 13.sp)
+            }
+            lines.forEach { line ->
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 44.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .clickable { onUse(line) }
+                        .semantics { contentDescription = "${line.input} equals ${line.text}. Tap to use it." }
+                        .padding(horizontal = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Text(line.input, color = P.Faint, fontSize = 15.sp, fontFamily = FontFamily.Monospace, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                    Text("= " + line.text, color = P.Muted, fontSize = 15.sp, fontFamily = FontFamily.Monospace, maxLines = 1)
+                }
+            }
+        }
+        if (lines.isNotEmpty() && compact) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { SmallAction("Clear history", onClear) }
+        }
+    }
+}

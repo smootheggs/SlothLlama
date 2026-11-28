@@ -12,6 +12,7 @@ import androidx.compose.material.icons.outlined.Memory
 import androidx.compose.material.icons.outlined.MusicNote
 import androidx.compose.material.icons.outlined.Newspaper
 import androidx.compose.material.icons.outlined.Balance
+import androidx.compose.material.icons.outlined.Calculate
 import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material.icons.outlined.PersonOutline
 import androidx.compose.material.icons.outlined.Sailing
@@ -83,6 +84,7 @@ fun HomeRoute(
     onSports: () -> Unit = {},
     /** World: events you follow, the crowd's prices, and your calls against them (1.42). */
     onWorld: () -> Unit = {},
+    onCalc: () -> Unit = {},
     onNotes: () -> Unit,
     onDesk: () -> Unit = {},
     /** The Later shelf (in the Reader). */
@@ -303,6 +305,8 @@ fun HomeRoute(
     // What the llama reads (files and Wikipedia it searches) is a tab of the Library tile since 1.44.
     val more = listOf(
         HomeTile(Icons.Outlined.ChatBubbleOutline, "Chats", "", onOpenChats),
+        // The calculator (1.56): a tool you go to, second so the phone's bar keeps it in reach.
+        HomeTile(Icons.Outlined.Calculate, "Calculator", "", onCalc, key = "calculator"),
         HomeTile(Icons.Outlined.PersonOutline, "Personas", "", onPersonas),
         HomeTile(Icons.Outlined.Memory, "Models", ui.activeModelName.ifBlank { "choose one" }, onModels, key = "models"),
         // Notes is a tool you go to, like the Library: it moved here so Know stays one row.

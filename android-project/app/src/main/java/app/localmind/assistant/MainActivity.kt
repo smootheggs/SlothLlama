@@ -210,7 +210,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private enum class Destination { HOME, CHAT, PERSONAS, MODELS, BENCHMARK, SETTINGS, FLASHCARDS, DICTIONARY, LIBRARY, NOTES, LOBSTER, READER, DESK, CORE, BOOKS, EDITION, ATLAS, PROJECTS, FORECASTS, MUSIC, SPORTS, WORLD }
+private enum class Destination { HOME, CHAT, PERSONAS, MODELS, BENCHMARK, SETTINGS, FLASHCARDS, DICTIONARY, LIBRARY, NOTES, LOBSTER, READER, DESK, CORE, BOOKS, EDITION, ATLAS, PROJECTS, FORECASTS, MUSIC, SPORTS, WORLD, CALC }
 
 /**
  * Home (or the last chat, per Settings) on a fresh start. Screens open on top of each other and
@@ -357,6 +357,7 @@ private fun SlothRoot(
                     onSports = { navigate(Destination.SPORTS) },
                     onWorld = { navigate(Destination.WORLD) },
                     onNotes = { navigate(Destination.NOTES) },
+                    onCalc = { navigate(Destination.CALC) },
                     onDesk = { navigate(Destination.DESK) },
                     onLater = {
                         reader.close()
@@ -478,6 +479,7 @@ private fun SlothRoot(
                 Destination.SPORTS -> app.localmind.assistant.ui.sports.SportsScreen(
                     viewModel = hiltViewModel(), onBack = goHome, onForecasts = { navigate(Destination.FORECASTS) }
                 )
+                Destination.CALC -> app.localmind.assistant.ui.calc.CalcScreen(viewModel = hiltViewModel(), onBack = goHome)
                 Destination.WORLD -> app.localmind.assistant.ui.world.WorldScreen(
                     viewModel = hiltViewModel(), onBack = goHome, onRecord = { navigate(Destination.FORECASTS) }
                 )

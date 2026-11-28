@@ -4,6 +4,34 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 1.56.0 — 2026-11-28
+
+**The calculator: Simple and Scientific**
+
+A Calculator on Home, second in the bottom row so the phone's bar keeps it in reach, built on
+1.55's number engine. Graphing comes next.
+
+- **Two modes, one switch.** Simple has big keys, % that works as on a shop calculator
+  (86.40 + 15% = 99.36), ± and the answer greyed under the sum as you type. Scientific adds sin,
+  cos and tan (inv for their inverses), ln and log (inv for eˣ and 10ˣ), √, x², ^, n!, ×10ˣ, π,
+  e, ans and brackets, with DEG or RAD in the top bar. Each device remembers its own: the phone
+  opens in Simple and a tablet in Scientific the first time.
+- **Exact stays exact.** ¾ + ⅙ shows 11⁄12, with **As a decimal**; carrying on from an answer
+  (× 3) uses the exact fraction, so (1⁄3) × 3 is 1, not 0.9999999999. Answers that aren't exact
+  say "to 10 digits". **Copy** puts the answer on the clipboard.
+- **Forgiving keys.** A second operation replaces the first (5 + × is 5 ×), except a minus
+  (5 × −3); one point per number; ⌫ takes "sin(" away whole; brackets left open close
+  themselves; after =, a number starts a new sum and an operation carries on from the answer.
+  When a sum has no answer, the reason shows in words under it.
+- **History.** The last 100 sums, newest beside the keys; tap one to use its answer (an older one
+  brings its own digits, to 15 places). Kept on the device only, not in backups.
+- **Layouts.** Keys sized to the screen within reach (at least 44 dp, up to 76 dp in Simple); on a
+  wide screen (the Y700 or the Tab S11 Ultra sideways) the history sits beside the keys, otherwise
+  above them. Every key has a spoken name for TalkBack, and the answer is announced.
+- **Keyboard.** A tablet's keyboard types into it: digits, + − * / ^ ( ) % ! and a comma for a
+  point; Enter or = for =, Backspace, Esc to clear.
+- 12 new tests for the keys and the history.
+
 ## SlothLlama 1.55.0 — 2026-11-28
 
 **One number engine for every sum**

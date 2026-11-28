@@ -385,6 +385,13 @@ the pictures to `app/build/outputs/roborazzi/`.
   its graphs will use: sums of written numbers come out exact (0.1 + 0.2 is 0.3, ¾ + ⅙ is 11⁄12),
   the rest to 10 significant digits, and the chip says which. A formula is read as data, never
   run, and capped at 2,000 characters, 64 levels of brackets and 200,000 steps.
+- **Calculator** (Home, second in the bottom row). Two modes, each device remembering its own:
+  **Simple** (the phone's first choice: big keys, % as on a shop calculator, ±, the answer as you
+  type) and **Scientific** (a tablet's: trig with inv for the inverses, ln, log, √, x², ^, n!,
+  ×10ˣ, π, e, ans, brackets that close themselves, degrees or radians). Exact answers stay exact
+  (11⁄12, with "As a decimal"), others say they're to 10 digits. The last 100 sums stay on the
+  device (not in backups); tap one to use its answer. A keyboard types into it (Enter for =,
+  Backspace, Esc to clear). Graphing comes next, on the same engine.
 - **Share to SlothLlama.** Share text, a link, a photo, a PDF or a book from any app: a small
   sheet offers what fits (explain, summarize, translate, read a photo's text, save to Notes,
   add to the Library, keep a PDF or EPUB in SlothBooks, or send a link to the Lobster). Chats
