@@ -63,9 +63,12 @@ object MathEngine {
         val hints = hints(node, ctx)
         val exact = Exact.of(node)
         if (exact != null) {
-            val decimal = exactDecimal(exact) ?: format(value)
-            val text = if (exact.isWhole || exact.terminates && exactDecimal(exact) != null) decimal else fraction(exact)
-            return Answer(value, text, decimal, exact = true, reading = reading, hints = hints)
+            // (1.59) Exact only when it can be shown: 1.05^30 is a 40-digit fraction, so it's given
+            // to 10 digits and said to be, rather than as a wall of digits.
+            exactDecimal(exact)?.let { return Answer(value, it, it, exact = true, reading = reading, hints = hints) }
+            if (!exact.isWhole && exact.n.bitLength() + exact.d.bitLength() <= MAX_FRACTION_BITS) {
+                return Answer(value, fraction(exact), format(value), exact = true, reading = reading, hints = hints)
+            }
         }
         val shown = format(value)
         return Answer(value, shown, shown, exact = false, reading = reading, hints = hints)
@@ -87,6 +90,9 @@ object MathEngine {
     // --- showing numbers ---
 
     private const val DIGITS = 10
+
+    /** About 20 digits between the two halves: 355⁄113 and 1⁄65,536 show, 21³⁰⁄20³⁰ doesn't. */
+    private const val MAX_FRACTION_BITS = 66
 
     /** A number to 10 significant digits, without float noise (0.1 × 3 → 0.3), grouped in thousands. */
     fun format(value: Double, digits: Int = DIGITS): String {

@@ -4,6 +4,46 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 1.59.0 — 2026-11-28
+
+**Maths and physics tutors, with the working checked by the app**
+
+Two new personas under Assistants. Both follow what the studies of tutoring with AI found works:
+the learner does the thinking, and the arithmetic is checked by something other than the model.
+
+- **Maths tutor (∫)** for calculus, algebra, graphs, statistics and probability, and finance maths
+  (time value of money, returns, risk measures, with the assumptions said out loud). **Physics
+  tutor (Φ)** for mechanics, energy, waves and electricity: what's given and what's asked first,
+  symbols before numbers, units carried through and checked on both sides.
+- **Ask before telling.** A tutor asks what you've tried, then gives hints one at a time, each a
+  little more (a pointing question, the rule, the first step), and the worked answer after three
+  or when you ask. **Just answer** (or "show me", "I'm working", "no hints") skips straight to the
+  worked answer with the idea behind it in one line.
+- **Check my working.** A chip under the box starts a message; write your steps one per line under
+  it. The number engine checks each line against the one before: formulas by trying awkward values
+  for every letter, equations in x by comparing their solutions between −50 and 50 (so dividing by
+  x is caught as losing x = 0, and x² = 9 → x = 3 as losing −3). Each line follows, doesn't follow
+  (with the values that show it), or isn't checked: words, d/dx, ∫, limits and equations in other
+  letters are never called wrong. The chip says which line slips, the tutor is told to trust the
+  check, and to ask you about that line rather than hand over the fix. It works even with the
+  offline tools switched off, since you asked for it in so many words.
+- **Sums under every reply.** Plain number sums a reply writes out (12 × 7 = 84,
+  1,240 × 0.15 = 186, 100/3 = 33.33) are worked out again by the calculator: "✓ 3 sums checked by
+  the calculator", or "⚠ 84 + 2 is 86, not 87" in amber. An answer rounded to the decimals it
+  shows is right; a whole number must be exact unless written with ≈. Sums with letters, units in
+  the middle or a power of ten after them are left alone, and so is a tight hyphen that may be a
+  range (pages 10-12). The model never marks its own arithmetic.
+- **Ask the maths tutor** in Graphing (under a picked point, slope or area) and in Solve writes the
+  curves or equation and the app's numbers into a new chat with the tutor, for you to read and
+  send ("…the slope of f at x = 1 is 2. Help me find the derivative and check it against that").
+- **Exact only when it can be shown.** The calculator showed 1.05^30 as a forty-digit fraction
+  (21³⁰⁄20³⁰) because it was exact. Now a fraction shows only when it's short (355⁄113), a long
+  decimal only when it fits; otherwise the answer is given to 10 digits and the chip says so.
+- The tutors aren't offered as desks for the Morning Edition.
+- 8 new tests: working checks (a slip, a lost root, (x + 1)² ≠ x² + 1, two letters, calculus
+  notation left alone), sums in replies (rounding, ≈, %, dates, ranges, powers of ten), the chat
+  route, and exact display.
+
 ## SlothLlama 1.58.0 — 2026-11-28
 
 **The calculator's tools, and audio trace**

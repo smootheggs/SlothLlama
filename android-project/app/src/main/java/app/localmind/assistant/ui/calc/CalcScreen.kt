@@ -73,7 +73,7 @@ import app.localmind.assistant.ui.theme.SlothPalette as P
  * used: the phone in Simple, a tablet in Graphing, the first time. A keyboard types into it too.
  */
 @Composable
-fun CalcScreen(viewModel: CalcViewModel, graphViewModel: GraphViewModel, onBack: () -> Unit) {
+fun CalcScreen(viewModel: CalcViewModel, graphViewModel: GraphViewModel, onBack: () -> Unit, onAskTutor: ((String) -> Unit)? = null) {
     val saved by viewModel.saved.collectAsStateWithLifecycle()
     val entry by viewModel.entry.collectAsStateWithLifecycle()
     val preview by viewModel.preview.collectAsStateWithLifecycle()
@@ -131,12 +131,12 @@ fun CalcScreen(viewModel: CalcViewModel, graphViewModel: GraphViewModel, onBack:
                     graphViewModel.addCurves(sides)
                     viewModel.setMode(CalcMode.GRAPHING)
                     toolsOpen = false
-                })
+                }, onAskTutor = onAskTutor)
                 return@Column
             }
             ModeSwitch(mode, viewModel::setMode, Modifier.padding(horizontal = 12.dp, vertical = 10.dp))
             if (mode == CalcMode.GRAPHING) {
-                GraphPane(graphViewModel)
+                GraphPane(graphViewModel, onAskTutor = onAskTutor)
                 return@Column
             }
             val display = @Composable { m: Modifier ->

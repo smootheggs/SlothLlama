@@ -205,4 +205,18 @@ class MathEngineUnitTests {
         assertTrue(Calculator.find("what is 0.1 + 0.2")!!.exact)
         assertFalse(Calculator.find("square root of 2")!!.exact)
     }
+
+    @Test
+    fun `exact only when it can be shown`() {
+        // 1.05^30 is 21^30 / 20^30: forty digits a side, so it's shown to 10 digits and not called exact.
+        val compound = MathEngine.evaluate("1.05^30")
+        assertEquals("4.321942375", compound.text)
+        assertFalse(compound.exact)
+        assertFalse(MathEngine.evaluate("1.005^-360").text.length > 20)
+        // Short fractions and long terminating decimals that fit still are.
+        assertEquals("1⁄3", MathEngine.evaluate("1/3").text)
+        assertEquals("355⁄113", MathEngine.evaluate("355/113").text)
+        assertEquals("1.157625", MathEngine.evaluate("1.05^3").text)
+        assertTrue(MathEngine.evaluate("1.05^3").exact)
+    }
 }

@@ -340,6 +340,7 @@ fun ChatScreen(
                             when (action.kind) {
                                 QuickAction.Kind.SAVE_NOTE -> viewModel.saveLastReplyAsNote()
                                 QuickAction.Kind.SEND -> viewModel.sendQuickAction(action.prompt)
+                                QuickAction.Kind.FILL -> viewModel.onInputTextChanged(action.prompt + uiState.inputText.removePrefix(action.prompt))
                             }
                         },
                         handsFree = handsFree,

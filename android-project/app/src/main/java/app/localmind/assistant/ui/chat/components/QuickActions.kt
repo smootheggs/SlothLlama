@@ -22,6 +22,7 @@ import androidx.compose.material.icons.outlined.Checklist
 import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.Compress
 import androidx.compose.material.icons.outlined.Email
+import androidx.compose.material.icons.outlined.FactCheck
 import androidx.compose.material.icons.outlined.Forum
 import androidx.compose.material.icons.outlined.Lightbulb
 import androidx.compose.material.icons.outlined.Psychology
@@ -45,6 +46,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.localmind.assistant.domain.persona.BuiltInPersonas
 import app.localmind.assistant.domain.persona.Persona
 import app.localmind.assistant.domain.persona.SpeechLanguage
 import app.localmind.assistant.ui.theme.SlothPalette as P
@@ -60,7 +62,9 @@ data class QuickAction(
         /** Sends [prompt] as the next message. */
         SEND,
         /** Saves the last reply to Notes; nothing is sent. */
-        SAVE_NOTE
+        SAVE_NOTE,
+        /** (1.59) Puts [prompt] at the top of the message box, to write under; nothing is sent. */
+        FILL
     }
 }
 
@@ -78,6 +82,7 @@ object QuickActions {
         return when {
             language != null -> tutor(language, reply)
             persona.id == TRADER_ID -> trader() + general(reply)
+            persona.id == BuiltInPersonas.MATHS_TUTOR.id || persona.id == BuiltInPersonas.PHYSICS_TUTOR.id -> maths()
             else -> general(reply)
         }
     }
@@ -105,6 +110,19 @@ object QuickActions {
     )
 
     private const val TRADER_ID = "persona-trader"
+
+    /**
+     * (1.59) The maths and physics tutors: "Check my working" starts a message for your lines,
+     * which the app checks before the tutor reads them; the rest steer how much the tutor gives away.
+     */
+    private fun maths(): List<QuickAction> = listOf(
+        QuickAction("Check my working", "Check my working:\n", Icons.Outlined.FactCheck, QuickAction.Kind.FILL),
+        QuickAction("Hint", "Give me the next hint only, a little more than the last one. Then wait.", Icons.Outlined.Lightbulb),
+        QuickAction("Just answer", "Just answer: show the full worked answer, one step per line, then the idea behind it in one line.", Icons.Outlined.Bolt),
+        QuickAction("Why?", "Why does that step work? Explain the idea behind it, then ask me a question to check I've got it.", Icons.Outlined.Psychology),
+        QuickAction("Another one", "Give me a similar problem to try on my own, then wait for my answer.", Icons.Outlined.Quiz),
+        SAVE_NOTE
+    )
 
     private fun tutor(language: SpeechLanguage, reply: String): List<QuickAction> {
         val long = reply.length > 700

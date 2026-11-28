@@ -26,6 +26,7 @@ import androidx.compose.material.icons.outlined.Calculate
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Event
 import androidx.compose.material.icons.outlined.ExpandLess
+import androidx.compose.material.icons.outlined.FactCheck
 import androidx.compose.material.icons.outlined.Sailing
 import androidx.compose.material.icons.outlined.Psychology
 import androidx.compose.material.icons.outlined.Schedule
@@ -221,6 +222,7 @@ internal fun toolIcon(tool: String): ImageVector = when (tool) {
     ToolNames.DICTIONARY -> Icons.Outlined.Translate
     ToolNames.LOBSTER -> Icons.Outlined.Sailing
     ToolNames.MEMORY -> Icons.Outlined.Psychology
+    ToolNames.WORKING -> Icons.Outlined.FactCheck
     "library" -> Icons.Outlined.LocalLibrary
     else -> Icons.Outlined.Build
 }

@@ -58,7 +58,7 @@ enum class CalcTool(val label: String, val line: String) {
  * a time on a phone. Every number box takes a sum too (6/12 for a monthly rate).
  */
 @Composable
-fun ToolsPane(onGraph: (List<String>) -> Unit, modifier: Modifier = Modifier) {
+fun ToolsPane(onGraph: (List<String>) -> Unit, modifier: Modifier = Modifier, onAskTutor: ((String) -> Unit)? = null) {
     var open by rememberSaveable { mutableStateOf<String?>(null) }
     val tool = open?.let { name -> CalcTool.entries.firstOrNull { it.name == name } }
     BoxWithConstraints(modifier.fillMaxSize()) {
@@ -75,7 +75,7 @@ fun ToolsPane(onGraph: (List<String>) -> Unit, modifier: Modifier = Modifier) {
                 }
                 Text(t.label, color = P.Text, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.semantics { heading() })
                 when (t) {
-                    CalcTool.SOLVE -> SolveForm(onGraph)
+                    CalcTool.SOLVE -> SolveForm(onGraph, onAskTutor)
                     CalcTool.STATS -> StatsForm()
                     CalcTool.PROBABILITY -> ProbabilityForm()
                     CalcTool.FINANCE -> FinanceForm()
@@ -181,7 +181,7 @@ private fun f(v: Double, digits: Int = 10) = MathEngine.format(v, digits)
 // --- Solve ---
 
 @Composable
-private fun SolveForm(onGraph: (List<String>) -> Unit) {
+private fun SolveForm(onGraph: (List<String>) -> Unit, onAskTutor: ((String) -> Unit)?) {
     var text by rememberSaveable { mutableStateOf("") }
     var from by rememberSaveable { mutableStateOf("-10") }
     var to by rememberSaveable { mutableStateOf("10") }
@@ -199,8 +199,9 @@ private fun SolveForm(onGraph: (List<String>) -> Unit) {
     }
     val lo = Tools.number(from) ?: -10.0
     val hi = Tools.number(to) ?: 10.0
+    val solved = Tools.solve(text, lo, hi)
     Card {
-        when (val r = Tools.solve(text, lo, hi)) {
+        when (val r = solved) {
             is Tools.Solved.Roots -> {
                 if (r.xs.isEmpty()) Note("No solutions between ${f(r.from)} and ${f(r.to)}. Try a wider range.", P.Muted)
                 r.xs.take(20).forEach { Answer("x ≈", f(it)) }
@@ -211,7 +212,21 @@ private fun SolveForm(onGraph: (List<String>) -> Unit) {
             is Tools.Solved.Problem -> Note(r.why, P.Warning)
         }
     }
-    if (single) Action("Show on the graph") { onGraph(text.split("=", limit = 2).map { it.trim() }.filter { it.isNotEmpty() }) }
+    // One under the other: side by side they don't fit a phone.
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (single) Action("Show on the graph") { onGraph(text.split("=", limit = 2).map { it.trim() }.filter { it.isNotEmpty() }) }
+        // (1.59) The equation and the app's answers, written into the maths tutor's chat box.
+        if (onAskTutor != null && solved !is Tools.Solved.Problem) {
+            val found = when (solved) {
+                is Tools.Solved.Roots -> if (solved.xs.isEmpty()) "The app found no solutions between ${f(solved.from, 6)} and ${f(solved.to, 6)}."
+                    else "The app found x ≈ ${solved.xs.take(6).joinToString(", ") { f(it, 6) }}."
+                is Tools.Solved.System -> "The app found " + solved.values.entries.joinToString(", ") { "${it.key} = ${f(it.value, 6)}" } + "."
+                is Tools.Solved.Problem -> ""
+            }
+            val what = text.lines().filter { it.isNotBlank() }.joinToString(" and ") { it.trim() }
+            Action("Ask the maths tutor") { onAskTutor("Help me solve $what by hand. $found Don't tell me the steps yet: ask me what to try first.") }
+        }
+    }
 }
 
 // --- Statistics ---

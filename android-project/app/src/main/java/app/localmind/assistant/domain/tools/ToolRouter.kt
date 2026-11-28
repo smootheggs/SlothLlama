@@ -1,6 +1,7 @@
 package app.localmind.assistant.domain.tools
 
 import app.localmind.assistant.domain.attachments.ToolResult
+import app.localmind.assistant.domain.calc.Checks
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.ZonedDateTime
@@ -42,6 +43,8 @@ object ToolNames {
     const val DICTIONARY = "dictionary"
     const val LOBSTER = "lobster"
     const val MEMORY = "memory"
+    /** (1.59) "Check my working": each line of someone's maths checked against the one before. */
+    const val WORKING = "working"
 }
 
 /**
@@ -82,6 +85,15 @@ object ToolRouter {
         if (text.isEmpty()) return emptyList()
         val lower = text.lowercase(Locale.ROOT).replace('’', '\'')
         val out = mutableListOf<ToolRequest>()
+
+        // (1.59) "Check my working" and lines of maths: checked by the engine, not the model. Its
+        // numbers are steps, not sums or timers, so nothing else reads this message.
+        if (Checks.ASK.containsMatchIn(text)) {
+            Checks.working(text)?.let { steps ->
+                val (label, body) = Checks.describe(steps)
+                return listOf(ToolRequest.Computed(ToolResult(ToolNames.WORKING, label, body)))
+            }
+        }
 
         // Actions first: they're commands, and their numbers aren't sums.
         val action = lobster(lower, text) ?: memory(lower, text) ?: timer(lower, text) ?: alarm(lower, text) ?: note(lower, text)

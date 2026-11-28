@@ -6,8 +6,8 @@ The only door to the internet is the **SlothLobster**, a separate app that share
 mailbox folder with SlothLlama and never anything more.
 
 **Three pillars.** Everything in the app belongs to one of them.
-- **Learn:** tutors for Mandarin, Cantonese, Japanese, French, German, Spanish and Italian;
-  flashcards, speaking practice, the dictionary, Core words.
+- **Learn:** tutors for Mandarin, Cantonese, Japanese, French, German, Spanish and Italian, and
+  for maths and physics; flashcards, speaking practice, the dictionary, Core words.
 - **Know:** the Library (your books and documents, offline Wikipedia), Notes.
 - **Do:** offline tools (sums, units, time zones, dates, timers, calendar), the Lobster.
 
@@ -402,6 +402,13 @@ the pictures to `app/build/outputs/roborazzi/`.
   standard deviations, quartiles; a straight-line fit with r), Probability (normal and its
   inverse, binomial, Poisson), Finance (N, I/Y, PV, PMT, FV with BGN, as on a BA II Plus) and Units
   and constants (troy ounces included). Every box takes a sum (6/12 for a monthly rate).
+- **Maths and physics tutors** (1.59, Personas → Assistants). They ask before they tell, give
+  hints one at a time and the worked answer last; "just answer" gets it straight away. **Check my
+  working** (a chip under the box) checks each line of your working against the one before with the
+  number engine (by trying values and comparing solutions, never by asking the model) and the tutor
+  is told which line slips. Under any reply, the sums it writes out (12 × 7 = 84) are checked by
+  the calculator: ✓ when they're right, ⚠ with the right answer when not. **Ask the maths tutor**
+  in Graphing and Solve writes what you're looking at, with the app's numbers, into the tutor's box.
 - **Share to SlothLlama.** Share text, a link, a photo, a PDF or a book from any app: a small
   sheet offers what fits (explain, summarize, translate, read a photo's text, save to Notes,
   add to the Library, keep a PDF or EPUB in SlothBooks, or send a link to the Lobster). Chats

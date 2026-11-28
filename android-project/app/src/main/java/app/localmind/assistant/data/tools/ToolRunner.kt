@@ -104,7 +104,9 @@ class ToolRunner @Inject constructor(
     }
 
     private fun isDirect(r: ToolRequest): Boolean =
-        r is ToolRequest.Lobster || r is ToolRequest.Remember || r is ToolRequest.Forget || r is ToolRequest.ListMemories
+        r is ToolRequest.Lobster || r is ToolRequest.Remember || r is ToolRequest.Forget || r is ToolRequest.ListMemories ||
+            // (1.59) "Check my working" is asked for in so many words, and only reads your own lines.
+            (r is ToolRequest.Computed && r.result.tool == ToolNames.WORKING)
 
     private suspend fun remember(text: String): ToolResult {
         val saved = memory.add(text)

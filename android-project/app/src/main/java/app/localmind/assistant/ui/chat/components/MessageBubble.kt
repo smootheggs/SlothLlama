@@ -65,6 +65,7 @@ import app.localmind.assistant.ui.speech.LocalSpeakAction
 import app.localmind.assistant.ui.study.LocalSaveWordAction
 import app.localmind.assistant.domain.model.MessageNotes
 import app.localmind.assistant.domain.model.hasNote
+import app.localmind.assistant.domain.calc.Checks
 import app.localmind.assistant.ui.theme.SlothPalette as P
 
 @Composable
@@ -261,6 +262,17 @@ private fun ReplyFooter(message: ChatMessage, isLatest: Boolean) {
             "This chat has outgrown the model's memory: the earliest messages were left out of this reply. " +
                 "Start a new chat for a fresh topic.",
             color = P.Faint, fontSize = 11.sp, lineHeight = 15.sp, modifier = Modifier.padding(top = 6.dp)
+        )
+    }
+    // (1.59) The sums written in the reply, checked by the number engine: the model never marks
+    // its own arithmetic. Worked out once per finished reply.
+    val sums = remember(message.content) { runCatching { Checks.replyLine(message.content) }.getOrNull() }
+    if (sums != null) {
+        Text(
+            sums,
+            color = if (sums.startsWith("⚠")) P.Warning else P.Faint,
+            fontSize = 11.sp, lineHeight = 15.sp,
+            modifier = Modifier.padding(top = 6.dp)
         )
     }
     val stats = buildList {

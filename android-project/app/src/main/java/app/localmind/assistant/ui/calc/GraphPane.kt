@@ -81,7 +81,7 @@ import kotlin.math.hypot
  * screen, two on a wide one, and one column on a phone.
  */
 @Composable
-fun GraphPane(vm: GraphViewModel, modifier: Modifier = Modifier) {
+fun GraphPane(vm: GraphViewModel, modifier: Modifier = Modifier, onAskTutor: ((String) -> Unit)? = null) {
     val graph by vm.graph.collectAsStateWithLifecycle()
     val plots by vm.plots.collectAsStateWithLifecycle()
     val pois by vm.pois.collectAsStateWithLifecycle()
@@ -105,7 +105,7 @@ fun GraphPane(vm: GraphViewModel, modifier: Modifier = Modifier) {
         val canvas = @Composable { m: Modifier ->
             GraphCanvas(plots, pois, shown, picked, tool, colors, onView = { view = it }, onPick = vm::pick, onAspect = vm::setAspect, sound = sound, modifier = m)
         }
-        val readout = @Composable { m: Modifier -> Readout(plots, pois, picked, tool, shown, vm::setTool, m) }
+        val readout = @Composable { m: Modifier -> Readout(plots, pois, picked, tool, shown, vm::setTool, onAskTutor, m) }
         val curves = @Composable { m: Modifier -> Curves(graph.functions, plots, graph.sliders, colors, vm, m) }
         when {
             maxWidth >= 1200.dp -> Row(Modifier.fillMaxSize().padding(horizontal = 16.dp).padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -365,7 +365,7 @@ private fun RoundButton(text: String, spoken: String, onClick: () -> Unit) {
 }
 
 @Composable
-private fun Readout(plots: List<Plot>, pois: List<Poi>, picked: Picked?, tool: GraphTool, view: GraphView, onTool: (GraphTool) -> Unit, modifier: Modifier) {
+private fun Readout(plots: List<Plot>, pois: List<Poi>, picked: Picked?, tool: GraphTool, view: GraphView, onTool: (GraphTool) -> Unit, onAsk: ((String) -> Unit)?, modifier: Modifier) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             GraphTool.entries.forEach { t ->
@@ -430,7 +430,47 @@ private fun Readout(plots: List<Plot>, pois: List<Poi>, picked: Picked?, tool: G
                 GraphTool.TABLE -> Table(plots, view)
             }
         }
+        // (1.59) What's picked, as a question for the maths tutor: written into its chat box, so
+        // you see it and send it yourself.
+        val ask = if (onAsk != null && picked != null) tutorPrompt(plots, picked, tool, view) else null
+        if (ask != null) {
+            Box(
+                Modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(22.dp))
+                    .border(1.dp, P.Accent, RoundedCornerShape(22.dp))
+                    .clickable { onAsk?.invoke(ask) }.semantics { role = Role.Button }
+                    .padding(horizontal = 18.dp),
+                contentAlignment = Alignment.Center
+            ) { Text("Ask the maths tutor about this", color = P.Accent, fontSize = 14.sp, fontWeight = FontWeight.Medium) }
+        }
     }
+}
+
+/** The question "Ask the maths tutor" writes: what's on the graph and the numbers the app found. */
+private fun tutorPrompt(plots: List<Plot>, picked: Picked, tool: GraphTool, view: GraphView): String? {
+    val p = plots.getOrNull(picked.curve)?.takeIf { it.curve != null } ?: return null
+    val curves = plots.filter { it.drawable }.joinToString("; ") { "${it.name} = ${it.fn.text.substringAfter('=').trim()}" }
+    fun n(v: Double, d: Int = 6) = MathEngine.format(v, d)
+    val found = when (tool) {
+        GraphTool.POINTS -> {
+            val poi = picked.poi
+            if (poi != null) {
+                val who = if (poi.kind == Poi.Kind.CROSSING) "${plots.getOrNull(poi.a)?.name} and ${plots.getOrNull(poi.b ?: -1)?.name} meet" else "${plots.getOrNull(poi.a)?.name} ${poi.kind.label}"
+                "The app found that $who at (${n(poi.x)}, ${n(poi.y)})."
+            } else "At x = ${n(picked.x, 5)}, ${p.name} is ${n(p.curve!!(picked.x))}."
+        }
+        GraphTool.SLOPE -> {
+            val s = Graph.slope(p.curve!!::invoke, picked.x)
+            if (s.isNaN()) "The app found no single slope of ${p.name} at x = ${n(picked.x, 5)}."
+            else "The app found the slope of ${p.name} at x = ${n(picked.x, 5)} is ${n(s)}. Help me find the derivative and check it against that."
+        }
+        GraphTool.AREA -> {
+            val (top, bottom, range) = areaFor(plots, picked, Graph.window(view, 0.75)) ?: return null
+            val a = abs(Graph.integral({ x -> top(x) - (bottom?.invoke(x) ?: 0.0) }, range.first, range.second))
+            "The app found the area from x = ${n(range.first, 5)} to ${n(range.second, 5)} is about ${n(a)}. Help me set up the integral and check it against that."
+        }
+        GraphTool.TABLE -> return null
+    }
+    return "I'm graphing $curves. $found Help me understand it: ask me questions as we go."
 }
 
 @Composable

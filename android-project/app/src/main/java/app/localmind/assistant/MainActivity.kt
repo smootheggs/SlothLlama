@@ -479,7 +479,15 @@ private fun SlothRoot(
                 Destination.SPORTS -> app.localmind.assistant.ui.sports.SportsScreen(
                     viewModel = hiltViewModel(), onBack = goHome, onForecasts = { navigate(Destination.FORECASTS) }
                 )
-                Destination.CALC -> app.localmind.assistant.ui.calc.CalcScreen(viewModel = hiltViewModel(), graphViewModel = hiltViewModel(), onBack = goHome)
+                Destination.CALC -> app.localmind.assistant.ui.calc.CalcScreen(
+                    viewModel = hiltViewModel(), graphViewModel = hiltViewModel(), onBack = goHome,
+                    // (1.59) A question about the graph or an equation, ready in the maths tutor's box.
+                    onAskTutor = { prompt ->
+                        chatViewModel.startConversationWith(app.localmind.assistant.domain.persona.BuiltInPersonas.MATHS_TUTOR.id)
+                        chatViewModel.onInputTextChanged(prompt)
+                        goToChat()
+                    }
+                )
                 Destination.WORLD -> app.localmind.assistant.ui.world.WorldScreen(
                     viewModel = hiltViewModel(), onBack = goHome, onRecord = { navigate(Destination.FORECASTS) }
                 )
