@@ -33,6 +33,8 @@ object Units {
         Measure("kg", Kind.MASS, 1.0, "kg", "kilo", "kilos", "kilogram", "kilograms", "kgs"),
         Measure("t", Kind.MASS, 1000.0, "tonne", "tonnes", "metric ton", "metric tons"),
         Measure("oz", Kind.MASS, 0.028349523125, "oz", "ounce", "ounces"),
+        // (1.58) The precious metals ounce, 31.1034768 g exactly.
+        Measure("oz t", Kind.MASS, 0.0311034768, "ozt", "oz t", "troy ounce", "troy ounces", "troy oz"),
         Measure("lb", Kind.MASS, 0.45359237, "lb", "lbs", "pound", "pounds"),
         Measure("st", Kind.MASS, 6.35029318, "st", "stone", "stones"),
         Measure("ml", Kind.VOLUME, 0.001, "ml", "milliliter", "milliliters", "millilitre", "millilitres"),

@@ -4,6 +4,39 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 1.58.0 — 2026-11-28
+
+**The calculator's tools, and audio trace**
+
+**Tools** in the calculator's top bar opens five, each worked out on the tablet by the number
+engine. The list and the open tool sit side by side on a wide screen, one at a time on a phone,
+and every number box takes a sum as well as a number (6/12 for a monthly rate).
+
+- **Solve.** An equation in x (x² ⁄ 4 − 1 = sin x, or x² − 2 meaning = 0) between two values,
+  every solution to about 12 digits; **Show on the graph** draws both sides in Graphing. Or up to
+  four linear equations, one per line (2x + 3y = 7 and x − y = 1), solved together, with a plain
+  answer when they have no single solution or aren't linear.
+- **Statistics.** A list's count, mean, median, sample and population standard deviations,
+  lowest and highest, quartiles (interpolated, as spreadsheets do) and sum; or pairs, one per line,
+  for a straight-line fit y = a + b·x with r and r².
+- **Probability.** Normal: the chance between two values (or above one) for any μ and σ, and the
+  inverse (the x below a chance: 1.645 for 95% one-sided), to about 15 digits (Marsaglia's series,
+  checked against the tables). Binomial and Poisson: the chance of k, or of k1 to k2, with the mean
+  and spread; summed in logs, so 10,000 trials don't underflow.
+- **Finance.** Time value of money as on a BA II Plus: N, I/Y (per period), PV, PMT and FV, with
+  payments at the end or the start (BGN); fill in four and Find the fifth (the rate by bisection).
+  Money received is positive and paid negative. A $200,000, 30-year loan at 6% gives −1,199.10 a
+  month.
+- **Units and constants.** The offline tools' converter (350 F to C, 5 miles in km) with the
+  troy ounce added (31.1034768 g, in chats too), and the physical constants, the SI ones exact.
+- **Audio trace (Graphing).** ♪ plays the picked curve (or the first) as a tone across the view
+  in three seconds, higher where the curve is higher and silent where it has no value, with short
+  fades so gaps are heard as gaps. Plain sound made on the tablet: no permission.
+- Not yet: a scatter plot for the fit, quadratic and exponential fits, Student's t, matrices and
+  complex numbers.
+- 8 new tests, against known answers (the mortgage payment, Φ(1.96) = 0.97500, z for 99% one-sided
+  = 2.3263, a three-unknown system).
+
 ## SlothLlama 1.57.0 — 2026-11-28
 
 **The calculator: Graphing**

@@ -397,6 +397,11 @@ the pictures to `app/build/outputs/roborazzi/`.
   where a curve meets the y-axis and where curves meet; tap one for its numbers, or tap a curve to
   trace it. Slope draws the tangent there, Area shades and measures between two crossings, Table
   lists values. Lines break at gaps and jumps (√ of a negative, tan x) rather than joining them.
+  ♪ plays the curve as a tone, left to right (audio trace). **Tools** (1.58, top bar): Solve (an
+  equation in x in a range, or up to four linear equations), Statistics (mean, median, both
+  standard deviations, quartiles; a straight-line fit with r), Probability (normal and its
+  inverse, binomial, Poisson), Finance (N, I/Y, PV, PMT, FV with BGN, as on a BA II Plus) and Units
+  and constants (troy ounces included). Every box takes a sum (6/12 for a monthly rate).
 - **Share to SlothLlama.** Share text, a link, a photo, a PDF or a book from any app: a small
   sheet offers what fits (explain, summarize, translate, read a photo's text, save to Notes,
   add to the Library, keep a PDF or EPUB in SlothBooks, or send a link to the Lobster). Chats

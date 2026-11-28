@@ -28,6 +28,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -97,10 +98,12 @@ fun GraphPane(vm: GraphViewModel, modifier: Modifier = Modifier) {
         vm.setView(v)
     }
     val colors = curveColors()
+    val sound = remember { AudioTrace() }
+    DisposableEffect(Unit) { onDispose { sound.stop() } }
 
     BoxWithConstraints(modifier.fillMaxSize()) {
         val canvas = @Composable { m: Modifier ->
-            GraphCanvas(plots, pois, shown, picked, tool, colors, onView = { view = it }, onPick = vm::pick, onAspect = vm::setAspect, modifier = m)
+            GraphCanvas(plots, pois, shown, picked, tool, colors, onView = { view = it }, onPick = vm::pick, onAspect = vm::setAspect, sound = sound, modifier = m)
         }
         val readout = @Composable { m: Modifier -> Readout(plots, pois, picked, tool, shown, vm::setTool, m) }
         val curves = @Composable { m: Modifier -> Curves(graph.functions, plots, graph.sliders, colors, vm, m) }
@@ -150,6 +153,7 @@ private fun GraphCanvas(
     onView: (GraphView) -> Unit,
     onPick: (Picked?) -> Unit,
     onAspect: (Double) -> Unit,
+    sound: AudioTrace,
     modifier: Modifier
 ) {
     var canvasSize by remember { mutableStateOf(IntSize(0, 0)) }
@@ -315,6 +319,11 @@ private fun GraphCanvas(
             RoundButton("−", "Zoom out") { onView(Graph.zoom(view, w, 1 / 1.6, (w.xMin + w.xMax) / 2, (w.yMin + w.yMax) / 2)) }
             RoundButton("⤢", "Fit the view to the curves") { onView(Graph.fit(plots, w)) }
             RoundButton("⌂", "Back to the standard view") { onView(GraphView()) }
+            // Audio trace: the picked curve (or the first), left to right, higher where it's higher.
+            RoundButton("♪", "Audio trace: hear the ${plots.firstOrNull { it.index == picked?.curve && it.drawable }?.name ?: plots.firstOrNull { it.drawable }?.name ?: "curve"} curve") {
+                val p = plots.firstOrNull { it.index == picked?.curve && it.drawable } ?: plots.firstOrNull { it.drawable }
+                if (p != null) sound.play(DoubleArray(300) { i -> p.curve!!(w.xMin + w.width * i / 299) }, w.yMin, w.yMax)
+            }
         }
     }
 }

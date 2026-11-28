@@ -86,6 +86,14 @@ class GraphViewModel @Inject constructor(private val store: CalcStore) : ViewMod
         else g.copy(functions = g.functions + GraphFn((g.functions.maxOfOrNull { it.id } ?: 0) + 1, ""))
     }
 
+    /** Curves from elsewhere (Solve's two sides), added after the ones there, as many as fit. */
+    fun addCurves(texts: List<String>) = edit { g ->
+        val kept = g.functions.filter { it.text.isNotBlank() }
+        var next = (g.functions.maxOfOrNull { it.id } ?: 0) + 1
+        val added = texts.filter { it.isNotBlank() }.map { GraphFn(next++, it.take(300)) }
+        g.copy(functions = (kept + added).take(Graph.MAX_FUNCTIONS))
+    }
+
     fun remove(id: Int) {
         _picked.value = null
         edit { g -> g.copy(functions = g.functions.filter { it.id != id }.ifEmpty { listOf(GraphFn(1, "")) }) }
