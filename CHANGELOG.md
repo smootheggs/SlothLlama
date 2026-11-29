@@ -4,6 +4,27 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 1.73.0 — 2026-11-29
+
+**Five places, on every screen**
+
+- **Home, Chats, Learn, Know and Weigh are always there.** On the Y700, the Ultra and a phone on
+  its side they're a rail down the left, built like SlothLobster's: the SlothLlama mark at the
+  top, the five places, and Search and Settings at the foot. On a phone held upright they're a
+  bar along the bottom, which steps aside while the keyboard is up. The place you're in is moss,
+  with a mark at its edge; counts ride on their place (cards due on Learn, new stories on Know).
+  Tap the place you're in to go back to its first page. The camera's preview keeps the whole
+  screen.
+- **Learn, Know and Weigh have pages of their own**, with everything in them: Learn has the
+  tutors (hold one for a five-minute drill) and the word tools, with the practice dots; Know has
+  the Library, News, Atlas and Later, then Notes and Projects; Weigh has Markets, Sports and
+  World, then the calculator and your record. Back from a tool returns to its page.
+- **Home keeps a few of each**, as before, and its bottom bar is gone. What isn't a pillar is
+  under **Tools** (the calculator, Notes, Projects, the Lobster, Ourjong), with **Arrange** last;
+  while arranging, a line at the top says how, with Done. Personas and Models are under Settings
+  (Personas also behind the favourites' "+"). Beside the rail, Home leaves the mark, Search and
+  Settings to the rail, as SlothLobster's Deck does, so the sloth's moods show on the phone.
+
 ## SlothLlama 1.72.1 — 2026-11-29
 
 **Home: whole titles, honest edges**

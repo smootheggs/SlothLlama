@@ -213,7 +213,10 @@ fun HomeScreen(
     act: List<HomeTile>,
     /** The record line under Weigh; null hides it. */
     record: RecordLine? = null,
-    more: List<HomeTile>,
+    /** (1.73) Tools on Home: the calculator, Notes, Projects, the Lobster, Ourjong. */
+    tools: List<HomeTile>,
+    /** (1.73) The rail is showing: it carries the SlothLlama mark, Search and Settings, so Home doesn't. */
+    railed: Boolean = false,
     /** Favourite personas, in order: a chip each that starts a chat. */
     favourites: List<Persona> = emptyList(),
     /** persona id → when you last wrote to it ("today", "yesterday"…). */
@@ -272,18 +275,23 @@ fun HomeScreen(
                 rows = { almanac(day, hour, s, lunar, traditional) },
                 modifier = Modifier.weight(1f).padding(top = 4.dp)
             )
-            IconButton(onClick = onSearch, modifier = Modifier.size(48.dp)) {
-                Icon(Icons.Outlined.Search, contentDescription = "Search chats", tint = P.Muted)
-            }
-            IconButton(onClick = onSettings, modifier = Modifier.size(48.dp)) {
-                Icon(Icons.Outlined.Settings, contentDescription = "Settings", tint = P.Muted)
+            if (!railed) {
+                IconButton(onClick = onSearch, modifier = Modifier.size(48.dp)) {
+                    Icon(Icons.Outlined.Search, contentDescription = "Search chats", tint = P.Muted)
+                }
+                IconButton(onClick = onSettings, modifier = Modifier.size(48.dp)) {
+                    Icon(Icons.Outlined.Settings, contentDescription = "Settings", tint = P.Muted)
+                }
             }
         }
     }
     val greetingBlock: @Composable (Boolean) -> Unit = { compact ->
         Row(verticalAlignment = Alignment.CenterVertically) {
-            SlothPortrait(greeting.mood, compact)
-            Spacer(Modifier.width(20.dp))
+            // (1.73) Beside the rail, the mark is at the rail's top, as in SlothLobster.
+            if (!railed) {
+                SlothPortrait(greeting.mood, compact)
+                Spacer(Modifier.width(20.dp))
+            }
             Column {
                 greeting.chinese?.let { zh -> ChineseHelloLine(zh, actions.onSpeak) }
                 Text(
@@ -451,45 +459,40 @@ fun HomeScreen(
             record?.let { RecordRow(it) }
         }
     }
-    val footer: @Composable () -> Unit = {
-        Column {
-            HorizontalDivider(color = P.Border)
-            Row(Modifier.padding(top = 6.dp).offset(x = (-12).dp), verticalAlignment = Alignment.CenterVertically) {
-                if (arranging) {
-                    Text(
-                        "Tap a tile, then the one to swap it with.", color = P.Muted, fontSize = 14.sp,
-                        modifier = Modifier.weight(1f).padding(start = 12.dp)
+    // (1.73) The tools that aren't a pillar of their own, as pills like Learn's, and Arrange last.
+    // They replaced the bar along the bottom when the places moved to the rail.
+    val toolsSection: @Composable () -> Unit = {
+        if (tools.isNotEmpty()) {
+            Column {
+                SectionLabel("Tools")
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    tools.forEach { tile -> LearnPill(tile, Modifier) }
+                    LearnPill(
+                        HomeTile(Icons.Outlined.DragIndicator, "Arrange", "", { arranging = true; picked = null }),
+                        Modifier
                     )
-                    Text(
-                        "Done", color = P.Accent, fontSize = 15.sp, fontWeight = FontWeight.Medium,
-                        modifier = Modifier
-                            .heightIn(min = 48.dp)
-                            .clip(RoundedCornerShape(24.dp))
-                            .clickable(role = Role.Button) { arranging = false; picked = null }
-                            .padding(horizontal = 16.dp, vertical = 14.dp)
-                    )
-                } else {
-                    // One line. When the full names don't fit, step by step: Models shows just the
-                    // model's name (its chip icon says what it is); then the Lobster, Ourjong and Projects
-                    // keep only their marks (and a catch's count); then every link but Models does. Only a
-                    // narrow phone wraps.
-                    BoxWithConstraints(Modifier.weight(1f)) {
-                        val room = maxWidth
-                        val shortened = more.map { t -> if (t.key == "models" && t.detail.isNotBlank()) t.copy(label = t.detail, detail = "") else t }
-                        val bare = shortened.filter { it.key != "models" }.map { it.key }.toSet()
-                        val iconOnly = listOf(emptySet(), emptySet(), setOf("lobster", "ourjong", "projects"), bare)
-                            .zip(listOf(more, shortened, shortened, shortened))
-                            .firstOrNull { (marks, tiles) -> laneWidth(tiles, marks) <= room }
-                            ?: (bare to shortened)
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            iconOnly.second.forEach { tile -> MoreButton(tile, iconOnly = tile.key in iconOnly.first) }
-                        }
-                    }
-                    IconButton(onClick = { arranging = true; picked = null }, modifier = Modifier.size(48.dp)) {
-                        Icon(Icons.Outlined.DragIndicator, contentDescription = "Arrange Home", tint = P.Muted, modifier = Modifier.size(20.dp))
-                    }
                 }
             }
+        }
+    }
+    // While arranging, one line at the top says how, with Done.
+    val arrangeBar: @Composable () -> Unit = {
+        Row(
+            Modifier.fillMaxWidth().clip(SlothShapes.Field).background(P.AccentSoft).padding(start = 16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("Tap a tile, then the one to swap it with.", color = P.Text, style = SlothType.Small, modifier = Modifier.weight(1f))
+            Text(
+                "Done", color = P.Accent, style = SlothType.Body.copy(fontWeight = FontWeight.Medium),
+                modifier = Modifier
+                    .heightIn(min = 48.dp)
+                    .clip(RoundedCornerShape(24.dp))
+                    .clickable(role = Role.Button) { arranging = false; picked = null }
+                    .padding(horizontal = 16.dp, vertical = 14.dp)
+            )
         }
     }
     BoxWithConstraints(
@@ -509,6 +512,7 @@ fun HomeScreen(
             // Chinese. Right, places: Know and Weigh, with taller tiles. The quiet row runs under
             // both, the full width, so its links fit on one line with their names.
             Column(Modifier.fillMaxSize().padding(horizontal = if (roomy) 40.dp else 24.dp, vertical = 16.dp)) {
+                if (arranging) arrangeBar()
                 top()
                 Row(Modifier.weight(1f).padding(top = 12.dp)) {
                     HomePage(Modifier.weight(1f)) {
@@ -522,15 +526,16 @@ fun HomeScreen(
                     HomePage(Modifier.weight(1f), top = 8.dp) {
                         pillar("Know", "know", know, true)
                         weigh(true)
+                        toolsSection()
                     }
                 }
-                footer()
             }
         } else if (maxWidth < PHONE) {
-            // A phone upright (1.53): narrower margins, the smaller hello, and the quiet row as a
-            // bar along the bottom (a few places, and More), so it never wraps or scrolls away.
+            // A phone upright (1.53): narrower margins and the smaller hello. (1.73) The places are
+            // the app's bar along the bottom, outside Home.
             Column(Modifier.fillMaxSize()) {
                 HomePage(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp), top = 12.dp, bottom = 12.dp) {
+                    if (arranging) arrangeBar()
                     top()
                     greetingBlock(true)
                     mainActions()
@@ -539,26 +544,21 @@ fun HomeScreen(
                     learnSection()
                     pillar("Know", "know", know, false)
                     weigh(false)
+                    toolsSection()
                 }
-                PhoneBar(
-                    more = more, arranging = arranging,
-                    onArrange = { arranging = true; picked = null },
-                    onDone = { arranging = false; picked = null }
-                )
             }
         } else {
             // Portrait: one page. The sections spread over the screen's height when they fit, and
-            // never sit closer than the smallest gap: past one screen the page scrolls. (1.72) The
-            // quiet row is the same labelled bar as the phone's, pinned along the bottom, with as
-            // many places as it has room for; before, it sat inside the page as bare icons. A tall
+            // never sit closer than the smallest gap: past one screen the page scrolls. A tall
             // tablet (the Y700 upright) gets taller tiles and wider gaps, rather than an empty band
-            // at the foot of the page.
+            // at the foot of the page. (1.73) The places are the app's rail, outside Home.
             val tall = maxHeight >= TALL_PORTRAIT
             Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
                 HomePage(
                     Modifier.weight(1f).widthIn(max = 760.dp).fillMaxWidth().padding(horizontal = 24.dp),
                     top = 16.dp, bottom = 20.dp, maxGap = if (tall) 64.dp else 48.dp
                 ) {
+                    if (arranging) arrangeBar()
                     top()
                     greetingBlock(false)
                     mainActions()
@@ -567,12 +567,8 @@ fun HomeScreen(
                     learnSection()
                     pillar("Know", "know", know, tall)
                     weigh(tall)
+                    toolsSection()
                 }
-                PhoneBar(
-                    more = more, arranging = arranging,
-                    onArrange = { arranging = true; picked = null },
-                    onDone = { arranging = false; picked = null }
-                )
             }
         }
     }
@@ -603,85 +599,8 @@ private val PHONE = 600.dp
 /** An upright screen at least this tall (a Y700 is about 1,280 dp) spreads Home out more. */
 private val TALL_PORTRAIT = 1000.dp
 
-/** The bottom bar's widest: the page's own width, so its places line up with the page. */
-private val BAR_MAX = 760.dp
-
-/** Room each place in the bottom bar needs for its icon and one-line name. */
-private val BAR_SLOT = 84.dp
-
 /** A pillar narrower than this is in a phone's column. */
 private val PHONE_COLUMN = 440.dp
-
-/**
- * The quiet row on an upright screen (1.53, all upright screens since 1.72): a bar of places (the
- * Lobster always among them, for its count) and More, which holds the rest and Arrange. A phone
- * has room for four places; a tablet for as many as fit at [BAR_SLOT] each. Each item is at
- * least 56 dp tall and its name is one line.
- */
-@Composable
-private fun PhoneBar(more: List<HomeTile>, arranging: Boolean, onArrange: () -> Unit, onDone: () -> Unit) {
-    Column(Modifier.fillMaxWidth().background(P.Canvas)) {
-        HorizontalDivider(color = P.Border)
-        if (arranging) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("Tap a tile, then the one to swap it with.", color = P.Muted, fontSize = 14.sp, modifier = Modifier.weight(1f))
-                Text(
-                    "Done", color = P.Accent, fontSize = 15.sp, fontWeight = FontWeight.Medium,
-                    modifier = Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(24.dp))
-                        .clickable(role = Role.Button, onClick = onDone).padding(horizontal = 16.dp, vertical = 14.dp)
-                )
-            }
-            return@Column
-        }
-        var menuOpen by remember { mutableStateOf(false) }
-        BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
-            val places = ((minOf(maxWidth, BAR_MAX) / BAR_SLOT).toInt() - 1).coerceAtLeast(4)
-            val lobster = more.firstOrNull { it.key == "lobster" }
-            val shown = more.filter { it.key != "lobster" }.take(if (lobster != null) places - 1 else places) + listOfNotNull(lobster)
-            val rest = more.filter { it !in shown }
-            Row(Modifier.widthIn(max = BAR_MAX).fillMaxWidth().padding(horizontal = 4.dp)) {
-                shown.forEach { tile -> BarItem(tile.icon, barLabel(tile), toneColor(tile.tone), tile.mark, Modifier.weight(1f), tile.onClick) }
-                Box(Modifier.weight(1f)) {
-                    BarItem(Icons.Outlined.MoreHoriz, "More", P.Muted, null, Modifier.fillMaxWidth()) { menuOpen = true }
-                    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }, modifier = Modifier.background(P.Elevated)) {
-                        rest.forEach { tile ->
-                            DropdownMenuItem(
-                                text = { Text(if (tile.detail.isBlank()) tile.label else "${tile.label} · ${tile.detail}", color = toneColor(tile.tone)) },
-                                leadingIcon = {
-                                    if (tile.mark != null) Text(tile.mark, color = toneColor(tile.tone), fontSize = 15.sp)
-                                    else Icon(tile.icon, contentDescription = null, tint = toneColor(tile.tone))
-                                },
-                                onClick = { menuOpen = false; tile.onClick() }
-                            )
-                        }
-                        DropdownMenuItem(
-                            text = { Text("Arrange Home", color = P.Text) },
-                            leadingIcon = { Icon(Icons.Outlined.DragIndicator, contentDescription = null, tint = P.Muted) },
-                            onClick = { menuOpen = false; onArrange() }
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-/** A bar item's name: the place's own, with its count ("Lobster 2"). Models stays "Models". */
-private fun barLabel(tile: HomeTile): String = if (tile.badge != null) "${tile.label} ${tile.badge}" else tile.label
-
-@Composable
-private fun BarItem(icon: ImageVector, label: String, color: Color, mark: String?, modifier: Modifier, onClick: () -> Unit) {
-    Column(
-        modifier.heightIn(min = 56.dp).clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button, onClick = onClick)
-            .padding(vertical = 6.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
-    ) {
-        if (mark != null) Text(mark, color = color, fontSize = 17.sp, fontWeight = FontWeight.Medium)
-        else Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(22.dp))
-        Text(label, color = color, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
-    }
-}
 
 /** A favourite chip's widest; past it a long name ends in "…". */
 private val FAV_CHIP = 240.dp
@@ -912,6 +831,16 @@ private fun IdiomLine(idiom: Idiom, traditional: Boolean, actions: HomeActions, 
 
 // --- Practice -------------------------------------------------------------------------------------
 
+/** (1.73) The practice dots with their label, for Learn's page. */
+@Composable
+internal fun PracticeLine(week: PracticeWeek) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        PracticeDots(week)
+        Spacer(Modifier.width(8.dp))
+        Text("past 7 days", color = P.Faint, style = SlothType.Small, maxLines = 1, modifier = Modifier.clearAndSetSemantics {})
+    }
+}
+
 /** Seven quiet dots, today last: filled for a day with any practice. */
 @Composable
 private fun PracticeDots(week: PracticeWeek) {
@@ -1101,15 +1030,6 @@ private fun besideWidth(tile: HomeTile): Dp {
 /** Padding, icon and gap around a tile's name when the icon sits beside it. */
 private val BESIDE_CHROME = 62.dp
 
-/** About how wide the quiet row's links are side by side (14 sp text, icon, padding); [iconOnly] keys show just a mark. */
-private fun laneWidth(tiles: List<HomeTile>, iconOnly: Set<String> = emptySet()): Dp = tiles.fold(0.dp) { sum, t ->
-    if (t.key in iconOnly) sum + 44.dp + (t.badge?.let { (it.length * 7.3f + 6f).dp } ?: 0.dp)
-    else {
-        val text = if (t.detail.isBlank()) t.label else "${t.label} · ${t.detail}"
-        sum + 50.dp + (text.length * 7.3f).dp
-    }
-} + 4.dp * (tiles.size - 1).coerceAtLeast(0)
-
 /** The narrowest a Know or Weigh tile gets. */
 private val MIN_TILE = 120.dp
 
@@ -1121,7 +1041,7 @@ private val TALL_TILE = 88.dp
  * name. Arranging: a dashed outline, and a filled moss one on the tile picked to swap.
  */
 @Composable
-private fun ThingTile(tile: HomeTile, stacked: Boolean, arranging: Boolean, picked: Boolean, modifier: Modifier, onClick: () -> Unit) {
+internal fun ThingTile(tile: HomeTile, stacked: Boolean, arranging: Boolean, picked: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val shape = RoundedCornerShape(16.dp)
     val lit = tile.badge != null && tile.tone.needsYou
     val litColor = if (tile.tone == Tone.LOBSTER) P.Lobster else P.Accent
@@ -1282,35 +1202,6 @@ private fun TileMark(mark: String) {
     }
 }
 
-@Composable
-private fun MoreButton(tile: HomeTile, iconOnly: Boolean = false) {
-    val color = when (tile.tone) {
-        Tone.ACCENT -> P.Accent
-        Tone.LOBSTER -> P.Lobster
-        else -> P.Muted
-    }
-    val text = if (tile.detail.isBlank()) tile.label else "${tile.label} · ${tile.detail}"
-    Row(
-        Modifier
-            .heightIn(min = 48.dp)
-            .widthIn(min = 44.dp)
-            .clip(RoundedCornerShape(24.dp))
-            .clickable(role = Role.Button, onClickLabel = if (iconOnly) text else null, onClick = tile.onClick)
-            .semantics { if (iconOnly) contentDescription = text }
-            .padding(horizontal = if (iconOnly) 10.dp else 12.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        if (tile.mark != null) Text(tile.mark, color = color, fontSize = 15.sp, fontWeight = FontWeight.Medium)
-        else Icon(tile.icon, contentDescription = null, tint = color, modifier = Modifier.size(18.dp))
-        if (!iconOnly) {
-            Spacer(Modifier.width(8.dp))
-            Text(text, color = color, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        } else if (tile.badge != null) {
-            Spacer(Modifier.width(4.dp))
-            Text(tile.badge, color = color, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1)
-        }
-    }
-}
 
 /**
  * (1.72) A word tool under Learn: an outlined pill with its icon and name, and a count when one is
@@ -1318,7 +1209,8 @@ private fun MoreButton(tile: HomeTile, iconOnly: Boolean = false) {
  */
 @Composable
 private fun LearnPill(tile: HomeTile, modifier: Modifier) {
-    val color = if (tile.tone == Tone.ACCENT) P.Accent else P.Text
+    // (1.73) Home's tools use the same pill: the Lobster in its coral, Ourjong with its tile.
+    val lit = tile.tone == Tone.ACCENT || tile.tone == Tone.LOBSTER
     Row(
         modifier
             .heightIn(min = 48.dp)
@@ -1328,12 +1220,13 @@ private fun LearnPill(tile: HomeTile, modifier: Modifier) {
             .padding(start = 14.dp, end = 18.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(tile.icon, contentDescription = null, tint = if (tile.tone == Tone.ACCENT) P.Accent else P.Muted, modifier = Modifier.size(18.dp))
+        if (tile.mark != null) TileMark(tile.mark)
+        else Icon(tile.icon, contentDescription = null, tint = if (lit) toneColor(tile.tone) else P.Muted, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(8.dp))
         Text(tile.label, color = P.Text, style = SlothType.Body, maxLines = 1)
         if (tile.detail.isNotBlank()) {
             Spacer(Modifier.width(6.dp))
-            Text(tile.detail, color = color, style = SlothType.Small, maxLines = 1)
+            Text(tile.detail, color = if (lit) toneColor(tile.tone) else P.Muted, style = SlothType.Small, maxLines = 1)
         }
     }
 }
@@ -1343,7 +1236,7 @@ val WIDE = 840.dp
 
 /** The record line under Weigh: a quiet bordered row, the count to mark in the accent. */
 @Composable
-private fun RecordRow(r: RecordLine) {
+internal fun RecordRow(r: RecordLine) {
     Row(
         Modifier
             .fillMaxWidth()

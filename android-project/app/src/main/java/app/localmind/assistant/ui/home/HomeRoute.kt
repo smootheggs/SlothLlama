@@ -1,19 +1,18 @@
 package app.localmind.assistant.ui.home
 
+import app.localmind.assistant.ui.common.Place
+import androidx.compose.material.icons.outlined.Checklist
 import app.localmind.assistant.data.home.HomeSettings
 import android.content.Intent
 import android.text.format.DateUtils
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.BookmarkBorder
-import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
-import androidx.compose.material.icons.outlined.Memory
 import androidx.compose.material.icons.outlined.MusicNote
 import androidx.compose.material.icons.outlined.Newspaper
 import androidx.compose.material.icons.outlined.Balance
 import androidx.compose.material.icons.outlined.Calculate
 import androidx.compose.material.icons.outlined.Public
-import androidx.compose.material.icons.outlined.PersonOutline
 import androidx.compose.material.icons.outlined.Sailing
 import androidx.compose.material.icons.outlined.ShowChart
 import androidx.compose.material.icons.outlined.Shield
@@ -58,6 +57,10 @@ import java.util.Date
 @Composable
 fun HomeRoute(
     chatViewModel: ChatViewModel,
+    /** (1.73) Home, or the page of Learn, Know or Weigh: the same tiles, from the same state. */
+    page: Place = Place.HOME,
+    /** The app's rail is showing (it carries the mark, Search and Settings). */
+    railed: Boolean = false,
     script: ChineseScript,
     onOpenChat: () -> Unit,
     onOpenChats: () -> Unit,
@@ -91,7 +94,9 @@ fun HomeRoute(
     onLater: () -> Unit = {},
     onLobster: (() -> Unit)? = null,
     /** The Lobster's mailbox, when the Lobster is switched on. */
-    lobster: MailboxState? = null
+    lobster: MailboxState? = null,
+    /** Search: the chat list with its search, opened. */
+    onSearch: () -> Unit = onOpenChats
 ) {
     val context = LocalContext.current
     val ui by chatViewModel.uiState.collectAsStateWithLifecycle()
@@ -304,18 +309,11 @@ fun HomeRoute(
             key = "projects"
         )
 
-    // What the llama reads (files and Wikipedia it searches) is a tab of the Library tile since 1.44.
-    val more = listOf(
-        HomeTile(Icons.Outlined.ChatBubbleOutline, "Chats", "", onOpenChats),
-        // The calculator (1.56): a tool you go to, second so the phone's bar keeps it in reach.
-        HomeTile(Icons.Outlined.Calculate, "Calculator", "", onCalc, key = "calculator"),
-        HomeTile(Icons.Outlined.PersonOutline, "Personas", "", onPersonas),
-        HomeTile(Icons.Outlined.Memory, "Models", ui.activeModelName.ifBlank { "choose one" }, onModels, key = "models"),
-        // Notes is a tool you go to, like the Library: it moved here so Know stays one row.
-        HomeTile(Icons.Outlined.StickyNote2, "Notes", "", onNotes),
-        // Projects is a place you go, not a call to weigh: it joined this row in 1.41, lit when a milestone is late.
-        projectsTile
-    ) + buildList {
+    // (1.73) Home's tools: what isn't a pillar of its own. Chats is one of the five places now, and
+    // Personas and Models sit under Settings (Personas also behind the favourites' "+").
+    val calcTile = HomeTile(Icons.Outlined.Calculate, "Calculator", "", onCalc, key = "calculator")
+    val notesTile = HomeTile(Icons.Outlined.StickyNote2, "Notes", "", onNotes, key = "notes")
+    val tools = listOf(calcTile, notesTile, projectsTile) + buildList {
         // The Lobster and Ourjong are places you go, not things to weigh: they joined this row in 1.37.
         // A catch still shows: the Lobster's coral, with the count.
         if (onLobster != null && lobsterLine != null) {
@@ -381,6 +379,63 @@ fun HomeRoute(
     }
     val record = if (uncovered > 0) RecordLine("Your record", "your own calls", uncovered, onForecasts) else null
 
+    when (page) {
+        Place.LEARN -> {
+            val groups = tutorGroups(ui.personas)
+            PlaceScreen(
+                Place.LEARN,
+                listOf(
+                    PlaceSection(
+                        "Tutors",
+                        people = groups.flatMap { g -> g.tutors }.map { t ->
+                            val language = t.speech
+                            PlacePerson(
+                                badge = t.badge, name = t.name,
+                                note = language?.let { lastPractised[it] },
+                                active = language != null && language in todayLanguages,
+                                onClick = { chatViewModel.startConversationWith(t.id); onOpenChat() },
+                                onLongClick = language?.let { l -> teacherFor(l)?.let { teacher -> { startAndSend(teacher, DRILL) } } }
+                            )
+                        }
+                    ),
+                    PlaceSection("Words and practice", tiles = learn)
+                ),
+                header = practice?.let { week -> @Composable { PracticeLine(week) } }
+            )
+            return
+        }
+        Place.KNOW -> {
+            PlaceScreen(
+                Place.KNOW,
+                listOf(
+                    PlaceSection("Reading", tiles = knowArranged),
+                    PlaceSection("Your own", tiles = listOf(notesTile, projectsTile))
+                )
+            )
+            return
+        }
+        Place.WEIGH -> {
+            PlaceScreen(
+                Place.WEIGH,
+                listOf(
+                    PlaceSection(
+                        "Markets and the world", tiles = actArranged,
+                        footer = record
+                    ),
+                    PlaceSection(
+                        "Working it out",
+                        tiles = listOf(
+                            calcTile,
+                            HomeTile(Icons.Outlined.Checklist, "Your record", "every call with a chance and a date", onForecasts, key = "record")
+                        )
+                    )
+                )
+            )
+            return
+        }
+        else -> Unit
+    }
+
     HomeScreen(
         script = script,
         conversations = ui.conversations,
@@ -390,11 +445,12 @@ fun HomeRoute(
         know = knowArranged,
         act = actArranged,
         record = record,
-        more = more,
+        tools = tools,
+        railed = railed,
         favourites = favourites,
         favouriteNotes = favouriteNotes,
         onChooseFavourites = onPersonas,
-        onSearch = onOpenChats,
+        onSearch = onSearch,
         onSettings = onSettings,
         onOpenConversation = { id ->
             chatViewModel.selectConversation(id)

@@ -12,6 +12,20 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import app.localmind.assistant.ui.common.windowRoom
+import app.localmind.assistant.ui.common.Room
+import app.localmind.assistant.ui.common.SlothBar
+import app.localmind.assistant.ui.common.SlothRail
+import app.localmind.assistant.ui.common.Place
+import androidx.compose.foundation.layout.isImeVisible
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
@@ -214,12 +228,33 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private enum class Destination { HOME, CHAT, PERSONAS, MODELS, BENCHMARK, SETTINGS, FLASHCARDS, DICTIONARY, LIBRARY, NOTES, LOBSTER, READER, DESK, CORE, BOOKS, EDITION, ATLAS, PROJECTS, FORECASTS, MUSIC, SPORTS, WORLD, CALC, ECON, PHOTO }
+private enum class Destination { HOME, LEARN, KNOW, WEIGH, CHAT, PERSONAS, MODELS, BENCHMARK, SETTINGS, FLASHCARDS, DICTIONARY, LIBRARY, NOTES, LOBSTER, READER, DESK, CORE, BOOKS, EDITION, ATLAS, PROJECTS, FORECASTS, MUSIC, SPORTS, WORLD, CALC, ECON, PHOTO }
+
+/**
+ * (1.73) Which of the five places a screen belongs to, for the rail and the bar. Models, Personas,
+ * the benchmark and Settings belong to none: Settings is marked instead. The Lobster is one of
+ * Home's tools.
+ */
+private fun placeOf(d: Destination): Place? = when (d) {
+    Destination.HOME, Destination.LOBSTER -> Place.HOME
+    Destination.CHAT -> Place.CHATS
+    Destination.LEARN, Destination.FLASHCARDS, Destination.DICTIONARY, Destination.CORE, Destination.MUSIC, Destination.PHOTO -> Place.LEARN
+    Destination.KNOW, Destination.LIBRARY, Destination.BOOKS, Destination.NOTES, Destination.EDITION, Destination.ATLAS,
+    Destination.READER, Destination.PROJECTS -> Place.KNOW
+    Destination.WEIGH, Destination.DESK, Destination.SPORTS, Destination.WORLD, Destination.FORECASTS, Destination.ECON,
+    Destination.CALC -> Place.WEIGH
+    Destination.PERSONAS, Destination.MODELS, Destination.BENCHMARK, Destination.SETTINGS -> null
+}
+
+/** Screens under Settings: the rail marks Settings while one is open. */
+private fun underSettings(d: Destination): Boolean =
+    d == Destination.SETTINGS || d == Destination.MODELS || d == Destination.PERSONAS || d == Destination.BENCHMARK
 
 /**
  * Home (or the last chat, per Settings) on a fresh start. Screens open on top of each other and
  * Back returns to where you came from; from the chat, Back goes Home; from Home it leaves.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SlothRoot(
     themeMode: ThemeMode,
@@ -344,220 +379,271 @@ private fun SlothRoot(
         lobsterState.catch.firstOrNull { it.fileName == fileName }?.let(action)
     }
 
+    // (1.73) The five places on every screen: a rail on the left everywhere but a phone held
+    // upright, which gets them as a bar along the bottom. A place opens on top of Home, so Back
+    // from it returns Home; tapping the place you're in returns to its first page.
+    val room = windowRoom()
+    val railed = room != Room.PHONE
+    val cardsVm: FlashcardsViewModel = hiltViewModel()
+    val cardsDue = cardsVm.uiState.collectAsStateWithLifecycle().value.dueCount
+    val paperNow by edition.latest.collectAsStateWithLifecycle()
+    val unreadNews = paperNow?.takeIf { System.currentTimeMillis() - it.edition.made < 20L * 60 * 60 * 1000 }
+        ?.let { it.stories.size - it.readCount }?.takeIf { it > 0 } ?: 0
+    val counts = mapOf(Place.LEARN to cardsDue, Place.KNOW to unreadNews)
+    val openPlace: (Place) -> Unit = { p ->
+        val to = when (p) {
+            Place.HOME -> null
+            Place.CHATS -> Destination.CHAT
+            Place.LEARN -> Destination.LEARN
+            Place.KNOW -> Destination.KNOW
+            Place.WEIGH -> Destination.WEIGH
+        }
+        setStack(listOfNotNull(Destination.HOME.name, to?.name))
+    }
+    val openSearch: () -> Unit = {
+        chatViewModel.setDrawerOpen(true)
+        setStack(listOf(Destination.HOME.name, Destination.CHAT.name))
+    }
+    val openSettings: () -> Unit = { setStack(listOf(Destination.HOME.name, Destination.SETTINGS.name)) }
+    // The camera's preview has the screen to itself.
+    val navShown = destination != Destination.PHOTO
+    val keyboardUp = WindowInsets.isImeVisible
+    val barShown = !railed && navShown && !keyboardUp
+
     // Every page stays clear of the navigation bar and a tablet's taskbar (they draw over the app
     // edge to edge); padding here also covers pages, snackbars and buttons that don't pad themselves.
     Box(Modifier.fillMaxSize().background(P.Canvas).navigationBarsPadding()) {
-        Crossfade(targetState = destination, animationSpec = tween(180), label = "destination") { screen ->
-            // (1.69) Every screen but the chat (which places its composer over the keyboard
-            // itself) is kept clear of the keyboard, so a field near the bottom stays in view.
-            saved.SaveableStateProvider(screen.name) {
-            Box(if (screen == Destination.CHAT) Modifier.fillMaxSize() else Modifier.fillMaxSize().imePadding()) {
-            when (screen) {
-                Destination.HOME -> HomeRoute(
-                    chatViewModel = chatViewModel,
-                    script = chineseStyle.script,
-                    onOpenChat = goToChat,
-                    onOpenChats = {
-                        chatViewModel.setDrawerOpen(true)
-                        goToChat()
-                    },
-                    onFlashcards = { navigate(Destination.FLASHCARDS) },
-                    onDictionary = { navigate(Destination.DICTIONARY) },
-                    onCoreWords = { navigate(Destination.CORE) },
-                    onPersonas = { navigate(Destination.PERSONAS) },
-                    onModels = { navigate(Destination.MODELS) },
-                    onSettings = { navigate(Destination.SETTINGS) },
-                    onBooks = { navigate(Destination.BOOKS) },
-                    onEdition = { navigate(Destination.EDITION) },
-                    onAtlas = { navigate(Destination.ATLAS) },
-                    onProjects = { navigate(Destination.PROJECTS) },
-                    onForecasts = { navigate(Destination.FORECASTS) },
-                    onMusic = { navigate(Destination.MUSIC) },
-                    onSports = { navigate(Destination.SPORTS) },
-                    onWorld = { navigate(Destination.WORLD) },
-                    onNotes = { navigate(Destination.NOTES) },
-                    onCalc = { calcTools = false; navigate(Destination.CALC) },
-                    onDesk = { navigate(Destination.DESK) },
-                    onLater = {
-                        reader.close()
-                        navigate(Destination.READER)
-                    },
-                    onLobster = openLobster,
-                    lobster = lobsterState.takeIf { it.enabled }
+        Row(Modifier.fillMaxSize()) {
+            if (railed && navShown) {
+                SlothRail(
+                    current = placeOf(destination), settingsOpen = underSettings(destination), counts = counts,
+                    compact = room == Room.PHONE_SIDEWAYS,
+                    onPlace = openPlace, onSearch = openSearch, onSettings = openSettings,
+                    modifier = Modifier.statusBarsPadding()
                 )
-                Destination.CHAT -> ChatScreen(
-                    viewModel = chatViewModel,
-                    onOpenPersonas = { navigate(Destination.PERSONAS) },
-                    onOpenModels = { navigate(Destination.MODELS) },
-                    onOpenSettings = { navigate(Destination.SETTINGS) },
-                    onOpenFlashcards = { navigate(Destination.FLASHCARDS) },
-                    onOpenDictionary = { navigate(Destination.DICTIONARY) },
-                    onOpenHome = { navigate(Destination.HOME) },
-                    onOpenLibrary = { navigate(Destination.LIBRARY) },
-                    onOpenNotes = { navigate(Destination.NOTES) },
-                    onOpenLobster = openLobster,
-                    onSaveIdea = { reply -> if (trading.draftFrom(reply)) navigate(Destination.DESK) },
-                    onSaveRule = { reply -> if (trading.offerRuleCard(reply)) navigate(Destination.DESK) },
-                    onSaveGist = { reply ->
-                        rootScope.launch {
-                            app.localmind.assistant.ui.common.AppMessages.show(books.saveGistFrom(reply))
-                        }
-                    },
-                    deskPersonaId = deskAsk?.second,
-                    onKeepOnDesk = { reply ->
-                        rootScope.launch {
-                            app.localmind.assistant.ui.common.AppMessages.show(edition.keepDesk(reply))
-                        }
-                    },
-                    projectAsk = askedProject,
-                    onKeepInProject = { reply ->
-                        rootScope.launch {
-                            app.localmind.assistant.ui.common.AppMessages.show(projects.keep(reply))
-                        }
-                    }
-                )
-                Destination.PERSONAS -> PersonasScreen(
-                    viewModel = hiltViewModel<PersonasViewModel>(),
-                    onChatWith = { personaId ->
-                        chatViewModel.startConversationWith(personaId)
-                        goToChat()
-                    },
-                    onBack = goHome,
-                    defaultModelName = chatViewModel.uiState.collectAsStateWithLifecycle().value.activeModelName,
-                    onModels = { navigate(Destination.MODELS) },
-                    script = chineseStyle.script
-                )
-                Destination.MODELS -> ModelsScreen(
-                    viewModel = hiltViewModel<ModelsViewModel>(), onBack = goHome,
-                    onBenchmark = { navigate(Destination.BENCHMARK) }
-                )
-                Destination.BENCHMARK -> app.localmind.assistant.ui.models.BenchmarkScreen(
-                    viewModel = hiltViewModel<app.localmind.assistant.ui.models.BenchmarkViewModel>(), onBack = goBack
-                )
-                Destination.FLASHCARDS -> FlashcardsScreen(viewModel = hiltViewModel<FlashcardsViewModel>(), onBack = goHome)
-                Destination.DICTIONARY -> DictionaryScreen(
-                    viewModel = hiltViewModel<DictionaryViewModel>(), onBack = goHome,
-                    onReadPhoto = { navigate(Destination.PHOTO) }
-                )
-                Destination.PHOTO -> app.localmind.assistant.ui.ocr.PhotoReadScreen(viewModel = hiltViewModel(), onBack = goBack)
-                Destination.CORE -> CoreWordsScreen(
-                    viewModel = hiltViewModel<CoreWordsViewModel>(),
-                    onBack = goHome,
-                    onAsk = { language, prompt ->
-                        // The language's tutor, with the question in the box to send or edit.
-                        val tutor = tutorGroups(chatViewModel.uiState.value.personas)
-                            .firstOrNull { it.language == language }
-                            ?.let(::drillTutor)
-                        if (tutor != null) chatViewModel.startConversationWith(tutor.id) else chatViewModel.createNewConversation()
-                        chatViewModel.onInputTextChanged(prompt)
-                        goToChat()
-                    }
-                )
-                // The Library (1.44) is one place: SlothBooks' tabs, and what the llama reads. From
-                // a chat's "Library" it opens on what the llama reads; from Home, on the shelf.
-                Destination.LIBRARY, Destination.BOOKS -> {
-                    val reads = hiltViewModel<LibraryViewModel>()
-                    app.localmind.assistant.ui.books.BooksScreen(
-                        viewModel = books, onBack = goHome,
-                        start = if (screen == Destination.LIBRARY) app.localmind.assistant.ui.books.BooksTab.READS
-                        else app.localmind.assistant.ui.books.BooksTab.SHELF,
-                        reads = {
-                            LibraryScreen(
-                                viewModel = reads, onBack = goHome, topBar = false,
-                                onRead = { id -> read(ReaderSource.LIBRARY, id.toString()) }
+                Box(Modifier.width(1.dp).fillMaxHeight().background(P.Border))
+            }
+            Column(Modifier.weight(1f).fillMaxHeight()) {
+                Box(Modifier.weight(1f).fillMaxWidth()) {
+                    Crossfade(targetState = destination, animationSpec = tween(180), label = "destination") { screen ->
+                        // (1.69) Every screen but the chat (which places its composer over the keyboard
+                        // itself) is kept clear of the keyboard, so a field near the bottom stays in view.
+                        saved.SaveableStateProvider(screen.name) {
+                        Box(if (screen == Destination.CHAT) Modifier.fillMaxSize() else Modifier.fillMaxSize().imePadding()) {
+                        when (screen) {
+                            Destination.HOME, Destination.LEARN, Destination.KNOW, Destination.WEIGH -> HomeRoute(
+                                page = placeOf(screen) ?: Place.HOME,
+                                railed = railed,
+                                chatViewModel = chatViewModel,
+                                script = chineseStyle.script,
+                                onOpenChat = goToChat,
+                                onOpenChats = {
+                                    chatViewModel.setDrawerOpen(true)
+                                    goToChat()
+                                },
+                                onFlashcards = { navigate(Destination.FLASHCARDS) },
+                                onDictionary = { navigate(Destination.DICTIONARY) },
+                                onCoreWords = { navigate(Destination.CORE) },
+                                onPersonas = { navigate(Destination.PERSONAS) },
+                                onModels = { navigate(Destination.MODELS) },
+                                onSettings = { navigate(Destination.SETTINGS) },
+                                onBooks = { navigate(Destination.BOOKS) },
+                                onEdition = { navigate(Destination.EDITION) },
+                                onAtlas = { navigate(Destination.ATLAS) },
+                                onProjects = { navigate(Destination.PROJECTS) },
+                                onForecasts = { navigate(Destination.FORECASTS) },
+                                onMusic = { navigate(Destination.MUSIC) },
+                                onSports = { navigate(Destination.SPORTS) },
+                                onWorld = { navigate(Destination.WORLD) },
+                                onNotes = { navigate(Destination.NOTES) },
+                                onCalc = { calcTools = false; navigate(Destination.CALC) },
+                                onDesk = { navigate(Destination.DESK) },
+                                onLater = {
+                                    reader.close()
+                                    navigate(Destination.READER)
+                                },
+                                onLobster = openLobster,
+                                lobster = lobsterState.takeIf { it.enabled },
+                                onSearch = openSearch
+                            )
+                            Destination.CHAT -> ChatScreen(
+                                viewModel = chatViewModel,
+                                onOpenPersonas = { navigate(Destination.PERSONAS) },
+                                onOpenModels = { navigate(Destination.MODELS) },
+                                onOpenSettings = { navigate(Destination.SETTINGS) },
+                                onOpenFlashcards = { navigate(Destination.FLASHCARDS) },
+                                onOpenDictionary = { navigate(Destination.DICTIONARY) },
+                                onOpenHome = { navigate(Destination.HOME) },
+                                onOpenLibrary = { navigate(Destination.LIBRARY) },
+                                onOpenNotes = { navigate(Destination.NOTES) },
+                                onOpenLobster = openLobster,
+                                onSaveIdea = { reply -> if (trading.draftFrom(reply)) navigate(Destination.DESK) },
+                                onSaveRule = { reply -> if (trading.offerRuleCard(reply)) navigate(Destination.DESK) },
+                                onSaveGist = { reply ->
+                                    rootScope.launch {
+                                        app.localmind.assistant.ui.common.AppMessages.show(books.saveGistFrom(reply))
+                                    }
+                                },
+                                deskPersonaId = deskAsk?.second,
+                                onKeepOnDesk = { reply ->
+                                    rootScope.launch {
+                                        app.localmind.assistant.ui.common.AppMessages.show(edition.keepDesk(reply))
+                                    }
+                                },
+                                projectAsk = askedProject,
+                                onKeepInProject = { reply ->
+                                    rootScope.launch {
+                                        app.localmind.assistant.ui.common.AppMessages.show(projects.keep(reply))
+                                    }
+                                }
+                            )
+                            Destination.PERSONAS -> PersonasScreen(
+                                viewModel = hiltViewModel<PersonasViewModel>(),
+                                onChatWith = { personaId ->
+                                    chatViewModel.startConversationWith(personaId)
+                                    goToChat()
+                                },
+                                onBack = goHome,
+                                defaultModelName = chatViewModel.uiState.collectAsStateWithLifecycle().value.activeModelName,
+                                onModels = { navigate(Destination.MODELS) },
+                                script = chineseStyle.script
+                            )
+                            Destination.MODELS -> ModelsScreen(
+                                viewModel = hiltViewModel<ModelsViewModel>(), onBack = goHome,
+                                onBenchmark = { navigate(Destination.BENCHMARK) }
+                            )
+                            Destination.BENCHMARK -> app.localmind.assistant.ui.models.BenchmarkScreen(
+                                viewModel = hiltViewModel<app.localmind.assistant.ui.models.BenchmarkViewModel>(), onBack = goBack
+                            )
+                            Destination.FLASHCARDS -> FlashcardsScreen(viewModel = hiltViewModel<FlashcardsViewModel>(), onBack = goHome)
+                            Destination.DICTIONARY -> DictionaryScreen(
+                                viewModel = hiltViewModel<DictionaryViewModel>(), onBack = goHome,
+                                onReadPhoto = { navigate(Destination.PHOTO) }
+                            )
+                            Destination.PHOTO -> app.localmind.assistant.ui.ocr.PhotoReadScreen(viewModel = hiltViewModel(), onBack = goBack)
+                            Destination.CORE -> CoreWordsScreen(
+                                viewModel = hiltViewModel<CoreWordsViewModel>(),
+                                onBack = goHome,
+                                onAsk = { language, prompt ->
+                                    // The language's tutor, with the question in the box to send or edit.
+                                    val tutor = tutorGroups(chatViewModel.uiState.value.personas)
+                                        .firstOrNull { it.language == language }
+                                        ?.let(::drillTutor)
+                                    if (tutor != null) chatViewModel.startConversationWith(tutor.id) else chatViewModel.createNewConversation()
+                                    chatViewModel.onInputTextChanged(prompt)
+                                    goToChat()
+                                }
+                            )
+                            // The Library (1.44) is one place: SlothBooks' tabs, and what the llama reads. From
+                            // a chat's "Library" it opens on what the llama reads; from Home, on the shelf.
+                            Destination.LIBRARY, Destination.BOOKS -> {
+                                val reads = hiltViewModel<LibraryViewModel>()
+                                app.localmind.assistant.ui.books.BooksScreen(
+                                    viewModel = books, onBack = goHome,
+                                    start = if (screen == Destination.LIBRARY) app.localmind.assistant.ui.books.BooksTab.READS
+                                    else app.localmind.assistant.ui.books.BooksTab.SHELF,
+                                    reads = {
+                                        LibraryScreen(
+                                            viewModel = reads, onBack = goHome, topBar = false,
+                                            onRead = { id -> read(ReaderSource.LIBRARY, id.toString()) }
+                                        )
+                                    }
+                                )
+                            }
+                            Destination.NOTES -> NotesScreen(
+                                viewModel = hiltViewModel<NotesViewModel>(),
+                                onBack = goHome,
+                                onRead = { id -> read(ReaderSource.NOTE, id) }
+                            )
+                            Destination.LOBSTER -> LobsterScreen(
+                                viewModel = lobster,
+                                onBack = goHome,
+                                onRead = { fileName -> read(ReaderSource.CATCH, fileName) },
+                                onDesk = { navigate(Destination.DESK) },
+                                onSports = { navigate(Destination.SPORTS) },
+                                onWorld = { navigate(Destination.WORLD) }
+                            )
+                            Destination.DESK -> DeskScreen(
+                                viewModel = hiltViewModel<DeskViewModel>(),
+                                trading = trading,
+                                onBack = goHome,
+                                onOpenLobster = { navigate(Destination.LOBSTER) },
+                                onRecord = { navigate(Destination.FORECASTS) },
+                                onEconometrics = { navigate(Destination.ECON) }
+                            )
+                            Destination.EDITION -> app.localmind.assistant.ui.edition.EditionScreen(
+                                viewModel = edition, reader = expressReader, onBack = goHome, onPlace = showPlace, onRecord = { navigate(Destination.FORECASTS) },
+                                onNewIdea = { st ->
+                                    trading.newPathIdea(listOf(st.title, st.outlet).filter { it.isNotBlank() }.joinToString(" · "))
+                                    navigate(Destination.DESK)
+                                }
+                            )
+                            Destination.ATLAS -> app.localmind.assistant.ui.atlas.AtlasScreen(viewModel = atlas, onBack = goHome)
+                            Destination.PROJECTS -> app.localmind.assistant.ui.projects.ProjectsScreen(viewModel = projects, onBack = goHome)
+                            Destination.MUSIC -> app.localmind.assistant.ui.music.MusicScreen(viewModel = hiltViewModel(), onBack = goHome)
+                            Destination.SPORTS -> app.localmind.assistant.ui.sports.SportsScreen(
+                                viewModel = hiltViewModel(), onBack = goHome, onForecasts = { navigate(Destination.FORECASTS) }
+                            )
+                            Destination.CALC -> app.localmind.assistant.ui.calc.CalcScreen(
+                                viewModel = hiltViewModel(), graphViewModel = hiltViewModel(), onBack = goHome,
+                                // (1.59) A question about the graph or an equation, ready in the maths tutor's box.
+                                onAskTutor = askTutor,
+                                onEconometrics = { calcTools = true; navigate(Destination.ECON) },
+                                toolsAtStart = calcTools
+                            )
+                            // (1.62) Econometrics: from the calculator's tools or SlothDesk's Calculators, never Home.
+                            Destination.ECON -> app.localmind.assistant.ui.econ.EconScreen(
+                                viewModel = hiltViewModel(), onBack = goBack, onAskTutor = askTutor,
+                                onKeepOnDesk = { line ->
+                                    trading.newPathIdea(line)
+                                    navigate(Destination.DESK)
+                                }
+                            )
+                            Destination.WORLD -> app.localmind.assistant.ui.world.WorldScreen(
+                                viewModel = hiltViewModel(), onBack = goHome, onRecord = { navigate(Destination.FORECASTS) }
+                            )
+                            Destination.FORECASTS -> app.localmind.assistant.ui.forecasts.ForecastsScreen(
+                                viewModel = hiltViewModel(), onBack = goHome, onDesk = { navigate(Destination.DESK) }
+                            )
+                            Destination.READER -> ReaderScreen(
+                                viewModel = reader,
+                                onBack = goHome,
+                                onCatchToLibrary = { f -> withCatch(f, lobster::toLibrary) },
+                                onCatchToNotes = { f -> withCatch(f, lobster::toNotes) },
+                                onCatchDismiss = { f -> withCatch(f, lobster::dismiss) },
+                                onPlace = showPlace
+                            )
+                            Destination.SETTINGS -> SettingsScreen(
+                                themeMode = themeMode,
+                                onThemeModeChange = onThemeModeChange,
+                                privacyScreen = privacyScreen,
+                                onPrivacyScreenChange = onPrivacyScreenChange,
+                                fullScreen = fullScreen,
+                                onFullScreenChange = onFullScreenChange,
+                                chineseStyle = chineseStyle,
+                                onChineseScriptChange = onChineseScriptChange,
+                                onRomanizationChange = onRomanizationChange,
+                                onCharScaleChange = onCharScaleChange,
+                                thinking = thinking,
+                                onThinkingChange = onThinkingChange,
+                                onOpenModels = { navigate(Destination.MODELS) },
+                                onOpenPersonas = { navigate(Destination.PERSONAS) },
+                                onOpenLobster = { navigate(Destination.LOBSTER) },
+                                onBack = goHome
                             )
                         }
-                    )
+                        }
+                        }
+                    }
                 }
-                Destination.NOTES -> NotesScreen(
-                    viewModel = hiltViewModel<NotesViewModel>(),
-                    onBack = goHome,
-                    onRead = { id -> read(ReaderSource.NOTE, id) }
-                )
-                Destination.LOBSTER -> LobsterScreen(
-                    viewModel = lobster,
-                    onBack = goHome,
-                    onRead = { fileName -> read(ReaderSource.CATCH, fileName) },
-                    onDesk = { navigate(Destination.DESK) },
-                    onSports = { navigate(Destination.SPORTS) },
-                    onWorld = { navigate(Destination.WORLD) }
-                )
-                Destination.DESK -> DeskScreen(
-                    viewModel = hiltViewModel<DeskViewModel>(),
-                    trading = trading,
-                    onBack = goHome,
-                    onOpenLobster = { navigate(Destination.LOBSTER) },
-                    onRecord = { navigate(Destination.FORECASTS) },
-                    onEconometrics = { navigate(Destination.ECON) }
-                )
-                Destination.EDITION -> app.localmind.assistant.ui.edition.EditionScreen(
-                    viewModel = edition, reader = expressReader, onBack = goHome, onPlace = showPlace, onRecord = { navigate(Destination.FORECASTS) },
-                    onNewIdea = { st ->
-                        trading.newPathIdea(listOf(st.title, st.outlet).filter { it.isNotBlank() }.joinToString(" · "))
-                        navigate(Destination.DESK)
-                    }
-                )
-                Destination.ATLAS -> app.localmind.assistant.ui.atlas.AtlasScreen(viewModel = atlas, onBack = goHome)
-                Destination.PROJECTS -> app.localmind.assistant.ui.projects.ProjectsScreen(viewModel = projects, onBack = goHome)
-                Destination.MUSIC -> app.localmind.assistant.ui.music.MusicScreen(viewModel = hiltViewModel(), onBack = goHome)
-                Destination.SPORTS -> app.localmind.assistant.ui.sports.SportsScreen(
-                    viewModel = hiltViewModel(), onBack = goHome, onForecasts = { navigate(Destination.FORECASTS) }
-                )
-                Destination.CALC -> app.localmind.assistant.ui.calc.CalcScreen(
-                    viewModel = hiltViewModel(), graphViewModel = hiltViewModel(), onBack = goHome,
-                    // (1.59) A question about the graph or an equation, ready in the maths tutor's box.
-                    onAskTutor = askTutor,
-                    onEconometrics = { calcTools = true; navigate(Destination.ECON) },
-                    toolsAtStart = calcTools
-                )
-                // (1.62) Econometrics: from the calculator's tools or SlothDesk's Calculators, never Home.
-                Destination.ECON -> app.localmind.assistant.ui.econ.EconScreen(
-                    viewModel = hiltViewModel(), onBack = goBack, onAskTutor = askTutor,
-                    onKeepOnDesk = { line ->
-                        trading.newPathIdea(line)
-                        navigate(Destination.DESK)
-                    }
-                )
-                Destination.WORLD -> app.localmind.assistant.ui.world.WorldScreen(
-                    viewModel = hiltViewModel(), onBack = goHome, onRecord = { navigate(Destination.FORECASTS) }
-                )
-                Destination.FORECASTS -> app.localmind.assistant.ui.forecasts.ForecastsScreen(
-                    viewModel = hiltViewModel(), onBack = goHome, onDesk = { navigate(Destination.DESK) }
-                )
-                Destination.READER -> ReaderScreen(
-                    viewModel = reader,
-                    onBack = goHome,
-                    onCatchToLibrary = { f -> withCatch(f, lobster::toLibrary) },
-                    onCatchToNotes = { f -> withCatch(f, lobster::toNotes) },
-                    onCatchDismiss = { f -> withCatch(f, lobster::dismiss) },
-                    onPlace = showPlace
-                )
-                Destination.SETTINGS -> SettingsScreen(
-                    themeMode = themeMode,
-                    onThemeModeChange = onThemeModeChange,
-                    privacyScreen = privacyScreen,
-                    onPrivacyScreenChange = onPrivacyScreenChange,
-                    fullScreen = fullScreen,
-                    onFullScreenChange = onFullScreenChange,
-                    chineseStyle = chineseStyle,
-                    onChineseScriptChange = onChineseScriptChange,
-                    onRomanizationChange = onRomanizationChange,
-                    onCharScaleChange = onCharScaleChange,
-                    thinking = thinking,
-                    onThinkingChange = onThinkingChange,
-                    onOpenModels = { navigate(Destination.MODELS) },
-                    onOpenPersonas = { navigate(Destination.PERSONAS) },
-                    onOpenLobster = { navigate(Destination.LOBSTER) },
-                    onBack = goHome
-                )
-            }
-            }
+                if (barShown) SlothBar(placeOf(destination), counts, openPlace)
             }
         }
         // (1.69) The app's messages ("Copied", "Kept on the desk"), over the keyboard and clear of
-        // the composer and Home's bar.
+        // the composer and the places' bar.
         app.localmind.assistant.ui.common.AppMessageHost(
-            Modifier.align(androidx.compose.ui.Alignment.BottomCenter).imePadding().padding(start = 16.dp, end = 16.dp, bottom = 80.dp)
+            Modifier.align(androidx.compose.ui.Alignment.BottomCenter).imePadding()
+                .padding(start = 16.dp, end = 16.dp, bottom = if (barShown) 148.dp else 80.dp)
         )
     }
 }
