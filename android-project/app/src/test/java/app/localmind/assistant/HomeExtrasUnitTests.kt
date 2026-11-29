@@ -308,3 +308,29 @@ class HomeExtrasUnitTests {
         assertFalse(leap.isBirthday(2, 28, leapYear = true))
     }
 }
+
+/** (1.72.1) Chat titles cut at a word, and the desk's prices said by age. */
+class TitleAndAgeUnitTests {
+    @Test fun shortLinesStayWhole() {
+        assertEquals("Help me read this regression output", app.localmind.assistant.domain.chat.autoTitle("  Help me read  this regression output "))
+    }
+
+    @Test fun longLinesEndAtAWord() {
+        val t = app.localmind.assistant.domain.chat.autoTitle("Help me read this regression output from my thesis chapter on housing prices in Houston")
+        assertTrue(t.endsWith("…"))
+        assertTrue(t.length <= 60)
+        assertEquals("Help me read this regression output from my thesis chapter…", t)
+    }
+
+    @Test fun oneLongWordIsCut() {
+        val t = app.localmind.assistant.domain.chat.autoTitle("x".repeat(100))
+        assertEquals(60, t.length)
+    }
+
+    @Test fun pricesSayTheirAge() {
+        val today = LocalDate.of(2026, 11, 29)
+        assertEquals("Prices from today", app.localmind.assistant.ui.home.pricesAge(today, today))
+        assertEquals("Prices from yesterday", app.localmind.assistant.ui.home.pricesAge(today.minusDays(1), today))
+        assertEquals("Prices 10 days old", app.localmind.assistant.ui.home.pricesAge(LocalDate.of(2026, 11, 19), today))
+    }
+}

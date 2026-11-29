@@ -27,7 +27,8 @@ screens use only these; `scripts/check-design.sh` fails CI if hand-typed text si
 colours outside the theme or Toasts ever go up (`docs/design/baseline.txt`). (1.72) Text in a row of
 tabs, chips or tiles is one line or ends in "…", never a word broken over two lines: a screen's
 own tabs are `SlothTabs`, which scroll sideways when the names don't fit. Upright, Home's places
-are a labelled bar pinned along the bottom on every device.
+are a labelled bar pinned along the bottom on every device. (1.72.1) A row that scrolls sideways fades at the
+edge that has more (`Modifier.fadeEdges`), and device previews include Android's large text.
 
 **Guarantees, checked on every build.** The APK has no network permissions (CI fails if one
 appears). Unit tests cover the tools' pattern matching, the message format and the mailbox

@@ -1,6 +1,13 @@
 package app.localmind.assistant
 
 import androidx.compose.foundation.background
+import app.localmind.assistant.ui.common.Underlines
+import app.localmind.assistant.ui.common.SlothTabs
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -42,10 +49,14 @@ abstract class DevicePreviews(private val device: String) {
     @get:Rule
     val compose = createComposeRule()
 
-    private fun shoot(screen: String, content: @Composable () -> Unit) {
+    /** [fontScale] 1.3 is Android's large text setting, where wrapping shows up first (1.72.1). */
+    private fun shoot(screen: String, fontScale: Float = 1f, content: @Composable () -> Unit) {
         compose.setContent {
-            SlothTheme(OledColors) {
-                Box(Modifier.fillMaxSize().background(OledColors.canvas)) { content() }
+            val d = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(d.density, d.fontScale * fontScale)) {
+                SlothTheme(OledColors) {
+                    Box(Modifier.fillMaxSize().background(OledColors.canvas)) { content() }
+                }
             }
         }
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/$device/$screen.png")
@@ -56,6 +67,25 @@ abstract class DevicePreviews(private val device: String) {
 
     @Test
     fun marketStrip() = shoot("market-strip") { Box(Modifier.padding(16.dp)) { MarketStrip(sampleTiles) } }
+
+    @Test
+    fun benchmarkLargeText() = shoot("benchmark-large-text", 1.3f) { BenchmarkContent(sampleBench, noActions) }
+
+    /** (1.72.1) The shared tab rows, at normal and large text: one line each, scrolling when they don't fit. */
+    @Test
+    fun tabs() = shoot("tabs") { TabRows() }
+
+    @Test
+    fun tabsLargeText() = shoot("tabs-large-text", 1.3f) { TabRows() }
+
+    @Composable
+    private fun TabRows() {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(24.dp)) {
+            SlothTabs(listOf("Desk", "Trade ideas", "Price calls", "Calculators"), 0) {}
+            SlothTabs(listOf("Shelf", "Papers", "Insights", "Highlights"), 2) {}
+            Underlines(listOf("Look", "Fit a model", "Volatility", "Forecast", "Ask the tutor"), 1) {}
+        }
+    }
 
     private companion object {
         val sampleModel = LocalModel(File("/example/example-4b-q4_0.gguf"), "Example 4B", ModelFormat.GGUF, 2_600_000_000, "Q4_0")

@@ -4,6 +4,26 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 1.72.1 — 2026-11-29
+
+**Home: whole titles, honest edges**
+
+- **Chat titles end at a word.** A new chat is named after its first line, up to 60 characters,
+  cut at the last whole word ("Help me read this regression output from my thesis chapter…").
+  It used to stop at 30 characters mid-word ("Help me read this regression o…"), shorter than
+  the two lines Continue and the chat list have room for. Chats named before keep their titles.
+- **Rows that scroll fade at the edge** where there's more: Favourites, SlothDesk's and
+  SlothBooks' tabs and the switches under them. Before, the last favourite was sliced by the
+  page's margin, which looked like a mistake rather than a row to swipe.
+- **Learn's tools are as wide as they need** ("Flashcards 9 due" whole, not "Flashcar…"),
+  wrapping onto a second line on a phone. The practice dots are labelled "past 7 days".
+- **News says what's new on its second line** ("26 new"), like Library and Later, instead of a
+  badge over its icon, so the four Know tiles match.
+- **Markets says how old its prices are** ("Prices 10 days old", "from yesterday"), not the date
+  they're from.
+- **Device previews at large text.** CI also draws the benchmark and the shared tab rows at
+  Android's large text size (130%), where wrapping shows up first.
+
 ## SlothLlama 1.72.0 — 2026-11-29
 
 **Polish: nothing wraps, less empty space**

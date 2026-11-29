@@ -202,15 +202,17 @@ fun HomeRoute(
             add(
                 HomeTile(
                     Icons.Outlined.Newspaper, "News",
+                    // (1.72.1) What's new is said on the tile's second line, like Library's and
+                    // Later's, rather than as a badge over the icon.
                     when {
                         watchDue == 1 -> "1 to mark"
                         watchDue > 1 -> "$watchDue to mark"
+                        unreadNews != null -> "${badgeCount(unreadNews)} new"
                         else -> ""
                     },
                     onEdition,
                     if (unreadNews != null || watchDue > 0) Tone.ACCENT else Tone.QUIET,
-                    key = "edition",
-                    badge = unreadNews?.let(::badgeCount)
+                    key = "edition"
                 )
             )
         }
@@ -239,7 +241,7 @@ fun HomeRoute(
                     ideasDue == 1 -> "1 idea to review"
                     ideasDue > 1 -> "$ideasDue ideas to review"
                     ticketsToMark != null -> if (ticketsToMark == 1) "1 ticket to mark" else "$ticketsToMark tickets to mark"
-                    else -> glance?.let { "Prices to ${shortDate(it.dataDate.toString())}" } ?: ""
+                    else -> glance?.let { pricesAge(it.dataDate, todayDate) } ?: ""
                 },
                 onDesk,
                 if (ideasDue > 0 || priceDue > 0 || ticketsToMark != null) Tone.ACCENT else Tone.QUIET,
@@ -461,6 +463,14 @@ internal fun askIdiom(idiom: Idiom, traditional: Boolean): String =
         "how it's used today, and one natural example sentence with pinyin and English."
 
 /** A count for a tile's badge: "24", or "99+". */
+/** (1.72.1) How old the desk's prices are, in days rather than a date to work out. */
+internal fun pricesAge(dataDate: LocalDate, today: LocalDate): String =
+    when (val d = java.time.temporal.ChronoUnit.DAYS.between(dataDate, today)) {
+        in Long.MIN_VALUE..0L -> "Prices from today"
+        1L -> "Prices from yesterday"
+        else -> "Prices $d days old"
+    }
+
 private fun badgeCount(n: Int): String = if (n > 99) "99+" else n.toString()
 
 /** "Awake", "Working: …", "Paused", "Last seen 2 hr. ago". */

@@ -16,6 +16,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -231,7 +239,8 @@ fun Segments(items: List<String>, chosen: Int, modifier: Modifier = Modifier, co
 fun Underlines(items: List<String>, chosen: Int, modifier: Modifier = Modifier, onPick: (Int) -> Unit) {
     Column(modifier.fillMaxWidth()) {
         // (1.72) Scrolls sideways instead of wrapping when the names don't fit a phone.
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+        val scroll = rememberScrollState()
+        Row(Modifier.fillMaxWidth().fadeEdges(scroll).horizontalScroll(scroll).padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
             items.forEachIndexed { i, t ->
                 val on = i == chosen
                 Column(
@@ -258,8 +267,9 @@ fun Underlines(items: List<String>, chosen: Int, modifier: Modifier = Modifier, 
  */
 @Composable
 fun SlothTabs(items: List<String>, chosen: Int, modifier: Modifier = Modifier, onPick: (Int) -> Unit) {
+    val scroll = rememberScrollState()
     Row(
-        modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+        modifier.fillMaxWidth().fadeEdges(scroll).horizontalScroll(scroll),
         horizontalArrangement = Arrangement.spacedBy(22.dp)
     ) {
         items.forEachIndexed { i, t ->
@@ -283,3 +293,23 @@ fun SlothTabs(items: List<String>, chosen: Int, modifier: Modifier = Modifier, o
         }
     }
 }
+
+/**
+ * (1.72.1) Fades a sideways-scrolling row's edge where there's more to see, so it reads as a row
+ * to swipe rather than an item cut off by the margin. Put it before `horizontalScroll`, so it
+ * fades the visible part; an edge with nothing beyond it stays sharp.
+ */
+fun Modifier.fadeEdges(state: ScrollState, width: Dp = 28.dp): Modifier = this
+    .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+    .drawWithContent {
+        drawContent()
+        val w = width.toPx().coerceAtMost(size.width / 3)
+        if (state.value < state.maxValue) drawRect(
+            Brush.horizontalGradient(listOf(Color.Transparent, Color.Black), startX = size.width - w, endX = size.width),
+            topLeft = Offset(size.width - w, 0f), size = Size(w, size.height), blendMode = BlendMode.DstOut
+        )
+        if (state.value > 0) drawRect(
+            Brush.horizontalGradient(listOf(Color.Black, Color.Transparent), startX = 0f, endX = w),
+            size = Size(w, size.height), blendMode = BlendMode.DstOut
+        )
+    }

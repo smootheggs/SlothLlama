@@ -15,6 +15,7 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import app.localmind.assistant.ui.theme.SlothType
+import app.localmind.assistant.ui.common.fadeEdges
 import app.localmind.assistant.ui.theme.SlothShapes
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.border
@@ -352,10 +353,12 @@ fun HomeScreen(
         Column {
             SectionLabel("Favourites")
             // (1.72) One line that scrolls sideways, so every favourite is there with its whole name
-            // (before, a phone had room for one chip, cut to "Mandarin Pa…"), then "+".
+            // (before, a phone had room for one chip, cut to "Mandarin Pa…"), then "+". (1.72.1)
+            // The edge that has more fades out, instead of a chip sliced by the page's margin.
+            val favScroll = rememberScrollState()
             Box {
                 Row(
-                    Modifier.horizontalScroll(rememberScrollState()),
+                    Modifier.fadeEdges(favScroll).horizontalScroll(favScroll),
                     horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically
                 ) {
                     favourites.forEachIndexed { i, persona ->
@@ -385,21 +388,17 @@ fun HomeScreen(
                         Spacer(Modifier.width(16.dp))
                         PracticeDots(week)
                         Spacer(Modifier.width(8.dp))
-                        Text("${week.count} of 7 days", color = P.Faint, style = SlothType.Small, maxLines = 1, modifier = Modifier.clearAndSetSemantics {})
+                        Text("past 7 days", color = P.Faint, style = SlothType.Small, maxLines = 1, modifier = Modifier.clearAndSetSemantics {})
                     }
                 }
-                // (1.72) The word tools as equal outlined pills, four across, or two by two in a
-                // phone's column, instead of a loose run of links.
-                BoxWithConstraints(Modifier.padding(top = 8.dp)) {
-                    val perRow = if (maxWidth < PHONE_COLUMN && learn.size > 2) 2 else learn.size.coerceAtMost(4)
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        learn.chunked(perRow).forEach { row ->
-                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                row.forEach { tile -> LearnPill(tile, Modifier.weight(1f)) }
-                                repeat(perRow - row.size) { Spacer(Modifier.weight(1f)) }
-                            }
-                        }
-                    }
+                // (1.72.1) The word tools as outlined pills, each as wide as its name and count,
+                // wrapping onto a second line on a phone; equal widths cut "Flashcards · 9 due".
+                FlowRow(
+                    Modifier.padding(top = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    learn.forEach { tile -> LearnPill(tile, Modifier) }
                 }
             }
         }
@@ -1315,7 +1314,7 @@ private fun MoreButton(tile: HomeTile, iconOnly: Boolean = false) {
 
 /**
  * (1.72) A word tool under Learn: an outlined pill with its icon and name, and a count when one is
- * waiting ("3 due", in the accent). Equal widths in their row.
+ * waiting ("3 due", in the accent), as wide as they need.
  */
 @Composable
 private fun LearnPill(tile: HomeTile, modifier: Modifier) {
@@ -1326,12 +1325,12 @@ private fun LearnPill(tile: HomeTile, modifier: Modifier) {
             .clip(SlothShapes.Round)
             .border(1.dp, P.Control, SlothShapes.Round)
             .clickable(role = Role.Button, onClick = tile.onClick)
-            .padding(horizontal = 14.dp),
+            .padding(start = 14.dp, end = 18.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Icon(tile.icon, contentDescription = null, tint = if (tile.tone == Tone.ACCENT) P.Accent else P.Muted, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(8.dp))
-        Text(tile.label, color = P.Text, style = SlothType.Body, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+        Text(tile.label, color = P.Text, style = SlothType.Body, maxLines = 1)
         if (tile.detail.isNotBlank()) {
             Spacer(Modifier.width(6.dp))
             Text(tile.detail, color = color, style = SlothType.Small, maxLines = 1)
