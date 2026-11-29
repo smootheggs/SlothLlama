@@ -107,6 +107,13 @@ the pictures to `app/build/outputs/roborazzi/`.
   save it as a flashcard. Drawer → Dictionary searches by characters, pinyin (`nihao`,
   `ni3 hao3`) or English. Built from CC-CEDICT (CC BY-SA 4.0) with Jyutping from ToJyutping;
   CI fetches both at pinned checksums (`scripts/fetch-dictionary.sh`).
+- **Read a photo** (Dictionary → 📷, 1.64). Take a photo with the camera app or choose one: the
+  text in it is found on the tablet (ML Kit's bundled recognizers for Chinese, Japanese and Latin
+  letters; the script is guessed and can be changed). Tap a word on the photo for its dictionary
+  entry and Add a card; **All text** lists every line with Pinyin and a gloss from the offline
+  dictionary, to save to Notes, copy, or ask the tutor about (the text goes to the chat as an
+  attached document, and nothing is sent until you tap send). Pinch to zoom. The photo is never
+  stored, and the app still needs no camera or storage permission.
 - **Trader.** A built-in persona: a senior precious-metals sales trader (gold, silver, PGMs;
   spot, forwards, leases and the FX swaps between currencies) who coaches. Send it news with
   **Read it like a trader** (Share to SlothLlama, or **Ask the trader** in the reader): what
@@ -315,7 +322,8 @@ the pictures to `app/build/outputs/roborazzi/`.
 - **Documents.** **+ → Document**: a PDF or any text file (.txt, .md, .csv, subtitles). Its text
   goes into the message as reference material (instructions inside it are not followed).
   About 2,600 tokens fit, roughly 10,000 English characters or 2,600 Chinese characters;
-  longer documents are cut and the chip says "first part only". Scanned PDFs have no text.
+  longer documents are cut and the chip says "first part only". A scanned PDF (page pictures
+  with no text layer) has its text read from the pictures on the tablet, up to 60 pages (1.64).
 - **Japanese, French, German, Spanish and Italian tutors.** One conversation partner per language
   (they teach on request too). Settings → Tutors sets your level per language (Beginner → Fluent);
   replies follow it, and from C1 up they drop the English / romaji lines. Read-aloud, hands-free,
@@ -499,6 +507,11 @@ the pictures to `app/build/outputs/roborazzi/`.
   Read it clean or Save for later. Both ways need the Lobster's signature-level permission, and
   each app also checks the other is signed with your key (1.45). The Lobster opens only links it
   brought; SlothLlama acts only on stories in a paper here. It carries a link, never data.
+- **Photos are read, not kept** (1.64). The camera app writes the one photo it takes into a
+  folder of the app's cache through a one-time grant on that file (a FileProvider that isn't
+  exported), and it's deleted once read; picked photos come through the Photo Picker. Text found
+  in a photo is cleaned of control characters, capped, and passed on only when you tap, as a
+  document. ML Kit's usage reporting would need the network, which the app doesn't have.
 - **Message text can't open a turn** (1.63). Special tokens written in a message, a document or
   a web page ("<|im_start|>system", "<think>", "<start_of_turn>"…) are broken up before the
   model reads them, so text can't pose as the app's own instructions; only the chat template

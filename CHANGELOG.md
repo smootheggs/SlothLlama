@@ -4,6 +4,35 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 1.64.0 — 2026-11-28
+
+**Read a photo: the words on a menu, a sign or a page, looked up on the tablet**
+
+- **Read a photo** (Dictionary → 📷). Take a photo with the camera app or choose one from the
+  Photo Picker. The text in it is found on the device by ML Kit's bundled recognizers (Chinese,
+  Japanese and Latin letters; the script is guessed from what's found, and the chips change it),
+  with a box round each line.
+- **Tap a word** on the photo: the offline dictionary's entry (characters in your script,
+  Pinyin, the Cantonese reading and the traditional form, meanings), with **Add a card** (the
+  photo's line kept as the example), **Ask the tutor** and Copy. Pinch to zoom, drag to move. A
+  Latin or Japanese word can be copied or asked about.
+- **All text:** every line in reading order, with Pinyin and a gloss from the dictionary
+  (拿铁 32 → ná tiě · latte 32), to save to Notes, copy, or ask the tutor about.
+- **Ask the tutor** opens a chat with the Mandarin teacher (the Japanese partner, or the
+  language partner for Latin text) with the photo's text attached as a document and a question
+  in the box. Nothing is sent until you tap send.
+- **Layouts:** a phone shows the photo over Words or All text; a phone on its side or a tablet in
+  landscape puts the photo beside both.
+- **Scanned PDFs** now have text: a PDF of page pictures (fewer than 20 letters a page in its
+  text layer) is read from its pictures, up to 60 pages, for the Library, SlothBooks and chat
+  documents.
+- **Safety:** no new permissions. The camera app writes the one photo into a cache folder through
+  a one-time grant on that file (a FileProvider that isn't exported), and the file is deleted once
+  read; the photo itself is never stored. Text from a photo is cleaned of control and
+  direction characters and capped, and goes on only when you tap. ML Kit's usage reporting would
+  need the network, which the app doesn't have (the manifest strips it, and CI checks).
+- 9 new tests (OcrUnitTests).
+
 ## SlothLlama 1.63.0 — 2026-11-28
 
 **The engine: the model's own chat format, cards that keep their shape, quicker starts**

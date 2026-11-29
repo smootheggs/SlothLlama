@@ -33,7 +33,8 @@ class RgbImage(val rgb: ByteArray, val width: Int, val height: Int)
 @Singleton
 class AttachmentStore @Inject constructor(
     @ApplicationContext private val context: Context,
-    private val dao: LocalMindDao
+    private val dao: LocalMindDao,
+    private val textReader: app.localmind.assistant.data.ocr.TextReader
 ) {
 
     private val dir: File get() = File(context.filesDir, "attachments").apply { mkdirs() }
@@ -118,8 +119,11 @@ class AttachmentStore @Inject constructor(
         return DocumentText(name = name.ifBlank { "Shared text" }, text = fitted, truncated = fitted.length < text.length)
     }
 
-    /** A document's full text, for the library (and, cut to size, for chat attachments). */
-    class Extracted(val name: String, val text: String, val pages: Int)
+    /**
+     * A document's full text, for the library (and, cut to size, for chat attachments).
+     * [scanned]: a PDF of page images whose text was read from the pictures (1.64).
+     */
+    class Extracted(val name: String, val text: String, val pages: Int, val scanned: Boolean = false)
 
     /**
      * Reads the whole text of a PDF (up to [maxPdfPages] pages), an EPUB book, an HTML page or
@@ -133,6 +137,7 @@ class AttachmentStore @Inject constructor(
         val isEpub = mime == "application/epub+zip" || lower.endsWith(".epub")
         val isHtml = mime == "text/html" || lower.endsWith(".html") || lower.endsWith(".htm") || lower.endsWith(".xhtml")
         var pages = 0
+        var scanned = false
         val raw = when {
             isPdf -> {
                 if (!pdfReady) {
@@ -140,7 +145,7 @@ class AttachmentStore @Inject constructor(
                     pdfReady = true
                 }
                 val input = context.contentResolver.openInputStream(uri) ?: error("Can't open $name")
-                try {
+                val layer = try {
                     input.use { stream ->
                         PDDocument.load(stream).use { doc ->
                             pages = doc.numberOfPages
@@ -154,6 +159,19 @@ class AttachmentStore @Inject constructor(
                     Log.w(TAG, "PDF read failed", e)
                     val locked = e.javaClass.simpleName.contains("Password") || e is NoClassDefFoundError
                     error(if (locked) "$name is password-protected, so it can't be read." else "Couldn't read $name as a PDF.")
+                }
+                // A scan has page images and no text layer (or a few stray characters):
+                // read the text from the pictures instead, on the device.
+                if (layer.count { it.isLetterOrDigit() } >= SCANNED_MIN_CHARS_PER_PAGE * minOf(pages, maxPdfPages).coerceAtLeast(1)) {
+                    layer
+                } else {
+                    val fromPictures = runCatching {
+                        textReader.readScannedPdf(uri, minOf(maxPdfPages, app.localmind.assistant.data.ocr.TextReader.MAX_SCANNED_PAGES))
+                    }.onFailure { Log.w(TAG, "Reading a scanned PDF failed", it) }.getOrDefault("")
+                    if (fromPictures.isNotBlank()) {
+                        scanned = true
+                        fromPictures
+                    } else layer
                 }
             }
             isEpub -> context.contentResolver.openInputStream(uri)?.use { EpubText.read(it) } ?: error("Can't open $name")
@@ -169,9 +187,9 @@ class AttachmentStore @Inject constructor(
         }
         val text = raw.replace("\r\n", "\n").replace(Regex("[ \\t]+\\n"), "\n").replace(Regex("\\n{3,}"), "\n\n").trim()
         if (text.isBlank()) {
-            error(if (isPdf) "$name has no text to read (it may be scanned images)." else "$name is empty.")
+            error(if (isPdf) "No text could be read in $name, not even from its pictures." else "$name is empty.")
         }
-        Extracted(name, text, pages)
+        Extracted(name, text, pages, scanned)
     }
 
     /** Deletes photos no message mentions any more (chats deleted, photos removed in an edit). */
@@ -247,6 +265,8 @@ class AttachmentStore @Inject constructor(
         /** Leaves room in a 6k-token context for the chat and the reply. */
         const val MAX_DOCUMENT_TOKENS = 2_600
         const val MAX_PDF_PAGES = 40
+        /** Fewer letters than this per page in a PDF's text layer means it's a scan. */
+        const val SCANNED_MIN_CHARS_PER_PAGE = 20
         /** The library indexes long documents in full (a 500-page PDF is fine). */
         const val MAX_LIBRARY_PDF_PAGES = 1_000
         private const val MAX_TEXT_BYTES = 16 * 1024 * 1024

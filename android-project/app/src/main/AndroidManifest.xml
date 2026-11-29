@@ -137,6 +137,18 @@
                 tools:node="remove" />
         </provider>
 
+        <!-- Read a photo (1.64): the camera app writes the one picture it takes into this folder of
+             the app's cache, through a one-time grant on that file only. Not exported. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.photos"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/photo_paths" />
+        </provider>
+
         <service
             android:name="androidx.work.impl.foreground.SystemForegroundService"
             android:foregroundServiceType="dataSync"

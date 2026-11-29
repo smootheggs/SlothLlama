@@ -210,7 +210,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private enum class Destination { HOME, CHAT, PERSONAS, MODELS, BENCHMARK, SETTINGS, FLASHCARDS, DICTIONARY, LIBRARY, NOTES, LOBSTER, READER, DESK, CORE, BOOKS, EDITION, ATLAS, PROJECTS, FORECASTS, MUSIC, SPORTS, WORLD, CALC, ECON }
+private enum class Destination { HOME, CHAT, PERSONAS, MODELS, BENCHMARK, SETTINGS, FLASHCARDS, DICTIONARY, LIBRARY, NOTES, LOBSTER, READER, DESK, CORE, BOOKS, EDITION, ATLAS, PROJECTS, FORECASTS, MUSIC, SPORTS, WORLD, CALC, ECON, PHOTO }
 
 /**
  * Home (or the last chat, per Settings) on a fresh start. Screens open on top of each other and
@@ -424,7 +424,11 @@ private fun SlothRoot(
                     viewModel = hiltViewModel<app.localmind.assistant.ui.models.BenchmarkViewModel>(), onBack = goBack
                 )
                 Destination.FLASHCARDS -> FlashcardsScreen(viewModel = hiltViewModel<FlashcardsViewModel>(), onBack = goHome)
-                Destination.DICTIONARY -> DictionaryScreen(viewModel = hiltViewModel<DictionaryViewModel>(), onBack = goHome)
+                Destination.DICTIONARY -> DictionaryScreen(
+                    viewModel = hiltViewModel<DictionaryViewModel>(), onBack = goHome,
+                    onReadPhoto = { navigate(Destination.PHOTO) }
+                )
+                Destination.PHOTO -> app.localmind.assistant.ui.ocr.PhotoReadScreen(viewModel = hiltViewModel(), onBack = goBack)
                 Destination.CORE -> CoreWordsScreen(
                     viewModel = hiltViewModel<CoreWordsViewModel>(),
                     onBack = goHome,

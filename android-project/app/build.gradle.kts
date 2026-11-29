@@ -16,8 +16,8 @@ android {
         applicationId = "app.localmind.assistant"
         minSdk = 33 // required by the llama.cpp module
         targetSdk = 35
-        versionCode = 88
-        versionName = "1.63.0"
+        versionCode = 89
+        versionName = "1.64.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -170,6 +170,11 @@ dependencies {
 
     // Google AI Edge LiteRT-LM / MediaPipe GenAI Runtime
     implementation(libs.mediapipe.tasks.genai)
+    // Read a photo (1.64): bundled text recognition for Latin, Chinese and Japanese scripts, run on
+    // the device. Its usage reporting needs the network, which the manifest strips (and CI checks).
+    implementation(libs.mlkit.text.latin)
+    implementation(libs.mlkit.text.chinese)
+    implementation(libs.mlkit.text.japanese)
     implementation(libs.guava.listenablefuture)
 
     // llama.cpp for GGUF models

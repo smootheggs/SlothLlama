@@ -20,6 +20,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
+import androidx.compose.material3.IconButton
+import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Icon
@@ -54,7 +56,7 @@ import app.localmind.assistant.ui.theme.SlothPalette as P
 
 /** Offline dictionary: search by characters, pinyin (with or without tones) or English. */
 @Composable
-fun DictionaryScreen(viewModel: DictionaryViewModel, onBack: () -> Unit) {
+fun DictionaryScreen(viewModel: DictionaryViewModel, onBack: () -> Unit, onReadPhoto: (() -> Unit)? = null) {
     val query by viewModel.query.collectAsStateWithLifecycle()
     val results by viewModel.results.collectAsStateWithLifecycle()
     val lookup by viewModel.lookup.collectAsStateWithLifecycle()
@@ -78,7 +80,12 @@ fun DictionaryScreen(viewModel: DictionaryViewModel, onBack: () -> Unit) {
 
     Box(Modifier.fillMaxSize().background(P.Canvas)) {
         Column(Modifier.fillMaxSize()) {
-            SlothTopBar(title = "Dictionary", subtitle = "CC-CEDICT · offline", onBack = onBack)
+            SlothTopBar(title = "Dictionary", subtitle = "CC-CEDICT · offline", onBack = onBack) {
+                // (1.64) Look up the words in a photo: a menu, a sign, a page.
+                if (onReadPhoto != null) IconButton(onClick = onReadPhoto) {
+                    Icon(Icons.Outlined.PhotoCamera, contentDescription = "Read a photo", tint = P.Text)
+                }
+            }
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
                 Column(Modifier.widthIn(max = 760.dp).fillMaxSize().padding(horizontal = 20.dp)) {
                     Row(
