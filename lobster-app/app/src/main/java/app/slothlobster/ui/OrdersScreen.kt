@@ -261,6 +261,7 @@ private fun placeholder(kind: OrderKind) = when (kind) {
     OrderKind.EDITION -> "Sent from SlothLlama's edition settings"
     OrderKind.SPORTS -> "nba nfl epl f1 from 2026-10-01"
     OrderKind.WORLD -> "polymarket:event-slug kalshi:EVENT-TICKER"
+    OrderKind.MODEL -> "unsloth/Qwen3.5-4B-GGUF Qwen3.5-4B-Q4_K_M.gguf"
 }
 
 private fun hint(kind: OrderKind) = when (kind) {
@@ -274,6 +275,7 @@ private fun hint(kind: OrderKind) = when (kind) {
     OrderKind.EDITION -> "The edition's sections, language corners and times, set in SlothLlama."
     OrderKind.SPORTS -> "Results and fixtures for SlothLlama's Sports page, from ESPN's scoreboard and Jolpica-F1."
     OrderKind.WORLD -> "The crowd's prices for SlothLlama's World page, read from Polymarket and Kalshi. Nothing is traded."
+    OrderKind.MODEL -> "Downloaded from huggingface.co on Wi-Fi only, checked against its published SHA-256, left in the mailbox's models folder for SlothLlama."
 }
 
 private fun orderLine(job: Job, now: Long): String {

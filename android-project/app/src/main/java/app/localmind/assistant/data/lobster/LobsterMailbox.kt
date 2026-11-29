@@ -5,6 +5,7 @@ import android.content.Intent
 import android.net.Uri
 import android.util.Log
 import androidx.documentfile.provider.DocumentFile
+import app.localmind.assistant.domain.models.ModelOrder
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -31,7 +32,21 @@ data class MailboxState(
     val paused: Boolean = false,
     val catch: List<CaughtItem> = emptyList(),
     val orders: List<OrderView> = emptyList(),
-    val lastChecked: Long = 0
+    val lastChecked: Long = 0,
+    /** (1.67) Models the Lobster brought (or listed), for the Models page rather than the catch. */
+    val models: List<ModelCatch> = emptyList()
+)
+
+/**
+ * A "model" or "model-list" catch, with what its attached JSON says; or the Lobster's note that it
+ * couldn't fetch a model ([problem], plain text), so that shows on the Models page too.
+ */
+data class ModelCatch(
+    val fileName: String,
+    val catch: LobsterCatch,
+    val ready: ModelReady?,
+    val listing: ModelListing?,
+    val problem: String? = null
 )
 
 /** A catch file, read and decrypted (or not readable yet). */
@@ -229,6 +244,8 @@ class LobsterMailbox @Inject constructor(
             .filterNot { keptAsFile(root, it) }
             .filterNot { keptCovers(root, it) }
             .filterNot { keptEdition(root, it) }
+        val modelOrders = sentOrders().filter { it.order.kind == OrderKind.MODEL.id }.map { it.order.id }.toSet()
+        val models = catch.mapNotNull { modelCatch(it) ?: modelProblem(it, modelOrders) }
         val waiting = dir(root, ORDERS).listFiles().mapNotNull { it.name }.toSet()
         val answered = catch.mapNotNull { it.item?.orderId }.toSet() + prefs.getStringSet(KEY_DONE, emptySet()).orEmpty()
         _state.value = MailboxState(
@@ -236,9 +253,10 @@ class LobsterMailbox @Inject constructor(
             folderName = root.name,
             status = status,
             paused = root.findFile(STOP) != null,
-            catch = catch,
+            catch = catch.filterNot { c -> models.any { it.fileName == c.fileName } },
             orders = orderViews(waiting, answered),
-            lastChecked = now
+            lastChecked = now,
+            models = models
         )
     }
 
@@ -370,6 +388,53 @@ class LobsterMailbox @Inject constructor(
         }
     }
 
+    // --- models (1.67) ---
+
+    /** A model catch read: its JSON must parse and name only plain .gguf files, or it's left as an ordinary catch. */
+    private fun modelCatch(ci: CaughtItem): ModelCatch? {
+        val c = ci.item ?: return null
+        if (c.kind != MODEL && c.kind != MODEL_LIST) return null
+        val raw = c.fileBase64?.let { runCatching { String(android.util.Base64.decode(it, android.util.Base64.DEFAULT), Charsets.UTF_8) }.getOrNull() }
+            ?: return null
+        return if (c.kind == MODEL) {
+            val ready = runCatching { json.decodeFromString(ModelReady.serializer(), raw) }.getOrNull() ?: return null
+            if (ready.files.isEmpty() || ready.files.any { !safeModelName(it.name) || !ModelOrder.isSha256(it.sha256) || it.size <= 0 }) return null
+            ModelCatch(ci.fileName, c, ready, null)
+        } else {
+            val listing = runCatching { json.decodeFromString(ModelListing.serializer(), raw) }.getOrNull() ?: return null
+            ModelCatch(ci.fileName, c, null, listing.copy(files = listing.files.filter { it.path.length < 300 && it.path.endsWith(".gguf", true) }.take(80)))
+        }
+    }
+
+    /** The Lobster's "couldn't do this" note for a model order, shown with the fetches. */
+    private fun modelProblem(ci: CaughtItem, modelOrders: Set<String>): ModelCatch? {
+        val c = ci.item ?: return null
+        if (c.kind != "message" || c.orderId == null || c.orderId !in modelOrders) return null
+        return ModelCatch(ci.fileName, c, null, null, problem = c.text.filter { it == '\n' || !it.isISOControl() }.take(400))
+    }
+
+    /** The mailbox's copy of a model file the Lobster brought, to import, or null if it isn't there. */
+    suspend fun modelFile(name: String): Uri? = withContext(io) {
+        if (!safeModelName(name)) return@withContext null
+        folder()?.findFile(MODELS)?.takeIf { it.isDirectory }?.findFile(name)?.takeIf { it.isFile }?.uri
+    }
+
+    /** Done with a model catch: it leaves the mailbox, and with [deleteFiles] its files too (once imported). */
+    suspend fun doneWithModel(mc: ModelCatch, deleteFiles: Boolean) = withContext(io) {
+        folder()?.let { root ->
+            dir(root, CATCH).findFile(mc.fileName)?.delete()
+            if (deleteFiles) mc.ready?.files?.forEach { f ->
+                if (safeModelName(f.name)) root.findFile(MODELS)?.findFile(f.name)?.delete()
+            }
+        }
+        mc.catch.orderId?.let { id ->
+            prefs.edit().putStringSet(KEY_DONE, (prefs.getStringSet(KEY_DONE, emptySet()).orEmpty() + id).toSet()).apply()
+        }
+        refreshLocked()
+    }
+
+    private fun safeModelName(name: String) = ModelOrder.safeName(name)
+
     private fun orderViews(waiting: Set<String>, answered: Set<String>): List<OrderView> =
         sentOrders().map { s ->
             OrderView(
@@ -429,6 +494,10 @@ class LobsterMailbox @Inject constructor(
         /** The catch kinds of an edition and of the note that its settings were taken. */
         const val EDITION = "edition"
         const val EDITION_PLAN = "edition-plan"
+        /** (1.67) A model the Lobster brought, and a repository's list of them; and where they're left. */
+        const val MODEL = "model"
+        const val MODEL_LIST = "model-list"
+        const val MODELS = "models"
         private const val MAX_COVERS = 200
         private const val MAX_KEPT_IDS = 200
         const val ORDERS = "orders"

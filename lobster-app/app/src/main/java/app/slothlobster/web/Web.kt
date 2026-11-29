@@ -30,6 +30,9 @@ class Fetched(
 
 class WebException(message: String) : IOException(message)
 
+/** (1.15) The site sent the whole file when asked for the rest of it: start the file again. */
+class RangeIgnored : IOException("The site ignored the range")
+
 /**
  * The Lobster's only way online: HTTPS, a size cap, and never a device on your own network
  * (so a page or an order can't make it poke at your router or another app on the tablet).
@@ -118,6 +121,67 @@ object Web {
             }
             Fetched(finalUrl, response.header("Content-Type").orEmpty(), buffer.readByteArray())
         }
+
+    /**
+     * (1.15) For big files: no overall time limit (a model takes many minutes), but a minute's
+     * silence ends it. Same public-only rules.
+     */
+    private val long: OkHttpClient by lazy {
+        client.newBuilder().callTimeout(0, TimeUnit.SECONDS).readTimeout(60, TimeUnit.SECONDS).build()
+    }
+
+    /** What a download came to: the file's whole size, and whether this call reached its end. */
+    class Downloaded(val total: Long, val complete: Boolean)
+
+    /**
+     * Streams [url] to [sink] from byte [from] (a Range request, to carry on a file begun before),
+     * until the end, [maxBytes] (the whole file's cap), or [keepGoing] says stop (checked between
+     * chunks). A site that ignores the range throws [RangeIgnored] before anything reaches [sink],
+     * so the caller can start the file over. Every hop, redirects included, must be a host
+     * [allowHost] accepts.
+     */
+    suspend fun download(
+        url: String,
+        from: Long,
+        maxBytes: Long,
+        sink: (ByteArray, Int) -> Unit,
+        keepGoing: () -> Boolean,
+        allowHost: (String) -> Boolean
+    ): Downloaded = withContext(Dispatchers.IO) {
+        val safe = safeUrl(url) ?: throw WebException("Not a web link the Lobster can open: $url")
+        val request = Request.Builder().url(safe).header("User-Agent", USER_AGENT)
+            .apply { if (from > 0) header("Range", "bytes=$from-") }
+            .build()
+        val hops = long.newBuilder().addNetworkInterceptor { chain ->
+            val host = chain.request().url.host
+            if (!allowHost(host)) throw WebException("The download was sent on to $host, which the Lobster doesn't fetch from")
+            chain.proceed(chain.request())
+        }.build()
+        hops.newCall(request).execute().use { response ->
+            if (!response.request.url.toString().startsWith("https://")) throw WebException("The site sent the Lobster to an unencrypted page")
+            if (response.code == 416 && from > 0) return@withContext Downloaded(from, complete = true)
+            if (!response.isSuccessful) throw WebException("The site answered ${response.code}")
+            if (from > 0 && response.code != 206) throw RangeIgnored()
+            val start = from
+            val body = response.body ?: throw WebException("The site sent nothing back")
+            val length = body.contentLength()
+            val total = if (length >= 0) start + length else -1L
+            if (total > maxBytes) throw WebException("The file is bigger than expected")
+            val buf = ByteArray(256 * 1024)
+            val stream = body.byteStream()
+            var at = start
+            while (true) {
+                if (!keepGoing()) return@withContext Downloaded(total, complete = false)
+                val n = stream.read(buf)
+                if (n < 0) break
+                at += n
+                if (at > maxBytes) throw WebException("The file is bigger than expected")
+                sink(buf, n)
+            }
+            if (total >= 0 && at != total) throw WebException("The download ended early")
+            Downloaded(at, complete = true)
+        }
+    }
 
     /**
      * The link as an https:// address, or null if it isn't one the Lobster will open. Plain

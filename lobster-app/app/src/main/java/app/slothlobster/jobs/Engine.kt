@@ -15,6 +15,7 @@ import app.slothlobster.core.Watch
 import app.slothlobster.mailbox.LobsterCatch
 import app.slothlobster.mailbox.LobsterSource
 import app.slothlobster.mailbox.LobsterStatus
+import app.slothlobster.mailbox.FetchProgress
 import app.slothlobster.mailbox.OrderKind
 import app.slothlobster.run.EditionAlarm
 import app.slothlobster.run.LobsterService
@@ -41,7 +42,7 @@ import java.util.Locale
 import java.util.UUID
 
 /** A job was cancelled, or the Lobster was paused (then it goes back in the queue). */
-private class Stopped(val requeue: Boolean) : Exception()
+private class Stopped(val requeue: Boolean, val keepSources: Boolean = false) : Exception()
 
 /** What a job brings back. */
 private class Outcome(val catch: LobsterCatch, val preview: String, val subtitle: String)
@@ -64,6 +65,10 @@ class Engine(private val lobster: Lobster) {
     private val wake = Channel<Unit>(Channel.CONFLATED)
     @Volatile private var briefRequested = false
     @Volatile private var workingId: String? = null
+    /** (1.15) A model being downloaded, for the heartbeat. */
+    @Volatile private var fetching: FetchProgress? = null
+    /** Jobs that put themselves back this round (a model download's turn), left for the next one. */
+    private val resting = java.util.Collections.synchronizedSet(HashSet<String>())
 
     /** Something new to do: wakes the awake service, or runs a pass now if it isn't running. */
     fun poke() {
@@ -101,8 +106,9 @@ class Engine(private val lobster: Lobster) {
             lobster.setLive { it.copy(waitingFor = offline) }
             if (offline != null) return
             checkRepeats()
+            resting.clear()
             while (!lobster.isPaused()) {
-                val next = store.value.jobs.filter { it.state == JobState.QUEUED }.minByOrNull { it.createdAt } ?: break
+                val next = store.value.jobs.filter { it.state == JobState.QUEUED && it.id !in resting }.minByOrNull { it.createdAt } ?: break
                 work(next)
                 takeOrders()
             }
@@ -171,7 +177,7 @@ class Engine(private val lobster: Lobster) {
             }
             // "every Monday at 7 …" makes it a repeating order: it runs now, then on schedule.
             // Watches repeat by themselves, and a covers order is a list of books ("every day" may be a title).
-            val rule = if (OrderKind.of(order.kind) in setOf(OrderKind.WATCH, OrderKind.COVERS, OrderKind.EDITION)) null else Repeats.parse(order.text)
+            val rule = if (OrderKind.of(order.kind) in setOf(OrderKind.WATCH, OrderKind.COVERS, OrderKind.EDITION, OrderKind.MODEL)) null else Repeats.parse(order.text)
             val text = (if (rule != null) Repeats.strip(order.text) else order.text).take(4_000)
             val repeatId = rule?.let { UUID.randomUUID().toString() }
             val job = Job(
@@ -240,7 +246,8 @@ class Engine(private val lobster: Lobster) {
                 version = BuildConfig.VERSION_NAME,
                 working = working?.let { "${verb(it.kind)}: ${it.text.take(60)}" },
                 queue = s.jobs.count { it.state == JobState.QUEUED },
-                edition = EditionClock.statusLine(s.settings.editionMiss, Calendar.getInstance(), ::clock)
+                edition = EditionClock.statusLine(s.settings.editionMiss, Calendar.getInstance(), ::clock),
+                fetch = fetching
             )
             mailbox.writeStatus(status)
             lobster.setLive { it.copy(lastSync = status.at) }
@@ -267,6 +274,7 @@ class Engine(private val lobster: Lobster) {
                 OrderKind.EDITION -> editionOrder(job)
                 OrderKind.SPORTS -> sports(job)
                 OrderKind.WORLD -> worldOrder(job)
+                OrderKind.MODEL -> modelOrder(job)
             }
             checkpoint(job.id)
             val catch = forLater(job, outcome.catch)
@@ -284,7 +292,10 @@ class Engine(private val lobster: Lobster) {
             // Saving the edition's settings is quiet too.
             if (catch.kind != LATER && catch.kind != EDITION_PLAN_KIND) notify(outcome.catch.title, outcome.subtitle)
         } catch (e: Stopped) {
-            if (e.requeue) store.updateJob(job.id) { it.copy(state = JobState.QUEUED, sources = emptyList()) }
+            if (e.requeue) {
+                store.updateJob(job.id) { it.copy(state = JobState.QUEUED, sources = if (e.keepSources) it.sources else emptyList()) }
+                resting += job.id
+            }
         } catch (e: CancellationException) {
             store.updateJob(job.id) { it.copy(state = JobState.QUEUED, sources = emptyList()) }
             throw e
@@ -1146,7 +1157,7 @@ class Engine(private val lobster: Lobster) {
     private fun deliver(catch: LobsterCatch, jobId: String?, subtitle: String): Boolean {
         // Covers are for SlothBooks only: no copy is kept on the Lobster's own shelf.
         // Neither is an edition's settings note.
-        if (catch.kind != COVERS_KIND && catch.kind != EDITION_PLAN_KIND) lobster.shelf.keep(catch)
+        if (catch.kind != COVERS_KIND && catch.kind != EDITION_PLAN_KIND && catch.kind != MODEL_KIND && catch.kind != MODEL_LIST_KIND) lobster.shelf.keep(catch)
         val name = runCatching { mailbox.deliver(catch) }.getOrElse {
             store.log("problem", "Couldn't write to the mailbox", it.message.orEmpty())
             null
@@ -1202,6 +1213,141 @@ class Engine(private val lobster: Lobster) {
 
     // --- words ---
 
+    // --- models (1.15) ---
+
+    /**
+     * A GGUF model from Hugging Face for SlothLlama. Only huggingface.co is asked (its file list,
+     * then the file), only on Wi-Fi (or another unmetered network), ten minutes at a time so the
+     * other jobs and the edition still get their turn; it carries on where it stopped. Each file
+     * is checked against the SHA-256 Hugging Face publishes and must start like a GGUF file; one
+     * that doesn't match is deleted. With no file named, the repository's .gguf files go back
+     * to choose from.
+     */
+    private suspend fun modelOrder(job: Job): Outcome {
+        val ask = ModelFetch.parse(job.text)
+            ?: throw WebException("Name a Hugging Face repository, then the .gguf file: owner/repo file.gguf")
+        if (!mailbox.isReady()) throw WebException("Models go to SlothLlama through the mailbox: pair the two apps first")
+        val tree = ModelFetch.parseTree(Web.get(ModelFetch.treeUrl(ask.repo), asBrowser = false, maxBytes = 8L * 1024 * 1024).text)
+        if (tree.isEmpty()) throw WebException("Hugging Face lists no files for ${ask.repo} (is it public, and spelled right?)")
+        if (ask.file == null) {
+            val files = ModelFetch.ggufs(tree)
+            if (files.isEmpty()) throw WebException("${ask.repo} has no single-file .gguf models (models split into parts aren't fetched yet)")
+            val text = "The .gguf files in ${ask.repo}:\n\n" + files.joinToString("\n") { "- ${it.path} (${ModelFetch.progress(it.size, 0)})${if (it.vision) " · vision" else ""}" }
+            val catch = LobsterCatch(
+                id = UUID.randomUUID().toString(), orderId = job.orderId, kind = MODEL_LIST_KIND,
+                title = "Models in ${ask.repo}", text = text, createdAt = System.currentTimeMillis(),
+                fileName = "model-list.json",
+                fileBase64 = Base64.getEncoder().encodeToString(ModelFetch.encode(ModelFetch.Listing(ask.repo, files)).toByteArray(Charsets.UTF_8))
+            )
+            return Outcome(catch, text, "${files.size} files")
+        }
+        val wanted = listOfNotNull(ask.file to ModelFetch.MODEL, ask.vision?.let { it to ModelFetch.VISION })
+        val entries = wanted.map { (path, role) ->
+            val e = tree.firstOrNull { it.path == path } ?: throw WebException("$path isn't in ${ask.repo}")
+            val sha = e.sha256 ?: throw WebException("Hugging Face publishes no SHA-256 for $path, so it can't be checked")
+            if (e.size <= 0 || e.size > ModelFetch.MAX_BYTES) throw WebException("$path is too big to bring (${ModelFetch.progress(e.size, 0)})")
+            ModelFetch.ReadyFile(ModelFetch.localName(path), path, e.size, sha, role)
+        }
+        val deadline = System.currentTimeMillis() + MODEL_SLICE_MS
+        for (f in entries) {
+            checkpoint(job.id)
+            if (mailbox.modelLength(f.name) == f.size) {
+                // Already brought (an order sent again): checked again before it counts.
+                if (sha256Of(f.name, part = false) == f.sha256) continue
+                mailbox.deleteModel(f.name, part = false)
+            }
+            var from = mailbox.modelPartLength(f.name).coerceAtMost(f.size)
+            if (from < f.size) {
+                if (!unmetered()) {
+                    store.updateJob(job.id) { it.copy(note = "Waiting for Wi-Fi: ${f.name}, ${ModelFetch.progress(from, f.size)}") }
+                    throw Stopped(requeue = true, keepSources = true)
+                }
+                var lastNote = 0L
+                var lastBeat = 0L
+                val result = try {
+                    mailbox.openModelPart(f.name, append = from > 0).use { out ->
+                        Web.download(ModelFetch.fileUrl(ask.repo, f.path), from, maxBytes = f.size, sink = { b, n ->
+                            out.write(b, 0, n)
+                            from += n
+                            val now = System.currentTimeMillis()
+                            fetching = FetchProgress(f.name, from, f.size)
+                            if (now - lastNote > 5_000) {
+                                lastNote = now
+                                setSources(job.id, listOf(SourceState(f.name, "https://huggingface.co/${ask.repo}", ModelFetch.progress(from, f.size), "reading")))
+                            }
+                            if (now - lastBeat > 30_000) {
+                                lastBeat = now
+                                lobster.scope.launch { heartbeat() }
+                            }
+                        }, keepGoing = {
+                            System.currentTimeMillis() < deadline && !lobster.isPaused() &&
+                                store.value.jobs.find { it.id == job.id }?.state == JobState.WORKING && unmetered()
+                        }, allowHost = ModelFetch::isHuggingFace)
+                    }
+                } catch (e: app.slothlobster.web.RangeIgnored) {
+                    mailbox.deleteModel(f.name, part = true)
+                    store.updateJob(job.id) { it.copy(note = "Starting ${f.name} again") }
+                    throw Stopped(requeue = true, keepSources = true)
+                } finally {
+                    fetching = null
+                }
+                if (!result.complete) {
+                    val now = store.value.jobs.find { it.id == job.id }
+                    if (now == null || now.state == JobState.STOPPED) {
+                        // Cancelled: the half-file goes too.
+                        mailbox.deleteModel(f.name, part = true)
+                        throw Stopped(requeue = false)
+                    }
+                    checkpoint(job.id)
+                    store.updateJob(job.id) { it.copy(note = "${f.name}: ${ModelFetch.progress(from, f.size)}, carrying on next round") }
+                    throw Stopped(requeue = true, keepSources = true)
+                }
+            }
+            // The whole file, checked: its size, that it starts like a GGUF file, and its SHA-256.
+            val head = runCatching { mailbox.openModel(f.name, part = true).use { s -> ByteArray(4).also { var r = 0; while (r < 4) { val n = s.read(it, r, 4 - r); if (n < 0) break; r += n } } } }.getOrNull()
+            val sha = sha256Of(f.name, part = true)
+            if (mailbox.modelPartLength(f.name) != f.size || head == null || String(head, Charsets.US_ASCII) != "GGUF" || sha != f.sha256) {
+                mailbox.deleteModel(f.name, part = true)
+                throw WebException("${f.name} didn't match what Hugging Face publishes, so it was deleted")
+            }
+            mailbox.finishModel(f.name)
+            store.log("model", "Checked a model", "${f.name}: SHA-256 matches Hugging Face")
+        }
+        val ready = ModelFetch.Ready(ask.repo, entries)
+        val main = entries.first()
+        val text = "${main.name} (${ModelFetch.progress(main.size, 0)}) from ${ask.repo} is in the mailbox's models folder, " +
+            "and its SHA-256 matches the one Hugging Face publishes." +
+            (entries.getOrNull(1)?.let { " With it: ${it.name}, for photos." } ?: "") + " Import it on SlothLlama's Models page."
+        val catch = LobsterCatch(
+            id = UUID.randomUUID().toString(), orderId = job.orderId, kind = MODEL_KIND,
+            title = "Model ready: ${main.name}", text = text, createdAt = System.currentTimeMillis(),
+            sources = listOf(LobsterSource("Hugging Face · ${ask.repo}", "https://huggingface.co/${ask.repo}")),
+            fileName = "model.json",
+            fileBase64 = Base64.getEncoder().encodeToString(ModelFetch.encode(ready).toByteArray(Charsets.UTF_8))
+        )
+        return Outcome(catch, text, ModelFetch.progress(main.size, 0))
+    }
+
+    private fun sha256Of(name: String, part: Boolean): String {
+        val digest = java.security.MessageDigest.getInstance("SHA-256")
+        mailbox.openModel(name, part).use { s ->
+            val buf = ByteArray(1 shl 20)
+            while (true) {
+                val n = s.read(buf)
+                if (n < 0) break
+                digest.update(buf, 0, n)
+            }
+        }
+        return digest.digest().joinToString("") { "%02x".format(it) }
+    }
+
+    /** Wi-Fi or another network that doesn't charge by the byte. */
+    private fun unmetered(): Boolean {
+        val cm = lobster.context.getSystemService(android.net.ConnectivityManager::class.java) ?: return false
+        val caps = cm.getNetworkCapabilities(cm.activeNetwork) ?: return false
+        return caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
+    }
+
     private fun friendly(e: Throwable): String = when (e) {
         is WebException -> e.message.orEmpty()
         is java.net.UnknownHostException -> e.message?.takeIf { "private" in it } ?: "Couldn't find the site (no connection?)"
@@ -1227,6 +1373,12 @@ class Engine(private val lobster: Lobster) {
         private const val PER_SOURCE = 6_000
         private const val MAX_ORDER_AGE_MS = 14 * Store.DAY_MS
         private const val COVERS_KIND = "covers"
+        /** (1.15) A model ready in the mailbox's models folder (model.json says which and its SHA-256). */
+        const val MODEL_KIND = "model"
+        /** (1.15) A repository's .gguf files, for SlothLlama to choose from. */
+        const val MODEL_LIST_KIND = "model-list"
+        /** A model download's turn before others get theirs; it carries on in the next round. */
+        private const val MODEL_SLICE_MS = 10L * 60 * 1000
         /** The catch kind of an edition, and of the note saying its settings were saved. */
         const val EDITION_KIND = "edition"
         const val EDITION_PLAN_KIND = "edition-plan"
@@ -1255,6 +1407,7 @@ class Engine(private val lobster: Lobster) {
             OrderKind.EDITION -> "Making the edition"
             OrderKind.SPORTS -> "Fetching results"
             OrderKind.WORLD -> "Reading the markets"
+            OrderKind.MODEL -> "Fetching a model"
         }
     }
 }

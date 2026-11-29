@@ -61,8 +61,14 @@ data class LobsterStatus(
     /** Orders waiting in its own queue. */
     val queue: Int = 0,
     /** (1.14) Today's edition when it hasn't come out: "Morning edition is late: … Trying again at 07:45". */
-    val edition: String? = null
+    val edition: String? = null,
+    /** (1.15) A model being downloaded for SlothLlama, if any. */
+    val fetch: FetchProgress? = null
 )
+
+/** (1.15) How far a model download has got. */
+@Serializable
+data class FetchProgress(val file: String, val done: Long, val total: Long, val note: String = "")
 
 enum class OrderKind(val id: String, val label: String, val hint: String) {
     RESEARCH("research", "Research", "A question to look into, with sources"),
@@ -79,7 +85,13 @@ enum class OrderKind(val id: String, val label: String, val hint: String) {
     /** (1.9) Results and fixtures for SlothLlama's Sports page; a "sports" catch comes back. */
     SPORTS("sports", "Sports", "Results and fixtures for Sports"),
     /** (1.10) The crowd's prices for SlothLlama's World page (Polymarket, Kalshi; read only); a "world" catch comes back. */
-    WORLD("world", "World", "The crowd's prices for World");
+    WORLD("world", "World", "The crowd's prices for World"),
+    /**
+     * (1.15) A GGUF model from Hugging Face for SlothLlama: "owner/repo file.gguf [mmproj.gguf]"
+     * (or JSON). Downloaded on Wi-Fi into the mailbox's models folder, checked against the
+     * SHA-256 Hugging Face publishes; a "model" catch says it's ready.
+     */
+    MODEL("model", "Model", "A GGUF model from Hugging Face");
 
     companion object {
         fun of(id: String) = entries.firstOrNull { it.id == id } ?: ASK

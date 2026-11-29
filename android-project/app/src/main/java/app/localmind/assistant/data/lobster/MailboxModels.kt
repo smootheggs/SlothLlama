@@ -60,8 +60,28 @@ data class LobsterStatus(
     /** Orders waiting in its own queue. */
     val queue: Int = 0,
     /** (1.54.2, from SlothLobster 1.14) Today's edition when it hasn't come out, and why. Shown as plain text, capped. */
-    val edition: String? = null
+    val edition: String? = null,
+    /** (Lobster 1.15) A model being downloaded, if any. */
+    val fetch: FetchProgress? = null
 )
+
+/** How far the Lobster's model download has got (bytes). */
+@Serializable
+data class FetchProgress(val file: String, val done: Long, val total: Long, val note: String = "")
+
+/** (1.67) model.json in a "model" catch: the files the Lobster brought, as Hugging Face publishes them. */
+@Serializable
+data class ModelReady(val repo: String, val files: List<ModelReadyFile>)
+
+@Serializable
+data class ModelReadyFile(val name: String, val path: String, val size: Long, val sha256: String, val role: String)
+
+/** model-list.json in a "model-list" catch: a repository's .gguf files to choose from. */
+@Serializable
+data class ModelListing(val repo: String, val files: List<ModelListedFile>)
+
+@Serializable
+data class ModelListedFile(val path: String, val size: Long, val vision: Boolean)
 
 enum class OrderKind(val id: String, val label: String, val hint: String) {
     RESEARCH("research", "Research", "A question to look into, with sources"),
@@ -78,7 +98,9 @@ enum class OrderKind(val id: String, val label: String, val hint: String) {
     /** (1.39) Results and fixtures for Sports; sent from Sports, not the order box. Needs SlothLobster 1.9. */
     SPORTS("sports", "Sports", "Results and fixtures for Sports"),
     /** (1.42) The crowd's prices for World (Polymarket, Kalshi; read only); sent from World, not the order box. Needs SlothLobster 1.10. */
-    WORLD("world", "World", "The crowd's prices for World");
+    WORLD("world", "World", "The crowd's prices for World"),
+    /** (1.67) A GGUF model from Hugging Face: "owner/repo file.gguf [mmproj.gguf]"; Lobster 1.15 or later. */
+    MODEL("model", "Model", "A GGUF model from Hugging Face");
 
     companion object {
         fun of(id: String) = entries.firstOrNull { it.id == id } ?: ASK

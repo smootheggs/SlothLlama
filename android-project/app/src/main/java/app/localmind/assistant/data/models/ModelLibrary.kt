@@ -121,11 +121,11 @@ class ModelLibrary @Inject constructor(
      * Adds a vision projector (an "mmproj" .gguf from the same Hugging Face page as the model) to
      * [model], so it can look at photos. Stored next to the model and hidden from the model list.
      */
-    suspend fun importProjector(model: LocalModel, uri: Uri, onProgress: (Float) -> Unit): File = withContext(Dispatchers.IO) {
+    suspend fun importProjector(model: LocalModel, uri: Uri, onProgress: (Float) -> Unit, expectedSha256: String? = null): File = withContext(Dispatchers.IO) {
         val (name, size) = describe(uri)
         if (!name.endsWith(".gguf", ignoreCase = true)) error("$name isn't a .gguf file. Pick the mmproj .gguf for ${model.displayName}.")
         val target = projectorFile(model.file)
-        copyIn(uri, target, size, onProgress) { partial ->
+        copyIn(uri, target, size, onProgress, expectedSha256) { partial ->
             ggufProblem(partial)?.let { error("$name: $it") }
             if (ggufArchitecture(partial) != "clip") {
                 error("$name isn't a vision projector. On the model's Hugging Face page, look for a file with \"mmproj\" in its name.")
@@ -140,12 +140,13 @@ class ModelLibrary @Inject constructor(
     }
 
     /** Copies [uri] to [target] via a .part file; [validate] can reject it before it's kept. */
-    private suspend fun copyIn(uri: Uri, target: File, size: Long, onProgress: (Float) -> Unit, validate: (File) -> Unit) {
+    private suspend fun copyIn(uri: Uri, target: File, size: Long, onProgress: (Float) -> Unit, expectedSha256: String?, validate: (File) -> Unit) {
         val dir = target.parentFile ?: importFolder
         if (size > 0 && dir.usableSpace < size + FREE_SPACE_MARGIN) {
             error("Not enough free space: ${formatBytes(size)} needed, ${formatBytes(dir.usableSpace)} free.")
         }
         val partial = File(dir, "${target.name}.part")
+        val digest = MessageDigest.getInstance("SHA-256")
         try {
             val input = context.contentResolver.openInputStream(uri) ?: error("Can't open the selected file")
             input.use { inp ->
@@ -158,6 +159,7 @@ class ModelLibrary @Inject constructor(
                         val n = inp.read(buf)
                         if (n < 0) break
                         out.write(buf, 0, n)
+                        digest.update(buf, 0, n)
                         copied += n
                         if (size > 0) {
                             val pct = (copied * 100 / size).toInt()
@@ -166,6 +168,7 @@ class ModelLibrary @Inject constructor(
                     }
                 }
             }
+            expectedSha256?.let { want -> checkSha(digest.digest().toHex(), want, target.name) }
             validate(partial)
             target.delete()
             check(partial.renameTo(target)) { "Couldn't save ${target.name}" }
@@ -175,8 +178,12 @@ class ModelLibrary @Inject constructor(
         }
     }
 
-    /** Copies a model picked with the system file picker (Downloads, an SSD, …) into the app's folder. */
-    suspend fun import(uri: Uri, onProgress: (Float) -> Unit): LocalModel = withContext(Dispatchers.IO) {
+    /**
+     * Copies a model picked with the system file picker (Downloads, an SSD, …) into the app's folder.
+     * [expectedSha256] (1.67): a model the Lobster brought must match the SHA-256 Hugging Face
+     * publishes (which the Lobster sent in its sealed catch), checked here again as it's copied.
+     */
+    suspend fun import(uri: Uri, onProgress: (Float) -> Unit, expectedSha256: String? = null): LocalModel = withContext(Dispatchers.IO) {
         val (name, size) = describe(uri)
         val format = ModelFormat.of(File(name))
             ?: error("$name isn't a model file. SlothLlama runs .gguf (llama.cpp) and .task / .litertlm (MediaPipe) files.")
@@ -209,6 +216,8 @@ class ModelLibrary @Inject constructor(
                     }
                 }
             }
+            val sha = digest.digest().toHex()
+            expectedSha256?.let { want -> checkSha(sha, want, name) }
             if (format == ModelFormat.GGUF) {
                 ggufProblem(partial)?.let { error("$name: $it") }
                 if (ggufArchitecture(partial) == "clip") {
@@ -217,12 +226,16 @@ class ModelLibrary @Inject constructor(
             }
             target.delete()
             check(partial.renameTo(target)) { "Couldn't save $name" }
-            rememberSha256(target, digest.digest().toHex())
+            rememberSha256(target, sha)
         } catch (e: Throwable) {
             partial.delete()
             throw e
         }
         refresh().first { it.path == target.absolutePath }
+    }
+
+    private fun checkSha(got: String, want: String, name: String) {
+        if (!got.equals(want, ignoreCase = true)) error("$name doesn't match the SHA-256 Hugging Face publishes, so it wasn't imported.")
     }
 
     private fun isListable(file: File): Boolean {

@@ -150,6 +150,9 @@ fun ModelsScreen(viewModel: ModelsViewModel, onBack: () -> Unit, onBenchmark: ()
                     )
                 }
 
+                // (1.67) A model from Hugging Face through the Lobster (shown once it's set up).
+                item(span = { GridItemSpan(maxLineSpan) }) { Column { LobsterFetchCard() } }
+
                 item(span = { GridItemSpan(maxLineSpan) }) {
                     VoiceModelCard(
                         state = voiceModel,

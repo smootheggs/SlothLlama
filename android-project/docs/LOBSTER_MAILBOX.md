@@ -12,6 +12,7 @@ contract a Lobster app has to follow.
   orders/          SlothLlama writes one file per order: <millis>-<id8>.order
   catch/           the Lobster writes one file per result: <millis>-<id8>.catch
   status.lobster   the Lobster's heartbeat, rewritten about once a minute
+  models/          (1.67 / 1.15) model files the Lobster downloaded, plain .gguf, for SlothLlama to import
   STOP             while this (empty, unencrypted) file exists, the Lobster pauses
 ```
 
@@ -21,7 +22,8 @@ contract a Lobster app has to follow.
   `.tmp` are ignored.
 - The Lobster **removes an order file when it takes the job** (that's how SlothLlama shows
   "With the Lobster"). SlothLlama removes a catch file once it has been filed or dismissed.
-- Nothing else is ever written to the folder.
+- Nothing else is ever written to the folder. The one exception to "sealed" is `models/`: model
+  files are public, too big to seal, and checked by the SHA-256 in their sealed catch instead.
 
 ## Encryption
 
@@ -181,6 +183,35 @@ it short):
 - A page saved for later (a `later` catch, 1.13.4) carries the same lines in its Markdown, each
   starting `%%aside%% `. The Lobster takes that mark out of the page's own words first, so only it
   can write one.
+
+## Models for SlothLlama (SlothLlama 1.67, SlothLobster 1.15)
+
+Order kind `model`, deliver `models`. The text is the repository, then the file, then an
+optional vision file, separated by spaces (a `https://huggingface.co/…` link works for the first):
+
+```
+unsloth/Qwen3.5-4B-GGUF Qwen3.5-4B-Q4_K_M.gguf mmproj-F16.gguf
+```
+
+- The repository is `owner/name` (letters, digits, `.`, `_`, `-`); paths are up to three folders
+  deep and end in `.gguf`, with no `.` or `..` parts and no split parts (`-00001-of-00003.gguf`).
+  Both apps refuse anything else.
+- **No file named**: the Lobster reads the repository's file list
+  (`https://huggingface.co/api/models/{repo}/tree/main?recursive=true`) and sends a catch of kind
+  `model-list` with `fileName: "model-list.json"`:
+  `{ "repo": "…", "files": [{ "path": "…", "size": 2700000000, "vision": false }] }`
+- **A file named**: it downloads `https://huggingface.co/{repo}/resolve/main/{path}` into
+  `models/<name>.part` on unmetered networks only, in slices of ten minutes (resuming with a
+  Range request), then checks the size, the `GGUF` magic and the SHA-256 from the file list
+  (`lfs.oid`). A mismatch deletes the file. On success it's renamed to `models/<name>` and a catch
+  of kind `model` follows with `fileName: "model.json"`:
+  `{ "repo": "…", "files": [{ "name": "m.gguf", "path": "…", "size": …, "sha256": "64 hex", "role": "model" | "vision" }] }`
+- SlothLlama shows these on its Models tab, not in the catch. **Import** copies each file in,
+  computing its SHA-256 as it goes, and refuses it on a mismatch; then it removes the catch and
+  the files. A `message` catch answering a model order (the Lobster couldn't do it) shows there
+  too.
+- While downloading, the status carries `fetch`: `{ "file": "m.gguf", "done": 2254857830,
+  "total": 4939212390, "note": "" }`.
 
 ## Status (Lobster → SlothLlama), JSON
 

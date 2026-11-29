@@ -43,6 +43,10 @@ goes out on the web, and brings back what it finds for SlothLlama to read offlin
   traded and nothing about you is sent): each market's yes price, whether it's open or settled,
   its result, and its rules as written. Prices also take **DEXJPUS**, FRED's USD/JPY rate on its
   own, which SlothLlama uses as a second source for price calls.
+- **Model** (1.15, sent from SlothLlama's Models tab): downloads a .gguf model (and its vision
+  file) from Hugging Face into the mailbox's `models/` folder for SlothLlama to import. On Wi-Fi
+  only, ten minutes at a time so the paper and other jobs still run, and it picks up where it
+  stopped. With no file named it sends back the repository's .gguf files to choose from.
 - **Ask** needs a model, which is switched off for now: the Lobster says so and suggests Research.
 
 Orders come from SlothLlama's Lobster page, or can be given in the Lobster itself (or shared to it
@@ -67,6 +71,12 @@ New in 1.5:
   SlothLobster" message instead of a guess.
 - **Better topic briefs**: filler such as "updates", "top news" or "etc." is left out of the
   news search, and only the last two days' stories come back.
+
+New in 1.15:
+
+- **Models for SlothLlama**: a Model order downloads a .gguf file from Hugging Face, checked
+  against its published SHA-256, in ten-minute slices on Wi-Fi; SlothLlama's Models tab shows
+  how far it's got and imports it.
 
 New in 1.13.1:
 
@@ -143,6 +153,11 @@ On a phone, keep the same folder in sync with the tablet using Syncthing.
   (not exported), through an immutable intent that carries nothing: the plan is read from the
   Lobster's own storage. The exact alarm is Android's "Alarms & reminders" switch, yours to turn
   on or off; the Lobster never asks for the always-on kind (`USE_EXACT_ALARM`), and CI refuses it.
+- Models (1.15): only from huggingface.co, only a repository and plain .gguf paths in it (no
+  `..`, no other site, no split parts), on an unmetered network, up to 40 GB. A file is kept only
+  if its size, its GGUF header and its SHA-256 match what Hugging Face's file list publishes;
+  otherwise it's deleted. Model files sit plain in `models/` (they're public files); the sealed
+  catch carries their SHA-256, so SlothLlama can tell if one was swapped.
 - No backups of its data, no tracking, no account. CI checks it asks for no other permissions.
 - Orders older than 14 days, or taken before, are ignored, so old order files can't be replayed.
 - The pairing code is wiped from the clipboard once it's pasted (SlothLlama marks it sensitive).

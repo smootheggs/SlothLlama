@@ -148,6 +148,43 @@ class Mailbox(private val context: Context, private val prefs: SharedPreferences
         if (!tmp.renameTo(STATUS)) tmp.delete()
     }
 
+    // --- models (1.15) ---
+    // Model files are big and public, so they're stored as they are (not encrypted) in models/;
+    // the catch that says one is ready is sealed and carries its SHA-256, which SlothLlama checks.
+
+    /** The size of [name] so far (its ".part"), or 0. */
+    fun modelPartLength(name: String): Long =
+        folder()?.let { root -> dir(root, MODELS).findFile("$name.part")?.length() } ?: 0L
+
+    /** Writes to [name]'s ".part", added to the end when [append], else from the start. */
+    fun openModelPart(name: String, append: Boolean): java.io.OutputStream {
+        val models = dir(folder() ?: error("No mailbox folder"), MODELS)
+        val part = models.findFile("$name.part") ?: models.createFile("application/octet-stream", "$name.part")
+            ?: error("Can't write to the mailbox folder.")
+        return context.contentResolver.openOutputStream(part.uri, if (append) "wa" else "wt") ?: error("Can't write to the mailbox folder.")
+    }
+
+    /** Reads [name] (or its ".part" when [part]). */
+    fun openModel(name: String, part: Boolean): java.io.InputStream {
+        val file = folder()?.let { root -> dir(root, MODELS).findFile(if (part) "$name.part" else name) } ?: error("$name isn't in the mailbox")
+        return context.contentResolver.openInputStream(file.uri) ?: error("Can't read $name")
+    }
+
+    /** The finished file's size, or null when it isn't there. */
+    fun modelLength(name: String): Long? = folder()?.let { root -> dir(root, MODELS).findFile(name)?.takeIf { it.isFile }?.length() }
+
+    /** The checked ".part" becomes [name]. */
+    fun finishModel(name: String) {
+        val models = dir(folder() ?: error("No mailbox folder"), MODELS)
+        models.findFile(name)?.delete()
+        val part = models.findFile("$name.part") ?: error("$name.part is gone")
+        if (!part.renameTo(name)) error("Couldn't name $name in the mailbox folder")
+    }
+
+    fun deleteModel(name: String, part: Boolean) {
+        folder()?.let { root -> dir(root, MODELS).findFile(if (part) "$name.part" else name)?.delete() }
+    }
+
     // --- files ---
 
     private fun folder(): DocumentFile? {
@@ -183,6 +220,7 @@ class Mailbox(private val context: Context, private val prefs: SharedPreferences
         const val CATCH = "catch"
         const val STATUS = "status.lobster"
         const val STOP = "STOP"
+        const val MODELS = "models"
         private const val MAX_FILE_BYTES = 1L * 1024 * 1024
     }
 }

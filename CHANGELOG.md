@@ -4,6 +4,31 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 1.67.0 · SlothLobster 1.15.0 — 2026-11-29
+
+**Models fetched by the Lobster**
+
+- **Fetch a model with the Lobster** on SlothLlama's Models tab: a Hugging Face repository
+  (owner/name, or a pasted link) and a .gguf file, with a vision file if you want photos. Leave
+  the file empty and the Lobster sends back the repository's .gguf files, which you tap to fill
+  in. Before the Lobster is paired the card says what it would do.
+- **The Lobster downloads on Wi-Fi only**, ten minutes at a time so the morning paper and other
+  jobs still run between slices, and picks up where it stopped (a Range request; a site that
+  ignores it starts the file over). It downloads only from huggingface.co and its download hosts,
+  redirects included, and up to the size Hugging Face lists. When the file is whole it checks the
+  size, the GGUF header and the SHA-256 Hugging Face publishes, and deletes it on a mismatch.
+  Cancelling the order deletes the half-file.
+- **Progress on the Models tab**: the file, how much has come ("2.1 / 4.6 GB") and a bar, from
+  the Lobster's heartbeat. When it's ready, **Import** copies it in, checks the SHA-256 again as
+  it copies (it reached SlothLlama inside the sealed catch, so a file swapped in the shared folder
+  is refused), then clears the catch and the files from the mailbox. If the Lobster couldn't
+  fetch it, its note shows on the card instead of in the catch.
+- Models split into parts (-00001-of-00003.gguf) aren't fetched or listed yet: one part isn't a
+  model on its own.
+- The mailbox gains a `models/` folder (plain files, checked by the SHA-256 in their sealed
+  catch) and a `fetch` line in the status; docs/LOBSTER_MAILBOX.md has the details.
+- 9 new tests (ModelOrderUnitTests in SlothLlama, ModelFetchTests in the Lobster).
+
 ## SlothLlama 1.66.0 — 2026-11-28
 
 **Highlights that come back**

@@ -487,6 +487,13 @@ the pictures to `app/build/outputs/roborazzi/`.
   (tomorrow), **Make a card** for a Chinese passage (the passage with its Pinyin) and **Ask the
   Librarian** (a new chat with the passage attached). All of them are in Library › Highlights.
   Kept on the tablet, up to 1,000, and in backups with the settings.
+- **Models through the Lobster** (1.67, needs SlothLobster 1.15). Models → **Fetch a model with
+  the Lobster**: a Hugging Face repository and a .gguf file (and a vision file if you want
+  photos). Leave the file empty and the Lobster sends back the repository's .gguf files to tap.
+  The Lobster downloads on Wi-Fi only, ten minutes at a time between its other jobs, picks up
+  where it stopped, and checks the size, the GGUF header and the SHA-256 Hugging Face publishes.
+  The card shows how far it's got; **Import** copies the file in, checking the SHA-256 again,
+  and clears it from the mailbox folder. Models split into parts aren't fetched yet.
 - **Backups.** Settings → Backup: one file with chats, custom personas, flashcards, notes, the SlothBooks shelf and settings,
   optionally AES-256 encrypted with a password. Restore adds it back. Models aren't included, but
   a backup lists their names (and the Library's), so a restore shows what to import again.
@@ -531,6 +538,13 @@ the pictures to `app/build/outputs/roborazzi/`.
   model reads them, so text can't pose as the app's own instructions; only the chat template
   writes special tokens. Saved starts live in the app's private cache and are used only when the
   tokens stored in them are exactly the prompt's.
+- **Models the Lobster fetches** (1.67). An order can name only a Hugging Face repository and
+  plain .gguf paths inside it (checked in both apps), so it can't send the Lobster anywhere else
+  or write outside the mailbox's `models/` folder. The Lobster downloads only from huggingface.co
+  and keeps a file only if its size, GGUF header and SHA-256 match what Hugging Face publishes.
+  That SHA-256 reaches SlothLlama inside the sealed catch, and Import checks the file against it
+  as it copies, so a file swapped in the shared folder is refused. Nothing in it runs until you
+  load it, and the GGUF checks above still apply.
 - **Files you open are data** (1.62). Econometrics reads only the file you pick, up to 16 MB and
   no further, refuses anything that isn't text, and parses it with row and column caps; a CSV it
   saves for a spreadsheet keeps cells that would start a formula as text.
@@ -559,7 +573,9 @@ the pictures to `app/build/outputs/roborazzi/`.
 ## Getting models
 In the **Models** tab tap **Import Model File** and pick a file from Downloads, an SSD or any folder,
 or copy files over USB into `Android/data/app.localmind.assistant.debug/files/models/`
-(`app.localmind.assistant` without `.debug` for release builds).
+(`app.localmind.assistant` without `.debug` for release builds). With the Lobster paired,
+**Fetch a model with the Lobster** on the same tab downloads one from Hugging Face for you
+(owner/repository and the .gguf file name, as Hugging Face lists them).
 
 On Hugging Face, search for a model name plus "GGUF" and take a **Q4_K_M** file. On a 12 GB tablet,
 files under ~5 GB (up to ~7–8B parameters) run comfortably. Good starting points:
