@@ -106,6 +106,7 @@ fun EconScreen(
     val ready by viewModel.ready.collectAsStateWithLifecycle()
     val restriction by viewModel.restriction.collectAsStateWithLifecycle()
     val deskSeries by viewModel.deskSeries.collectAsStateWithLifecycle()
+    val seriesSpec by viewModel.seriesSpec.collectAsStateWithLifecycle()
 
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(message) { message?.let { snackbar.showSnackbar(it); viewModel.clearMessage() } }
@@ -123,6 +124,7 @@ fun EconScreen(
     var columnShown by rememberSaveable { mutableStateOf("") }
     var keptShown by rememberSaveable { mutableIntStateOf(-1) }
     var tab by rememberSaveable { mutableIntStateOf(-1) }
+    var seriesView by rememberSaveable { mutableIntStateOf(0) }
     var menu by remember { mutableStateOf(false) }
 
     val ready2 = fit as? FitState.Ready
@@ -140,6 +142,12 @@ fun EconScreen(
         kept = { i -> keptShown = i; dialog = Dialog.KEPT }
     )
 
+    val seriesActs = SeriesActs(
+        tutor = onAskTutor?.let { ask -> { viewModel.seriesTutorPrompt()?.let(ask) ?: viewModel.say("Fit a model first") } },
+        copyReport = { copy(viewModel.seriesReport(), "Report") },
+        copyForecast = { copy(viewModel.forecastCsv(), "Forecast (CSV)") }
+    )
+
     BoxWithConstraints(Modifier.fillMaxSize().background(P.Canvas)) {
         // A phone on its side (the S25+ is about 891 × 412 dp) is told apart by its height first;
         // the Tab S11 Ultra by the width the reader uses for it (1360 dp), which a Y700 doesn't reach.
@@ -151,14 +159,16 @@ fun EconScreen(
             else -> Room.PHONE
         }
         val tabs = when (room) {
-            Room.PHONE, Room.SIDE -> listOf("Data", "Model", "Checks")
-            Room.TABLET, Room.WIDE -> listOf("Data", "Model and checks")
-            Room.ULTRA -> emptyList()
+            Room.PHONE, Room.SIDE -> listOf("Data", "Model", "Checks", "Series")
+            Room.TABLET, Room.WIDE -> listOf("Data", "Model and checks", "Time series")
+            Room.ULTRA -> listOf("Regression", "Time series")
         }
         // The first visit opens on the data; after that, on the model.
-        val shown = (if (tab < 0) (if (loaded == null) 0 else 1) else tab).coerceAtMost((tabs.size - 1).coerceAtLeast(0))
+        val shown = (if (tab < 0) (if (loaded == null || room == Room.ULTRA) 0 else 1) else tab).coerceAtMost((tabs.size - 1).coerceAtLeast(0))
+        val onSeries = shown == tabs.size - 1
         val subtitle = when {
-            loaded == null -> "On this device · regressions, tests and checks"
+            loaded == null -> "On this device · regressions, time series and checks"
+            onSeries -> "Time series · ${seriesSpec.column.ifBlank { "choose a column" }}"
             room == Room.ULTRA || room == Room.WIDE -> "${loaded!!.name} · ${spec.formula.ifBlank { "no model yet" }}"
             shown == 0 -> "${loaded!!.name} · ${"%,d".format(loaded!!.data.rows)} rows"
             shown == 2 -> "Assumption checks · ${ready2?.fit?.n?.let { "%,d rows".format(it) } ?: "no fit yet"}"
@@ -180,7 +190,8 @@ fun EconScreen(
                         item("Samples", go = act.samples)
                         act.desk?.let { item("SlothDesk prices", go = it) }
                         item("Save the data as CSV", enabled = loaded != null) { saveCsv.launch(((loaded?.name ?: "data").substringBeforeLast('.').take(40)) + ".csv") }
-                        item("Copy the report", enabled = ready2 != null, go = act.copyReport)
+                        if (onSeries) item("Copy the series report", go = seriesActs.copyReport)
+                        else item("Copy the report", enabled = ready2 != null, go = act.copyReport)
                         item("Copy the side-by-side table", enabled = compared != null) { copy(viewModel.compareReport(), "Table") }
                         act.desk2?.let { item("Keep on the desk", enabled = ready2 != null, go = it) }
                         item("Command history") { dialog = Dialog.HISTORY }
@@ -196,6 +207,10 @@ fun EconScreen(
 
             val data = loaded?.data
             val s = Sections(viewModel, loaded, columns, spec, fit, compared, act)
+            if (onSeries) {
+                SeriesRooms(room, seriesView, { seriesView = it }, SeriesSections(viewModel, seriesActs), noData = data == null, act = act)
+                return@Column
+            }
             when (room) {
                 Room.PHONE -> Pane(Modifier.fillMaxSize()) {
                     when (shown) {
@@ -312,6 +327,78 @@ fun EconScreen(
     }
 }
 
+/**
+ * (1.68) The Series tab in each room. A phone shows Look, ARIMA and Volatility one at a time; on
+ * its side the controls sit beside the results; a Y700 held sideways shows the series, the model
+ * and its correlations in three columns; the Ultra shows all three views at once.
+ */
+@Composable
+private fun SeriesRooms(room: Room, view: Int, onView: (Int) -> Unit, t: SeriesSections, noData: Boolean, act: Acts) {
+    if (noData) {
+        Pane(Modifier.fillMaxSize()) {
+            EconCard {
+                Label("No data yet")
+                Small("Open a CSV file or try a sample: lh (R) for ARIMA, Simulated returns for Volatility. Rows are read in order as the steps of the series.")
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button("Samples", primary = true, onClick = act.samples)
+                    Button("Open a CSV file", onClick = act.open)
+                }
+            }
+        }
+        return
+    }
+    val views = SeriesView.entries.map { it.label }
+    val v = SeriesView.entries[view.coerceIn(0, SeriesView.entries.size - 1)]
+    when (room) {
+        Room.PHONE, Room.TABLET -> Pane(Modifier.fillMaxSize()) {
+            Segments(views, v.ordinal, compact = false, onPick = onView)
+            val wide = room == Room.TABLET
+            when (v) {
+                SeriesView.LOOK -> { t.seriesCard(); t.wander(); t.follows(stacked = !wide) }
+                SeriesView.ARIMA -> { t.modelCard(); t.arimaResults(); t.forecast(); t.kept() }
+                SeriesView.VOL -> { t.volCluster(); t.volToday(); t.garch() }
+            }
+        }
+        Room.SIDE -> Row(Modifier.fillMaxSize().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Pane(Modifier.width(330.dp).fillMaxHeight(), pad = false) {
+                Segments(views, v.ordinal, compact = false, onPick = onView)
+                when (v) {
+                    SeriesView.LOOK -> t.seriesCard(plotHeight = 110)
+                    SeriesView.ARIMA -> { t.modelCard(); t.kept() }
+                    SeriesView.VOL -> t.volToday()
+                }
+            }
+            Pane(Modifier.weight(1f).fillMaxHeight(), pad = false) {
+                when (v) {
+                    SeriesView.LOOK -> { t.wander(); t.follows(stacked = false) }
+                    SeriesView.ARIMA -> { t.arimaResults(); t.forecast(plotHeight = 140) }
+                    SeriesView.VOL -> { t.volCluster(plotHeight = 130); t.garch(plotHeight = 110) }
+                }
+            }
+        }
+        Room.WIDE -> Row(Modifier.fillMaxSize().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            // Look is the first and third columns here, so the switch is between ARIMA and Volatility.
+            val right = if (v == SeriesView.VOL) SeriesView.VOL else SeriesView.ARIMA
+            Pane(Modifier.weight(1f).fillMaxHeight(), pad = false) { t.seriesCard(); t.wander() }
+            Pane(Modifier.weight(1f).fillMaxHeight(), pad = false) {
+                Segments(listOf("ARIMA", "Volatility"), if (right == SeriesView.VOL) 1 else 0, compact = false) {
+                    onView(if (it == 1) SeriesView.VOL.ordinal else SeriesView.ARIMA.ordinal)
+                }
+                if (right == SeriesView.ARIMA) { t.modelCard(); t.arimaResults(); t.forecast(); t.kept() }
+                else { t.volCluster(); t.volToday() }
+            }
+            Pane(Modifier.weight(1f).fillMaxHeight(), pad = false) {
+                if (right == SeriesView.ARIMA) t.follows(stacked = true) else t.garch()
+            }
+        }
+        Room.ULTRA -> Row(Modifier.fillMaxSize().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Pane(Modifier.weight(1f).fillMaxHeight(), pad = false) { t.seriesCard(); t.wander(); t.follows(stacked = true) }
+            Pane(Modifier.weight(1f).fillMaxHeight(), pad = false) { t.modelCard(); t.arimaResults(); t.forecast(); t.kept() }
+            Pane(Modifier.weight(1f).fillMaxHeight(), pad = false) { t.volCluster(); t.volToday(); t.garch() }
+        }
+    }
+}
+
 /** A dialog whose subject has gone (the fit changed, say): closed after this frame. */
 @Composable
 private fun Closed(close: () -> Unit) = LaunchedEffect(Unit) { close() }
@@ -359,7 +446,11 @@ private fun Segments(items: List<String>, chosen: Int, modifier: Modifier = Modi
     }
 }
 
-private val SAMPLE_LINES = listOf("US employment 1947–62: NIST's test of how accurately software fits a regression. 16 rows, 7 columns.")
+private val SAMPLE_LINES = listOf(
+    "US employment 1947–62: NIST's test of how accurately software fits a regression. 16 rows, 7 columns.",
+    "Luteinizing hormone in one woman's blood, every 10 minutes (Diggle 1990): R's first series for ARIMA. 48 values.",
+    "1,500 days of returns in percent, made from a GARCH(1,1): swings that bunch together, for Volatility."
+)
 
 // --- the sections, placed by each layout ---
 

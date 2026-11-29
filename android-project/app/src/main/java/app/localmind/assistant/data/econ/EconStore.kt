@@ -26,6 +26,25 @@ data class ModelSpec(
     val filter: String = ""
 )
 
+/** (1.68) An ARIMA order kept for comparison. */
+@Serializable
+data class KeptOrder(val p: Int, val d: Int, val q: Int, val constant: Boolean)
+
+/**
+ * (1.68) The Series tab: which column, read how, and the ARIMA order being tried. Checked again
+ * when it's used (a saved file is data like any other).
+ */
+@Serializable
+data class SeriesSpec(
+    val column: String = "",
+    val transform: String = "LEVEL",
+    val p: Int = 1,
+    val d: Int = 0,
+    val q: Int = 0,
+    val constant: Boolean = true,
+    val kept: List<KeptOrder> = emptyList()
+)
+
 /**
  * (1.62) The econometrics workspace on this device: the data's name, the model, the kept models and
  * the log. The data itself is kept beside it as CSV ([EconStore.saveData]), written only when it changes.
@@ -37,7 +56,9 @@ data class EconSaved(
     val model: ModelSpec = ModelSpec(""),
     val kept: List<ModelSpec> = emptyList(),
     /** What was done, in order, as commands (Stata's Review window, R's history). */
-    val log: List<String> = emptyList()
+    val log: List<String> = emptyList(),
+    /** (1.68) The Series tab. */
+    val series: SeriesSpec = SeriesSpec()
 )
 
 /**

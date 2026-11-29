@@ -433,6 +433,16 @@ the pictures to `app/build/outputs/roborazzi/`.
   clustered errors; read the checks (residual and Q-Q plots, Breusch–Pagan, Durbin–Watson,
   Jarque–Bera, RESET, Cook's distance, VIF); test restrictions, predict, compare kept models side
   by side, and keep the workspace and its command history on the device.
+  (1.68) **Series** (a fourth tab; "Time series" on a tablet): a column read in row order as a
+  level, log, change or log return. **Look**: the plot, whether it wanders (ADF with MacKinnon's
+  values and KPSS, read together), the ACF and PACF with their band, and Ljung–Box. **ARIMA**:
+  p, d and q by hand or the best by AICc (up to (3, d, 3)), exact maximum likelihood as R's
+  arima, its estimates, checks on the errors and a forecast with its 95% band; keep models to
+  compare, copy the report or the forecast as CSV, or ask the maths tutor. **Volatility**: Engle's
+  ARCH test, GARCH(1,1) and RiskMetrics' EWMA, today's and the long-run volatility, a 99% VaR and
+  20 steps ahead (log returns are read in percent). Samples: R's lh for ARIMA and simulated
+  returns for GARCH. On a Y700 held sideways the series, the model and its correlations sit in
+  three columns; the Ultra shows Look, ARIMA and Volatility at once.
 - **Maths and physics tutors** (1.59, Personas → Assistants). They ask before they tell, give
   hints one at a time and the worked answer last; "just answer" gets it straight away. **Check my
   working** (a chip under the box) checks each line of your working against the one before with the

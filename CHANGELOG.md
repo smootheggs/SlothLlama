@@ -4,6 +4,38 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 1.68.0 — 2026-11-29
+
+**Time series in Econometrics**
+
+- **A Series tab** (Time series on a tablet): pick a column of numbers and read it in row order
+  as it is, as its log, its change or its log return. A series needs every step, so a gap inside
+  it is named rather than skipped; up to the last 20,000 values.
+- **Look**: the plot; **does it wander?** with the Augmented Dickey–Fuller test (lags by AIC,
+  MacKinnon's critical values) and KPSS, each with dots for the 10%, 5% and 1% values it passes,
+  and one line reading the two together; **how it follows itself**: the ACF and PACF with the
+  ±1.96/√n band, the lags outside it named, and Ljung–Box.
+- **ARIMA**: p, d and q with − and +, a mean (or a drift with d = 1), or **Find the best by AICc**
+  over every model up to (3, d, 3), the best four listed to tap. Exact maximum likelihood, as R's
+  arima: σ², log likelihood, AIC, AICc, the estimates with their standard errors and p-values,
+  Ljung–Box and ARCH on the errors, and warnings near a unit root. A 12-step forecast with its 95%
+  band, in a sentence too. **Keep for comparison** puts models side by side by AICc; **Copy
+  report**, **Copy the forecast** (CSV) and **Ask the maths tutor** (the report goes as data).
+- **Volatility**: Engle's ARCH LM test, GARCH(1,1) with normal errors (as Python's arch package)
+  and RiskMetrics' EWMA (λ 0.94), drawn together; today's, EWMA's and the long-run volatility, a
+  one-step 99% VaR, α + β and the half-life, checks on the scaled errors, and 20 steps ahead.
+  Log returns are read in percent first. A series that may wander gets a nudge toward its changes.
+- **Two new samples**: R's lh (a hormone every 10 minutes, 48 values) for ARIMA, and 1,500 days
+  of simulated returns from a GARCH(1,1), made from a fixed seed, for Volatility.
+- **Layouts**: one view at a time on a phone; the controls beside the results on its side; on a
+  Y700 held sideways the series, the model and its correlations in three columns (Volatility
+  takes the right two); the Ultra shows Look, ARIMA and Volatility at once.
+- Checked against R's printed output for lh (acf, pacf, arima, predict), and against
+  independent NumPy and SciPy fits that follow statsmodels' adfuller and kpss and the arch
+  package's GARCH where R prints too few digits. The Series settings are kept with the workspace and
+  checked when they're read back; no database change.
+- 9 new tests (TimeSeriesUnitTests, SeriesViewsUnitTests).
+
 ## SlothLlama 1.67.0 · SlothLobster 1.15.0 — 2026-11-29
 
 **Models fetched by the Lobster**

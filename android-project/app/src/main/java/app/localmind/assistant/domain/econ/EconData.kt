@@ -177,7 +177,36 @@ object EconData {
 69331,115.7,518173,4806,2572,127852,1961
 70551,116.9,554894,4007,2827,130081,1962
 """
-        val all = listOf("Longley (NIST)" to LONGLEY)
+        /**
+         * (1.68) R's lh (Diggle 1990): luteinizing hormone in blood samples taken every 10 minutes
+         * from one woman, 48 values. The usual first series for ARIMA.
+         */
+        val LH: String = "minute,lh\n0,2.4\n10,2.4\n20,2.4\n30,2.2\n40,2.1\n50,1.5\n60,2.3\n70,2.3\n80,2.5\n90,2.0\n100,1.9\n110,1.7\n120,2.2\n130,1.8\n140,3.2\n150,3.2\n160,2.7\n170,2.2\n180,2.2\n190,1.9\n200,1.9\n210,1.8\n220,2.7\n230,3.0\n240,2.3\n250,2.0\n260,2.0\n270,2.9\n280,2.9\n290,2.7\n300,2.7\n310,2.3\n320,2.6\n330,2.4\n340,1.8\n350,1.7\n360,1.5\n370,1.4\n380,2.1\n390,3.3\n400,3.5\n410,3.5\n420,3.1\n430,2.6\n440,2.1\n450,3.4\n460,3.0\n470,2.9\n"
+
+        /**
+         * (1.68) 1,500 days of returns, in percent, from a GARCH(1,1) with ω = 0.1, α = 0.1 and
+         * β = 0.85 (a long-run volatility of about 1.4% a day): made here from a fixed seed, so
+         * it's the same series every time.
+         */
+        val RETURNS: String by lazy {
+            val rnd = java.util.Random(20261129L)
+            val omega = 0.1; val alpha = 0.1; val beta = 0.85
+            var v = omega / (1 - alpha - beta)
+            buildString {
+                append("day,ret\n")
+                for (t in 1..1500) {
+                    val r = kotlin.math.sqrt(v) * rnd.nextGaussian()
+                    append(t).append(',').append("%.4f".format(java.util.Locale.ROOT, r)).append('\n')
+                    v = omega + alpha * r * r + beta * v
+                }
+            }
+        }
+
+        val all: List<Pair<String, String>> get() = listOf(
+            "Longley (NIST)" to LONGLEY,
+            "lh (R)" to LH,
+            "Simulated returns" to RETURNS
+        )
     }
 
     /** A name usable in formulas: letters, digits and _, starting with a letter. */
