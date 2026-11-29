@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -50,14 +51,18 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -71,10 +76,15 @@ import app.localmind.assistant.data.models.ModelFormat
 import app.localmind.assistant.data.models.ModelLibrary
 import app.localmind.assistant.data.voice.VoiceModelState
 import app.localmind.assistant.domain.inference.EngineRuntimeState
+import app.localmind.assistant.ui.common.SectionLabel
+import app.localmind.assistant.ui.common.Segments
 import app.localmind.assistant.ui.common.SlothCard
+import app.localmind.assistant.ui.common.SlothPanel
 import app.localmind.assistant.ui.common.SlothTopBar
 import app.localmind.assistant.ui.theme.SlothFonts
 import app.localmind.assistant.ui.theme.SlothPalette as P
+import app.localmind.assistant.ui.theme.SlothShapes
+import app.localmind.assistant.ui.theme.SlothType
 
 @Composable
 fun ModelsScreen(viewModel: ModelsViewModel, onBack: () -> Unit, onBenchmark: () -> Unit = {}) {
@@ -100,6 +110,10 @@ fun ModelsScreen(viewModel: ModelsViewModel, onBack: () -> Unit, onBenchmark: ()
         viewModel.importVoiceModel(uris)
     }
 
+    // (1.71) Which way to add a model, and which engine and voice rows are open (kept across Back).
+    var addWay by rememberSaveable { mutableIntStateOf(0) }
+    var openFolds by rememberSaveable { mutableStateOf(emptySet<String>()) }
+
     LaunchedEffect(state.message) {
         state.message?.let {
             snackbar.showSnackbar(it)
@@ -110,7 +124,7 @@ fun ModelsScreen(viewModel: ModelsViewModel, onBack: () -> Unit, onBenchmark: ()
     Column(Modifier.fillMaxSize().background(P.Canvas)) {
         SlothTopBar(
             title = "Models",
-            subtitle = "On-device runtime · 100% offline",
+            subtitle = (state.engine as? EngineRuntimeState.Ready)?.let { "${it.modelName} is loaded" } ?: "On this tablet · offline",
             onBack = onBack,
             actions = {
                 IconButton(onClick = onBenchmark) {
@@ -130,65 +144,13 @@ fun ModelsScreen(viewModel: ModelsViewModel, onBack: () -> Unit, onBenchmark: ()
                 verticalArrangement = Arrangement.spacedBy(12.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                item(span = { GridItemSpan(maxLineSpan) }) { RuntimeCard(state.engine) }
-
-                item(span = { GridItemSpan(maxLineSpan) }) {
-                    GpuCard(
-                        gpu = gpu,
-                        busy = state.engine is EngineRuntimeState.Loading,
-                        onToggle = viewModel::setGpuEnabled,
-                        onRetry = viewModel::retryGpu
-                    )
-                }
-
-                item(span = { GridItemSpan(maxLineSpan) }) { BenchmarkCard(onBenchmark) }
-
-                item(span = { GridItemSpan(maxLineSpan) }) {
-                    ImportCard(
-                        progress = state.importProgress,
-                        folder = state.importFolder,
-                        onImport = { picker.launch(arrayOf("*/*")) },
-                        onCancel = viewModel::cancelImport
-                    )
-                }
-
-                // (1.67) A model from Hugging Face through the Lobster (shown once it's set up).
-                item(span = { GridItemSpan(maxLineSpan) }) { Column { LobsterFetchCard() } }
-
-                item(span = { GridItemSpan(maxLineSpan) }) {
-                    VoiceModelCard(
-                        state = voiceModel,
-                        onImport = { voicePicker.launch(arrayOf("*/*")) },
-                        onRemove = viewModel::removeVoiceModel
-                    )
-                }
-
-                item(span = { GridItemSpan(maxLineSpan) }) {
-                    VoiceModelCard(
-                        state = whisperModel,
-                        onImport = { whisperPicker.launch(arrayOf("*/*")) },
-                        onRemove = viewModel::removeWhisper,
-                        title = "Voice input: European languages",
-                        missingText = "For speaking French, German, Spanish and Italian to the tutors: Whisper Small " +
-                            "(about 360 MB). From huggingface.co/csukuangfj/sherpa-onnx-whisper-small download " +
-                            "small-encoder.int8.onnx, small-decoder.int8.onnx and small-tokens.txt, then select " +
-                            "all three here.",
-                        importLabel = "Import Whisper",
-                        readyText = "French, German, Spanish and Italian tutors can hear you now. SenseVoice still " +
-                            "handles Chinese, Japanese and English (it's faster).",
-                        removeLabel = "Remove Whisper"
-                    )
-                }
-
+                // (1.71) What you came for first: the models on this tablet. Then adding one, from a
+                // file or through the Lobster, as one card; then the engine and voice, folded shut.
                 if (state.models.isEmpty()) {
                     item(span = { GridItemSpan(maxLineSpan) }) { GettingStartedCard() }
                 } else {
                     item(span = { GridItemSpan(maxLineSpan) }) {
-                        Text(
-                            "ON THIS DEVICE · ${state.models.size}",
-                            color = P.Faint, fontSize = 11.sp, letterSpacing = 1.2.sp,
-                            modifier = Modifier.padding(top = 8.dp, start = 4.dp)
-                        )
+                        SectionLabel("On this tablet · ${state.models.size}", Modifier.padding(start = 4.dp))
                     }
                     items(state.models, key = { it.path }) { model ->
                         ModelCard(
@@ -209,6 +171,72 @@ fun ModelsScreen(viewModel: ModelsViewModel, onBack: () -> Unit, onBenchmark: ()
                             onRemoveVision = { viewModel.removeVision(model) }
                         )
                     }
+                }
+
+                item(span = { GridItemSpan(maxLineSpan) }) {
+                    SectionLabel("Add a model", Modifier.padding(start = 4.dp, top = 12.dp))
+                }
+                item(span = { GridItemSpan(maxLineSpan) }) {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        // An import under way stays on screen whichever way the switch is set.
+                        val fromFile = addWay == 0 || state.importProgress != null
+                        Segments(listOf("From a file", "With the Lobster"), if (fromFile) 0 else 1) { addWay = it }
+                        if (fromFile) {
+                            ImportCard(
+                                progress = state.importProgress,
+                                folder = state.importFolder,
+                                onImport = { picker.launch(arrayOf("*/*")) },
+                                onCancel = viewModel::cancelImport
+                            )
+                        } else {
+                            LobsterFetchCard()
+                        }
+                    }
+                }
+
+                item(span = { GridItemSpan(maxLineSpan) }) {
+                    SectionLabel("Engine and voice", Modifier.padding(start = 4.dp, top = 12.dp))
+                }
+                item(span = { GridItemSpan(maxLineSpan) }) {
+                    FoldList(
+                        listOf(
+                            Fold("Runtime and GPU", engineLine(state.engine, gpu)) {
+                                RuntimeCard(state.engine)
+                                GpuCard(
+                                    gpu = gpu,
+                                    busy = state.engine is EngineRuntimeState.Loading,
+                                    onToggle = viewModel::setGpuEnabled,
+                                    onRetry = viewModel::retryGpu
+                                )
+                            },
+                            Fold("Benchmark", "How fast this tablet runs a model") { BenchmarkCard(onBenchmark) },
+                            Fold("Voice input: Chinese, Japanese, English", voiceLine(voiceModel)) {
+                                VoiceModelCard(
+                                    state = voiceModel,
+                                    onImport = { voicePicker.launch(arrayOf("*/*")) },
+                                    onRemove = viewModel::removeVoiceModel
+                                )
+                            },
+                            Fold("Voice input: European languages", voiceLine(whisperModel)) {
+                                VoiceModelCard(
+                                    state = whisperModel,
+                                    onImport = { whisperPicker.launch(arrayOf("*/*")) },
+                                    onRemove = viewModel::removeWhisper,
+                                    title = "Voice input: European languages",
+                                    missingText = "For speaking French, German, Spanish and Italian to the tutors: Whisper Small " +
+                                        "(about 360 MB). From huggingface.co/csukuangfj/sherpa-onnx-whisper-small download " +
+                                        "small-encoder.int8.onnx, small-decoder.int8.onnx and small-tokens.txt, then select " +
+                                        "all three here.",
+                                    importLabel = "Import Whisper",
+                                    readyText = "French, German, Spanish and Italian tutors can hear you now. SenseVoice still " +
+                                        "handles Chinese, Japanese and English (it's faster).",
+                                    removeLabel = "Remove Whisper"
+                                )
+                            }
+                        ),
+                        open = openFolds,
+                        onToggle = { title -> openFolds = if (title in openFolds) openFolds - title else openFolds + title }
+                    )
                 }
             }
             SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
@@ -621,3 +649,43 @@ private fun BenchmarkCard(onOpen: () -> Unit) {
     }
 }
 
+
+
+// --- (1.71) the engine and voice, folded ---
+
+/** One folded row: its title, a one-line state, and what opens under it. */
+private class Fold(val title: String, val detail: String, val content: @Composable () -> Unit)
+
+@Composable
+private fun FoldList(folds: List<Fold>, open: Set<String>, onToggle: (String) -> Unit) {
+    SlothPanel(gap = 0.dp) {
+        folds.forEachIndexed { i, f ->
+            val isOpen = f.title in open
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(SlothShapes.Row)
+                    .clickable(onClickLabel = if (isOpen) "Fold ${f.title}" else "Open ${f.title}") { onToggle(f.title) }
+                    .semantics { role = androidx.compose.ui.semantics.Role.Button },
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(f.title, color = P.Text, style = SlothType.Body, modifier = Modifier.weight(1f))
+                Text(f.detail, color = P.Muted, style = SlothType.Small, maxLines = 1, modifier = Modifier.padding(start = 12.dp))
+                Text(if (isOpen) "  ⌃" else "  ›", color = P.Faint, style = SlothType.Body)
+            }
+            if (isOpen) Column(Modifier.padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) { f.content() }
+            if (i < folds.lastIndex) Box(Modifier.fillMaxWidth().height(1.dp).background(P.Border))
+        }
+    }
+}
+
+private fun engineLine(e: EngineRuntimeState, gpu: GpuUiState): String = when (e) {
+    is EngineRuntimeState.Ready -> "llama.cpp · ${e.gpu ?: "CPU"}"
+    is EngineRuntimeState.Loading -> "Loading ${e.modelName}…"
+    is EngineRuntimeState.Failed -> "Didn't load"
+    else -> if (gpu.enabled && gpu.gpuName != null) "llama.cpp · ${gpu.gpuName}" else "llama.cpp"
+}
+
+private fun voiceLine(v: VoiceModelState): String = when (v) {
+    is VoiceModelState.Ready -> "Set up"
+    is VoiceModelState.Importing -> "Importing ${(v.progress * 100).toInt()}%"
+    VoiceModelState.Missing -> "Not set up"
+}

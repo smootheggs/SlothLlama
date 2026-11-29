@@ -4,6 +4,20 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 1.71.0 — 2026-11-29
+
+**Models: what you came for first**
+
+- **The models on this tablet come first**, under "On this tablet · N", where they used to sit
+  seventh, under six cards (runtime, GPU, benchmark, import, the Lobster's fetch and the two voice
+  models): about six screens down on the phone. The top bar names the model that's loaded.
+- **Add a model** is one card with a switch: **From a file** (the import as before) or **With
+  the Lobster** (the Hugging Face fetch). An import under way stays on screen.
+- **Engine and voice** fold into four rows, each with its state on one line (llama.cpp and the
+  GPU, the benchmark, voice input for Chinese, Japanese and English, and for the European
+  languages); a tap opens the cards in place. Which rows are open is kept across Back.
+- Built with the shared parts (section labels, segments, a panel), from the approved mockup.
+
 ## SlothLlama 1.70.0 — 2026-11-29
 
 **The design system**

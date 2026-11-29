@@ -509,7 +509,10 @@ the pictures to `app/build/outputs/roborazzi/`.
   (tomorrow), **Make a card** for a Chinese passage (the passage with its Pinyin) and **Ask the
   Librarian** (a new chat with the passage attached). All of them are in Library › Highlights.
   Kept on the tablet, up to 1,000, and in backups with the settings.
-- **Models through the Lobster** (1.67, needs SlothLobster 1.15). Models → **Fetch a model with
+- **Models** (1.71 order): the models on this tablet first, then **Add a model** (from a file or
+  with the Lobster, one switch), then **Engine and voice** folded into rows (runtime and GPU,
+  benchmark, the two voice models) that open in place.
+- **Models through the Lobster** (1.67, needs SlothLobster 1.15). Models → Add a model → **With
   the Lobster**: a Hugging Face repository and a .gguf file (and a vision file if you want
   photos). Leave the file empty and the Lobster sends back the repository's .gguf files to tap.
   The Lobster downloads on Wi-Fi only, ten minutes at a time between its other jobs, picks up
@@ -593,10 +596,10 @@ the pictures to `app/build/outputs/roborazzi/`.
 6. New secrets go in the Keystore, never in logs, backups, links or the repo.
 
 ## Getting models
-In the **Models** tab tap **Import Model File** and pick a file from Downloads, an SSD or any folder,
+In the **Models** tab, under **Add a model › From a file**, tap **Import Model File** and pick a file from Downloads, an SSD or any folder,
 or copy files over USB into `Android/data/app.localmind.assistant.debug/files/models/`
 (`app.localmind.assistant` without `.debug` for release builds). With the Lobster paired,
-**Fetch a model with the Lobster** on the same tab downloads one from Hugging Face for you
+**Add a model › With the Lobster** on the same tab downloads one from Hugging Face for you
 (owner/repository and the .gguf file name, as Hugging Face lists them).
 
 On Hugging Face, search for a model name plus "GGUF" and take a **Q4_K_M** file. On a 12 GB tablet,
