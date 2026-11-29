@@ -4,6 +4,16 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 1.73.1 — 2026-11-29
+
+**Fix: the chat's list covered the rail**
+
+- On the Y700 upright, opening a chat put a strip of its conversation list ("9 due", the model's
+  name, rows of "…") where the rail should be. The list waits just off the chat's left edge until
+  you open it; before 1.73 that edge was the screen's, so it was never seen. With the rail beside
+  the chat, it was drawn over the rail. The area the pages sit in now keeps everything inside it.
+- Beside the rail, the chat's start page leaves the SlothLlama mark to the rail, as Home does.
+
 ## SlothLlama 1.73.0 — 2026-11-29
 
 **Five places, on every screen**

@@ -33,6 +33,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -61,6 +62,13 @@ enum class Place(val label: String, val icon: ImageVector) {
     KNOW("Know", Icons.Outlined.AutoStories),
     WEIGH("Weigh", Icons.Outlined.Balance)
 }
+
+/**
+ * (1.73.1) True while the app's rail is showing. The rail carries the SlothLlama mark, so a page
+ * beside it leaves its own mark out (Home's hello, the chat's start page), as SlothLobster's Deck
+ * does.
+ */
+val LocalRailShown = staticCompositionLocalOf { false }
 
 /**
  * The rail, built like SlothLobster's: the SlothLlama mark at the top, the five places, and Search

@@ -14,7 +14,9 @@ mailbox folder with SlothLlama and never anything more.
 **Getting around (1.73).** Five places on every screen: Home, Chats, Learn, Know and Weigh, as
 a rail on the left (the SlothLlama mark on top, Search and Settings at the foot, like
 SlothLobster's) or, on a phone held upright, a bar along the bottom. Learn, Know and Weigh each
-have a page with everything in them; Home keeps a few of each and its Tools.
+have a page with everything in them; Home keeps a few of each and its Tools. Pages sit in a
+clipped area beside the rail, so nothing waiting off a page's edge (the chat's list) shows over
+it, and a page beside the rail leaves the mark to the rail (`LocalRailShown`, 1.73.1).
 
 **Design rules.** OLED black and quiet. 🦥 is you and the app, 🦞 the Lobster, flags are for
 languages, and at most one emoji per line. Icons, not emoji, on buttons and chips. (1.69) Every

@@ -87,12 +87,15 @@ fun StartPage(
 
             Spacer(Modifier.height(18.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Image(
-                    painter = painterResource(R.drawable.sloth_llama),
-                    contentDescription = null,
-                    modifier = Modifier.size(width = 46.dp, height = 40.dp)
-                )
-                Spacer(Modifier.width(12.dp))
+                // (1.73.1) Beside the rail, the mark is the rail's.
+                if (!app.localmind.assistant.ui.common.LocalRailShown.current) {
+                    Image(
+                        painter = painterResource(R.drawable.sloth_llama),
+                        contentDescription = null,
+                        modifier = Modifier.size(width = 46.dp, height = 40.dp)
+                    )
+                    Spacer(Modifier.width(12.dp))
+                }
                 Text(hello, color = P.Text, fontSize = 27.sp, fontWeight = FontWeight.SemiBold, lineHeight = 32.sp)
             }
             Text(sub, color = P.Muted, fontSize = 16.sp, modifier = Modifier.padding(top = 6.dp))

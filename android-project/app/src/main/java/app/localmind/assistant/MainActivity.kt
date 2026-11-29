@@ -12,6 +12,8 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clipToBounds
+import app.localmind.assistant.ui.common.LocalRailShown
 import app.localmind.assistant.ui.common.windowRoom
 import app.localmind.assistant.ui.common.Room
 import app.localmind.assistant.ui.common.SlothBar
@@ -424,7 +426,10 @@ private fun SlothRoot(
                 Box(Modifier.width(1.dp).fillMaxHeight().background(P.Border))
             }
             Column(Modifier.weight(1f).fillMaxHeight()) {
-                Box(Modifier.weight(1f).fillMaxWidth()) {
+                // (1.73.1) Clipped to its own bounds: the chat's drawer waits just off this area's
+                // left edge, and unclipped it was drawn over the rail.
+                Box(Modifier.weight(1f).fillMaxWidth().clipToBounds()) {
+                    CompositionLocalProvider(LocalRailShown provides (railed && navShown)) {
                     Crossfade(targetState = destination, animationSpec = tween(180), label = "destination") { screen ->
                         // (1.69) Every screen but the chat (which places its composer over the keyboard
                         // itself) is kept clear of the keyboard, so a field near the bottom stays in view.
@@ -634,6 +639,7 @@ private fun SlothRoot(
                         }
                         }
                         }
+                    }
                     }
                 }
                 if (barShown) SlothBar(placeOf(destination), counts, openPlace)
