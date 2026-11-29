@@ -403,6 +403,13 @@ the pictures to `app/build/outputs/roborazzi/`.
   its graphs will use: sums of written numbers come out exact (0.1 + 0.2 is 0.3, ¾ + ⅙ is 11⁄12),
   the rest to 10 significant digits, and the chip says which. A formula is read as data, never
   run, and capped at 2,000 characters, 64 levels of brackets and 200,000 steps.
+- **Lookups while answering** (1.65, GGUF models). The model can also ask for a lookup itself:
+  the dictionary, a sum, a unit conversion, the date, your library or your notes. Each shows as a
+  checked line above the reply ("Looked up 拿铁 in the Dictionary"), at most four in a reply, and
+  the call is held to its form by llama.cpp's grammar. A card, a note or a memory the model
+  suggests shows under the reply as **Save it / Not now** and is saved only when you tap. Orders
+  to the Lobster still come only from what you type. Settings → Assistant → Look things up while
+  answering.
 - **Calculator** (Home, second in the bottom row). Two modes, each device remembering its own:
   **Simple** (the phone's first choice: big keys, % as on a shop calculator, ±, the answer as you
   type) and **Scientific** (a tablet's: trig with inv for the inverses, ln, log, √, x², ^, n!,
@@ -523,8 +530,10 @@ the pictures to `app/build/outputs/roborazzi/`.
 - **Web content is data.** Clean text and pictures come from web pages through the Lobster: the
   text is shown and never run, links in it can only be fetched by the Lobster (which refuses
   private addresses) or copied, and every picture is decoded and drawn again by both apps. Chat
-  tools are chosen from what you type, never from an attached story or a model's reply, so a
-  page can't make SlothLlama or the Lobster do anything.
+  tools that act are chosen from what you type, never from an attached story or a model's reply,
+  so a page can't make SlothLlama or the Lobster do anything. (1.65) A model can ask only for
+  lookups that read; their results go back to it as data (plain text, no special tokens, capped),
+  and a save it suggests waits for your tap, showing exactly what would be saved.
 
 ### Rules for every new feature
 1. SlothLlama gets no network permission, ever; anything online is an order to the Lobster.
@@ -533,7 +542,10 @@ the pictures to `app/build/outputs/roborazzi/`.
    size), and refuses the rest.
 3. Outside content (pages, files, catches, pictures) is parsed as data with size caps, never run;
    pictures are re-encoded; file names are checked to stay in their folder.
-4. Tools and orders come from what you type or tap, not from content or a model's output.
+4. Tools and orders come from what you type or tap, not from content. (1.65) A model may ask
+   for lookups that only read (dictionary, sums, units, the date, your library and notes) and
+   they run; anything that saves, changes or sends waits for your tap, and Lobster orders and
+   timers never come from a model.
 5. Intents to the other app name it exactly; PendingIntents are immutable.
 6. New secrets go in the Keystore, never in logs, backups, links or the repo.
 

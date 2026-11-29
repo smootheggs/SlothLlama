@@ -35,7 +35,9 @@ data class ParsedMessage(
     val photos: List<String>,
     val documents: List<DocumentText>,
     val library: List<LibraryPassage> = emptyList(),
-    val tools: List<ToolResult> = emptyList()
+    val tools: List<ToolResult> = emptyList(),
+    /** What the model offered to save, waiting for a tap (a reply's, 1.65). */
+    val proposals: List<app.localmind.assistant.domain.tools.Proposal> = emptyList()
 )
 
 /**
@@ -47,7 +49,9 @@ data class ParsedMessage(
  *  - passages looked up in the library are `<source title="…" where="…">…</source>` blocks
  *    inside one `<library>` block;
  *  - what the offline tools worked out is `<result tool="…" label="…">…</result>` blocks inside
- *    one `<tools>` block.
+ *    one `<tools>` block (in a reply: what the model looked up while answering, 1.65);
+ *  - what the model offered to save is `<proposal id="…" kind="…" state="…" label="…">{fields}</proposal>`
+ *    blocks inside one `<proposals>` block (1.65).
  * The chat shows them as a thumbnail and a chip; the model gets the photo as pixels and the
  * document text marked as reference material.
  */
@@ -62,6 +66,8 @@ object Attachments {
     private val SOURCE = Regex("<source title=\"([^\"]*)\" where=\"([^\"]*)\">\\n([\\s\\S]*?)\\n</source>")
     private val TOOLS = Regex("<tools>\\n([\\s\\S]*?)\\n</tools>\\n?")
     private val RESULT = Regex("<result tool=\"([^\"]*)\" label=\"([^\"]*)\">\\n([\\s\\S]*?)\\n</result>")
+    private val PROPOSALS = Regex("<proposals>\\n([\\s\\S]*?)\\n</proposals>\\n?")
+    private val PROPOSAL = Regex("<proposal id=\"([A-Za-z0-9-]{1,40})\" kind=\"([a-z]{1,20})\" state=\"([a-z]{1,12})\" label=\"([^\"]*)\">\\n([^\\n]*)\\n</proposal>")
     /** File names the app itself creates for photos. */
     val PHOTO_FILE = Regex("^photo-[A-Za-z0-9-]+\\.jpg$")
 
@@ -99,6 +105,38 @@ object Attachments {
         append("\n</tools>\n")
     }
 
+    fun proposalsBlock(proposals: List<app.localmind.assistant.domain.tools.Proposal>): String = buildString {
+        append("<proposals>\n")
+        proposals.forEachIndexed { i, p ->
+            if (i > 0) append('\n')
+            val fields = kotlinx.serialization.json.JsonObject(p.fields.mapValues { kotlinx.serialization.json.JsonPrimitive(it.value) })
+            append("<proposal id=\"").append(p.id.filter { it.isLetterOrDigit() || it == '-' }.take(40))
+                .append("\" kind=\"").append(p.kind.filter { it in 'a'..'z' }.take(20))
+                .append("\" state=\"").append(app.localmind.assistant.domain.tools.Proposal.state(p.state))
+                .append("\" label=\"").append(attr(p.label)).append("\">\n")
+            // JSON on one line (its newlines are escaped), so it can't close the block.
+            append(fields.toString().replace("</proposal>", "<\\/proposal>"))
+            append("\n</proposal>")
+        }
+        append("\n</proposals>\n")
+    }
+
+    /** [content] with proposal [id]'s state set to [state]. */
+    fun withProposalState(content: String, id: String, state: String): String =
+        PROPOSALS.replace(content) { m ->
+            val list = proposalsIn(m.groupValues[1]).map { if (it.id == id) it.copy(state = app.localmind.assistant.domain.tools.Proposal.state(state)) else it }
+            proposalsBlock(list)
+        }
+
+    private fun proposalsIn(block: String): List<app.localmind.assistant.domain.tools.Proposal> =
+        PROPOSAL.findAll(block).mapNotNull { m ->
+            val fields = runCatching {
+                (kotlinx.serialization.json.Json.parseToJsonElement(m.groupValues[5]) as kotlinx.serialization.json.JsonObject)
+                    .mapValues { (it.value as kotlinx.serialization.json.JsonPrimitive).content }
+            }.getOrNull() ?: return@mapNotNull null
+            app.localmind.assistant.domain.tools.Proposal(m.groupValues[1], m.groupValues[2], m.groupValues[4], fields, app.localmind.assistant.domain.tools.Proposal.state(m.groupValues[3]))
+        }.toList()
+
     private fun attr(s: String) = s.replace(Regex("[\"<>\\n\\r]"), " ").replace(Regex("\\s+"), " ").trim()
 
     /** Puts a message together: photo first, then document, library passages, what the user typed. */
@@ -128,8 +166,9 @@ object Attachments {
         }.toList()
         val library = LIBRARY.find(content)?.let { passagesIn(it.groupValues[1]) }.orEmpty()
         val tools = TOOLS.find(content)?.let { resultsIn(it.groupValues[1]) }.orEmpty()
-        val text = TOOLS.replace(LIBRARY.replace(DOCUMENT.replace(PHOTO.replace(content, ""), ""), ""), "").trim()
-        return ParsedMessage(text, photos, documents, library, tools)
+        val proposals = PROPOSALS.find(content)?.let { proposalsIn(it.groupValues[1]) }.orEmpty()
+        val text = PROPOSALS.replace(TOOLS.replace(LIBRARY.replace(DOCUMENT.replace(PHOTO.replace(content, ""), ""), ""), ""), "").trim()
+        return ParsedMessage(text, photos, documents, library, tools, proposals)
     }
 
     private fun passagesIn(block: String): List<LibraryPassage> =
@@ -173,7 +212,8 @@ object Attachments {
      * passages are only named (see [historyNote]).
      */
     fun forModel(content: String, photoNote: String, earlier: Boolean, sanitize: (String) -> String): String {
-        val withoutPhotos = PHOTO.replace(content) { if (photoNote.isEmpty()) "" else "$photoNote\n" }
+        // What a reply offered to save is the app's, not the conversation's.
+        val withoutPhotos = PHOTO.replace(PROPOSALS.replace(content, "")) { if (photoNote.isEmpty()) "" else "$photoNote\n" }
         val withLibrary = if (earlier) historyNote(withoutPhotos) else LIBRARY.replace(withoutPhotos) { m ->
             val passages = passagesIn(m.groupValues[1])
             buildString {

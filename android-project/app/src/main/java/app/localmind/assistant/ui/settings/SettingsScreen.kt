@@ -110,6 +110,7 @@ fun SettingsScreen(
     val toolsOn by vm.toolsOn.collectAsStateWithLifecycle()
     val toolsForTutors by vm.toolsForTutors.collectAsStateWithLifecycle()
     val calendarOn by vm.calendarOn.collectAsStateWithLifecycle()
+    val replyTools by vm.replyTools.collectAsStateWithLifecycle()
     val contextTokens by vm.contextTokens.collectAsStateWithLifecycle()
     val cache8Bit by vm.cache8Bit.collectAsStateWithLifecycle()
     val modelTemplate by vm.modelTemplate.collectAsStateWithLifecycle()
@@ -293,6 +294,14 @@ fun SettingsScreen(
                         onCheckedChange = vm::setToolsOn
                     )
                     if (toolsOn) {
+                        ToggleRow(
+                            title = "Look things up while answering",
+                            detail = "GGUF models may use the dictionary, sums, conversions, the date, your library and " +
+                                "your notes as they answer, each shown as a line above the reply. A card, note or memory " +
+                                "they suggest waits under the reply for your tap.",
+                            checked = replyTools,
+                            onCheckedChange = vm::setReplyTools
+                        )
                         ToggleRow(
                             title = "Tools in tutor chats too",
                             detail = "Off: tutors teach without them (\"what is 学习?\" stays a lesson).",

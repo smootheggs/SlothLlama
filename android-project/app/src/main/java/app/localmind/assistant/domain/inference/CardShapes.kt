@@ -12,11 +12,20 @@ package app.localmind.assistant.domain.inference
  */
 object CardShapes {
 
-    /** The shape for [personaId]'s replies, or null when it writes no cards. */
-    fun forPersona(personaId: String): ReplyShape? = when (personaId) {
-        TRADER_ID -> TRADER
-        LIBRARIAN_ID -> LIBRARIAN
-        else -> null
+    /**
+     * The shape for [personaId]'s replies, or null when it writes no cards and has no [tools].
+     * With [tools] (1.65), a call (`<tool>{…}</tool>`) is held to its JSON form too.
+     */
+    fun forPersona(personaId: String, tools: Boolean = false): ReplyShape? {
+        val cards = when (personaId) {
+            TRADER_ID -> TRADER
+            LIBRARIAN_ID -> LIBRARIAN
+            else -> null
+        }
+        if (!tools) return cards
+        val grammar = if (cards == null) "root ::= toolcall tail\n$COMMON" else
+            cards.grammar.replaceFirst("\n", " | toolcall tail\n")
+        return ReplyShape(grammar + app.localmind.assistant.domain.tools.ReplyTools.GRAMMAR, (cards?.triggers.orEmpty()) + app.localmind.assistant.domain.tools.ReplyTools.TRIGGER)
     }
 
     const val TRADER_ID = "persona-trader"

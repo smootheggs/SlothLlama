@@ -24,7 +24,9 @@ data class ChatActions(
     /** Keep this reply as a document in the project that asked (the Scribe or the Grill, while a project's ask is open). */
     val onKeepInProject: ((String) -> Unit)? = null,
     /** The project that asked, for the button's label. */
-    val projectName: String? = null
+    val projectName: String? = null,
+    /** (1.65) Save it / Not now on something a reply offered: (message id, proposal id, save). */
+    val onProposal: ((String, String, Boolean) -> Unit)? = null
 )
 
 val LocalChatActions = compositionLocalOf { ChatActions() }

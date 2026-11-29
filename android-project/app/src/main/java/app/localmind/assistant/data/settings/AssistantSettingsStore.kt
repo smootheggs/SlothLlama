@@ -67,6 +67,15 @@ class AssistantSettingsStore @Inject constructor(@ApplicationContext context: Co
         _toolsForTutors.value = on
     }
 
+    private val _replyTools = MutableStateFlow(prefs.getBoolean(KEY_REPLY_TOOLS, true))
+    /** (1.65) The model may look things up while it answers; saves it offers wait for a tap. */
+    val replyTools: StateFlow<Boolean> = _replyTools.asStateFlow()
+
+    fun setReplyTools(on: Boolean) {
+        prefs.edit().putBoolean(KEY_REPLY_TOOLS, on).apply()
+        _replyTools.value = on
+    }
+
     private val _calendarOn = MutableStateFlow(prefs.getBoolean(KEY_CALENDAR, false))
     /** The assistant may read the tablet's calendar (Android's permission is asked as well). */
     val calendarOn: StateFlow<Boolean> = _calendarOn.asStateFlow()
@@ -133,6 +142,7 @@ class AssistantSettingsStore @Inject constructor(@ApplicationContext context: Co
         private const val KEY_MODEL_TEMPLATE = "model_template"
         private const val KEY_SAVED_STARTS = "saved_starts"
         private const val KEY_SHAPE_CARDS = "shape_cards"
+        private const val KEY_REPLY_TOOLS = "reply_tools"
         private const val KEY_TOOLS = "tools_on"
         private const val KEY_TOOLS_TUTORS = "tools_for_tutors"
         private const val KEY_CALENDAR = "calendar_on"

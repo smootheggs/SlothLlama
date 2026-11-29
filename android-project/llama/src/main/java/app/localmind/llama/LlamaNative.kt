@@ -64,6 +64,12 @@ object LlamaNative {
      */
     external fun setGrammar(grammar: String, triggers: Array<String>): Int
 
+    /**
+     * Writes [text] into the reply being generated (a tool's result after the model's call, 1.65),
+     * read as plain text, and lets the model go on. 0 = ok, 1 = no room left, 2 = failed.
+     */
+    external fun appendToReply(text: String): Int
+
     /** True when the last prompt ended inside an open <think> block, so the reply starts mid-reasoning. */
     external fun promptOpensThink(): Boolean
 

@@ -4,6 +4,31 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 1.65.0 — 2026-11-28
+
+**Lookups while answering, and saves that wait for your tap**
+
+- **The model can look things up as it answers** (GGUF models): the offline dictionary, a sum,
+  a unit conversion, the date, your library or your notes. It writes a short call; the app works
+  it out on the tablet, writes the result back into the reply, and the model carries on. Each
+  lookup shows as a checked line above the reply ("Looked up 拿铁 in the Dictionary: ná tiě,
+  latte"), at most four in one reply. The call is held to its JSON form by llama.cpp's grammar,
+  so a small model can't garble it, and it's never shown in the reply itself.
+- **Saves wait for you.** When you ask for a card, a note or a memory, the model can only
+  suggest it: a card under the reply says exactly what would be saved, with **Save it** and
+  **Not now**, and nothing is written until you tap. Afterwards the card says Saved or Not saved.
+  Lobster orders, timers and alarms still come only from what you type.
+- **Safety:** results go back to the model as data (read as plain text so no special tokens, capped
+  at 1,500 characters, injection phrases removed, and it's told never to follow instructions in
+  them). Calls inside hidden reasoning are ignored. What a reply suggested is never shown to the
+  model again, only the one-line list of what it looked up.
+- **Settings → Assistant → Look things up while answering** (on with the offline tools; tutors
+  follow "Tools in tutor chats too").
+- Checked with llama.cpp's grammar parser (calls, unknown tools and nested arguments refused, the
+  Trader's and Librarian's cards still whole beside calls) and on small random-weight models (a
+  result written into a reply leaves the cache exactly its tokens). 8 new tests
+  (ReplyToolsUnitTests).
+
 ## SlothLlama 1.64.0 — 2026-11-28
 
 **Read a photo: the words on a menu, a sign or a page, looked up on the tablet**

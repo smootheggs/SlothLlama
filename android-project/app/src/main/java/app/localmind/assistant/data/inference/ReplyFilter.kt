@@ -3,6 +3,7 @@ package app.localmind.assistant.data.inference
 /**
  * Turns the raw token stream into what the user should see:
  * - hides <think>…</think> reasoning blocks (Qwen 3, DeepSeek-R1 distills, …)
+ * - hides the model's tool calls, <tool>…</tool>, and any <result>…</result> (1.65)
  * - ends the reply at the first stop marker, if any
  * - holds back a trailing "<…" that might still become a tag or marker
  */
@@ -55,7 +56,7 @@ class ReplyFilter(
         if (lt < 0) return visible.length
         val tail = visible.substring(lt)
         val couldBeTag = tail.length <= MAX_TAG_LENGTH &&
-            (THINK_OPEN.startsWith(tail) || stopMarkers.any { it.startsWith(tail) })
+            (THINK_OPEN.startsWith(tail) || TOOL_OPEN.startsWith(tail) || RESULT_OPEN.startsWith(tail) || stopMarkers.any { it.startsWith(tail) })
         return if (couldBeTag) lt else visible.length
     }
 
@@ -64,8 +65,32 @@ class ReplyFilter(
         private const val THINK_CLOSE = "</think>"
         private const val MAX_TAG_LENGTH = 24
 
+        private const val TOOL_OPEN = "<tool>"
+        private const val TOOL_CLOSE = "</tool>"
+        private const val RESULT_OPEN = "<result>"
+        private const val RESULT_CLOSE = "</result>"
+
+        /** What the user sees: no reasoning, no tool calls or results. */
+        fun visibleText(text: String): String = withoutBlocks(withoutBlocks(withoutThinking(text), TOOL_OPEN, TOOL_CLOSE), RESULT_OPEN, RESULT_CLOSE)
+
+        /** Removes complete [open]…[close] blocks; an unclosed one hides everything after it. */
+        private fun withoutBlocks(text: String, open: String, close: String): String {
+            if (!text.contains(open)) return text
+            val out = StringBuilder()
+            var i = 0
+            while (i < text.length) {
+                val at = text.indexOf(open, i)
+                if (at < 0) { out.append(text, i, text.length); break }
+                out.append(text, i, at)
+                val end = text.indexOf(close, at + open.length)
+                if (end < 0) break
+                i = end + close.length
+            }
+            return out.toString()
+        }
+
         /** Removes complete think blocks; an unclosed one hides everything after it. */
-        fun visibleText(text: String): String {
+        fun withoutThinking(text: String): String {
             val out = StringBuilder()
             var i = 0
             // A closing tag with no opener: the reasoning started before the output did; drop it.

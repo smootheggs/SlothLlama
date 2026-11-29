@@ -44,7 +44,8 @@ class ChatRepositoryImpl @Inject constructor(
     private val assistantSettings: AssistantSettingsStore,
     private val personaModels: PersonaModelStore,
     private val tutorLevels: TutorLevelStore,
-    private val memory: app.localmind.assistant.data.memory.MemoryStore
+    private val memory: app.localmind.assistant.data.memory.MemoryStore,
+    private val toolRunner: app.localmind.assistant.data.tools.ToolRunner
 ) : ChatRepository {
 
     override val engineState: StateFlow<EngineRuntimeState>
@@ -202,6 +203,7 @@ class ChatRepositoryImpl @Inject constructor(
             .map { PromptTurn(role = it.role, content = it.content) }
 
         val persona = personaRepository.byId(conversation.personaId)
+        val replyTools = assistantSettings.replyTools.value && toolRunner.enabledFor(persona)
         val request = GenerationRequest(
             conversationId = conversation.id,
             // The persona's own model if it has one, otherwise the default model.
@@ -219,8 +221,10 @@ class ChatRepositoryImpl @Inject constructor(
             maxOutputTokens = persona.maxOutputTokens,
             allowThinking = assistantSettings.thinking.value,
             speechLanguage = persona.speech,
-            // The Trader's and the Librarian's cards keep their lines (1.63).
-            shape = CardShapes.forPersona(persona.id)
+            // The Trader's and the Librarian's cards keep their lines (1.63), and (1.65) the
+            // model may look things up as it answers where the tools are on for this persona.
+            shape = CardShapes.forPersona(persona.id, tools = replyTools),
+            replyTools = replyTools
         )
 
         // 5. Update assistant status to STREAMING
@@ -232,6 +236,14 @@ class ChatRepositoryImpl @Inject constructor(
         )
 
         val textAccumulator = StringBuilder()
+        // (1.65) What the model looked up and offered to save, kept above and under the reply.
+        val looked = mutableListOf<app.localmind.assistant.domain.attachments.ToolResult>()
+        val offered = mutableListOf<app.localmind.assistant.domain.tools.Proposal>()
+        fun withTools(text: String): String = buildString {
+            if (looked.isNotEmpty()) append(app.localmind.assistant.domain.attachments.Attachments.toolsBlock(looked))
+            if (offered.isNotEmpty()) append(app.localmind.assistant.domain.attachments.Attachments.proposalsBlock(offered))
+            append(text)
+        }
         var lastDbFlushTime = System.currentTimeMillis()
         var lastTokenCount = 0
 
@@ -252,7 +264,7 @@ class ChatRepositoryImpl @Inject constructor(
                 is GenerationEvent.TokenDelta -> {
                     textAccumulator.append(event.textDelta)
                     lastTokenCount++
-                    val currentText = textAccumulator.toString()
+                    val currentText = withTools(textAccumulator.toString())
                     val currentTime = System.currentTimeMillis()
 
                     // Throttle SQLite disk writes to every 150ms or every 10 tokens to avoid I/O thrashing
@@ -276,7 +288,7 @@ class ChatRepositoryImpl @Inject constructor(
                 }
 
                 is GenerationEvent.Completed -> {
-                    val finalContent = if (event.fullText.isNotBlank()) event.fullText else textAccumulator.toString()
+                    val finalContent = withTools(if (event.fullText.isNotBlank()) event.fullText else textAccumulator.toString())
                     val completionTime = System.currentTimeMillis()
                     // A finished reply carries notes in errorCode (no schema change needed):
                     // LENGTH = stopped at the length limit (offer Continue), TRIMMED = older
@@ -309,7 +321,7 @@ class ChatRepositoryImpl @Inject constructor(
                 }
 
                 is GenerationEvent.Canceled -> {
-                    val partial = if (event.partialText.isNotBlank()) event.partialText else textAccumulator.toString()
+                    val partial = withTools(if (event.partialText.isNotBlank()) event.partialText else textAccumulator.toString())
                     val cancelTime = System.currentTimeMillis()
                     dao.updateMessageContentAndStatus(
                         id = assistantMsgId,
@@ -348,6 +360,18 @@ class ChatRepositoryImpl @Inject constructor(
 
                 is GenerationEvent.ToolInvoked -> {
                     // Phase 1 preserves tool invocation event without interrupting stream
+                }
+
+                is GenerationEvent.ToolUsed -> {
+                    event.shown?.let { looked += it }
+                    event.proposal?.let { offered += it }
+                    emit(
+                        assistantPlaceholder.copy(
+                            content = withTools(textAccumulator.toString()),
+                            status = MessageStatus.STREAMING.name,
+                            updatedAt = System.currentTimeMillis()
+                        ).toDomain()
+                    )
                 }
             }
         }

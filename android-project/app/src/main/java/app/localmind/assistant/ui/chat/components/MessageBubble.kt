@@ -28,6 +28,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
+import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.RecordVoiceOver
 import androidx.compose.material.icons.outlined.Edit
@@ -157,6 +158,10 @@ fun AssistantMessageBubble(
     val keepOnDesk = LocalChatActions.current.onKeepOnDesk
     val keepInProject = LocalChatActions.current.onKeepInProject
     val projectName = LocalChatActions.current.projectName
+    val onProposal = LocalChatActions.current.onProposal
+    // (1.65) What the model looked up while answering, and saves it offered, ride in the text.
+    val parsed = remember(message.content) { Attachments.parse(message.content) }
+    val replyText = if (parsed.tools.isEmpty() && parsed.proposals.isEmpty()) message.content else parsed.text
 
     Column(modifier.fillMaxWidth().padding(top = 8.dp, bottom = 8.dp)) {
         when (message.status) {
@@ -183,12 +188,18 @@ fun AssistantMessageBubble(
             }
 
             else -> {
-                if (message.content.isBlank() && message.status == MessageStatus.STREAMING) {
-                    ThinkingIndicator("Thinking")
+                if (parsed.tools.isNotEmpty()) LookedUp(parsed.tools)
+                if (replyText.isBlank() && message.status == MessageStatus.STREAMING) {
+                    ThinkingIndicator(if (parsed.tools.isEmpty()) "Thinking" else "Looking things up")
                 } else {
                     SelectionContainer {
                         // (1.60) LaTeX in a reply shown as plain maths: $\sin(x)$ → sin(x).
-                        MarkdownContent(content = remember(message.content) { PlainMaths.text(message.content) })
+                        MarkdownContent(content = remember(replyText) { PlainMaths.text(replyText) })
+                    }
+                }
+                parsed.proposals.forEach { p ->
+                    Suggestion(p, enabled = message.status == MessageStatus.COMPLETE && onProposal != null) { save ->
+                        onProposal?.invoke(message.id, p.id, save)
                     }
                 }
                 if (message.status == MessageStatus.CANCELLED) {
@@ -198,21 +209,21 @@ fun AssistantMessageBubble(
         }
 
         val finished = message.status == MessageStatus.COMPLETE || message.status == MessageStatus.CANCELLED
-        if (finished && message.content.isNotBlank()) {
+        if (finished && replyText.isNotBlank()) {
             Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                 ActionIcon(Icons.Outlined.ContentCopy, "Copy") {
                     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                    clipboard.setPrimaryClip(ClipData.newPlainText("Response", message.content))
+                    clipboard.setPrimaryClip(ClipData.newPlainText("Response", replyText))
                     Toast.makeText(context, "Copied", Toast.LENGTH_SHORT).show()
                 }
                 if (speak != null) {
-                    ActionIcon(Icons.AutoMirrored.Filled.VolumeUp, "Read aloud") { speak(message.content) }
+                    ActionIcon(Icons.AutoMirrored.Filled.VolumeUp, "Read aloud") { speak(replyText) }
                 }
                 if (saveWord != null) {
-                    ActionIcon(Icons.Outlined.StarOutline, "Save words to flashcards") { saveWord(message.content) }
+                    ActionIcon(Icons.Outlined.StarOutline, "Save words to flashcards") { saveWord(replyText) }
                 }
                 if (practise != null) {
-                    ActionIcon(Icons.Outlined.RecordVoiceOver, "Practise saying it") { practise(message.content) }
+                    ActionIcon(Icons.Outlined.RecordVoiceOver, "Practise saying it") { practise(replyText) }
                 }
                 if (saveIdea != null && hasIdea) {
                     ActionIcon(Icons.Outlined.BookmarkAdd, "Save the idea to SlothDesk") { saveIdea(message.content) }
@@ -224,14 +235,14 @@ fun AssistantMessageBubble(
                     ActionIcon(Icons.Outlined.LibraryAdd, "Save the gist to the book's card") { saveGist(message.content) }
                 }
                 if (keepOnDesk != null) {
-                    ActionIcon(Icons.Outlined.Newspaper, "Keep on today's desk") { keepOnDesk(message.content) }
+                    ActionIcon(Icons.Outlined.Newspaper, "Keep on today's desk") { keepOnDesk(replyText) }
                 }
                 if (keepInProject != null) {
-                    ActionIcon(Icons.Outlined.WorkOutline, projectName?.let { "Keep in $it" } ?: "Keep in the project") { keepInProject(message.content) }
+                    ActionIcon(Icons.Outlined.WorkOutline, projectName?.let { "Keep in $it" } ?: "Keep in the project") { keepInProject(replyText) }
                 }
                 ActionIcon(Icons.Outlined.Share, "Share") {
                     val send = Intent(Intent.ACTION_SEND).apply {
-                        putExtra(Intent.EXTRA_TEXT, message.content)
+                        putExtra(Intent.EXTRA_TEXT, replyText)
                         type = "text/plain"
                     }
                     context.startActivity(Intent.createChooser(send, "Share response"))
@@ -357,4 +368,57 @@ fun ToolInvocationNotice(message: ChatMessage, modifier: Modifier = Modifier) {
             .border(1.dp, Color.Transparent, RoundedCornerShape(8.dp))
             .padding(horizontal = 10.dp, vertical = 6.dp)
     )
+}
+
+
+/** (1.65) What the model looked up while it answered: a quiet checked line each. */
+@Composable
+private fun LookedUp(results: List<app.localmind.assistant.domain.attachments.ToolResult>) {
+    Column(Modifier.padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        results.forEach { r ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Outlined.Check, contentDescription = null, tint = P.Accent, modifier = Modifier.size(14.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(r.label, color = P.Muted, fontSize = 12.sp, maxLines = 2)
+            }
+        }
+    }
+}
+
+/**
+ * (1.65) Something the model offered to save: what exactly would be saved, Save it and Not now.
+ * Nothing is saved until you tap; afterwards the card says what was decided.
+ */
+@Composable
+private fun Suggestion(p: app.localmind.assistant.domain.tools.Proposal, enabled: Boolean, onDecide: (Boolean) -> Unit) {
+    val shape = RoundedCornerShape(14.dp)
+    Column(
+        Modifier
+            .padding(top = 10.dp)
+            .widthIn(max = 560.dp)
+            .fillMaxWidth()
+            .clip(shape)
+            .border(1.dp, if (p.isOpen) P.Accent else P.Border, shape)
+            .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Text("SUGGESTED", color = P.Faint, fontSize = 11.sp, letterSpacing = 1.sp)
+        Text(p.label, color = P.Text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+        when (p.state) {
+            app.localmind.assistant.domain.tools.Proposal.SAVED -> Text("Saved", color = P.Accent, fontSize = 13.sp)
+            app.localmind.assistant.domain.tools.Proposal.DISMISSED -> Text("Not saved", color = P.Faint, fontSize = 13.sp)
+            else -> if (enabled) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    "Save it", color = P.OnAccent, fontSize = 14.sp, fontWeight = FontWeight.Medium,
+                    modifier = Modifier.clip(RoundedCornerShape(18.dp)).background(P.Accent).clickable { onDecide(true) }
+                        .padding(horizontal = 14.dp, vertical = 8.dp)
+                )
+                Text(
+                    "Not now", color = P.Text, fontSize = 14.sp,
+                    modifier = Modifier.clip(RoundedCornerShape(18.dp)).border(1.dp, P.BorderStrong, RoundedCornerShape(18.dp))
+                        .clickable { onDecide(false) }.padding(horizontal = 14.dp, vertical = 8.dp)
+                )
+            }
+        }
+    }
 }

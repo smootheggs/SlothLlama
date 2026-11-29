@@ -1383,6 +1383,36 @@ Java_app_localmind_llama_LlamaNative_setGrammar(
     return 0;
 }
 
+/**
+ * Writes [text] into the reply being generated, as if the model had written it, and lets the model
+ * go on from there (1.65): a tool's result after the model's call. It's read as plain text (special
+ * tokens in it stay words), kept in the reply's history, and doesn't count against its length. A
+ * grammar starts afresh, so a second call is held to its form too. 0 = ok, 1 = no room, 2 = failed.
+ */
+static int append_to_reply(const std::string &text) {
+    if (!g_model || !g_context || text.empty()) { return 2; }
+    const llama_tokens tokens = common_tokenize(llama_model_get_vocab(g_model), text, /* add_special */ false, /* parse_special */ false);
+    if (current_position + (int) tokens.size() + 64 >= g_n_ctx - OVERFLOW_HEADROOM) { return 1; }
+    if (decode_tokens(tokens, 0, /* compute_last_logit */ true) != 0) { return 2; }
+    // Any partial character the model was writing is done with; the result follows it.
+    assistant_ss << cached_token_chars << text;
+    cached_token_chars.clear();
+    stop_generation_position += (llama_pos) tokens.size();
+    g_cache_ends_at_eog = false;
+    if (!g_grammar.empty() && !g_grammar_waiting) { attach_grammar(); }
+    return 0;
+}
+
+extern "C"
+JNIEXPORT jint JNICALL
+Java_app_localmind_llama_LlamaNative_appendToReply(JNIEnv *env, jobject /*unused*/, jstring jtext) {
+    const char *chars = env->GetStringUTFChars(jtext, nullptr);
+    const std::string text(chars);
+    env->ReleaseStringUTFChars(jtext, chars);
+    if (text.size() > 16 * 1024) { return 1; }
+    return append_to_reply(text);
+}
+
 /** True when the last prompt ended inside an open <think> block (the reply starts mid-reasoning). */
 extern "C"
 JNIEXPORT jboolean JNICALL

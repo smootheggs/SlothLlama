@@ -49,7 +49,8 @@ class ChatViewModel @Inject constructor(
     private val attachmentStore: AttachmentStore,
     private val library: LibraryStore,
     private val tools: ToolRunner,
-    private val notes: NotesStore
+    private val notes: NotesStore,
+    private val replyTools: app.localmind.assistant.data.tools.ReplyToolExecutor
 ) : ViewModel() {
 
     /** Something in the library is switched on to be searched (notes count too). */
@@ -66,6 +67,17 @@ class ChatViewModel @Inject constructor(
 
     init {
         viewModelScope.launch { runCatching { library.refresh() } }
+    }
+
+    /**
+     * (1.65) Your answer to something a reply offered to save: [save] carries it out (a card, a
+     * note, a memory), else it's put away. Either way the reply shows what was decided.
+     */
+    fun decideProposal(messageId: String, proposalId: String, save: Boolean) {
+        viewModelScope.launch {
+            val said = runCatching { replyTools.decide(messageId, proposalId, save) }.getOrElse { "That couldn't be saved." }
+            if (save) _errorMessage.value = said
+        }
     }
 
     fun toggleLibrary() {

@@ -115,7 +115,12 @@ data class GenerationRequest(
     /** A tutor's language: its finished replies get their Pinyin / Jyutping checked against the dictionary. */
     val speechLanguage: app.localmind.assistant.domain.persona.SpeechLanguage? = null,
     /** The shape of the cards this persona writes (1.63); llama.cpp keeps a card to it once one starts. */
-    val shape: ReplyShape? = null
+    val shape: ReplyShape? = null,
+    /**
+     * The model may look things up while it answers, and offer saves for a tap (1.65, llama.cpp
+     * only). [shape] then holds the call's form as well.
+     */
+    val replyTools: Boolean = false
 )
 
 /**
@@ -145,6 +150,11 @@ sealed interface GenerationEvent {
     data class Started(val modelId: String, val promptTokensUsed: Int) : GenerationEvent
     data class TokenDelta(val textDelta: String) : GenerationEvent
     data class ToolInvoked(val toolName: String, val input: String, val deterministicResult: String) : GenerationEvent
+    /** The model looked something up ([shown]: the line above the reply) or offered a save ([proposal]), 1.65. */
+    data class ToolUsed(
+        val shown: app.localmind.assistant.domain.attachments.ToolResult?,
+        val proposal: app.localmind.assistant.domain.tools.Proposal?
+    ) : GenerationEvent
     data class Completed(
         val fullText: String,
         val citationsUsed: List<RetrievedPassage>,

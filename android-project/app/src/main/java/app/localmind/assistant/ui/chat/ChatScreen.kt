@@ -263,7 +263,8 @@ fun ChatScreen(
                 onSaveGist = if (persona.id == BuiltInPersonas.LIBRARIAN.id) onSaveGist else null,
                 onKeepOnDesk = if (persona.id == deskPersonaId) onKeepOnDesk else null,
                 onKeepInProject = if (projectAsk != null && persona.id == projectAsk.first) onKeepInProject else null,
-                projectName = projectAsk?.second
+                projectName = projectAsk?.second,
+                onProposal = viewModel::decideProposal
             ),
             LocalWordTapAction provides wordTap,
             LocalPhotoFile provides viewModel::photoFile

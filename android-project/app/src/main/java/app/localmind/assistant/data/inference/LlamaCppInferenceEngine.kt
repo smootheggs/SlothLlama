@@ -46,7 +46,8 @@ class LlamaCppInferenceEngine @Inject constructor(
     private val library: ModelLibrary,
     private val attachments: AttachmentStore,
     private val polisher: ReplyPolisher,
-    private val settings: AssistantSettingsStore
+    private val settings: AssistantSettingsStore,
+    private val replyTools: app.localmind.assistant.data.tools.ReplyToolExecutor
 ) {
     /** Settings → Assistant → Model engine (1.63): the context and cache need a reload, the rest don't. */
     private data class EngineOptions(val context: Int, val cache8Bit: Boolean, val modelTemplate: Boolean, val savedStarts: Boolean)
@@ -323,6 +324,9 @@ class LlamaCppInferenceEngine @Inject constructor(
 
         // Budget against the real context; keep room for the reply (and the photo).
         val effective = request.copy(
+            // (1.65) The model is told how to look things up; the saves it may only offer.
+            personaSystemInstruction = if (request.replyTools) request.personaSystemInstruction.trimEnd() + "\n\n" +
+                app.localmind.assistant.domain.tools.ReplyTools.instructions(saves = true) else request.personaSystemInstruction,
             totalContextBudgetTokens = loadedContext - if (photo != null) PHOTO_TOKENS else 0,
             maxOutputTokens = if (thinks) minOf(request.maxOutputTokens + THINKING_TOKENS, loadedContext / 2)
             else minOf(request.maxOutputTokens, loadedContext / 3)
@@ -456,6 +460,11 @@ class LlamaCppInferenceEngine @Inject constructor(
             // Small models sometimes get stuck repeating a line; stop as soon as that happens.
             val shown = StringBuilder()
             var looped = false
+            // (1.65) Calls the model makes while it answers: found in what it wrote (outside any
+            // reasoning), worked out here, and their results written back into the reply.
+            var toolScan = 0
+            var calls = 0
+            val looked = mutableListOf<app.localmind.assistant.domain.attachments.ToolResult>()
             try {
                 while (!cancelRequested && !filter.stopped) {
                     val piece = LlamaNative.generateNextToken() ?: break
@@ -467,6 +476,26 @@ class LlamaCppInferenceEngine @Inject constructor(
                         gpuAttemptOpen = false
                     }
                     val visible = filter.push(piece)
+                    if (request.replyTools && piece.contains('>')) {
+                        val said = ReplyFilter.withoutThinking(filter.rawText)
+                        val found = app.localmind.assistant.domain.tools.ReplyTools.next(said, toolScan)
+                        if (found != null) {
+                            toolScan = found.end
+                            calls++
+                            val step = if (calls > app.localmind.assistant.domain.tools.ReplyTools.MAX_CALLS) {
+                                app.localmind.assistant.data.tools.ToolStep("That's the most lookups for one reply; answer with what you have.")
+                            } else replyTools.run(found.call, request.speechLanguage)
+                            step.shown?.let { looked += it }
+                            if (step.shown != null || step.proposal != null) emit(GenerationEvent.ToolUsed(step.shown, step.proposal))
+                            val result = "\n<result>" + app.localmind.assistant.domain.tools.ReplyTools.resultText(
+                                promptAssembler.sanitizeUntrustedPassage(step.forModel) {}
+                            ) + "</result>\n"
+                            if (LlamaNative.appendToReply(result) != 0) {
+                                Log.w(TAG, "No room for a tool's result; the reply ends here")
+                                break
+                            }
+                        }
+                    }
                     if (visible.isNotEmpty()) {
                         emit(GenerationEvent.TokenDelta(visible))
                         shown.append(visible)
@@ -507,7 +536,9 @@ class LlamaCppInferenceEngine @Inject constructor(
             if (endedCleanly) {
                 // Recorded as the next turn's history will describe it, so no replay is needed
                 // (and the model keeps the photo it actually saw).
-                nativeChat = desiredChat + listOf("user" to forModel(plan.userPrompt, earlier = true), "assistant" to visibleReply)
+                // (1.65) With the lines of what it looked up, as the stored reply will read next turn.
+                val stored = if (looked.isEmpty()) visibleReply else forModel(Attachments.toolsBlock(looked) + visibleReply, earlier = true)
+                nativeChat = desiredChat + listOf("user" to forModel(plan.userPrompt, earlier = true), "assistant" to stored)
             }
             // Generation speed only (from the first token), not the wait while the prompt is read.
             val decodeStart = if (firstTokenAt > 0) firstTokenAt else startTime
