@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import app.localmind.assistant.ui.theme.SlothFonts
 import app.localmind.assistant.ui.theme.SlothPalette as P
 import java.time.LocalDate
 import kotlin.math.roundToInt
@@ -110,23 +111,23 @@ internal fun CallItSheet(
                     .padding(horizontal = 24.dp, vertical = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                if (!side) Box(Modifier.align(Alignment.CenterHorizontally).width(40.dp).height(4.dp).clip(RoundedCornerShape(2.dp)).background(P.BorderStrong))
+                if (!side) Box(Modifier.align(Alignment.CenterHorizontally).width(40.dp).height(4.dp).clip(RoundedCornerShape(4.dp)).background(P.BorderStrong))
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Call it", color = P.Text, fontSize = 22.sp, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+                    Text("Call it", color = P.Text, fontSize = 22.sp, fontFamily = SlothFonts.Serif, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
                     Text(where, color = P.Faint, fontSize = 12.sp)
                 }
                 if (editable) {
                     FormField("The question", q, { q = it.take(240) }, lines = 2)
                     Text("Make it a question that will have an answer by the day you check.", color = P.Faint, fontSize = 12.sp, lineHeight = 16.sp)
                 } else {
-                    Text(q, color = P.Text, fontSize = 19.sp, lineHeight = 26.sp, fontFamily = FontFamily.Serif)
+                    Text(q, color = P.Text, fontSize = 19.sp, lineHeight = 26.sp, fontFamily = SlothFonts.Serif)
                 }
                 if (context.isNotBlank()) Text(context, color = P.Muted, fontSize = 13.sp, lineHeight = 18.sp)
                 if (optionalChance) Toggle("Give it a chance now", withChance) { withChance = it }
                 if (withChance) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            "${chance.roundToInt()}%", color = P.Accent, fontSize = 40.sp, fontFamily = FontFamily.Serif,
+                            "${chance.roundToInt()}%", color = P.Accent, fontSize = 40.sp, fontFamily = SlothFonts.Serif,
                             fontWeight = FontWeight.Medium, modifier = Modifier.width(100.dp)
                         )
                         Slider(

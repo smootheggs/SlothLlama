@@ -17,6 +17,14 @@ colour comes from the theme, Material's roles included, so nothing falls back to
 anything you can tap is outlined in Control (3:1 or more), hairlines are for dividers; screens
 lay themselves out by the app's five rooms (phone, phone on its side, tablet, wide, Ultra), not
 their own widths; messages are the app's own snackbar, not Toasts; and every target is 44 dp.
+(1.70) The design system lives in `ui/theme` and `ui/common`: three bundled fonts (Roboto, Noto
+Serif, Roboto Mono, under the SIL Open Font License in `docs/fonts`), seven text styles
+(`SlothType`: Display, Title, Heading, Body, Small, Label, Data), five corners (`SlothShapes`:
+4, 8, 12, 16 and round), a chart palette kept apart from the status colours (`SlothChart`:
+moss, sky, ochre, rose, stone), and the shared parts (`SlothParts`: card, panel, section label,
+chip, button, link, field, stepper, segments and the quieter underline switch under them). New
+screens use only these; `scripts/check-design.sh` fails CI if hand-typed text sizes, hex
+colours outside the theme or Toasts ever go up (`docs/design/baseline.txt`).
 
 **Guarantees, checked on every build.** The APK has no network permissions (CI fails if one
 appears). Unit tests cover the tools' pattern matching, the message format and the mailbox

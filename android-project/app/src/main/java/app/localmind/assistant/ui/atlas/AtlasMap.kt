@@ -49,6 +49,7 @@ import app.localmind.assistant.data.atlas.AtlasWorld
 import app.localmind.assistant.domain.atlas.AtlasFacts
 import app.localmind.assistant.domain.atlas.AtlasQuiz
 import app.localmind.assistant.domain.atlas.EqualEarth
+import app.localmind.assistant.ui.theme.SlothFonts
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.roundToInt
@@ -377,9 +378,9 @@ private fun DrawScope.drawScale(colors: MapColors, measurer: TextMeasurer, pan: 
         lineTo(left + w, base - tick)
     }
     drawPath(bar, colors.faint, style = line)
-    val text = measurer.measure("%,d km".format(java.util.Locale.ENGLISH, nice), TextStyle(color = colors.faint, fontSize = 11.sp))
+    val text = measurer.measure("%,d km".format(java.util.Locale.ENGLISH, nice), TextStyle(fontFamily = SlothFonts.Sans, color = colors.faint, fontSize = 11.sp))
     drawText(text, topLeft = Offset(left, base - tick - 3 * density - text.size.height))
-    val credit = measurer.measure("Natural Earth · Equal Earth", TextStyle(color = colors.faint, fontSize = 10.sp))
+    val credit = measurer.measure("Natural Earth · Equal Earth", TextStyle(fontFamily = SlothFonts.Sans, color = colors.faint, fontSize = 10.sp))
     drawText(credit, topLeft = Offset(size.width - credit.size.width - 14 * density, size.height - credit.size.height - 10 * density))
 }
 
@@ -417,8 +418,8 @@ private fun DrawScope.layoutPins(pins: List<MapPin>, selected: String?, colors: 
     val taken = ArrayList<Rect>()
     onScreen.forEach { (_, at) -> taken += Rect(at.x - r, at.y - r, at.x + r, at.y + r) }
     val halo = Shadow(colors.sea.copy(alpha = 0.95f), blurRadius = 4f * density)
-    val storyStyle = TextStyle(color = colors.label, fontSize = 12.sp, fontWeight = FontWeight.Medium, shadow = halo)
-    val bookStyle = TextStyle(color = colors.book, fontSize = 11.sp, fontWeight = FontWeight.Medium, shadow = halo)
+    val storyStyle = TextStyle(fontFamily = SlothFonts.Sans, color = colors.label, fontSize = 12.sp, fontWeight = FontWeight.Medium, shadow = halo)
+    val bookStyle = TextStyle(fontFamily = SlothFonts.Sans, color = colors.book, fontSize = 11.sp, fontWeight = FontWeight.Medium, shadow = halo)
     val names = ArrayList<Pair<TextLayoutResult, Offset>>()
     for ((pin, at) in onScreen) {
         val text = if (pin.book) "${pin.name} · ${pin.count} book" + (if (pin.count == 1) "" else "s")
@@ -514,16 +515,16 @@ private fun DrawScope.drawLabels(
     val english = lang == "en"
     fun countryStyle(rank: Int, isPicked: Boolean) = TextStyle(
         color = if (isPicked) colors.pickedLine else colors.label,
-        fontFamily = FontFamily.Serif,
+        fontFamily = SlothFonts.Serif,
         fontSize = (if (rank <= 2) 13f else if (rank <= 3) 12f else 11f).let { if (isPicked) it + 2f else it }.sp,
         letterSpacing = if (english) 1.6.sp else 0.5.sp,
         fontWeight = if (isPicked) FontWeight.SemiBold else FontWeight.Medium,
         shadow = halo
     )
-    val oceanStyle = TextStyle(color = colors.water, fontFamily = FontFamily.Serif, fontStyle = FontStyle.Italic, fontSize = 12.sp, letterSpacing = 3.sp, shadow = halo)
+    val oceanStyle = TextStyle(color = colors.water, fontFamily = SlothFonts.Serif, fontStyle = FontStyle.Italic, fontSize = 12.sp, letterSpacing = 3.sp, shadow = halo)
     val seaStyle = oceanStyle.copy(fontSize = 11.sp, letterSpacing = 0.6.sp)
-    val capitalStyle = TextStyle(color = colors.faint, fontSize = 11.sp, shadow = halo)
-    val subStyle = TextStyle(color = colors.faint, fontSize = 10.sp, fontFamily = FontFamily.Serif, shadow = halo)
+    val capitalStyle = TextStyle(fontFamily = SlothFonts.Sans, color = colors.faint, fontSize = 11.sp, shadow = halo)
+    val subStyle = TextStyle(color = colors.faint, fontSize = 10.sp, fontFamily = SlothFonts.Serif, shadow = halo)
 
     // Oceans from far out, seas from a little closer (English names: they're the map's own).
     for (sea in AtlasFacts.SEAS) {

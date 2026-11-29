@@ -149,7 +149,7 @@ internal fun CountryPage(info: CountryInfo, world: AtlasWorld, vm: AtlasViewMode
                 )
                 subs.withIndex().sortedBy { it.value.english }.forEach { (i, s) ->
                     Row(
-                        Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(10.dp)).clickable { vm.pickSub(i) }.padding(vertical = 6.dp),
+                        Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp)).clickable { vm.pickSub(i) }.padding(vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(s.english, color = if (i == pickedSub) P.Accent else P.Text, fontSize = 15.sp, modifier = Modifier.weight(1f))

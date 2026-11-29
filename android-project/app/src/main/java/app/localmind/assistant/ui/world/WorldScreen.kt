@@ -63,6 +63,7 @@ import app.localmind.assistant.ui.common.SmallLabel
 import app.localmind.assistant.ui.common.room
 import app.localmind.assistant.ui.common.showDay
 import app.localmind.assistant.ui.home.WIDE
+import app.localmind.assistant.ui.theme.SlothFonts
 import app.localmind.assistant.ui.theme.SlothPalette as P
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
@@ -227,12 +228,12 @@ private fun Following(y: WorldYours, markets: List<WorldMarket>, callOf: (WorldM
             val c = callOf(m)
             val history = y.history[WorldData.key(m)].orEmpty()
             Row(
-                Modifier.fillMaxWidth().heightIn(min = 60.dp).clip(RoundedCornerShape(10.dp)).clickable { vm.open(WorldData.key(m)) }
+                Modifier.fillMaxWidth().heightIn(min = 60.dp).clip(RoundedCornerShape(12.dp)).clickable { vm.open(WorldData.key(m)) }
                     .padding(vertical = 8.dp, horizontal = 4.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Column(Modifier.weight(1f)) {
-                    Text(m.question, color = P.Text, fontSize = 15.sp, lineHeight = 21.sp, fontFamily = FontFamily.Serif, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(m.question, color = P.Text, fontSize = 15.sp, lineHeight = 21.sp, fontFamily = SlothFonts.Serif, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     Text(
                         WorldViewModel.platformName(m.platform) + when (m.status) { "settled" -> " · settled ${m.result}"; "closed" -> " · trading over"; else -> "" },
                         color = P.Faint, fontSize = 12.sp
@@ -295,11 +296,11 @@ private fun CallSheet(m: WorldMarket, onDismiss: () -> Unit, vm: WorldViewModel)
 @Composable
 private fun CallLine(c: Call, m: WorldMarket?, today: LocalDate, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(RoundedCornerShape(10.dp)).clickable(onClick = onClick).padding(vertical = 8.dp, horizontal = 4.dp),
+        Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick).padding(vertical = 8.dp, horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Column(Modifier.weight(1f)) {
-            Text(c.question, color = P.Text, fontSize = 15.sp, lineHeight = 21.sp, fontFamily = FontFamily.Serif, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(c.question, color = P.Text, fontSize = 15.sp, lineHeight = 21.sp, fontFamily = SlothFonts.Serif, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(
                 (if (c.source == "briefing") "watch item" else m?.let { WorldViewModel.platformName(it.platform) } ?: "your own") +
                     (if (c.evidence.isNotBlank()) " · ${c.evidence}" else ""),
@@ -329,14 +330,14 @@ private fun CallLine(c: Call, m: WorldMarket?, today: LocalDate, onClick: () -> 
 private fun NewsCard(n: News, c: Call, vm: WorldViewModel) {
     val now = c.latest?.chances?.firstOrNull() ?: 0.5
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(P.AccentSoft).padding(horizontal = 16.dp, vertical = 14.dp),
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(P.AccentSoft).padding(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             SmallLabel("News on a call", Modifier.weight(1f))
             Text("from a Lobster watch", color = P.Faint, fontSize = 11.sp)
         }
-        Text(c.question, color = P.Text, fontSize = 16.sp, lineHeight = 22.sp, fontFamily = FontFamily.Serif)
+        Text(c.question, color = P.Text, fontSize = 16.sp, lineHeight = 22.sp, fontFamily = SlothFonts.Serif)
         Text(
             n.title + (n.text.lineSequence().map { it.trim().trimStart('-', '*', '·', ' ') }.firstOrNull { it.length > 20 }?.let { ": ${it.take(160)}" } ?: ""),
             color = P.Muted, fontSize = 13.sp, lineHeight = 19.sp, maxLines = 3, overflow = TextOverflow.Ellipsis
@@ -356,14 +357,14 @@ private fun SettleCard(c: Call, m: WorldMarket, happened: Int, vm: WorldViewMode
     var reasoning by remember(c.id) { mutableStateOf("") }
     var byHand by remember(c.id) { mutableStateOf(false) }
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(P.AccentSoft).padding(horizontal = 16.dp, vertical = 14.dp),
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(P.AccentSoft).padding(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             SmallLabel("Settled: confirm it", Modifier.weight(1f))
             Text("nothing is marked until you do", color = P.Faint, fontSize = 11.sp)
         }
-        Text(c.question, color = P.Text, fontSize = 16.sp, lineHeight = 22.sp, fontFamily = FontFamily.Serif)
+        Text(c.question, color = P.Text, fontSize = 16.sp, lineHeight = 22.sp, fontFamily = SlothFonts.Serif)
         Text(
             "${WorldViewModel.platformName(m.platform)} settled it ${if (happened == 0) "Yes" else "No"}. You said " +
                 (c.latest?.chances?.firstOrNull()?.let { "${Forecasts.percent(it)}%" } ?: "—") +
@@ -394,11 +395,11 @@ private fun SettleCard(c: Call, m: WorldMarket, happened: Int, vm: WorldViewMode
 private fun DueCard(c: Call, vm: WorldViewModel) {
     var reasoning by remember(c.id) { mutableStateOf("") }
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(P.AccentSoft).padding(horizontal = 16.dp, vertical = 14.dp),
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(P.AccentSoft).padding(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         SmallLabel("Did this happen?")
-        Text(c.question, color = P.Text, fontSize = 16.sp, lineHeight = 22.sp, fontFamily = FontFamily.Serif)
+        Text(c.question, color = P.Text, fontSize = 16.sp, lineHeight = 22.sp, fontFamily = SlothFonts.Serif)
         Text(c.latest?.chances?.firstOrNull()?.let { "You said ${Forecasts.percent(it)}%" } ?: "No chance given", color = P.Muted, fontSize = 13.sp)
         Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("The reasoning, if you like:", color = P.Faint, fontSize = 12.sp)
@@ -426,7 +427,7 @@ private fun MarketPage(m: WorldMarket, c: Call?, history: List<Point>, news: Lis
             Modifier.widthIn(max = 900.dp).fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Text(m.question, color = P.Text, fontSize = 22.sp, lineHeight = 30.sp, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Medium)
+            Text(m.question, color = P.Text, fontSize = 22.sp, lineHeight = 30.sp, fontFamily = SlothFonts.Serif, fontWeight = FontWeight.Medium)
             val mine = c?.latest?.chances?.firstOrNull()
             Row(horizontalArrangement = Arrangement.spacedBy(28.dp)) {
                 Stat(m.chance?.let { "${Forecasts.percent(it)}%" } ?: "—", "the crowd", P.Muted)
@@ -507,7 +508,7 @@ private fun MarketPage(m: WorldMarket, c: Call?, history: List<Point>, news: Lis
 @Composable
 private fun Stat(value: String, label: String, color: androidx.compose.ui.graphics.Color = P.Text) {
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(value, color = color, fontSize = 24.sp, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Medium)
+        Text(value, color = color, fontSize = 24.sp, fontFamily = SlothFonts.Serif, fontWeight = FontWeight.Medium)
         Text(label, color = P.Faint, fontSize = 12.sp)
     }
 }

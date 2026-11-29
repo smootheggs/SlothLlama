@@ -47,6 +47,9 @@ import app.localmind.assistant.domain.econ.Ols.fmt
 import app.localmind.assistant.domain.econ.Ols.fmtP
 import app.localmind.assistant.domain.econ.SeriesViews
 import app.localmind.assistant.domain.econ.TimeSeries
+import app.localmind.assistant.ui.common.Stepper
+import app.localmind.assistant.ui.theme.LocalSlothColors
+import app.localmind.assistant.ui.theme.SlothChart
 import app.localmind.assistant.ui.theme.SlothPalette as P
 import kotlin.math.abs
 import kotlin.math.sqrt
@@ -191,7 +194,7 @@ internal class SeriesSections(private val vm: EconViewModel, private val act: Se
             Label("Forecast · ${v.forecast.mean.size} steps, ${(v.forecast.level * 100).toInt()}% band")
             val history = s.values.takeLast(HISTORY).toDoubleArray()
             LinePlot(
-                lines = listOf(PlotLine(history, P.Accent), PlotLine(v.forecast.mean, P.Warning, from = history.size - 1, joinFrom = history.last())),
+                lines = listOf(PlotLine(history, P.Accent), PlotLine(v.forecast.mean, sky(), from = history.size - 1, joinFrom = history.last())),
                 band = PlotBand(v.forecast.low, v.forecast.high, from = history.size),
                 height = plotHeight,
                 spoken = "${s.name} and the next ${v.forecast.mean.size} values: ${v.reading}"
@@ -262,11 +265,11 @@ internal class SeriesSections(private val vm: EconViewModel, private val act: Se
                     val g = v.garch
                     val ew = DoubleArray(v.ewma.size) { sqrt(v.ewma[it]) }
                     LinePlot(
-                        lines = listOfNotNull(g?.let { PlotLine(DoubleArray(it.variance.size) { i -> sqrt(it.variance[i]) }, P.Accent) }, PlotLine(ew, P.Warning)),
+                        lines = listOfNotNull(g?.let { PlotLine(DoubleArray(it.variance.size) { i -> sqrt(it.variance[i]) }, P.Accent) }, PlotLine(ew, sky())),
                         height = plotHeight,
                         spoken = "Volatility over ${ew.size} steps${if (g != null) ", GARCH and EWMA" else ", EWMA"}"
                     )
-                    Small(if (g != null) "Volatility each step: GARCH (moss) and EWMA, λ 0.94 (amber)." else "Volatility each step, EWMA with λ 0.94 (amber).", P.Faint)
+                    Small(if (g != null) "Volatility each step: GARCH (moss) and EWMA, λ 0.94 (sky)." else "Volatility each step, EWMA with λ 0.94 (sky).", P.Faint)
                     if (v.scaled) Small("Log returns are read in percent (× 100), as the arch package advises.", P.Faint)
                 }
             }
@@ -330,6 +333,10 @@ internal class SeriesSections(private val vm: EconViewModel, private val act: Se
         val GREEK = mapOf("mu" to "μ", "omega" to "ω", "alpha" to "α", "beta" to "β")
     }
 }
+
+/** (1.70) The chart palette's second colour: forecasts and second lines, never amber. */
+@Composable
+private fun sky(): Color = SlothChart.series(LocalSlothColors.current.isDark)[1]
 
 /** What the Series cards' buttons do. */
 internal class SeriesActs(val tutor: (() -> Unit)?, val copyReport: () -> Unit, val copyForecast: () -> Unit)
@@ -402,28 +409,6 @@ private fun EstimateTable(est: List<Estimate>, title: String) {
             }
         }
     }
-}
-
-/** − n + with 44 dp buttons, its name in serif above. */
-@Composable
-private fun Stepper(name: String, value: Int, min: Int, max: Int, onChange: (Int) -> Unit) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(name, color = P.Faint, fontSize = 12.sp, style = Serif)
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Round("−", "Fewer $name", value > min) { onChange(value - 1) }
-            Text("$value", color = P.Text, fontSize = 18.sp, fontFamily = Mono, modifier = Modifier.width(24.dp), textAlign = TextAlign.Center)
-            Round("+", "More $name", value < max) { onChange(value + 1) }
-        }
-    }
-}
-
-@Composable
-private fun Round(text: String, spoken: String, enabled: Boolean, onClick: () -> Unit) {
-    Box(
-        Modifier.size(44.dp).clip(CircleShape).border(1.dp, P.Control, CircleShape)
-            .clickable(enabled = enabled, onClick = onClick).semantics { role = Role.Button; contentDescription = spoken },
-        contentAlignment = Alignment.Center
-    ) { Text(text, color = if (enabled) P.Text else P.Faint, fontSize = 18.sp, fontWeight = FontWeight.Normal) }
 }
 
 // --- the series' plots ---
@@ -512,7 +497,7 @@ internal fun LinePlot(lines: List<PlotLine>, spoken: String, band: PlotBand? = n
 @Composable
 internal fun Correlogram(r: DoubleArray, band: Double, title: String, height: Int = 120) {
     val accent = P.Accent
-    val warn = P.Warning
+    val quiet = P.Muted
     val muted = P.Muted
     val grid = P.Border
     val outside = r.indices.filter { abs(r[it]) > band }.map { it + 1 }
@@ -536,7 +521,7 @@ internal fun Correlogram(r: DoubleArray, band: Double, title: String, height: In
                 if (!v.isFinite()) return@forEachIndexed
                 val x = step * (i + 1)
                 val y = mid - (v * scale).toFloat()
-                drawLine(if (abs(v) > band) warn else accent, Offset(x, mid), Offset(x, y), bw)
+                drawLine(if (abs(v) > band) accent else quiet, Offset(x, mid), Offset(x, y), bw)
             }
         }
     }

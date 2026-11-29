@@ -662,7 +662,7 @@ private fun DateBlock(
     Box(modifier) {
         Column(
             Modifier
-                .clip(RoundedCornerShape(10.dp))
+                .clip(RoundedCornerShape(12.dp))
                 .clickable(role = Role.Button, onClickLabel = "Open the almanac") { shown = true }
                 .padding(end = 8.dp, bottom = 2.dp)
         ) {
@@ -831,7 +831,7 @@ private fun IdiomLine(idiom: Idiom, traditional: Boolean, actions: HomeActions, 
             Modifier
                 .fillMaxWidth()
                 .heightIn(min = 48.dp)
-                .clip(RoundedCornerShape(10.dp))
+                .clip(RoundedCornerShape(12.dp))
                 .clickable(role = Role.Button, onClickLabel = "Tell its story") { story = true },
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -1024,7 +1024,7 @@ private fun StatusLine(notes: List<StatusNote>) {
     Row(
         Modifier
             .padding(top = 6.dp)
-            .clip(RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(12.dp))
             .clickable(role = Role.Button) { ordered.first().onClick() }
             .padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically

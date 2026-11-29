@@ -170,7 +170,7 @@ fun AssistantMessageBubble(
             MessageStatus.FAILED -> Column(
                 Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
+                    .clip(RoundedCornerShape(16.dp))
                     .background(P.DangerSoft)
                     .padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -267,8 +267,8 @@ private fun ReplyFooter(message: ChatMessage, isLatest: Boolean) {
             color = P.Accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
             modifier = Modifier
                 .padding(top = 6.dp)
-                .clip(RoundedCornerShape(10.dp))
-                .border(1.dp, P.Accent, RoundedCornerShape(10.dp))
+                .clip(RoundedCornerShape(12.dp))
+                .border(1.dp, P.Accent, RoundedCornerShape(12.dp))
                 .clickable(onClick = onContinue)
                 .padding(horizontal = 14.dp, vertical = 7.dp)
         )
@@ -391,7 +391,7 @@ private fun LookedUp(results: List<app.localmind.assistant.domain.attachments.To
  */
 @Composable
 private fun Suggestion(p: app.localmind.assistant.domain.tools.Proposal, enabled: Boolean, onDecide: (Boolean) -> Unit) {
-    val shape = RoundedCornerShape(14.dp)
+    val shape = RoundedCornerShape(16.dp)
     Column(
         Modifier
             .padding(top = 10.dp)

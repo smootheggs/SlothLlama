@@ -94,6 +94,7 @@ import app.localmind.assistant.domain.books.Works
 import app.localmind.assistant.ui.common.SlothTopBar
 import app.localmind.assistant.ui.common.room
 import app.localmind.assistant.ui.home.WIDE
+import app.localmind.assistant.ui.theme.SlothFonts
 import app.localmind.assistant.ui.theme.SlothPalette as P
 import app.localmind.assistant.ui.trading.Field
 import app.localmind.assistant.ui.trading.FilledButton
@@ -109,7 +110,7 @@ enum class BooksTab(val label: String) {
     READS("What the llama reads")
 }
 
-private val SERIF = FontFamily.Serif
+private val SERIF = SlothFonts.Serif
 
 /**
  * The Library (1.44): SlothBooks, your books and papers, with a card each for your reading, the
@@ -297,7 +298,7 @@ private fun PapersList(papers: List<Book>, picked: String?, modifier: Modifier, 
         }
         items(papers.sortedByDescending { it.addedAt }, key = { it.id }) { p ->
             Row(
-                Modifier.fillMaxWidth().heightIn(min = 64.dp).clip(RoundedCornerShape(14.dp))
+                Modifier.fillMaxWidth().heightIn(min = 64.dp).clip(RoundedCornerShape(16.dp))
                     .background(if (p.id == picked) P.Card else Color.Transparent).clickable { onPick(p) }.padding(horizontal = 10.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -516,7 +517,7 @@ private fun BookCard(
             book.recall.forEach { q ->
                 Text(
                     q, color = P.Text, fontSize = 15.sp, lineHeight = 22.sp,
-                    modifier = Modifier.padding(bottom = 8.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).border(1.dp, P.Border, RoundedCornerShape(14.dp)).padding(14.dp)
+                    modifier = Modifier.padding(bottom = 8.dp).fillMaxWidth().clip(RoundedCornerShape(16.dp)).border(1.dp, P.Border, RoundedCornerShape(16.dp)).padding(14.dp)
                 )
             }
             QuietButton("Quiz me") { vm.quizMe(book) }
@@ -565,7 +566,7 @@ private fun Label(text: String, right: String? = null) {
         if (right != null) {
             Text(
                 right, color = P.Faint, fontSize = 12.sp,
-                modifier = Modifier.padding(start = 12.dp).border(1.dp, P.Border, RoundedCornerShape(10.dp)).padding(horizontal = 8.dp, vertical = 1.dp)
+                modifier = Modifier.padding(start = 12.dp).border(1.dp, P.Border, RoundedCornerShape(12.dp)).padding(horizontal = 8.dp, vertical = 1.dp)
             )
         }
     }
@@ -626,7 +627,7 @@ private fun Quotes(book: Book, onChange: (List<String>) -> Unit) {
     )
     book.quotes.forEachIndexed { i, q ->
         Row(
-            Modifier.fillMaxWidth().padding(bottom = 6.dp).clip(RoundedCornerShape(14.dp)).border(1.dp, P.Border, RoundedCornerShape(14.dp)).padding(start = 14.dp),
+            Modifier.fillMaxWidth().padding(bottom = 6.dp).clip(RoundedCornerShape(16.dp)).border(1.dp, P.Border, RoundedCornerShape(16.dp)).padding(start = 14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(q, color = P.Muted, fontSize = 15.sp, lineHeight = 22.sp, fontFamily = SERIF, modifier = Modifier.weight(1f).padding(vertical = 10.dp))
@@ -850,7 +851,7 @@ private fun Candidate(book: Book, choice: Int, vm: BooksViewModel, onClick: () -
         value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { vm.candidateBitmap(book, choice, px)?.asImageBitmap() }
     }
     Box(
-        Modifier.size(width = 96.dp, height = 144.dp).clip(RoundedCornerShape(5.dp)).background(P.Elevated)
+        Modifier.size(width = 96.dp, height = 144.dp).clip(RoundedCornerShape(8.dp)).background(P.Elevated)
             .clickable(role = Role.Button, onClick = onClick).semantics { contentDescription = "Use cover $choice" }
     ) {
         image?.let { androidx.compose.foundation.Image(it, contentDescription = null, contentScale = androidx.compose.ui.layout.ContentScale.Crop, modifier = Modifier.fillMaxSize()) }

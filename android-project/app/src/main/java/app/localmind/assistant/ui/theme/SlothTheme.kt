@@ -77,7 +77,7 @@ val OledColors = SlothColors(
     accent = Color(0xFF9CC98A),
     onAccent = Color(0xFF10200B),
     accentSoft = Color(0xFF1A2416),
-    success = Color(0xFF34D399),
+    success = Color(0xFF9CC98A),      // (1.70) moss: one green, not a second one
     warning = Color(0xFFFBBF24),
     danger = Color(0xFFF87171),
     dangerSoft = Color(0xFF2A1517),
@@ -101,7 +101,7 @@ val LightColors = SlothColors(
     accent = Color(0xFF3D6B2C),       // deep moss: 6.3:1 on white (the dark theme's moss is too pale)
     onAccent = Color(0xFFFFFFFF),
     accentSoft = Color(0xFFEEF4EA),
-    success = Color(0xFF047857),
+    success = Color(0xFF3D6B2C),      // (1.70) moss
     warning = Color(0xFFB45309),
     danger = Color(0xFFB91C1C),       // 5.8:1 on elevated (was 4.3:1)
     dangerSoft = Color(0xFFFDECEC),
@@ -113,16 +113,24 @@ val LightColors = SlothColors(
 
 val LocalSlothColors = staticCompositionLocalOf { OledColors }
 
-private val SlothTypography = Typography(
-    bodyLarge = TextStyle(fontSize = 16.sp, lineHeight = 24.sp),
-    bodyMedium = TextStyle(fontSize = 14.sp, lineHeight = 20.sp),
-    bodySmall = TextStyle(fontSize = 12.sp, lineHeight = 16.sp),
-    titleLarge = TextStyle(fontSize = 22.sp, lineHeight = 28.sp, fontWeight = FontWeight.SemiBold),
-    titleMedium = TextStyle(fontSize = 16.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold),
-    labelLarge = TextStyle(fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium),
-    labelMedium = TextStyle(fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.Medium),
-    labelSmall = TextStyle(fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.Medium)
-)
+// (1.70) Material's own text roles, in the bundled Roboto, so a Text with no style of its own,
+// a dialog's title or a menu item matches the rest. Screens use SlothType's seven styles.
+private val SlothTypography = Typography().let { t ->
+    fun TextStyle.sans() = copy(fontFamily = SlothFonts.Sans)
+    Typography(
+        displayLarge = t.displayLarge.sans(), displayMedium = t.displayMedium.sans(), displaySmall = t.displaySmall.sans(),
+        headlineLarge = t.headlineLarge.sans(), headlineMedium = t.headlineMedium.sans(), headlineSmall = t.headlineSmall.sans(),
+        titleLarge = TextStyle(fontFamily = SlothFonts.Sans, fontSize = 22.sp, lineHeight = 28.sp, fontWeight = FontWeight.SemiBold),
+        titleMedium = TextStyle(fontFamily = SlothFonts.Sans, fontSize = 16.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold),
+        titleSmall = t.titleSmall.sans(),
+        bodyLarge = TextStyle(fontFamily = SlothFonts.Sans, fontSize = 16.sp, lineHeight = 24.sp),
+        bodyMedium = TextStyle(fontFamily = SlothFonts.Sans, fontSize = 14.sp, lineHeight = 20.sp),
+        bodySmall = TextStyle(fontFamily = SlothFonts.Sans, fontSize = 12.sp, lineHeight = 16.sp),
+        labelLarge = TextStyle(fontFamily = SlothFonts.Sans, fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium),
+        labelMedium = TextStyle(fontFamily = SlothFonts.Sans, fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.Medium),
+        labelSmall = TextStyle(fontFamily = SlothFonts.Sans, fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.Medium)
+    )
+}
 
 @Composable
 fun resolveColors(mode: ThemeMode): SlothColors = when (mode) {
@@ -187,7 +195,7 @@ fun SlothTheme(colors: SlothColors, content: @Composable () -> Unit) {
         )
     }
     CompositionLocalProvider(LocalSlothColors provides colors) {
-        MaterialTheme(colorScheme = scheme, typography = SlothTypography, content = content)
+        MaterialTheme(colorScheme = scheme, typography = SlothTypography, shapes = SlothShapes.material, content = content)
     }
 }
 

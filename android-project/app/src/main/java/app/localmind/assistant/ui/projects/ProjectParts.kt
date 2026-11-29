@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.sp
 import app.localmind.assistant.domain.projects.Rag
 import app.localmind.assistant.ui.chat.components.MarkdownContent
 import app.localmind.assistant.ui.common.SmallLabel
+import app.localmind.assistant.ui.theme.SlothFonts
 import app.localmind.assistant.ui.theme.SlothPalette as P
 
 /** The colour of a status you gave: green, amber, red. */
@@ -68,7 +69,7 @@ internal fun DocText(text: String, modifier: Modifier = Modifier) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         blocks.forEach { (kind, body) ->
             when (kind) {
-                1 -> Text(body, color = P.Text, fontSize = 26.sp, lineHeight = 34.sp, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Medium)
+                1 -> Text(body, color = P.Text, fontSize = 26.sp, lineHeight = 34.sp, fontFamily = SlothFonts.Serif, fontWeight = FontWeight.Medium)
                 2 -> SmallLabel(body, Modifier.padding(top = 8.dp), color = P.Muted)
                 else -> MarkdownContent(body)
             }

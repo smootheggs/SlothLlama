@@ -52,9 +52,10 @@ import app.localmind.assistant.data.dictionary.Segment
 import app.localmind.assistant.domain.edition.EdStory
 import app.localmind.assistant.domain.edition.Editions
 import app.localmind.assistant.domain.edition.MarketTile
+import app.localmind.assistant.ui.theme.SlothFonts
 import app.localmind.assistant.ui.theme.SlothPalette as P
 
-internal val SERIF = FontFamily.Serif
+internal val SERIF = SlothFonts.Serif
 
 /**
  * The masthead: the paper's name, its motto in italics, a double rule, then the dateline (edition,
@@ -122,7 +123,7 @@ internal fun StoryRow(
         Row(
             Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(10.dp))
+                .clip(RoundedCornerShape(12.dp))
                 .combinedClickable(
                     onClickLabel = if (tapsClean) "Read it clean" else "Open the page",
                     onLongClickLabel = "More for this story",
@@ -181,7 +182,7 @@ internal fun StoryRow(
 internal fun PlaceLink(name: String, onClick: () -> Unit) {
     Text(
         "  ·  $name ›", color = P.Accent, fontSize = 12.sp, maxLines = 1,
-        modifier = Modifier.clip(RoundedCornerShape(6.dp)).clickable(onClickLabel = "Show $name in the Atlas", role = Role.Button, onClick = onClick)
+        modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClickLabel = "Show $name in the Atlas", role = Role.Button, onClick = onClick)
             .padding(vertical = 4.dp)
     )
 }
@@ -213,7 +214,7 @@ internal fun MarketStrip(tiles: List<MarketTile>) {
 @Composable
 private fun MarketTileView(t: MarketTile, modifier: Modifier) {
     Column(
-        modifier.clip(RoundedCornerShape(14.dp)).background(P.Card).padding(horizontal = 12.dp, vertical = 8.dp)
+        modifier.clip(RoundedCornerShape(16.dp)).background(P.Card).padding(horizontal = 12.dp, vertical = 8.dp)
             .semantics(mergeDescendants = true) {}
     ) {
         Text(t.name, color = P.Faint, fontSize = 12.sp, maxLines = 1)

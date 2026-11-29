@@ -58,7 +58,7 @@ import kotlin.math.roundToInt
 /** A part of a sentence you can change: tap it to edit. */
 @Composable
 internal fun Chip(label: String, muted: Boolean = false, description: String? = null, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(10.dp)
+    val shape = RoundedCornerShape(12.dp)
     Text(
         label,
         color = if (muted) P.Muted else P.Accent,

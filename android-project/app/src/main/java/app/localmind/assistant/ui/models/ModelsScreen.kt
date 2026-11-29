@@ -71,7 +71,9 @@ import app.localmind.assistant.data.models.ModelFormat
 import app.localmind.assistant.data.models.ModelLibrary
 import app.localmind.assistant.data.voice.VoiceModelState
 import app.localmind.assistant.domain.inference.EngineRuntimeState
+import app.localmind.assistant.ui.common.SlothCard
 import app.localmind.assistant.ui.common.SlothTopBar
+import app.localmind.assistant.ui.theme.SlothFonts
 import app.localmind.assistant.ui.theme.SlothPalette as P
 
 @Composable
@@ -226,7 +228,7 @@ fun ModelsScreen(viewModel: ModelsViewModel, onBack: () -> Unit, onBenchmark: ()
                     SelectionContainer {
                         Text(
                             hex.chunked(8).joinToString(" "),
-                            color = P.Text, fontSize = 13.sp, lineHeight = 20.sp, fontFamily = FontFamily.Monospace
+                            color = P.Text, fontSize = 13.sp, lineHeight = 20.sp, fontFamily = SlothFonts.Mono
                         )
                     }
                     Spacer(Modifier.height(12.dp))
@@ -295,7 +297,7 @@ private fun RuntimeCard(engine: EngineRuntimeState) {
         Spacer(Modifier.height(10.dp))
         Text(
             "GGUF → llama.cpp   ·   .task / .litertlm → MediaPipe",
-            color = P.Faint, fontSize = 11.sp, fontFamily = FontFamily.Monospace
+            color = P.Faint, fontSize = 11.sp, fontFamily = SlothFonts.Mono
         )
     }
 }
@@ -399,7 +401,7 @@ private fun ImportCard(progress: Float?, folder: String, onImport: () -> Unit, o
                 color = P.Muted, fontSize = 12.sp
             )
             Spacer(Modifier.height(4.dp))
-            Text(folder, color = P.Faint, fontSize = 11.sp, fontFamily = FontFamily.Monospace)
+            Text(folder, color = P.Faint, fontSize = 11.sp, fontFamily = SlothFonts.Mono)
         } else {
             Text("Importing… ${(progress * 100).toInt()}%", color = P.Text, fontSize = 14.sp)
             Spacer(Modifier.height(8.dp))
@@ -592,11 +594,11 @@ private fun Chip(text: String, color: Color) {
         text,
         color = color,
         fontSize = 10.sp,
-        fontFamily = FontFamily.Monospace,
+        fontFamily = SlothFonts.Mono,
         modifier = Modifier
-            .clip(RoundedCornerShape(6.dp))
+            .clip(RoundedCornerShape(8.dp))
             .background(P.Elevated)
-            .border(1.dp, P.Border, RoundedCornerShape(6.dp))
+            .border(1.dp, P.Border, RoundedCornerShape(8.dp))
             .padding(horizontal = 6.dp, vertical = 2.dp)
     )
 }
@@ -619,21 +621,3 @@ private fun BenchmarkCard(onOpen: () -> Unit) {
     }
 }
 
-@Composable
-fun SlothCard(
-    modifier: Modifier = Modifier,
-    borderColor: Color = P.Border,
-    content: @Composable () -> Unit
-) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(P.Card)
-            .border(1.dp, borderColor, RoundedCornerShape(16.dp))
-            .then(modifier)
-            .padding(14.dp)
-    ) {
-        content()
-    }
-}

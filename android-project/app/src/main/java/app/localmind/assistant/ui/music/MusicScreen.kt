@@ -66,6 +66,7 @@ import app.localmind.assistant.domain.music.Music
 import app.localmind.assistant.ui.common.ChoicePill
 import app.localmind.assistant.ui.common.SlothTopBar
 import app.localmind.assistant.ui.common.SmallLabel
+import app.localmind.assistant.ui.theme.SlothFonts
 import app.localmind.assistant.ui.theme.SlothPalette as P
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -207,13 +208,13 @@ private fun NoteReadout(heard: Heard?, horn: Horn, strings: List<Int>?) {
     val text = P.Text
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         if (heard == null) {
-            Text("—", color = P.Faint, fontSize = 84.sp, fontFamily = FontFamily.Serif)
+            Text("—", color = P.Faint, fontSize = 84.sp, fontFamily = SlothFonts.Serif)
             Text("Play a note", color = P.Faint, fontSize = 15.sp)
         } else {
             val shown = Music.written(heard.midi, horn)
             val inTune = abs(heard.cents) <= 5
             Row(verticalAlignment = Alignment.Bottom) {
-                Text(Music.name(shown), color = if (inTune) accent else text, fontSize = 84.sp, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Medium)
+                Text(Music.name(shown), color = if (inTune) accent else text, fontSize = 84.sp, fontFamily = SlothFonts.Serif, fontWeight = FontWeight.Medium)
                 Text("${shown / 12 - 1}", color = P.Faint, fontSize = 22.sp, modifier = Modifier.padding(bottom = 18.dp, start = 4.dp))
             }
             val c = heard.cents.roundToInt()
@@ -272,10 +273,10 @@ private fun MetronomeTab(vm: MusicViewModel) {
 
     Panel {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-            Text("$shownBpm", color = P.Text, fontSize = 64.sp, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Medium)
+            Text("$shownBpm", color = P.Text, fontSize = 64.sp, fontFamily = SlothFonts.Serif, fontWeight = FontWeight.Medium)
             Column(Modifier.weight(1f)) {
                 Text("BPM", color = P.Muted, fontSize = 13.sp)
-                Text(tempoName(shownBpm), color = P.Faint, fontSize = 14.sp, fontFamily = FontFamily.Serif, fontStyle = FontStyle.Italic)
+                Text(tempoName(shownBpm), color = P.Faint, fontSize = 14.sp, fontFamily = SlothFonts.Serif, fontStyle = FontStyle.Italic)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 repeat(b.beats) { i ->

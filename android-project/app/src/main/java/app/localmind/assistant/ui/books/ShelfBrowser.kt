@@ -85,6 +85,7 @@ import app.localmind.assistant.domain.books.Section
 import app.localmind.assistant.domain.books.ShelfPick
 import app.localmind.assistant.domain.books.Status
 import app.localmind.assistant.domain.books.UserShelf
+import app.localmind.assistant.ui.theme.SlothFonts
 import app.localmind.assistant.ui.theme.SlothPalette as P
 import app.localmind.assistant.ui.trading.Field
 import app.localmind.assistant.ui.trading.FilledButton
@@ -108,7 +109,7 @@ private object CoverCache {
     }
 }
 
-private val SERIF = FontFamily.Serif
+private val SERIF = SlothFonts.Serif
 
 /** A book's cover: the kept one if there is one, else one made from its title and genre. */
 @Composable
@@ -451,7 +452,7 @@ private fun NowCard(b: Book, onClick: () -> Unit) {
 @Composable
 internal fun BookRow(b: Book, picked: Boolean, copies: Int = 0, inStack: Boolean = false, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(start = if (inStack) 24.dp else 0.dp).clip(RoundedCornerShape(14.dp))
+        Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(start = if (inStack) 24.dp else 0.dp).clip(RoundedCornerShape(16.dp))
             .background(if (picked) P.Card else Color.Transparent).clickable(onClick = onClick).padding(horizontal = 10.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -476,7 +477,7 @@ internal fun BookRow(b: Book, picked: Boolean, copies: Int = 0, inStack: Boolean
 private fun Badge(text: String) {
     Text(
         text, color = P.Muted, fontSize = 11.sp,
-        modifier = Modifier.padding(end = 10.dp).border(1.dp, P.Border, RoundedCornerShape(11.dp)).padding(horizontal = 9.dp, vertical = 3.dp)
+        modifier = Modifier.padding(end = 10.dp).border(1.dp, P.Border, RoundedCornerShape(12.dp)).padding(horizontal = 9.dp, vertical = 3.dp)
     )
 }
 
@@ -499,7 +500,7 @@ internal fun StatusDot(status: String) {
 @Composable
 private fun StackRow(st: Entry.Stack, opened: Boolean, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 64.dp).clip(RoundedCornerShape(14.dp)).background(if (opened) P.Card else Color.Transparent)
+        Modifier.fillMaxWidth().heightIn(min = 64.dp).clip(RoundedCornerShape(16.dp)).background(if (opened) P.Card else Color.Transparent)
             .clickable(onClick = onClick).padding(horizontal = 10.dp, vertical = 8.dp)
             .semantics { stateDescription = if (opened) "Open" else "Folded" },
         verticalAlignment = Alignment.CenterVertically
@@ -536,12 +537,12 @@ private fun CoverTile(b: Book, cell: Dp, large: Boolean, picked: Boolean, copies
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Box {
-            BookCover(b, cell, if (picked) Modifier.border(2.dp, P.Accent, RoundedCornerShape(5.dp)) else Modifier)
+            BookCover(b, cell, if (picked) Modifier.border(2.dp, P.Accent, RoundedCornerShape(8.dp)) else Modifier)
             if (b.status == Status.READ) Box(Modifier.align(Alignment.TopEnd).padding(6.dp).size(10.dp).clip(CircleShape).background(P.Accent).semantics { contentDescription = "Read" })
             if (b.upNext != null && b.status != Status.READ) {
                 Text(
                     "Up next", color = P.Accent, fontSize = 10.sp,
-                    modifier = Modifier.align(Alignment.TopStart).padding(6.dp).clip(RoundedCornerShape(9.dp)).background(Color.Black.copy(alpha = 0.6f)).padding(horizontal = 7.dp, vertical = 2.dp)
+                    modifier = Modifier.align(Alignment.TopStart).padding(6.dp).clip(RoundedCornerShape(8.dp)).background(Color.Black.copy(alpha = 0.6f)).padding(horizontal = 7.dp, vertical = 2.dp)
                 )
             }
             if (copies > 0) {

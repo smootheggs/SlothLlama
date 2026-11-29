@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
@@ -48,6 +49,7 @@ import app.localmind.assistant.domain.bench.Bench
 import app.localmind.assistant.domain.bench.BenchBackend
 import app.localmind.assistant.domain.bench.BenchRun
 import app.localmind.assistant.ui.common.SlothTopBar
+import app.localmind.assistant.ui.theme.SlothFonts
 import app.localmind.assistant.ui.theme.SlothPalette as P
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -193,14 +195,14 @@ private fun TestCard(state: BenchUiState, actions: BenchActions) {
         state.models.forEach { m ->
             val picked = m.path == state.selected
             Row(
-                Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(10.dp))
+                Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp))
                     .selectable(picked, enabled = !state.running, role = Role.RadioButton) { actions.select(m.path) }
                     .padding(horizontal = 4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Box(
-                    Modifier.size(18.dp).clip(RoundedCornerShape(9.dp))
-                        .border(2.dp, if (picked) P.Accent else P.BorderStrong, RoundedCornerShape(9.dp)),
+                    Modifier.size(18.dp).clip(CircleShape)
+                        .border(2.dp, if (picked) P.Accent else P.BorderStrong, CircleShape),
                     contentAlignment = Alignment.Center
                 ) { if (picked) Box(Modifier.size(8.dp).clip(RoundedCornerShape(4.dp)).background(P.Accent)) }
                 Spacer(Modifier.width(12.dp))
@@ -329,7 +331,7 @@ private fun Metric(title: String, tps: Double, note: String) {
     ) {
         Text(title, color = P.Muted, fontSize = 14.sp)
         Row(verticalAlignment = Alignment.Bottom) {
-            Text(Bench.speed(tps), color = P.Text, fontSize = 38.sp, fontFamily = FontFamily.Serif, fontWeight = FontWeight.SemiBold)
+            Text(Bench.speed(tps), color = P.Text, fontSize = 38.sp, fontFamily = SlothFonts.Serif, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.width(6.dp))
             Text("tokens/s", color = P.Muted, fontSize = 14.sp, modifier = Modifier.padding(bottom = 7.dp))
         }

@@ -218,8 +218,8 @@ private fun StarterCard(prompt: String, onClick: (String) -> Unit, modifier: Mod
         lineHeight = 20.sp,
         maxLines = 2,
         modifier = modifier
-            .clip(RoundedCornerShape(14.dp))
-            .border(1.dp, P.Border, RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(16.dp))
+            .border(1.dp, P.Border, RoundedCornerShape(16.dp))
             .clickable { onClick(prompt) }
             .padding(horizontal = 16.dp, vertical = 14.dp)
     )

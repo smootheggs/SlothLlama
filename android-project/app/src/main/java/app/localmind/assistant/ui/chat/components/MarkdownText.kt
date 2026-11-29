@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.TextUnit
 import app.localmind.assistant.ui.common.AppMessages
+import app.localmind.assistant.ui.theme.SlothFonts
 import app.localmind.assistant.ui.theme.SlothPalette as P
 import kotlinx.coroutines.delay
 
@@ -172,7 +173,7 @@ fun FencedCodeBlock(
             Text(
                 text = code,
                 color = P.CodeText,
-                fontFamily = FontFamily.Monospace,
+                fontFamily = SlothFonts.Mono,
                 fontSize = 13.sp,
                 lineHeight = 19.sp
             )
@@ -300,7 +301,7 @@ fun buildAnnotatedMarkdown(
                 match.groups[5] != null -> {
                     withStyle(
                         SpanStyle(
-                            fontFamily = FontFamily.Monospace,
+                            fontFamily = SlothFonts.Mono,
                             background = codeBackground,
                             color = codeColor
                         )

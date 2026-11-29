@@ -211,6 +211,16 @@ jobs:
             exit 1
           fi
 
+      - name: Check the design system's ratchet (hand-typed sizes, hex colours, Toasts)
+        if: success() || failure()
+        run: |
+          if android-project/scripts/check-design.sh; then
+            echo "### ✅ Design ratchet held" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "### ⚠️ Design ratchet: a count went up (see the log)" >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+
   # Android lint, as a report to read (the lint-report artifact). It runs beside the build and never
   # holds up the APK or a release: what it finds is fixed in later changes, on purpose.
   lint:

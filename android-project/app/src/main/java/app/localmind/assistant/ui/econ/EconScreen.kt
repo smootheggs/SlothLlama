@@ -72,7 +72,9 @@ import app.localmind.assistant.domain.econ.Ols
 import app.localmind.assistant.domain.econ.Ols.fmt
 import app.localmind.assistant.domain.econ.Ols.fmtP
 import app.localmind.assistant.ui.common.Room
+import app.localmind.assistant.ui.common.Segments
 import app.localmind.assistant.ui.common.SlothTopBar
+import app.localmind.assistant.ui.common.Underlines
 import app.localmind.assistant.ui.common.room
 import app.localmind.assistant.ui.theme.SlothPalette as P
 import kotlinx.coroutines.Dispatchers
@@ -263,7 +265,7 @@ fun EconScreen(
         Dialog.PASTE -> PasteDialog(onDismiss = { dialog = null }) { viewModel.paste(it); dialog = null }
         Dialog.SAMPLES -> Choose("Samples", onDismiss = { dialog = null }) {
             EconData.Samples.all.forEachIndexed { i, (name, _) ->
-                Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(10.dp)).clickable { viewModel.sample(i); dialog = null }
+                Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp)).clickable { viewModel.sample(i); dialog = null }
                     .semantics { role = Role.Button }.padding(horizontal = 8.dp, vertical = 8.dp)) {
                     Column {
                         Text(name, color = P.Text, fontSize = 15.sp)
@@ -345,7 +347,7 @@ private fun SeriesRooms(room: Room, view: Int, onView: (Int) -> Unit, t: SeriesS
     val v = SeriesView.entries[view.coerceIn(0, SeriesView.entries.size - 1)]
     when (room) {
         Room.PHONE, Room.TABLET -> Pane(Modifier.fillMaxSize()) {
-            Segments(views, v.ordinal, compact = false, onPick = onView)
+            Underlines(views, v.ordinal, onPick = onView)
             val wide = room == Room.TABLET
             when (v) {
                 SeriesView.LOOK -> { t.seriesCard(); t.wander(); t.follows(stacked = !wide) }
@@ -355,7 +357,7 @@ private fun SeriesRooms(room: Room, view: Int, onView: (Int) -> Unit, t: SeriesS
         }
         Room.PHONE_SIDEWAYS -> Row(Modifier.fillMaxSize().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Pane(Modifier.width(330.dp).fillMaxHeight(), pad = false) {
-                Segments(views, v.ordinal, compact = false, onPick = onView)
+                Underlines(views, v.ordinal, onPick = onView)
                 when (v) {
                     SeriesView.LOOK -> t.seriesCard(plotHeight = 110)
                     SeriesView.ARIMA -> { t.modelCard(); t.kept() }
@@ -375,7 +377,7 @@ private fun SeriesRooms(room: Room, view: Int, onView: (Int) -> Unit, t: SeriesS
             val right = if (v == SeriesView.VOL) SeriesView.VOL else SeriesView.ARIMA
             Pane(Modifier.weight(1f).fillMaxHeight(), pad = false) { t.seriesCard(); t.wander() }
             Pane(Modifier.weight(1f).fillMaxHeight(), pad = false) {
-                Segments(listOf("ARIMA", "Volatility"), if (right == SeriesView.VOL) 1 else 0, compact = false) {
+                Underlines(listOf("ARIMA", "Volatility"), if (right == SeriesView.VOL) 1 else 0) {
                     onView(if (it == 1) SeriesView.VOL.ordinal else SeriesView.ARIMA.ordinal)
                 }
                 if (right == SeriesView.ARIMA) { t.modelCard(); t.arimaResults(); t.forecast(); t.kept() }
@@ -411,33 +413,6 @@ private fun Pane(modifier: Modifier, pad: Boolean = true, content: @Composable C
         modifier.verticalScroll(rememberScrollState()).padding(horizontal = if (pad) 12.dp else 0.dp).padding(top = 10.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp), content = content
     )
-}
-
-/** The section switch: a pill track, the chosen one lifted and outlined in moss. */
-@Composable
-private fun Segments(items: List<String>, chosen: Int, modifier: Modifier = Modifier, compact: Boolean = false, onPick: (Int) -> Unit) {
-    val h = if (compact) 36.dp else 40.dp
-    Row(
-        modifier.then(if (compact) Modifier.padding(end = 4.dp) else Modifier.fillMaxWidth())
-            .clip(RoundedCornerShape(h / 2 + 4.dp)).background(if (compact) P.Canvas else P.Card).padding(4.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp)
-    ) {
-        items.forEachIndexed { i, t ->
-            val on = i == chosen
-            Box(
-                (if (compact) Modifier else Modifier.weight(1f)).heightIn(min = 44.dp).clip(RoundedCornerShape(h / 2))
-                    .clickable { onPick(i) }.semantics { role = Role.Tab; selected = on },
-                contentAlignment = Alignment.Center
-            ) {
-                Box(
-                    Modifier.height(h).then(if (compact) Modifier else Modifier.fillMaxWidth()).clip(RoundedCornerShape(h / 2))
-                        .background(if (on) P.Elevated else androidx.compose.ui.graphics.Color.Transparent)
-                        .then(if (on) Modifier.border(1.dp, P.Accent, RoundedCornerShape(h / 2)) else Modifier).padding(horizontal = 14.dp),
-                    contentAlignment = Alignment.Center
-                ) { Text(t, color = if (on) P.Accent else P.Muted, fontSize = if (compact) 13.sp else 14.sp, fontWeight = FontWeight.Medium, maxLines = 1) }
-            }
-        }
-    }
 }
 
 private val SAMPLE_LINES = listOf(

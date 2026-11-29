@@ -64,6 +64,7 @@ import app.localmind.assistant.domain.calc.CalcMode
 import app.localmind.assistant.domain.math.MathEngine
 import app.localmind.assistant.ui.common.SlothTopBar
 import app.localmind.assistant.ui.home.WIDE
+import app.localmind.assistant.ui.theme.SlothFonts
 import app.localmind.assistant.ui.theme.SlothPalette as P
 
 /**
@@ -324,15 +325,15 @@ private fun Display(
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         if (showingAnswer) {
-            Text(top, color = P.Faint, fontSize = 15.sp, fontFamily = FontFamily.Monospace, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(top, color = P.Faint, fontSize = 15.sp, fontFamily = SlothFonts.Mono, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Text(
-            big, color = P.Text, fontSize = size, fontFamily = FontFamily.Monospace, textAlign = TextAlign.End, maxLines = 3,
+            big, color = P.Text, fontSize = size, fontFamily = SlothFonts.Mono, textAlign = TextAlign.End, maxLines = 3,
             modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite }
         )
         when {
             error != null -> Text(error, color = P.Warning, fontSize = 13.sp, textAlign = TextAlign.End)
-            !showingAnswer && preview != null -> Text("= " + preview.text, color = P.Muted, fontSize = 18.sp, fontFamily = FontFamily.Monospace, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            !showingAnswer && preview != null -> Text("= " + preview.text, color = P.Muted, fontSize = 18.sp, fontFamily = SlothFonts.Mono, maxLines = 1, overflow = TextOverflow.Ellipsis)
             else -> Unit
         }
         preview?.hints?.firstOrNull()?.takeIf { !showingAnswer && error == null }?.let {
@@ -407,7 +408,7 @@ private fun CalcKey(label: String, kind: KeyKind, on: Boolean, height: Dp, spoke
             label, color = fg, fontSize = size,
             fontWeight = if (kind == KeyKind.EQUALS) FontWeight.SemiBold else FontWeight.Normal,
             fontStyle = if (italic) FontStyle.Italic else FontStyle.Normal,
-            fontFamily = if (italic) FontFamily.Serif else FontFamily.Default
+            fontFamily = if (italic) SlothFonts.Serif else FontFamily.Default
         )
     }
 }
@@ -436,15 +437,15 @@ private fun History(lines: List<CalcLine>, onUse: (CalcLine) -> Unit, onClear: (
                     Modifier
                         .fillMaxWidth()
                         .heightIn(min = 44.dp)
-                        .clip(RoundedCornerShape(10.dp))
+                        .clip(RoundedCornerShape(12.dp))
                         .clickable { onUse(line) }
                         .semantics { contentDescription = "${line.input} equals ${line.text}. Tap to use it." }
                         .padding(horizontal = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Text(line.input, color = P.Faint, fontSize = 15.sp, fontFamily = FontFamily.Monospace, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                    Text("= " + line.text, color = P.Muted, fontSize = 15.sp, fontFamily = FontFamily.Monospace, maxLines = 1)
+                    Text(line.input, color = P.Faint, fontSize = 15.sp, fontFamily = SlothFonts.Mono, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                    Text("= " + line.text, color = P.Muted, fontSize = 15.sp, fontFamily = SlothFonts.Mono, maxLines = 1)
                 }
             }
         }

@@ -322,7 +322,7 @@ private fun Pills(items: List<String>, chosen: Int, onPick: (Int) -> Unit) {
 
 @Composable
 private fun ChipPill(text: String, on: Boolean, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(10.dp)
+    val shape = RoundedCornerShape(12.dp)
     Text(
         text,
         color = if (on) P.Accent else P.Muted, fontSize = 13.sp,
@@ -360,7 +360,7 @@ private fun Actions(content: @Composable () -> Unit) {
 @Composable
 private fun Card(content: @Composable ColumnScope.() -> Unit) {
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(P.Card).padding(14.dp),
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(P.Card).padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
         content = content
     )

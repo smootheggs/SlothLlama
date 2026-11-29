@@ -141,7 +141,7 @@ private fun Days(t: Tonight) {
 
 @Composable
 private fun Cell(c: DeskPath.Day) {
-    val shape = RoundedCornerShape(3.dp)
+    val shape = RoundedCornerShape(4.dp)
     val (fill, edge) = cellColors(c)
     Box(Modifier.size(14.dp).clip(shape).background(fill).border(1.dp, edge, shape))
 }

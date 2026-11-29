@@ -348,8 +348,8 @@ fun SettingsScreen(
                                 "${tokens / 1024}K",
                                 color = if (selected) P.Accent else P.Muted, fontSize = 13.sp,
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .border(1.dp, if (selected) P.Accent else P.Border, RoundedCornerShape(10.dp))
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .border(1.dp, if (selected) P.Accent else P.Border, RoundedCornerShape(12.dp))
                                     .clickable { vm.setContextTokens(tokens) }
                                     .padding(horizontal = 12.dp, vertical = 6.dp)
                             )
@@ -429,8 +429,8 @@ fun SettingsScreen(
                                     hourLabel(hour),
                                     color = if (selected) P.Accent else P.Muted, fontSize = 13.sp,
                                     modifier = Modifier
-                                        .clip(RoundedCornerShape(10.dp))
-                                        .border(1.dp, if (selected) P.Accent else P.Border, RoundedCornerShape(10.dp))
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .border(1.dp, if (selected) P.Accent else P.Border, RoundedCornerShape(12.dp))
                                         .clickable { vm.setReviewReminder(true, hour) }
                                         .padding(horizontal = 12.dp, vertical = 6.dp)
                                 )
@@ -653,22 +653,22 @@ private fun ThemeOption(
             Modifier
                 .fillMaxWidth()
                 .height(96.dp)
-                .clip(RoundedCornerShape(10.dp))
+                .clip(RoundedCornerShape(12.dp))
                 .background(preview.canvas)
-                .border(1.dp, preview.border, RoundedCornerShape(10.dp))
+                .border(1.dp, preview.border, RoundedCornerShape(12.dp))
                 .padding(10.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             Box(
                 Modifier.align(Alignment.End).width(56.dp).height(14.dp)
-                    .clip(RoundedCornerShape(7.dp)).background(preview.elevated)
+                    .clip(RoundedCornerShape(8.dp)).background(preview.elevated)
             )
-            Box(Modifier.fillMaxWidth(0.85f).height(6.dp).clip(RoundedCornerShape(3.dp)).background(preview.muted.copy(alpha = 0.6f)))
-            Box(Modifier.fillMaxWidth(0.6f).height(6.dp).clip(RoundedCornerShape(3.dp)).background(preview.muted.copy(alpha = 0.6f)))
+            Box(Modifier.fillMaxWidth(0.85f).height(6.dp).clip(RoundedCornerShape(4.dp)).background(preview.muted.copy(alpha = 0.6f)))
+            Box(Modifier.fillMaxWidth(0.6f).height(6.dp).clip(RoundedCornerShape(4.dp)).background(preview.muted.copy(alpha = 0.6f)))
             Spacer(Modifier.weight(1f))
             Box(
-                Modifier.fillMaxWidth().height(14.dp).clip(RoundedCornerShape(7.dp))
-                    .background(preview.elevated).border(1.dp, preview.border, RoundedCornerShape(7.dp))
+                Modifier.fillMaxWidth().height(14.dp).clip(RoundedCornerShape(8.dp))
+                    .background(preview.elevated).border(1.dp, preview.border, RoundedCornerShape(8.dp))
             )
         }
         Spacer(Modifier.height(10.dp))
@@ -757,8 +757,8 @@ private fun LevelRow(language: SpeechLanguage, level: TutorLevel, onChange: (Tut
                     option.label,
                     color = if (selected) P.Accent else P.Muted, fontSize = 13.sp,
                     modifier = Modifier
-                        .clip(RoundedCornerShape(10.dp))
-                        .border(1.dp, if (selected) P.Accent else P.Border, RoundedCornerShape(10.dp))
+                        .clip(RoundedCornerShape(12.dp))
+                        .border(1.dp, if (selected) P.Accent else P.Border, RoundedCornerShape(12.dp))
                         .clickable { onChange(option) }
                         .padding(horizontal = 12.dp, vertical = 6.dp)
                 )

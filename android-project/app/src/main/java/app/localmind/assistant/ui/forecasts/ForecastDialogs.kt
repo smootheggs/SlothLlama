@@ -36,6 +36,7 @@ import app.localmind.assistant.ui.common.ChoicePill
 import app.localmind.assistant.ui.common.DateField
 import app.localmind.assistant.ui.common.EditDialog
 import app.localmind.assistant.ui.common.FormField
+import app.localmind.assistant.ui.theme.SlothFonts
 import app.localmind.assistant.ui.theme.SlothPalette as P
 import java.time.LocalDate
 import kotlin.math.roundToInt
@@ -77,7 +78,7 @@ private fun ChanceSlider(label: String, value: Float, onChange: (Float) -> Unit)
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(label, color = P.Muted, fontSize = 14.sp, modifier = Modifier.weight(1f))
-            Text("${value.roundToInt()}%", color = P.Accent, fontSize = 26.sp, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Medium)
+            Text("${value.roundToInt()}%", color = P.Accent, fontSize = 26.sp, fontFamily = SlothFonts.Serif, fontWeight = FontWeight.Medium)
         }
         Slider(
             value = value, onValueChange = { onChange(it.roundToInt().toFloat()) }, valueRange = 1f..99f, steps = 97,

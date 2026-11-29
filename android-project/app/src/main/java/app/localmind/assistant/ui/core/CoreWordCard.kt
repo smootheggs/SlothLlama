@@ -120,7 +120,7 @@ fun WordCard(
                 Modifier
                     .padding(top = 12.dp)
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(10.dp))
+                    .clip(RoundedCornerShape(12.dp))
                     .clickable(onClickLabel = "Listen") { actions.onSpeak(e.text) }
                     .padding(vertical = 4.dp)
             ) {

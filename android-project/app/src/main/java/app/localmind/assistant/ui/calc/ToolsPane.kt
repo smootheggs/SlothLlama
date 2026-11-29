@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.sp
 import app.localmind.assistant.domain.calc.Tools
 import app.localmind.assistant.domain.math.MathEngine
 import app.localmind.assistant.domain.tools.Units
+import app.localmind.assistant.ui.theme.SlothFonts
 import app.localmind.assistant.ui.theme.SlothPalette as P
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -119,7 +120,7 @@ private fun ToolRow(t: CalcTool, chosen: Boolean, onClick: () -> Unit) = ToolRow
 /** [opens]: the row leads to a screen of its own, so it says so with a ›. */
 @Composable
 private fun ToolRow(label: String, line: String, chosen: Boolean, opens: Boolean, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(14.dp)
+    val shape = RoundedCornerShape(16.dp)
     Column(
         Modifier.fillMaxWidth().heightIn(min = 44.dp).clip(shape).background(if (chosen) P.AccentSoft else P.Card)
             .border(1.dp, if (chosen) P.Accent.copy(alpha = 0.5f) else P.Border, shape)
@@ -143,7 +144,7 @@ private fun Field(label: String, value: String, onChange: (String) -> Unit, modi
         placeholder = { if (hint.isNotEmpty()) Text(hint, color = P.Faint) },
         singleLine = lines == 1,
         minLines = lines,
-        textStyle = TextStyle(color = P.Text, fontSize = 16.sp, fontFamily = FontFamily.Monospace),
+        textStyle = TextStyle(color = P.Text, fontSize = 16.sp, fontFamily = SlothFonts.Mono),
         colors = OutlinedTextFieldDefaults.colors(
             focusedTextColor = P.Text, unfocusedTextColor = P.Text,
             focusedBorderColor = P.Accent, unfocusedBorderColor = P.Control, cursorColor = P.Accent,
@@ -156,7 +157,7 @@ private fun Field(label: String, value: String, onChange: (String) -> Unit, modi
 private fun Answer(label: String, value: String) {
     Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(label, color = P.Muted, fontSize = 14.sp, modifier = Modifier.weight(1f))
-        Text(value, color = P.Text, fontSize = 16.sp, fontFamily = FontFamily.Monospace)
+        Text(value, color = P.Text, fontSize = 16.sp, fontFamily = SlothFonts.Mono)
     }
 }
 
@@ -165,7 +166,7 @@ private fun Note(text: String, color: Color = P.Faint) = Text(text, color = colo
 
 @Composable
 private fun Card(content: @Composable () -> Unit) {
-    val shape = RoundedCornerShape(14.dp)
+    val shape = RoundedCornerShape(16.dp)
     Column(Modifier.fillMaxWidth().clip(shape).background(P.Card).border(1.dp, P.Border, shape).padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) { content() }
 }
 
@@ -414,7 +415,7 @@ private fun UnitsForm() {
     if (text.isNotBlank()) {
         Card {
             val r = Units.find(text)
-            if (r == null) Note("Write an amount, a unit and the unit to change it to: 5 miles in km.", P.Warning) else Text(r.label, color = P.Text, fontSize = 16.sp, fontFamily = FontFamily.Monospace)
+            if (r == null) Note("Write an amount, a unit and the unit to change it to: 5 miles in km.", P.Warning) else Text(r.label, color = P.Text, fontSize = 16.sp, fontFamily = SlothFonts.Mono)
         }
     }
     Text("CONSTANTS", color = P.Faint, fontSize = 11.sp, letterSpacing = 1.2.sp, modifier = Modifier.padding(top = 8.dp))
@@ -422,7 +423,7 @@ private fun UnitsForm() {
         Tools.CONSTANTS.forEach { (name, value, unit) ->
             Column(Modifier.padding(vertical = 4.dp)) {
                 Text(name, color = P.Muted, fontSize = 13.sp)
-                Text("$value $unit", color = P.Text, fontSize = 15.sp, fontFamily = FontFamily.Monospace)
+                Text("$value $unit", color = P.Text, fontSize = 15.sp, fontFamily = SlothFonts.Mono)
             }
         }
     }

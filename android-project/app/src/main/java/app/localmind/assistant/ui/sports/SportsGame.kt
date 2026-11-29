@@ -62,6 +62,7 @@ import app.localmind.assistant.ui.common.EditDialog
 import app.localmind.assistant.ui.common.FormField
 import app.localmind.assistant.ui.common.SlothTopBar
 import app.localmind.assistant.ui.common.SmallLabel
+import app.localmind.assistant.ui.theme.SlothFonts
 import app.localmind.assistant.ui.theme.SlothPalette as P
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -86,7 +87,7 @@ internal fun Card(content: @Composable () -> Unit) {
 @Composable
 internal fun Stat(value: String, label: String, color: Color = P.Text) {
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(value, color = color, fontSize = 22.sp, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Medium)
+        Text(value, color = color, fontSize = 22.sp, fontFamily = SlothFonts.Serif, fontWeight = FontWeight.Medium)
         Text(label, color = P.Muted, fontSize = 12.sp)
     }
 }
@@ -107,8 +108,8 @@ internal fun Versus(label: String, model: Double, market: Double?) {
 
 @Composable
 private fun Bar(p: Double, color: Color) {
-    Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)).background(P.Elevated)) {
-        Box(Modifier.fillMaxWidth(p.toFloat().coerceIn(0.01f, 1f)).height(6.dp).clip(RoundedCornerShape(3.dp)).background(color))
+    Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(4.dp)).background(P.Elevated)) {
+        Box(Modifier.fillMaxWidth(p.toFloat().coerceIn(0.01f, 1f)).height(6.dp).clip(RoundedCornerShape(4.dp)).background(color))
     }
 }
 
@@ -139,7 +140,7 @@ internal fun GamePage(league: League, g: GameRow, data: LeagueData, yours: Sport
                         TeamBlock(g.home, "home", records[g.home], Modifier.weight(1f))
                         Text(
                             if (g.played) "${g.homeScore} – ${g.awayScore}" else "v",
-                            color = if (g.played) P.Text else P.Faint, fontSize = if (g.played) 28.sp else 16.sp, fontFamily = FontFamily.Serif
+                            color = if (g.played) P.Text else P.Faint, fontSize = if (g.played) 28.sp else 16.sp, fontFamily = SlothFonts.Serif
                         )
                         TeamBlock(g.away, "away", records[g.away], Modifier.weight(1f), end = true)
                     }
@@ -179,7 +180,7 @@ internal fun GamePage(league: League, g: GameRow, data: LeagueData, yours: Sport
 @Composable
 private fun TeamBlock(name: String, side: String, r: app.localmind.assistant.domain.sports.TeamRecord?, modifier: Modifier, end: Boolean = false) {
     Column(modifier, horizontalAlignment = if (end) Alignment.End else Alignment.Start, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(name, color = P.Text, fontSize = 22.sp, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Medium)
+        Text(name, color = P.Text, fontSize = 22.sp, fontFamily = SlothFonts.Serif, fontWeight = FontWeight.Medium)
         Text(side, color = P.Faint, fontSize = 12.sp)
         if (r != null && r.played > 0) {
             Text("${r.won}–${if (r.drawn > 0) "${r.drawn}–" else ""}${r.lost} · form ${r.form}", color = P.Muted, fontSize = 13.sp)
@@ -342,7 +343,7 @@ private fun ScoreGrid(x: Goals) {
                     val p = x.grid[h][a]
                     val alpha = (0.08 + 0.85 * p / top).toFloat()
                     Box(
-                        Modifier.weight(1f).height(40.dp).clip(RoundedCornerShape(6.dp)).background(P.Accent.copy(alpha = alpha)),
+                        Modifier.weight(1f).height(40.dp).clip(RoundedCornerShape(8.dp)).background(P.Accent.copy(alpha = alpha)),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(f1(p * 100), color = if (alpha > 0.5f) P.OnAccent else P.Text, fontSize = 12.sp, fontWeight = FontWeight.Medium)
@@ -453,7 +454,7 @@ internal fun PickDialog(offers: List<Offer>, onDismiss: () -> Unit, onPick: (Off
         chosen?.let { o ->
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Your chance", color = P.Muted, fontSize = 14.sp, modifier = Modifier.weight(1f))
-                Text("${chance.roundToInt()}%", color = P.Accent, fontSize = 24.sp, fontFamily = FontFamily.Serif)
+                Text("${chance.roundToInt()}%", color = P.Accent, fontSize = 24.sp, fontFamily = SlothFonts.Serif)
             }
             Slider(
                 value = chance, onValueChange = { chance = it.roundToInt().toFloat() }, valueRange = 1f..99f, steps = 97,

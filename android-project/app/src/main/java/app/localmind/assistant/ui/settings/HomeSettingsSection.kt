@@ -214,8 +214,8 @@ private fun <T> ChoiceRow(title: String, detail: String, options: List<T>, curre
                     color = if (chosen) P.Accent else P.Muted, fontSize = 13.sp,
                     modifier = Modifier
                         .heightIn(min = 36.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .border(1.dp, if (chosen) P.Accent else P.Border, RoundedCornerShape(10.dp))
+                        .clip(RoundedCornerShape(12.dp))
+                        .border(1.dp, if (chosen) P.Accent else P.Border, RoundedCornerShape(12.dp))
                         .clickable(role = Role.RadioButton) { onChange(option) }
                         .semantics { selected = chosen }
                         .padding(horizontal = 12.dp, vertical = 8.dp)
@@ -252,8 +252,8 @@ private fun BirthdayDialog(current: Pair<Int, Int>?, onDone: (Pair<Int, Int>?) -
                         Text(
                             name, color = if (chosen) P.Accent else P.Muted, fontSize = 13.sp,
                             modifier = Modifier
-                                .clip(RoundedCornerShape(10.dp))
-                                .border(1.dp, if (chosen) P.Accent else P.Border, RoundedCornerShape(10.dp))
+                                .clip(RoundedCornerShape(12.dp))
+                                .border(1.dp, if (chosen) P.Accent else P.Border, RoundedCornerShape(12.dp))
                                 .clickable(role = Role.RadioButton) { month = i + 1 }
                                 .semantics { selected = chosen }
                                 .padding(horizontal = 10.dp, vertical = 8.dp)

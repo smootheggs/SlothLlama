@@ -54,7 +54,15 @@ import androidx.compose.ui.unit.sp
 import app.localmind.assistant.domain.econ.Ols
 import app.localmind.assistant.domain.econ.Ols.fmt
 import app.localmind.assistant.domain.econ.Ols.fmtP
+import app.localmind.assistant.ui.common.SectionLabel
+import app.localmind.assistant.ui.common.SlothButton
+import app.localmind.assistant.ui.common.SlothChip
+import app.localmind.assistant.ui.common.SlothField
+import app.localmind.assistant.ui.common.SlothLink
+import app.localmind.assistant.ui.common.SlothPanel
+import app.localmind.assistant.ui.theme.SlothFonts
 import app.localmind.assistant.ui.theme.SlothPalette as P
+import app.localmind.assistant.ui.theme.SlothType
 import kotlin.math.abs
 import kotlin.math.floor
 import kotlin.math.log10
@@ -63,93 +71,47 @@ import kotlin.math.pow
 // (1.62) The workspace's pieces, drawn as the approved mockups: OLED cards, serif italic for
 // variables (as they'd be written), monospace for numbers, quiet ●●○ marks for significance.
 
-internal val Serif = TextStyle(fontFamily = FontFamily.Serif, fontStyle = FontStyle.Italic)
-internal val Mono = FontFamily.Monospace
+internal val Serif = SlothType.Term
+internal val Mono = SlothFonts.Mono
+
+// (1.70) Econometrics' parts are the app's shared ones (ui/common/SlothParts), kept under their
+// short names here so the screens read as before.
 
 @Composable
-internal fun EconCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    val shape = RoundedCornerShape(16.dp)
-    Column(
-        modifier.fillMaxWidth().clip(shape).background(P.Card).border(1.dp, P.Border, shape).padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp), content = content
-    )
-}
+internal fun EconCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) = SlothPanel(modifier, content = content)
 
 @Composable
-internal fun Label(text: String) =
-    Text(text.uppercase(), color = P.Faint, fontSize = 12.sp, letterSpacing = 1.sp, modifier = Modifier.semantics { heading() })
+internal fun Label(text: String) = SectionLabel(text)
 
 @Composable
-internal fun Small(text: String, color: Color = P.Muted) = Text(text, color = color, fontSize = 12.sp, lineHeight = 17.sp)
+internal fun Small(text: String, color: Color = P.Muted) = Text(text, color = color, style = SlothType.Small)
 
-/** A chip: chosen ones in moss, the rest quiet. The touch area is 44 dp tall whatever the look. */
+/** A chip: chosen ones in moss, the rest outlined. The touch area is 44 dp tall whatever the look. */
 @Composable
-internal fun Chip(text: String, on: Boolean = false, removable: Boolean = false, serif: Boolean = false, spoken: String? = null, onClick: () -> Unit) {
-    Box(
-        Modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(18.dp)).clickable(onClick = onClick)
-            .semantics { role = Role.Button; selected = on; spoken?.let { contentDescription = it } },
-        contentAlignment = Alignment.Center
-    ) {
-        val shape = RoundedCornerShape(18.dp)
-        Row(
-            Modifier.height(36.dp).clip(shape).background(if (on) P.Elevated else Color.Transparent)
-                .border(1.dp, if (on) P.Accent else P.Control, shape).padding(horizontal = 12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(text, color = if (on) P.Accent else P.Muted, fontSize = 13.sp, style = if (serif) Serif else TextStyle.Default, maxLines = 1)
-            if (removable) Text("  ×", color = P.Faint, fontSize = 13.sp)
-        }
-    }
-}
+internal fun Chip(text: String, on: Boolean = false, removable: Boolean = false, serif: Boolean = false, spoken: String? = null, onClick: () -> Unit) =
+    SlothChip(text, on, removable = removable, textStyle = if (serif) SlothType.Term.copy(fontSize = 13.sp) else SlothType.Small, spoken = spoken, onClick = onClick)
 
+@Suppress("UNUSED_PARAMETER")
 @Composable
-internal fun Button(text: String, primary: Boolean = false, small: Boolean = false, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    val h = if (small) 40.dp else 44.dp
-    val shape = RoundedCornerShape(h / 2)
-    Box(
-        modifier.heightIn(min = 44.dp).clip(shape).clickable(onClick = onClick).semantics { role = Role.Button },
-        contentAlignment = Alignment.Center
-    ) {
-        Box(
-            Modifier.height(h).clip(shape).background(if (primary) P.Accent else Color.Transparent)
-                .then(if (primary) Modifier else Modifier.border(1.dp, P.Control, shape)).padding(horizontal = 16.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(text, color = if (primary) P.OnAccent else P.Text, fontSize = 14.sp, fontWeight = if (primary) FontWeight.Medium else FontWeight.Normal, maxLines = 1)
-        }
-    }
-}
+internal fun Button(text: String, primary: Boolean = false, small: Boolean = false, modifier: Modifier = Modifier, onClick: () -> Unit) =
+    SlothButton(text, primary, modifier, onClick = onClick)
 
 /** A quiet text action, for the second row of actions. */
 @Composable
-internal fun Link(text: String, onClick: () -> Unit) {
-    Box(Modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(8.dp)).clickable(onClick = onClick).semantics { role = Role.Button }.padding(horizontal = 6.dp), contentAlignment = Alignment.Center) {
-        Text(text, color = P.Accent, fontSize = 13.sp)
-    }
-}
+internal fun Link(text: String, onClick: () -> Unit) = SlothLink(text, onClick = onClick)
 
 @Composable
 internal fun Field(
     value: String, onChange: (String) -> Unit, label: String, modifier: Modifier = Modifier,
     hint: String = "", serif: Boolean = false, mono: Boolean = false, lines: Int = 1, max: Int = 600
-) {
-    OutlinedTextField(
-        value = value, onValueChange = { onChange(it.take(max)) },
-        label = { Text(label, fontSize = 12.sp) },
-        placeholder = if (hint.isNotEmpty()) ({ Text(hint, color = P.Faint, fontSize = 14.sp) }) else null,
-        singleLine = lines == 1, minLines = lines, maxLines = if (lines == 1) 1 else lines + 4,
-        textStyle = when {
-            serif -> Serif.copy(fontSize = 16.sp, color = P.Text)
-            mono -> TextStyle(fontFamily = Mono, fontSize = 13.sp, color = P.Text)
-            else -> TextStyle(fontSize = 15.sp, color = P.Text)
-        },
-        colors = OutlinedTextFieldDefaults.colors(
-            focusedBorderColor = P.Accent, unfocusedBorderColor = P.Control, focusedLabelColor = P.Accent,
-            unfocusedLabelColor = P.Muted, cursorColor = P.Accent
-        ),
-        modifier = modifier.fillMaxWidth()
-    )
-}
+) = SlothField(
+    value, onChange, label, modifier, placeholder = hint, lines = lines, max = max,
+    textStyle = when {
+        serif -> SlothType.Term.copy(fontSize = 16.sp)
+        mono -> SlothType.Data.copy(fontSize = 13.sp)
+        else -> SlothType.Body
+    }
+)
 
 /** ●●● below 0.001, ●●○ below 0.01, ●○○ below 0.05, ○○○ above: read aloud as words. */
 @Composable

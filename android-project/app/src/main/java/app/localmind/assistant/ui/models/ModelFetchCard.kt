@@ -41,7 +41,14 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.localmind.assistant.data.lobster.OrderState
 import app.localmind.assistant.data.models.ModelLibrary
 import app.localmind.assistant.ui.common.AppMessages
+import app.localmind.assistant.ui.common.SectionLabel
+import app.localmind.assistant.ui.common.SlothButton
+import app.localmind.assistant.ui.common.SlothCard
+import app.localmind.assistant.ui.common.SlothChip
+import app.localmind.assistant.ui.common.SlothField
+import app.localmind.assistant.ui.theme.SlothFonts
 import app.localmind.assistant.ui.theme.SlothPalette as P
+import app.localmind.assistant.ui.theme.SlothType
 
 /**
  * (1.67) Fetch a model with the Lobster: a Hugging Face repository and file, sent as an order;
@@ -61,7 +68,7 @@ fun LobsterFetchCard() {
     }
     if (!s.lobsterReady) {
         SlothCard {
-            Label("FETCH A MODEL WITH THE LOBSTER")
+            SectionLabel("Fetch a model with the Lobster", Modifier.padding(bottom = 6.dp))
             Text(
                 "Once the Lobster is paired (on the Lobster page), it can download a model from Hugging Face for you and " +
                     "leave it in the shared mailbox folder, checked against the SHA-256 Hugging Face publishes.",
@@ -74,17 +81,17 @@ fun LobsterFetchCard() {
     var file by rememberSaveable { mutableStateOf("") }
     var vision by rememberSaveable { mutableStateOf("") }
     SlothCard {
-        Label("FETCH A MODEL WITH THE LOBSTER")
-        Field("Hugging Face repository", repo, "unsloth/Qwen3.5-4B-GGUF") { repo = it }
-        Field("Model file", file, "Qwen3.5-4B-Q4_K_M.gguf", "A .gguf file. Leave it empty and the Lobster lists the repository's files.") { file = it }
-        Field("Vision file (optional)", vision, "mmproj-F16.gguf") { vision = it }
+        SectionLabel("Fetch a model with the Lobster", Modifier.padding(bottom = 6.dp))
+        PathField("Hugging Face repository", repo, "unsloth/Qwen3.5-4B-GGUF") { repo = it }
+        PathField("Model file", file, "Qwen3.5-4B-Q4_K_M.gguf", "A .gguf file. Leave it empty and the Lobster lists the repository's files.") { file = it }
+        PathField("Vision file (optional)", vision, "mmproj-F16.gguf") { vision = it }
         Text(
             "The Lobster downloads only from huggingface.co, on Wi-Fi, checks each file against the SHA-256 Hugging Face " +
                 "publishes, and leaves it in the mailbox's models folder. SlothLlama checks it again as it imports. Nothing " +
                 "runs until you load it.",
             color = P.Muted, fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(vertical = 8.dp)
         )
-        Pill(if (file.isBlank()) "List the files" else "Send the order", primary = repo.isNotBlank()) {
+        SlothButton(if (file.isBlank()) "List the files" else "Send the order", primary = true, enabled = repo.isNotBlank()) {
             if (repo.isNotBlank() && vm.send(repo, file, vision)) {
                 file = ""
                 vision = ""
@@ -94,16 +101,16 @@ fun LobsterFetchCard() {
     if (s.pending.isEmpty() && s.arrived.isEmpty() && s.progress == null) return
     Spacer(Modifier.height(12.dp))
     SlothCard {
-        Label("FETCHES")
+        SectionLabel("Fetches", Modifier.padding(bottom = 6.dp))
         s.progress?.let { p ->
             Column(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(p.file, color = P.Text, fontSize = 14.sp, modifier = Modifier.weight(1f))
-                    Text("${ModelLibrary.formatBytes(p.done)} / ${ModelLibrary.formatBytes(p.total)}", color = P.Muted, fontSize = 13.sp, fontFamily = FontFamily.Monospace)
+                    Text("${ModelLibrary.formatBytes(p.done)} / ${ModelLibrary.formatBytes(p.total)}", color = P.Muted, fontSize = 13.sp, fontFamily = SlothFonts.Mono)
                 }
                 LinearProgressIndicator(
                     progress = { if (p.total > 0) (p.done.toFloat() / p.total).coerceIn(0f, 1f) else 0f },
-                    color = P.Accent, trackColor = P.Border, modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(3.dp))
+                    color = P.Accent, trackColor = P.Border, modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(4.dp))
                 )
                 Text("The Lobster is downloading · on Wi-Fi only", color = P.Faint, fontSize = 12.sp)
             }
@@ -133,8 +140,8 @@ fun LobsterFetchCard() {
                         LinearProgressIndicator(progress = { importing.second }, color = P.Accent, trackColor = P.Border, modifier = Modifier.fillMaxWidth())
                         Text("Importing and checking… ${(importing.second * 100).toInt()}%", color = P.Muted, fontSize = 12.sp)
                     } else FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Pill("Import", primary = true) { vm.import(mc) }
-                        Pill("Not now") { vm.dismiss(mc, deleteFiles = false) }
+                        SlothButton("Import", primary = true) { vm.import(mc) }
+                        SlothButton("Not now") { vm.dismiss(mc, deleteFiles = false) }
                     }
                 }
             }
@@ -142,7 +149,7 @@ fun LobsterFetchCard() {
                 Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text("The Lobster couldn't fetch it", color = P.Text, fontSize = 14.sp)
                     Text(why, color = P.Muted, fontSize = 12.sp, lineHeight = 17.sp)
-                    Pill("Dismiss") { vm.dismiss(mc) }
+                    SlothButton("Dismiss") { vm.dismiss(mc) }
                 }
             }
             mc.listing?.let { listing ->
@@ -153,13 +160,13 @@ fun LobsterFetchCard() {
                     }
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         listing.files.forEach { f ->
-                            Pill("${f.path.substringAfterLast('/')} · ${ModelLibrary.formatBytes(f.size)}") {
+                            SlothChip("${f.path.substringAfterLast('/')} · ${ModelLibrary.formatBytes(f.size)}") {
                                 repo = listing.repo
                                 if (f.vision) vision = f.path else file = f.path
                             }
                         }
                     }
-                    Pill("Done with this list") { vm.dismiss(mc) }
+                    SlothButton("Done with this list") { vm.dismiss(mc) }
                 }
             }
             HorizontalDivider(color = P.Border)
@@ -167,40 +174,12 @@ fun LobsterFetchCard() {
     }
 }
 
+/** A repository or file path: monospaced, no capitals or autocorrect, one line. */
 @Composable
-private fun Label(text: String) {
-    Text(text, color = P.Faint, fontSize = 11.sp, letterSpacing = 1.2.sp, modifier = Modifier.padding(bottom = 6.dp))
-}
-
-@Composable
-private fun Field(label: String, value: String, placeholder: String, hint: String? = null, onChange: (String) -> Unit) {
-    Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-        OutlinedTextField(
-            value = value,
-            onValueChange = { onChange(it.take(200).replace("\n", "")) },
-            label = { Text(label) },
-            placeholder = { Text(placeholder, color = P.Faint, fontFamily = FontFamily.Monospace, fontSize = 13.sp) },
-            singleLine = true,
-            textStyle = androidx.compose.ui.text.TextStyle(fontFamily = FontFamily.Monospace, fontSize = 14.sp, color = P.Text),
-            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false, imeAction = ImeAction.Next),
-            colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = P.Accent, unfocusedBorderColor = P.Control),
-            modifier = Modifier.fillMaxWidth()
-        )
-        if (hint != null) Text(hint, color = P.Faint, fontSize = 12.sp, modifier = Modifier.padding(top = 2.dp))
-    }
-}
-
-@Composable
-private fun Pill(text: String, primary: Boolean = false, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(20.dp)
-    Text(
-        text,
-        color = if (primary) P.OnAccent else P.Text, fontSize = 14.sp,
-        fontWeight = if (primary) FontWeight.Medium else FontWeight.Normal,
-        modifier = Modifier.clip(shape)
-            .then(if (primary) Modifier.background(P.Accent) else Modifier.border(1.dp, P.Control, shape))
-            .clickable(role = Role.Button, onClick = onClick)
-            .heightIn(min = 40.dp)
-            .padding(horizontal = 14.dp, vertical = 10.dp)
+private fun PathField(label: String, value: String, placeholder: String, hint: String? = null, onChange: (String) -> Unit) {
+    SlothField(
+        value, { onChange(it.replace("\n", "")) }, label, Modifier.padding(vertical = 4.dp),
+        placeholder = placeholder, hint = hint, textStyle = SlothType.Data, max = 200,
+        keyboard = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false, imeAction = ImeAction.Next)
     )
 }

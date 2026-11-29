@@ -35,6 +35,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.localmind.assistant.domain.reading.Highlight
 import app.localmind.assistant.domain.reading.Highlights
 import app.localmind.assistant.ui.common.AppMessages
+import app.localmind.assistant.ui.theme.SlothFonts
 import app.localmind.assistant.ui.theme.SlothPalette as P
 
 /**
@@ -111,7 +112,7 @@ private fun Passage(h: Highlight, line: String, actions: @Composable () -> Unit)
     Column(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
             "“${h.text}”", color = P.Text, fontSize = 15.sp, lineHeight = 23.sp,
-            fontFamily = FontFamily.Serif, fontStyle = if (chinese) FontStyle.Normal else FontStyle.Italic
+            fontFamily = SlothFonts.Serif, fontStyle = if (chinese) FontStyle.Normal else FontStyle.Italic
         )
         Text(listOf(h.title, h.where, line).filter { it.isNotBlank() }.joinToString(" · "), color = P.Faint, fontSize = 12.sp)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { actions() }
@@ -120,7 +121,7 @@ private fun Passage(h: Highlight, line: String, actions: @Composable () -> Unit)
 
 @Composable
 private fun Chip(text: String, quiet: Boolean = false, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(10.dp)
+    val shape = RoundedCornerShape(12.dp)
     Text(
         text, color = if (quiet) P.Muted else P.Text, fontSize = 13.sp,
         modifier = Modifier.clip(shape).border(1.dp, P.Control, shape)

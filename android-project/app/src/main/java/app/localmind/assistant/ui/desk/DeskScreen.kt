@@ -65,6 +65,7 @@ import app.localmind.assistant.domain.desk.Metrics
 import app.localmind.assistant.ui.common.SlothTopBar
 import app.localmind.assistant.ui.common.room
 import app.localmind.assistant.ui.home.WIDE
+import app.localmind.assistant.ui.theme.SlothFonts
 import app.localmind.assistant.ui.trading.DeskTab
 import app.localmind.assistant.ui.trading.DeskTabs
 import app.localmind.assistant.ui.trading.TradingPane
@@ -414,7 +415,7 @@ internal fun Label(text: String) {
 }
 
 /** Fixed-width digits, so figures line up. */
-internal val Numbers = TextStyle(fontFeatureSettings = "tnum")
+internal val Numbers = TextStyle(fontFamily = SlothFonts.Sans, fontFeatureSettings = "tnum")
 
 @Composable
 internal fun OutlineButton(label: String, onClick: () -> Unit) {

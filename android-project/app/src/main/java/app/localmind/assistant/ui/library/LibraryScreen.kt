@@ -70,6 +70,7 @@ import app.localmind.assistant.domain.attachments.LibraryPassage
 import app.localmind.assistant.ui.common.SlothTopBar
 import app.localmind.assistant.ui.common.room
 import app.localmind.assistant.ui.home.WIDE
+import app.localmind.assistant.ui.theme.SlothFonts
 import app.localmind.assistant.ui.theme.SlothPalette as P
 
 /**
@@ -322,7 +323,7 @@ private fun TestSearch(
         Row(
             Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(14.dp))
+                .clip(RoundedCornerShape(16.dp))
                 .background(P.Elevated)
                 .padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -334,7 +335,7 @@ private fun TestSearch(
                 onValueChange = { query = it },
                 singleLine = true,
                 enabled = enabled,
-                textStyle = TextStyle(color = P.Text, fontSize = 16.sp),
+                textStyle = TextStyle(fontFamily = SlothFonts.Sans, color = P.Text, fontSize = 16.sp),
                 cursorBrush = SolidColor(P.Accent),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 keyboardActions = KeyboardActions(onSearch = { onSearch(query) }),
@@ -370,7 +371,7 @@ private fun TestSearch(
 
 @Composable
 private fun PassageCard(n: Int, p: LibraryPassage) {
-    val shape = RoundedCornerShape(14.dp)
+    val shape = RoundedCornerShape(16.dp)
     Column(
         Modifier
             .fillMaxWidth()

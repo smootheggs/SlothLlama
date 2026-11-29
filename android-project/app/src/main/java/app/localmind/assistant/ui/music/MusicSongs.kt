@@ -52,6 +52,7 @@ import app.localmind.assistant.ui.common.EmptyLine
 import app.localmind.assistant.ui.common.FormField
 import app.localmind.assistant.ui.common.NameDialog
 import app.localmind.assistant.ui.common.SmallLabel
+import app.localmind.assistant.ui.theme.SlothFonts
 import app.localmind.assistant.ui.theme.SlothPalette as P
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -84,11 +85,11 @@ private fun SongList(songs: List<Song>, vm: MusicViewModel) {
         songs.forEach { s ->
             val chords = remember(s.text) { Songs.chordsUsed(Songs.parse(s.text), 0) }
             Row(
-                Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(RoundedCornerShape(10.dp)).clickable { vm.openSong(s.id) }.padding(horizontal = 4.dp, vertical = 6.dp),
+                Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(RoundedCornerShape(12.dp)).clickable { vm.openSong(s.id) }.padding(horizontal = 4.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(Modifier.weight(1f)) {
-                    Text(s.title, color = P.Text, fontSize = 16.sp, fontFamily = FontFamily.Serif, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(s.title, color = P.Text, fontSize = 16.sp, fontFamily = SlothFonts.Serif, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(chords.take(8).joinToString("  "), color = P.Faint, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 if (s.capo > 0) Text("capo ${s.capo}", color = P.Muted, fontSize = 12.sp)
@@ -153,7 +154,7 @@ private fun SongView(song: Song, vm: MusicViewModel, scroll: ScrollState) {
         TextButton(onClick = { renaming = true }) { Text("Rename", color = P.Muted) }
         TextButton(onClick = { deleting = true }) { Text("Delete", color = P.Muted) }
     }
-    Text(song.title, color = P.Text, fontSize = 26.sp, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Medium)
+    Text(song.title, color = P.Text, fontSize = 26.sp, fontFamily = SlothFonts.Serif, fontWeight = FontWeight.Medium)
     Panel {
         val sounding = first?.let { Music.symbol(Music.transpose(it, song.shift), Songs.flatsAfter(lines, song.shift)) }
         val shapes = first?.let { Music.symbol(Music.transpose(it, shapesShift), flats) }
@@ -204,7 +205,7 @@ private fun SongView(song: Song, vm: MusicViewModel, scroll: ScrollState) {
                                 color = P.Accent, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
                                 modifier = if (p.chord != null) Modifier.clickable { picked = Songs.moved(p.chord, shapesShift, flats) } else Modifier
                             )
-                            Text(p.words.ifEmpty { " " }, color = P.Text, fontSize = 18.sp, fontFamily = FontFamily.Serif, lineHeight = 26.sp)
+                            Text(p.words.ifEmpty { " " }, color = P.Text, fontSize = 18.sp, fontFamily = SlothFonts.Serif, lineHeight = 26.sp)
                         }
                     }
                 }
@@ -227,7 +228,7 @@ private fun PickedShape(name: String, vm: MusicViewModel) {
         shapes.forEach { v ->
             Column(Modifier.clip(RoundedCornerShape(12.dp)).clickable { vm.playShape(v, tuning) }, horizontalAlignment = Alignment.CenterHorizontally) {
                 ChordDiagram(v)
-                Text(v.text, color = P.Faint, fontSize = 11.sp, fontFamily = FontFamily.Monospace)
+                Text(v.text, color = P.Faint, fontSize = 11.sp, fontFamily = SlothFonts.Mono)
             }
         }
     }

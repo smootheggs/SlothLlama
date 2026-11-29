@@ -91,6 +91,7 @@ import app.localmind.assistant.data.lobster.OrderView
 import app.localmind.assistant.ui.common.SlothTopBar
 import app.localmind.assistant.ui.common.room
 import app.localmind.assistant.ui.home.WIDE
+import app.localmind.assistant.ui.theme.SlothFonts
 import app.localmind.assistant.ui.theme.SlothPalette as P
 import kotlinx.coroutines.delay
 
@@ -291,7 +292,7 @@ private fun StatusBar(state: MailboxState) {
         else -> "Awake · checked ${ago(s.at)}"
     }
     val doing = s?.takeIf { awake }?.let { st -> st.working ?: if (st.queue > 0) "${st.queue} in its queue" else null }
-    val shape = RoundedCornerShape(14.dp)
+    val shape = RoundedCornerShape(16.dp)
     Row(
         Modifier
             .padding(top = 8.dp)
@@ -349,7 +350,7 @@ private fun OrderBox(enabled: Boolean, onSend: (OrderKind, String, Boolean, Stri
             BasicTextField(
                 value = text,
                 onValueChange = { text = it },
-                textStyle = TextStyle(color = P.Text, fontSize = 15.sp, lineHeight = 21.sp),
+                textStyle = TextStyle(fontFamily = SlothFonts.Sans, color = P.Text, fontSize = 15.sp, lineHeight = 21.sp),
                 cursorBrush = SolidColor(P.Lobster),
                 maxLines = 8,
                 modifier = Modifier.fillMaxWidth()
@@ -379,7 +380,7 @@ private fun OrderBox(enabled: Boolean, onSend: (OrderKind, String, Boolean, Stri
                 }
                 tip.examples.forEach { ex ->
                     Text(
-                        ex, color = P.Lobster, fontSize = 12.sp, lineHeight = 17.sp, fontFamily = FontFamily.Monospace,
+                        ex, color = P.Lobster, fontSize = 12.sp, lineHeight = 17.sp, fontFamily = SlothFonts.Mono,
                         modifier = Modifier.fillMaxWidth().padding(top = 6.dp).clip(RoundedCornerShape(8.dp))
                             .clickable { text = ex }.padding(6.dp)
                     )
@@ -536,7 +537,7 @@ private fun HeroCatch(ci: CaughtItem, onOpen: (CaughtItem) -> Unit, menu: @Compo
             }
             Column(Modifier.padding(end = 12.dp).clip(RoundedCornerShape(8.dp)).clickable(onClickLabel = "Read it") { onOpen(ci) }) {
                 Text(
-                    look.title, color = P.Text, fontSize = 21.sp, lineHeight = 27.sp, fontFamily = FontFamily.Serif,
+                    look.title, color = P.Text, fontSize = 21.sp, lineHeight = 27.sp, fontFamily = SlothFonts.Serif,
                     maxLines = 2, overflow = TextOverflow.Ellipsis
                 )
                 val lines = remember(c.id) { heroLines(c) }
@@ -602,7 +603,7 @@ private fun KindMark(kind: String) {
         else -> Icons.Outlined.Description to P.Muted
     }
     Box(
-        Modifier.size(40.dp).clip(RoundedCornerShape(10.dp)).background(tint.copy(alpha = 0.14f)),
+        Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(tint.copy(alpha = 0.14f)),
         contentAlignment = Alignment.Center
     ) {
         Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
@@ -673,7 +674,7 @@ private fun Pairing(
         if (shownCode) {
             val shown = remember(shownCode) { code() }
             SelectionContainer {
-                Text(shown.chunked(4).joinToString(" "), color = P.Text, fontSize = 14.sp, fontFamily = FontFamily.Monospace,
+                Text(shown.chunked(4).joinToString(" "), color = P.Text, fontSize = 14.sp, fontFamily = SlothFonts.Mono,
                     modifier = Modifier.padding(vertical = 8.dp))
             }
             Text("Keep it private: anyone with it could read the mailbox.", color = P.Faint, fontSize = 12.sp)

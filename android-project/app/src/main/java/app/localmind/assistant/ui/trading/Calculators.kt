@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.localmind.assistant.domain.trading.MetalsMath
 import app.localmind.assistant.domain.trading.MetalsMath.WeightUnit
+import app.localmind.assistant.ui.theme.SlothFonts
 import app.localmind.assistant.ui.theme.SlothPalette as P
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
@@ -106,7 +107,7 @@ private fun Results(sheet: Sheet?, onAsk: (String, String) -> Unit, first: Boole
 private fun ResultRow(label: String, value: String) {
     Row(Modifier.fillMaxWidth().padding(vertical = 5.dp)) {
         Text(label, color = P.Muted, fontSize = 14.sp, modifier = Modifier.weight(1f))
-        Text(value, color = P.Text, fontSize = 15.sp, style = TextStyle(fontFeatureSettings = "tnum"))
+        Text(value, color = P.Text, fontSize = 15.sp, style = TextStyle(fontFamily = SlothFonts.Sans, fontFeatureSettings = "tnum"))
     }
 }
 

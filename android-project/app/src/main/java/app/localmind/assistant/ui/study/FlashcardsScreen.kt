@@ -96,6 +96,7 @@ import app.localmind.assistant.domain.study.Study
 import app.localmind.assistant.ui.common.SlothTopBar
 import app.localmind.assistant.ui.speech.TutorSpeaker
 import app.localmind.assistant.ui.speech.rememberTutorSpeaker
+import app.localmind.assistant.ui.theme.SlothFonts
 import app.localmind.assistant.ui.theme.SlothPalette as P
 
 /**
@@ -192,7 +193,7 @@ private fun StartPane(state: FlashcardsUiState, vm: FlashcardsViewModel) {
         ) {
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(18.dp)) {
                 if (state.cards.isEmpty()) {
-                    Text("No flashcards yet", color = P.Text, fontSize = 26.sp, fontFamily = FontFamily.Serif)
+                    Text("No flashcards yet", color = P.Text, fontSize = 26.sp, fontFamily = SlothFonts.Serif)
                     Text(
                         "In a chat with a tutor, tap ☆ under a reply to save its new words. They come back here for review just before you'd forget them.",
                         color = P.Muted, fontSize = 14.sp, lineHeight = 20.sp
@@ -202,7 +203,7 @@ private fun StartPane(state: FlashcardsUiState, vm: FlashcardsViewModel) {
                 Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(
                         if (plan.items.isEmpty()) "All caught up" else if (plan.items.size == 1) "1 card due" else "${plan.items.size} cards due",
-                        color = P.Text, fontSize = 30.sp, fontFamily = FontFamily.Serif
+                        color = P.Text, fontSize = 30.sp, fontFamily = SlothFonts.Serif
                     )
                     Text(
                         if (plan.items.isEmpty()) nextDue(state.cards, state.now)
@@ -392,7 +393,7 @@ private fun Progress(done: Int, total: Int, modifier: Modifier) {
         LinearProgressIndicator(
             progress = { if (total == 0) 0f else done.toFloat() / total },
             color = P.Accent, trackColor = P.BorderStrong,
-            modifier = Modifier.weight(1f).height(6.dp).clip(RoundedCornerShape(3.dp))
+            modifier = Modifier.weight(1f).height(6.dp).clip(RoundedCornerShape(4.dp))
         )
         Spacer(Modifier.width(10.dp))
         Text("$done of $total", color = P.Muted, fontSize = 13.sp)
@@ -435,7 +436,7 @@ private fun CardFace(r: ReviewView, showReading: Boolean, typed: Boolean, big: B
             IconButton(onClick = speak) { Icon(Icons.AutoMirrored.Filled.VolumeUp, contentDescription = "Say it", tint = P.Muted) }
         }
         if (!askWord && !r.revealed) {
-            Text(c.meaning, color = P.Text, fontSize = 28.sp, lineHeight = 36.sp, fontFamily = FontFamily.Serif, textAlign = TextAlign.Center)
+            Text(c.meaning, color = P.Text, fontSize = 28.sp, lineHeight = 36.sp, fontFamily = SlothFonts.Serif, textAlign = TextAlign.Center)
         }
         if (c.pronunciation.isNotBlank() && (r.revealed || (askWord && showReading))) {
             Text(c.pronunciation, color = P.Accent, fontSize = 22.sp, textAlign = TextAlign.Center)
@@ -482,7 +483,7 @@ private fun CheckedLine(ch: Checked, typed: String) {
         Match.WRONG -> (if (typed.isBlank()) "No answer" else "Not quite") to P.Danger
     }
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(P.Elevated).padding(14.dp),
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(P.Elevated).padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         Text(title, color = tint, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
@@ -516,9 +517,9 @@ private fun Grades(r: ReviewView, vertical: Boolean, vm: FlashcardsViewModel) {
             val tint = tints.getValue(g)
             val on = g == suggested
             Column(
-                m.heightIn(min = if (vertical) 64.dp else 66.dp).clip(RoundedCornerShape(14.dp))
+                m.heightIn(min = if (vertical) 64.dp else 66.dp).clip(RoundedCornerShape(16.dp))
                     .background(if (on) tint.copy(alpha = 0.14f) else Color.Transparent)
-                    .border(if (on) 2.dp else 1.dp, tint.copy(alpha = if (on) 1f else 0.7f), RoundedCornerShape(14.dp))
+                    .border(if (on) 2.dp else 1.dp, tint.copy(alpha = if (on) 1f else 0.7f), RoundedCornerShape(16.dp))
                     .clickable(role = Role.Button) { vm.grade(g) }
                     .semantics { contentDescription = "${g.label}, key ${i + 1}" + (r.hints[g]?.let { ", back in $it" } ?: "") }
                     .padding(vertical = 8.dp),
@@ -540,7 +541,7 @@ private fun SummaryPane(s: ReviewSummary, canUndo: Boolean, vm: FlashcardsViewMo
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         Column(Modifier.widthIn(max = 560.dp).fillMaxSize().padding(horizontal = 20.dp).padding(bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                Text(if (s.practice) "Practice done" else "Done for now", color = P.Text, fontSize = 30.sp, fontFamily = FontFamily.Serif, modifier = Modifier.padding(top = 8.dp))
+                Text(if (s.practice) "Practice done" else "Done for now", color = P.Text, fontSize = 30.sp, fontFamily = SlothFonts.Serif, modifier = Modifier.padding(top = 8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Tile("${s.reviewed}", if (s.practice) "gone over" else "reviewed", P.Text, Modifier.weight(1f))
                     Tile("${s.right}", "right first time", P.Success, Modifier.weight(1f))

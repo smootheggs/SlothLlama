@@ -62,6 +62,7 @@ import app.localmind.assistant.ui.common.EmptyLine
 import app.localmind.assistant.ui.common.Section
 import app.localmind.assistant.ui.common.SlothTopBar
 import app.localmind.assistant.ui.common.SmallLabel
+import app.localmind.assistant.ui.theme.SlothFonts
 import app.localmind.assistant.ui.theme.SlothPalette as P
 import java.time.LocalDate
 import java.time.ZoneId
@@ -173,7 +174,7 @@ private fun Setup(yours: SportsYours, vm: SportsViewModel) {
         Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(P.Card).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text("What you follow", color = P.Text, fontSize = 22.sp, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Medium)
+        Text("What you follow", color = P.Text, fontSize = 22.sp, fontFamily = SlothFonts.Serif, fontWeight = FontWeight.Medium)
         Text(
             "The Lobster brings this season's results and the next two weeks' games (with the day's line, where ESPN shows one), " +
                 "then fresh ones every morning. Everything else is worked out here.",
@@ -218,14 +219,14 @@ private fun GameRowView(league: League, g: GameRow, data: LeagueData, yours: Spo
     val picked = calls.firstOrNull { it.open && it.source.startsWith("sports:${league.id}:${g.id}:") }
     var calling by remember { mutableStateOf(false) }
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(RoundedCornerShape(10.dp)).clickable { vm.open(Opened(league, g.id)) }.padding(vertical = 8.dp, horizontal = 4.dp),
+        Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(RoundedCornerShape(12.dp)).clickable { vm.open(Opened(league, g.id)) }.padding(vertical = 8.dp, horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Text(whenOf(g), color = P.Faint, fontSize = 12.sp, modifier = Modifier.width(118.dp))
         // American leagues list the away side first ("Lakers at Warriors"); football the home side.
         val title = if (league.kind == Kind.GOALS) "${g.home} v ${g.away}" else "${g.away} at ${g.home}"
-        Text(title, color = P.Text, fontSize = 15.sp, fontFamily = FontFamily.Serif, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        Text(title, color = P.Text, fontSize = 15.sp, fontFamily = SlothFonts.Serif, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
         when {
             g.played -> Text(
                 if (league.kind == Kind.GOALS) "${g.homeScore}–${g.awayScore}" else "${g.awayScore}–${g.homeScore}",
@@ -241,7 +242,7 @@ private fun GameRowView(league: League, g: GameRow, data: LeagueData, yours: Spo
                     Text(
                         "picked · ${picked.latest?.chances?.firstOrNull()?.let { Forecasts.percent(it) } ?: "—"}%",
                         color = P.Accent, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1,
-                        modifier = Modifier.clip(RoundedCornerShape(14.dp)).background(P.AccentSoft).padding(horizontal = 10.dp, vertical = 6.dp)
+                        modifier = Modifier.clip(RoundedCornerShape(16.dp)).background(P.AccentSoft).padding(horizontal = 10.dp, vertical = 6.dp)
                     )
                 } else {
                     Text(
@@ -305,11 +306,11 @@ private fun Races(league: League, data: LeagueData, vm: SportsViewModel) {
     Section("The calendar", note = next?.let { "Next: ${it.name}, ${it.date}" }) {
         data.races.forEach { r ->
             Row(
-                Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(RoundedCornerShape(10.dp)).clickable { vm.open(Opened(league, r.round.toString())) }.padding(vertical = 8.dp, horizontal = 4.dp),
+                Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(RoundedCornerShape(12.dp)).clickable { vm.open(Opened(league, r.round.toString())) }.padding(vertical = 8.dp, horizontal = 4.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Text("R${r.round}", color = P.Faint, fontSize = 12.sp, modifier = Modifier.width(36.dp))
-                Text(r.name, color = P.Text, fontSize = 15.sp, fontFamily = FontFamily.Serif, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(r.name, color = P.Text, fontSize = 15.sp, fontFamily = SlothFonts.Serif, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(r.results.firstOrNull { it.pos == 1 }?.driver ?: r.date, color = if (r.results.isEmpty()) P.Faint else P.Muted, fontSize = 13.sp)
             }
         }
@@ -374,7 +375,7 @@ private fun Picks(calls: List<Call>, results: SportsBundle, onForecasts: () -> U
         if (mine.isEmpty()) EmptyLine("Open a game and make a pick: it goes to Forecasts with your chance and the market's.")
         mine.take(40).forEach { c ->
             Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(c.question, color = P.Text, fontSize = 15.sp, fontFamily = FontFamily.Serif, modifier = Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(c.question, color = P.Text, fontSize = 15.sp, fontFamily = SlothFonts.Serif, modifier = Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text("${Forecasts.percent(c.latest?.chances?.get(0) ?: 0.0)}%", color = P.Text, fontSize = 14.sp)
                 Text(
                     when { c.void -> "void"; c.happened == 0 -> "won"; c.happened == 1 -> "lost"; else -> "open" },

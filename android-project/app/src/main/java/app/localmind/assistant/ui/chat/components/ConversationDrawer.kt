@@ -64,6 +64,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.localmind.assistant.domain.model.Conversation
+import app.localmind.assistant.ui.theme.SlothFonts
 import app.localmind.assistant.ui.theme.SlothPalette as P
 
 /**
@@ -154,7 +155,7 @@ fun ConversationDrawerContent(
                     Row(
                         Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(10.dp))
+                            .clip(RoundedCornerShape(12.dp))
                             .clickable { archivedOpen = !archivedOpen }
                             .padding(horizontal = 12.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically
@@ -190,7 +191,7 @@ fun ConversationDrawerContent(
                 Modifier
                     .fillMaxWidth()
                     .padding(vertical = 8.dp)
-                    .clip(RoundedCornerShape(10.dp))
+                    .clip(RoundedCornerShape(12.dp))
                     .clickable(onClick = onClearAll)
                     .padding(horizontal = 12.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically
@@ -221,7 +222,7 @@ private fun SearchField(query: String, onChange: (String) -> Unit) {
             value = query,
             onValueChange = onChange,
             singleLine = true,
-            textStyle = TextStyle(color = P.Text, fontSize = 14.sp),
+            textStyle = TextStyle(fontFamily = SlothFonts.Sans, color = P.Text, fontSize = 14.sp),
             cursorBrush = SolidColor(P.Accent),
             modifier = Modifier.weight(1f),
             decorationBox = { inner ->
@@ -286,7 +287,7 @@ fun ConversationDrawerItem(
         Row(
             Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(10.dp))
+                .clip(RoundedCornerShape(12.dp))
                 .background(if (isActive) P.Elevated else P.Card)
                 .clickable(onClick = onSelect)
                 .padding(start = 12.dp, end = 2.dp)

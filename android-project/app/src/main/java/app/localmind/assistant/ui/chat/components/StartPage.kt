@@ -122,7 +122,7 @@ fun StartPage(
                         color = P.Muted, fontSize = 14.sp, lineHeight = 20.sp,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(10.dp))
+                            .clip(RoundedCornerShape(12.dp))
                             .clickable { onSuggestion(prompt) }
                             .padding(vertical = 8.dp, horizontal = 2.dp)
                     )

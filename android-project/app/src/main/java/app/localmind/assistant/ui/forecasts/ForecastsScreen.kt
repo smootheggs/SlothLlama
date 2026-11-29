@@ -72,6 +72,7 @@ import app.localmind.assistant.ui.common.SlothTopBar
 import app.localmind.assistant.ui.common.SmallLabel
 import app.localmind.assistant.ui.common.room
 import app.localmind.assistant.ui.common.showDay
+import app.localmind.assistant.ui.theme.SlothFonts
 import app.localmind.assistant.ui.theme.SlothPalette as P
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
@@ -185,7 +186,7 @@ private fun Ledger(calls: List<Call>, area: Area?, today: LocalDate, onBack: () 
 @Composable
 private fun Intro(onNew: () -> Unit) {
     Column(Modifier.widthIn(max = 620.dp).padding(horizontal = 12.dp, vertical = 28.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Text("Say how likely, then see", color = P.Text, fontSize = 26.sp, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Medium)
+        Text("Say how likely, then see", color = P.Text, fontSize = 26.sp, fontFamily = SlothFonts.Serif, fontWeight = FontWeight.Medium)
         Text(
             "A call is a question about what will happen, your chance for each answer, and a day to check it: a market " +
                 "level, a game, a vote, a risk on the watchlist. Change your chance whenever you learn something, with a line on why. " +
@@ -317,10 +318,10 @@ private fun LuckCard(luck: Luck) {
 @Composable
 private fun LuckCell(n: Int, label: String, color: Color, modifier: Modifier) {
     Column(
-        modifier.clip(RoundedCornerShape(10.dp)).background(P.Elevated).padding(horizontal = 12.dp, vertical = 10.dp),
+        modifier.clip(RoundedCornerShape(12.dp)).background(P.Elevated).padding(horizontal = 12.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
-        Text("$n", color = color, fontSize = 20.sp, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Medium)
+        Text("$n", color = color, fontSize = 20.sp, fontFamily = SlothFonts.Serif, fontWeight = FontWeight.Medium)
         Text(label, color = P.Faint, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
@@ -343,7 +344,7 @@ private fun bandLine(bands: List<Band>): Pair<String, String>? {
 @Composable
 private fun Fact(value: String, label: String, color: Color = P.Text) {
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(value, color = color, fontSize = 22.sp, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Medium)
+        Text(value, color = color, fontSize = 22.sp, fontFamily = SlothFonts.Serif, fontWeight = FontWeight.Medium)
         Text(label, color = P.Muted, fontSize = 12.sp)
     }
 }
@@ -351,8 +352,8 @@ private fun Fact(value: String, label: String, color: Color = P.Text) {
 /** A thin bar: how far along toward a coin flip (1 = 0.25). */
 @Composable
 private fun Gauge(fraction: Double) {
-    Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)).background(P.Elevated)) {
-        Box(Modifier.fillMaxWidth(fraction.coerceIn(0.02, 1.0).toFloat()).height(6.dp).clip(RoundedCornerShape(3.dp)).background(P.Accent))
+    Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(4.dp)).background(P.Elevated)) {
+        Box(Modifier.fillMaxWidth(fraction.coerceIn(0.02, 1.0).toFloat()).height(6.dp).clip(RoundedCornerShape(4.dp)).background(P.Accent))
     }
 }
 
@@ -403,7 +404,7 @@ private fun CallRow(c: Call, today: LocalDate, onClick: () -> Unit) {
     val check = Forecasts.date(c.checkOn)
     val due = Forecasts.due(c, today)
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(RoundedCornerShape(10.dp)).clickable(onClick = onClick).padding(vertical = 8.dp, horizontal = 4.dp),
+        Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick).padding(vertical = 8.dp, horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
@@ -411,7 +412,7 @@ private fun CallRow(c: Call, today: LocalDate, onClick: () -> Unit) {
             c.area.label.uppercase(), color = if (c.area == Area.WATCHLIST) P.Warning else P.Faint, fontSize = 10.sp,
             fontWeight = FontWeight.Medium, letterSpacing = 0.6.sp, modifier = Modifier.width(74.dp)
         )
-        Text(c.question, color = P.Text, fontSize = 15.sp, lineHeight = 21.sp, fontFamily = FontFamily.Serif, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        Text(c.question, color = P.Text, fontSize = 15.sp, lineHeight = 21.sp, fontFamily = SlothFonts.Serif, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
         Text(headline(c), color = P.Text, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1)
         Box(Modifier.width(92.dp), contentAlignment = Alignment.CenterEnd) {
             when {
@@ -460,7 +461,7 @@ private fun CallPage(c: Call, today: LocalDate, vm: ForecastsViewModel, onBack: 
                 Modifier.widthIn(max = 820.dp).fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 20.dp),
                 verticalArrangement = Arrangement.spacedBy(18.dp)
             ) {
-                Text(c.question, color = P.Text, fontSize = 24.sp, lineHeight = 32.sp, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Medium)
+                Text(c.question, color = P.Text, fontSize = 24.sp, lineHeight = 32.sp, fontFamily = SlothFonts.Serif, fontWeight = FontWeight.Medium)
                 ChancesNow(c)
                 Row(horizontalArrangement = Arrangement.spacedBy(28.dp)) {
                     c.market.lastOrNull()?.let { m ->
@@ -566,7 +567,7 @@ private fun ChancesNow(c: Call) {
         }
     } else {
         Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("${Forecasts.percent(ch[0])}%", color = P.Accent, fontSize = 44.sp, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Medium)
+            Text("${Forecasts.percent(ch[0])}%", color = P.Accent, fontSize = 44.sp, fontFamily = SlothFonts.Serif, fontWeight = FontWeight.Medium)
             Text(
                 "your chance of " + (if (c.kind == CallKind.NUMBER) c.outcomes[0].lowercase() else "yes") +
                     when (c.happened) { 0 -> " · it happened"; 1 -> " · it didn't"; else -> "" },

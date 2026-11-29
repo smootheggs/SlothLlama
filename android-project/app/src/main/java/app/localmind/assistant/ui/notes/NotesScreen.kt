@@ -48,6 +48,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.localmind.assistant.data.tools.Note
 import app.localmind.assistant.ui.common.SlothTopBar
+import app.localmind.assistant.ui.theme.SlothFonts
 import app.localmind.assistant.ui.theme.SlothPalette as P
 import java.text.DateFormat
 import java.util.Date
@@ -68,7 +69,7 @@ fun NotesScreen(viewModel: NotesViewModel, onBack: () -> Unit, onRead: (String) 
                         Modifier
                             .fillMaxWidth()
                             .padding(top = 12.dp)
-                            .clip(RoundedCornerShape(14.dp))
+                            .clip(RoundedCornerShape(16.dp))
                             .background(P.Elevated)
                             .padding(horizontal = 14.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically
@@ -76,7 +77,7 @@ fun NotesScreen(viewModel: NotesViewModel, onBack: () -> Unit, onRead: (String) 
                         BasicTextField(
                             value = draft,
                             onValueChange = { draft = it },
-                            textStyle = TextStyle(color = P.Text, fontSize = 16.sp, lineHeight = 22.sp),
+                            textStyle = TextStyle(fontFamily = SlothFonts.Sans, color = P.Text, fontSize = 16.sp, lineHeight = 22.sp),
                             cursorBrush = SolidColor(P.Accent),
                             maxLines = 6,
                             modifier = Modifier.weight(1f),
@@ -147,7 +148,7 @@ fun NotesScreen(viewModel: NotesViewModel, onBack: () -> Unit, onRead: (String) 
 
 @Composable
 private fun NoteCard(note: Note, onEdit: () -> Unit, onDelete: () -> Unit, onRead: () -> Unit) {
-    val shape = RoundedCornerShape(14.dp)
+    val shape = RoundedCornerShape(16.dp)
     Column(
         Modifier
             .fillMaxWidth()

@@ -58,6 +58,7 @@ import app.localmind.assistant.ui.common.ChoicePill
 import app.localmind.assistant.ui.common.DateField
 import app.localmind.assistant.ui.common.EditDialog
 import app.localmind.assistant.ui.common.FormField
+import app.localmind.assistant.ui.theme.SlothFonts
 import app.localmind.assistant.ui.theme.SlothPalette as P
 import java.text.DateFormat
 import java.time.LocalDate
@@ -215,8 +216,8 @@ private fun StoryBlock(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable(onClick = onToggle),
             verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Text("${s.rank}", color = P.Faint, fontSize = 22.sp, fontFamily = FontFamily.Serif, modifier = Modifier.width(24.dp))
-            Text(s.headline, color = P.Text, fontSize = if (expanded) 18.sp else 16.sp, lineHeight = if (expanded) 25.sp else 22.sp, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+            Text("${s.rank}", color = P.Faint, fontSize = 22.sp, fontFamily = SlothFonts.Serif, modifier = Modifier.width(24.dp))
+            Text(s.headline, color = P.Text, fontSize = if (expanded) 18.sp else 16.sp, lineHeight = if (expanded) 25.sp else 22.sp, fontFamily = SlothFonts.Serif, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
             Box(Modifier.padding(top = 8.dp)) { Dots(s.confidence) }
         }
         if (s.region.isNotBlank() || place != null) {
@@ -317,11 +318,11 @@ internal fun DueCalls(modifier: Modifier = Modifier, onRecord: (() -> Unit)? = n
             if (onRecord != null) {
                 Text(
                     "  ·  Your record ›", color = P.Accent, fontSize = 12.sp,
-                    modifier = Modifier.clip(RoundedCornerShape(6.dp)).clickable(role = Role.Button, onClick = onRecord).padding(vertical = 6.dp)
+                    modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button, onClick = onRecord).padding(vertical = 6.dp)
                 )
             }
         }
-        Text(c.question, color = P.Text, fontSize = 17.sp, lineHeight = 24.sp, fontFamily = FontFamily.Serif)
+        Text(c.question, color = P.Text, fontSize = 17.sp, lineHeight = 24.sp, fontFamily = SlothFonts.Serif)
         Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             Text(c.latest?.let { "You said ${Forecasts.percent(it.chances[0])}%" } ?: "No chance given", color = P.Muted, fontSize = 13.sp)
             Forecasts.date(c.checkOn)?.let { Text("checked ${Forecasts.relative(it, today)}", color = P.Faint, fontSize = 13.sp) }

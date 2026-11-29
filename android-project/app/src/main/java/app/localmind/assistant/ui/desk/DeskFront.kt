@@ -208,7 +208,7 @@ private fun Shelf(ui: DeskUi, vm: DeskViewModel) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         DeskStrategies.templates.forEach { t ->
             val r = ui.reports.firstOrNull { it.key == t.key }
-            val shape = RoundedCornerShape(14.dp)
+            val shape = RoundedCornerShape(16.dp)
             Column(
                 Modifier.widthIn(min = 150.dp).clip(shape).background(P.Card).border(1.dp, P.Border, shape)
                     .clickable(role = Role.Button, onClickLabel = "See its test") { if (r != null) vm.openReport(t.key) else vm.copyShelf(t.key) }

@@ -73,6 +73,7 @@ import app.localmind.assistant.ui.common.room
 import app.localmind.assistant.ui.home.WIDE
 import app.localmind.assistant.ui.theme.LightColors
 import app.localmind.assistant.ui.theme.LocalSlothColors
+import app.localmind.assistant.ui.theme.SlothFonts
 import app.localmind.assistant.ui.theme.SlothTheme
 import app.localmind.assistant.ui.theme.SlothPalette as P
 import app.localmind.assistant.ui.trading.FilledButton
@@ -93,7 +94,7 @@ import androidx.compose.foundation.selection.selectable
 
 private enum class AtlasPage { MAP, COUNTRY, SEARCH, QUIZ }
 
-internal val SERIF = FontFamily.Serif
+internal val SERIF = SlothFonts.Serif
 
 /**
  * Paper: the Atlas's old-atlas look, cream and sepia. Contrast on the cream: text 11.9:1,
@@ -367,7 +368,7 @@ private fun LayerChip(label: String, on: Boolean, color: Color, round: Boolean, 
  */
 @Composable
 private fun PinCallout(pin: MapPin, vm: AtlasViewModel, modifier: Modifier) {
-    val shape = RoundedCornerShape(14.dp)
+    val shape = RoundedCornerShape(16.dp)
     Column(
         modifier.widthIn(max = 320.dp).clip(shape).background(P.Card).border(1.dp, P.Border, shape)
             .padding(start = 14.dp, end = 4.dp, top = 4.dp, bottom = 4.dp)
@@ -481,7 +482,7 @@ internal fun localNames(c: AtlasCountry, lang: String): String {
 /** A small fact: its name in capitals, the value, and a line about it. */
 @Composable
 private fun FactTile(name: String, value: String, note: String, modifier: Modifier) {
-    Column(modifier.clip(RoundedCornerShape(14.dp)).background(P.Elevated).padding(horizontal = 14.dp, vertical = 12.dp)) {
+    Column(modifier.clip(RoundedCornerShape(16.dp)).background(P.Elevated).padding(horizontal = 14.dp, vertical = 12.dp)) {
         Text(name.uppercase(), color = P.Faint, fontSize = 11.sp, letterSpacing = 1.2.sp, fontWeight = FontWeight.Medium)
         Text(value, color = P.Text, fontSize = 16.sp, lineHeight = 21.sp, modifier = Modifier.padding(top = 4.dp))
         if (note.isNotBlank()) Text(note, color = P.Faint, fontSize = 12.sp, lineHeight = 16.sp, modifier = Modifier.padding(top = 2.dp))
@@ -688,7 +689,7 @@ private fun AtlasSearch(vm: AtlasViewModel, onBack: () -> Unit, onPick: (String)
                 if (query.isEmpty()) Text("广东, Lyon, Bavaria, 日本…", color = P.Faint, fontSize = 15.sp)
                 BasicTextField(
                     value = query, onValueChange = { query = it.take(60) }, singleLine = true,
-                    textStyle = TextStyle(color = P.Text, fontSize = 15.sp), cursorBrush = SolidColor(P.Accent),
+                    textStyle = TextStyle(fontFamily = SlothFonts.Sans, color = P.Text, fontSize = 15.sp), cursorBrush = SolidColor(P.Accent),
                     modifier = Modifier.fillMaxWidth()
                 )
             }
@@ -696,7 +697,7 @@ private fun AtlasSearch(vm: AtlasViewModel, onBack: () -> Unit, onPick: (String)
         LazyColumn(Modifier.fillMaxSize().padding(top = 8.dp)) {
             items(results, key = { it.a3 + "|" + it.title + "|" + it.detail }) { hit ->
                 Column(
-                    Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(RoundedCornerShape(10.dp)).clickable { onPick(hit.a3) }.padding(vertical = 8.dp)
+                    Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(RoundedCornerShape(12.dp)).clickable { onPick(hit.a3) }.padding(vertical = 8.dp)
                 ) {
                     Text(hit.title, color = P.Text, fontSize = 16.sp)
                     if (hit.detail.isNotBlank()) Text(hit.detail, color = P.Faint, fontSize = 12.sp)

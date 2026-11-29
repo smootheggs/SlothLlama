@@ -69,6 +69,9 @@ import app.localmind.assistant.domain.calc.Plot
 import app.localmind.assistant.domain.calc.Poi
 import app.localmind.assistant.domain.calc.Window
 import app.localmind.assistant.domain.math.MathEngine
+import app.localmind.assistant.ui.theme.LocalSlothColors
+import app.localmind.assistant.ui.theme.SlothChart
+import app.localmind.assistant.ui.theme.SlothFonts
 import app.localmind.assistant.ui.theme.SlothPalette as P
 import kotlinx.coroutines.delay
 import kotlin.math.abs
@@ -132,9 +135,12 @@ fun GraphPane(vm: GraphViewModel, modifier: Modifier = Modifier, onAskTutor: ((S
     }
 }
 
-/** The curves' colours, told apart by line style too (solid, dashed, dotted) for colour-blind eyes. */
+/**
+ * The curves' colours, told apart by line style too (solid, dashed, dotted) for colour-blind eyes.
+ * (1.70) The chart palette, then the text greys: never amber, red or the Lobster's coral, which mean something.
+ */
 @Composable
-private fun curveColors(): List<Color> = listOf(P.Accent, P.Lobster, P.Warning, P.Success, P.Danger, P.Muted, P.Text, P.Faint)
+private fun curveColors(): List<Color> = SlothChart.series(LocalSlothColors.current.isDark) + listOf(P.Text, P.Muted, P.Faint)
 
 private fun dashFor(i: Int): PathEffect? = when (i % 3) {
     1 -> PathEffect.dashPathEffect(floatArrayOf(22f, 12f))
@@ -238,7 +244,7 @@ private fun GraphCanvas(
             val ay = px(0.0).coerceIn(0f, this.size.width)
             if (w.yMin <= 0 && w.yMax >= 0) drawLine(axis, Offset(0f, ax), Offset(this.size.width, ax), 1.6f)
             if (w.xMin <= 0 && w.xMax >= 0) drawLine(axis, Offset(ay, 0f), Offset(ay, this.size.height), 1.6f)
-            val style = TextStyle(color = labelInk, fontSize = 11.sp, fontFamily = FontFamily.Monospace)
+            val style = TextStyle(color = labelInk, fontSize = 11.sp, fontFamily = SlothFonts.Mono)
             xs.forEach { x ->
                 if (x == 0.0) return@forEach
                 val t = measurer.measure(MathEngine.format(x, 6), style)
@@ -336,7 +342,7 @@ private fun GraphCanvas(
 }
 
 private fun DrawScope.label(measurer: TextMeasurer, text: String, at: Offset, card: Color, ink: Color) {
-    val t = measurer.measure(text, TextStyle(color = ink, fontSize = 13.sp, fontFamily = FontFamily.Monospace))
+    val t = measurer.measure(text, TextStyle(color = ink, fontSize = 13.sp, fontFamily = SlothFonts.Mono))
     val pad = 8 * density
     val boxW = t.size.width + 2 * pad
     val boxH = t.size.height + 2 * pad
@@ -403,7 +409,7 @@ private fun Readout(plots: List<Plot>, pois: List<Poi>, picked: Picked?, tool: G
                 ) { Text(t.label, color = if (on) P.OnAccent else P.Text, fontSize = 13.sp, fontWeight = if (on) FontWeight.Medium else FontWeight.Normal) }
             }
         }
-        val shape = RoundedCornerShape(14.dp)
+        val shape = RoundedCornerShape(16.dp)
         Column(
             Modifier.fillMaxWidth().clip(shape).background(P.Card).border(1.dp, P.Border, shape).padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -415,10 +421,10 @@ private fun Readout(plots: List<Plot>, pois: List<Poi>, picked: Picked?, tool: G
                     if (poi != null) {
                         val who = if (poi.kind == Poi.Kind.CROSSING) "${plots.getOrNull(poi.a)?.name} and ${plots.getOrNull(poi.b ?: -1)?.name} meet" else "${plots.getOrNull(poi.a)?.name} ${poi.kind.label}"
                         Text(who, color = P.Muted, fontSize = 12.sp)
-                        Text("(${MathEngine.format(poi.x)}, ${MathEngine.format(poi.y)})", color = P.Text, fontSize = 17.sp, fontFamily = FontFamily.Monospace)
+                        Text("(${MathEngine.format(poi.x)}, ${MathEngine.format(poi.y)})", color = P.Text, fontSize = 17.sp, fontFamily = SlothFonts.Mono)
                     } else if (picked != null && p?.curve != null) {
                         Text("On ${p.name}", color = P.Muted, fontSize = 12.sp)
-                        Text("(${MathEngine.format(picked.x)}, ${MathEngine.format(p.curve(picked.x))})", color = P.Text, fontSize = 17.sp, fontFamily = FontFamily.Monospace)
+                        Text("(${MathEngine.format(picked.x)}, ${MathEngine.format(p.curve(picked.x))})", color = P.Text, fontSize = 17.sp, fontFamily = SlothFonts.Mono)
                     } else {
                         val meets = pois.count { it.kind == Poi.Kind.CROSSING }
                         Text(
@@ -435,7 +441,7 @@ private fun Readout(plots: List<Plot>, pois: List<Poi>, picked: Picked?, tool: G
                         s.isNaN() -> Text("${p!!.name} has no single slope at x = ${MathEngine.format(picked!!.x, 5)}: a corner or a gap.", color = P.Muted, fontSize = 13.sp)
                         else -> {
                             Text("Slope of ${p!!.name} at x = ${MathEngine.format(picked!!.x, 5)}", color = P.Muted, fontSize = 12.sp)
-                            Text(MathEngine.format(s), color = P.Text, fontSize = 17.sp, fontFamily = FontFamily.Monospace)
+                            Text(MathEngine.format(s), color = P.Text, fontSize = 17.sp, fontFamily = SlothFonts.Mono)
                         }
                     }
                 }
@@ -449,7 +455,7 @@ private fun Readout(plots: List<Plot>, pois: List<Poi>, picked: Picked?, tool: G
                         // area between two curves as the area under each.
                         Text("Area ${found.between()}", color = P.Muted, fontSize = 12.sp)
                         Text("from x = ${Graph.withForm(found.from, 5)} to ${Graph.withForm(found.to, 5)}", color = P.Muted, fontSize = 12.sp)
-                        Text("≈ " + MathEngine.format(found.value), color = P.Text, fontSize = 17.sp, fontFamily = FontFamily.Monospace)
+                        Text("≈ " + MathEngine.format(found.value), color = P.Text, fontSize = 17.sp, fontFamily = SlothFonts.Mono)
                         Graph.closedForm(found.value)?.let { Text("looks like $it", color = P.Muted, fontSize = 12.sp) }
                     }
                 }
@@ -515,15 +521,15 @@ private fun Table(plots: List<Plot>, view: GraphView) {
     }
     val xs = Graph.tableXs(Graph.window(view, 0.75))
     Row(Modifier.fillMaxWidth()) {
-        Text("x", color = P.Muted, fontSize = 12.sp, fontStyle = FontStyle.Italic, fontFamily = FontFamily.Serif, modifier = Modifier.weight(1f))
-        shown.take(3).forEach { Text(it.name, color = P.Muted, fontSize = 12.sp, fontStyle = FontStyle.Italic, fontFamily = FontFamily.Serif, modifier = Modifier.weight(1f)) }
+        Text("x", color = P.Muted, fontSize = 12.sp, fontStyle = FontStyle.Italic, fontFamily = SlothFonts.Serif, modifier = Modifier.weight(1f))
+        shown.take(3).forEach { Text(it.name, color = P.Muted, fontSize = 12.sp, fontStyle = FontStyle.Italic, fontFamily = SlothFonts.Serif, modifier = Modifier.weight(1f)) }
     }
     xs.forEach { x ->
         Row(Modifier.fillMaxWidth()) {
-            Text(MathEngine.format(x, 5), color = P.Faint, fontSize = 13.sp, fontFamily = FontFamily.Monospace, modifier = Modifier.weight(1f))
+            Text(MathEngine.format(x, 5), color = P.Faint, fontSize = 13.sp, fontFamily = SlothFonts.Mono, modifier = Modifier.weight(1f))
             shown.take(3).forEach { p ->
                 val y = p.curve!!(x)
-                Text(if (y.isFinite()) MathEngine.format(y, 5) else "—", color = P.Text, fontSize = 13.sp, fontFamily = FontFamily.Monospace, modifier = Modifier.weight(1f))
+                Text(if (y.isFinite()) MathEngine.format(y, 5) else "—", color = P.Text, fontSize = 13.sp, fontFamily = SlothFonts.Mono, modifier = Modifier.weight(1f))
             }
         }
     }
@@ -573,7 +579,7 @@ private fun CurveRow(fn: GraphFn, plot: Plot?, color: Color, index: Int, vm: Gra
                 onValueChange = { text = it.take(300); vm.setText(fn.id, text) },
                 modifier = Modifier.weight(1f),
                 singleLine = true,
-                textStyle = TextStyle(color = P.Text, fontSize = 17.sp, fontFamily = FontFamily.Serif),
+                textStyle = TextStyle(color = P.Text, fontSize = 17.sp, fontFamily = SlothFonts.Serif),
                 placeholder = { Text("e.g. x² − 1", color = P.Faint) },
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedTextColor = P.Text, unfocusedTextColor = P.Text,
@@ -617,8 +623,8 @@ private fun SliderRow(s: GraphSlider, vm: GraphViewModel) {
         Modifier.fillMaxWidth().clip(shape).background(P.Card).border(1.dp, P.Border, shape).padding(start = 12.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Text(s.name, color = P.Lobster, fontSize = 17.sp, fontStyle = FontStyle.Italic, fontFamily = FontFamily.Serif)
-        Text("= " + MathEngine.format(value, 3), color = P.Text, fontSize = 15.sp, fontFamily = FontFamily.Monospace, modifier = Modifier.width(72.dp))
+        Text(s.name, color = P.Lobster, fontSize = 17.sp, fontStyle = FontStyle.Italic, fontFamily = SlothFonts.Serif)
+        Text("= " + MathEngine.format(value, 3), color = P.Text, fontSize = 15.sp, fontFamily = SlothFonts.Mono, modifier = Modifier.width(72.dp))
         Slider(
             value = value.toFloat(),
             onValueChange = { playing = false; value = (Math.round(it * 10) / 10.0); vm.setSlider(s.name, value, save = false) },

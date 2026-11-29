@@ -52,6 +52,7 @@ import app.localmind.assistant.domain.persona.SpeechLanguage
 import app.localmind.assistant.ui.common.SlothTopBar
 import app.localmind.assistant.ui.practice.SpeakingPracticeSheet
 import app.localmind.assistant.ui.speech.rememberTutorSpeaker
+import app.localmind.assistant.ui.theme.SlothFonts
 import app.localmind.assistant.ui.theme.SlothPalette as P
 
 /** Offline dictionary: search by characters, pinyin (with or without tones) or English. */
@@ -92,7 +93,7 @@ fun DictionaryScreen(viewModel: DictionaryViewModel, onBack: () -> Unit, onReadP
                         Modifier
                             .fillMaxWidth()
                             .padding(top = 12.dp)
-                            .clip(RoundedCornerShape(14.dp))
+                            .clip(RoundedCornerShape(16.dp))
                             .background(P.Elevated)
                             .padding(horizontal = 14.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically
@@ -104,7 +105,7 @@ fun DictionaryScreen(viewModel: DictionaryViewModel, onBack: () -> Unit, onReadP
                             onValueChange = viewModel::onQueryChange,
                             singleLine = true,
                             enabled = viewModel.isAvailable,
-                            textStyle = TextStyle(color = P.Text, fontSize = 17.sp),
+                            textStyle = TextStyle(fontFamily = SlothFonts.Sans, color = P.Text, fontSize = 17.sp),
                             cursorBrush = SolidColor(P.Accent),
                             modifier = Modifier.weight(1f).focusRequester(focus),
                             decorationBox = { inner ->

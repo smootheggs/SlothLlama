@@ -67,6 +67,7 @@ import app.localmind.assistant.ui.common.SlothTopBar
 import app.localmind.assistant.ui.common.room
 import app.localmind.assistant.ui.practice.SpeakingPracticeSheet
 import app.localmind.assistant.ui.speech.rememberTutorSpeaker
+import app.localmind.assistant.ui.theme.SlothFonts
 import app.localmind.assistant.ui.theme.SlothPalette as P
 
 /** The voice that reads a list's words. */
@@ -267,7 +268,7 @@ private fun SearchBox(query: String, language: CoreLanguage, onQuery: (String) -
         Modifier
             .fillMaxWidth()
             .padding(top = 12.dp)
-            .clip(RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(16.dp))
             .background(P.Elevated)
             .padding(horizontal = 14.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -278,7 +279,7 @@ private fun SearchBox(query: String, language: CoreLanguage, onQuery: (String) -
             value = query,
             onValueChange = onQuery,
             singleLine = true,
-            textStyle = TextStyle(color = P.Text, fontSize = 16.sp),
+            textStyle = TextStyle(fontFamily = SlothFonts.Sans, color = P.Text, fontSize = 16.sp),
             cursorBrush = SolidColor(P.Accent),
             modifier = Modifier.weight(1f),
             decorationBox = { inner ->
@@ -314,7 +315,7 @@ private fun Gauge(state: CoreUiState) {
     else "${state.knownCount} known" + (if (state.learningCount > 0) " · ${state.learningCount} learning" else "") +
         " · about $percent% of everyday text"
     Column(Modifier.padding(top = 14.dp, bottom = 6.dp)) {
-        Text(line, color = P.Muted, fontSize = 12.sp, style = TextStyle(fontFeatureSettings = "tnum"))
+        Text(line, color = P.Muted, fontSize = 12.sp, style = TextStyle(fontFamily = SlothFonts.Sans, fontFeatureSettings = "tnum"))
         if (state.knownCount > 0) {
             Box(Modifier.padding(top = 6.dp).fillMaxWidth().height(3.dp).clip(CircleShape).background(P.Border)) {
                 Box(Modifier.fillMaxWidth(state.coverage.toFloat().coerceIn(0f, 1f)).height(3.dp).clip(CircleShape).background(P.Accent))
@@ -345,7 +346,7 @@ private fun WordRow(
     ) {
         Text(
             word.rank.toString(), color = P.Faint, fontSize = 12.sp,
-            style = TextStyle(fontFeatureSettings = "tnum"), modifier = Modifier.width(44.dp)
+            style = TextStyle(fontFamily = SlothFonts.Sans, fontFeatureSettings = "tnum"), modifier = Modifier.width(44.dp)
         )
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.Bottom) {

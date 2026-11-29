@@ -4,6 +4,35 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 1.70.0 — 2026-11-29
+
+**The design system**
+
+- **Fonts that match on every device.** Roboto, Noto Serif (regular, italic, medium) and Roboto
+  Mono are bundled (about 2.2 MB, SIL Open Font License, in `docs/fonts`), so the S25+, the Y700
+  and the Ultra draw the same letters instead of each maker's system font. Chinese, Japanese and
+  emoji still come from the system. Every serif and monospaced text now uses them, and so do the
+  fields and labels that set their own style.
+- **Seven text styles** (`SlothType`): Display 28, Title 18, Heading 16, Body 15, Small 13,
+  Label 11 in capitals, Data 14 in mono, plus serif italic for terms. Material's own text roles
+  (dialog titles, menu items, plain text) use the bundled Roboto too.
+- **Five corners.** 114 small corners fold into 4, 8, 12 and 16 dp (the 2, 3, 5, 6, 7, 9, 10, 11
+  and 14 dp ones); Material's menus, fields and snackbars round at 12, sheets at 28.
+- **One green.** Success is the moss now, not a second, bluer green (#34D399).
+- **A chart palette** (`SlothChart`: moss, sky, ochre, rose, stone), 4.5:1 or more on black and
+  on white. The graph's curves no longer use amber, red or the Lobster's coral; the Series
+  forecast and the EWMA line are sky, not amber; correlations outside the band are moss, the rest
+  grey; the line being read aloud is marked in sky.
+- **Shared parts** (`ui/common/SlothParts`): card, panel, section label, chip, button, link,
+  field, stepper, segments, and a quieter underline switch for a second row of choices. Each
+  has a 44 dp target and grows with the system's font size instead of clipping. Econometrics and
+  the model fetch card use them now (Econometrics' Look, ARIMA and Volatility switch is the new
+  underline one, so the two rows of tabs no longer look alike); other screens move over as
+  they're touched.
+- **A ratchet in CI** (`scripts/check-design.sh`): text sizes typed by hand (1,471), hex colours
+  outside the theme (78) and Toasts (1) may only go down.
+- The design system is also written up as a SlothLlama design system artifact, for mockups.
+
 ## SlothLlama 1.69.0 — 2026-11-29
 
 **Design foundations: the first fixes from the design review**

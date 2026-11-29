@@ -66,6 +66,7 @@ import app.localmind.assistant.domain.persona.Persona
 import app.localmind.assistant.ui.chat.HandsFreeState
 import app.localmind.assistant.ui.chat.PendingAttachments
 import app.localmind.assistant.ui.chat.VoiceInputState
+import app.localmind.assistant.ui.theme.SlothFonts
 import app.localmind.assistant.ui.theme.SlothPalette as P
 
 /** Reading/typing column width on tablets; phones simply use the full width. */
@@ -202,7 +203,7 @@ fun ChatInputBar(
                 BasicTextField(
                     value = inputText,
                     onValueChange = onInputTextChanged,
-                    textStyle = TextStyle(color = P.Text, fontSize = 16.sp, lineHeight = 24.sp),
+                    textStyle = TextStyle(fontFamily = SlothFonts.Sans, color = P.Text, fontSize = 16.sp, lineHeight = 24.sp),
                     cursorBrush = SolidColor(P.Accent),
                     maxLines = 8,
                     modifier = Modifier
@@ -425,7 +426,7 @@ private fun PersonaChip(
     Box {
         Row(
             Modifier
-                .clip(RoundedCornerShape(10.dp))
+                .clip(RoundedCornerShape(12.dp))
                 .clickable(enabled = enabled) { menuOpen = true }
                 .padding(horizontal = 8.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically

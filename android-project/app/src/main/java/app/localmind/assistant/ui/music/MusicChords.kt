@@ -49,6 +49,7 @@ import app.localmind.assistant.domain.music.Tuning
 import app.localmind.assistant.domain.music.Voicing
 import app.localmind.assistant.ui.common.ChoicePill
 import app.localmind.assistant.ui.common.SmallLabel
+import app.localmind.assistant.ui.theme.SlothFonts
 import app.localmind.assistant.ui.theme.SlothPalette as P
 
 // --- chords ---
@@ -93,7 +94,7 @@ internal fun ChordsTab(vm: MusicViewModel) {
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         ChordDiagram(v)
-                        Text(v.text, color = P.Faint, fontSize = 11.sp, fontFamily = FontFamily.Monospace)
+                        Text(v.text, color = P.Faint, fontSize = 11.sp, fontFamily = SlothFonts.Mono)
                     }
                 }
             }
@@ -118,13 +119,13 @@ internal fun ChordDiagram(v: Voicing, modifier: Modifier = Modifier) {
         val gap = (size.width - left - 8.dp.toPx()) / 5
         val fh = (size.height - top - 8.dp.toPx()) / 5
         if (base == 1) drawRect(text, Offset(left - 1f, top - 5f), Size(gap * 5 + 2f, 5f))
-        else drawText(measurer, "${base}fr", Offset(2f, top + fh * 0.2f), TextStyle(color = faint, fontSize = 11.sp))
+        else drawText(measurer, "${base}fr", Offset(2f, top + fh * 0.2f), TextStyle(fontFamily = SlothFonts.Sans, color = faint, fontSize = 11.sp))
         for (i in 0..5) drawLine(line, Offset(left + i * gap, top), Offset(left + i * gap, top + fh * 5), 2f)
         for (j in 0..5) drawLine(line, Offset(left, top + j * fh), Offset(left + gap * 5, top + j * fh), 2f)
         v.frets.forEachIndexed { s, f ->
             val x = left + s * gap
             when {
-                f < 0 -> drawText(measurer, "×", Offset(x - 5.dp.toPx(), 2f), TextStyle(color = faint, fontSize = 13.sp))
+                f < 0 -> drawText(measurer, "×", Offset(x - 5.dp.toPx(), 2f), TextStyle(fontFamily = SlothFonts.Sans, color = faint, fontSize = 13.sp))
                 f == 0 -> drawCircle(faint, 6.dp.toPx() / 1.6f, Offset(x, top - 13.dp.toPx()), style = Stroke(2f))
                 else -> drawCircle(dot, 8.dp.toPx(), Offset(x, top + (f - base + 0.5f) * fh))
             }
@@ -175,21 +176,21 @@ private fun NameThisChord(vm: MusicViewModel, tuning: Tuning) {
                 val gap = (size.width - left - 12.dp.toPx()) / 5
                 val fh = (size.height - top - 8.dp.toPx()) / 5
                 if (base == 1) drawRect(text, Offset(left - 1f, top - 5f), Size(gap * 5 + 2f, 5f))
-                else drawText(measurer, "${base}fr", Offset(0f, top + fh * 0.2f), TextStyle(color = faint, fontSize = 12.sp))
+                else drawText(measurer, "${base}fr", Offset(0f, top + fh * 0.2f), TextStyle(fontFamily = SlothFonts.Sans, color = faint, fontSize = 12.sp))
                 for (i in 0..5) drawLine(line, Offset(left + i * gap, top), Offset(left + i * gap, top + fh * 5), 2f)
                 for (j in 0..5) drawLine(line, Offset(left, top + j * fh), Offset(left + gap * 5, top + j * fh), 2f)
                 frets.forEachIndexed { s, f ->
                     val x = left + s * gap
                     when {
-                        f < 0 -> drawText(measurer, "×", Offset(x - 6.dp.toPx(), 4f), TextStyle(color = faint, fontSize = 15.sp))
+                        f < 0 -> drawText(measurer, "×", Offset(x - 6.dp.toPx(), 4f), TextStyle(fontFamily = SlothFonts.Sans, color = faint, fontSize = 15.sp))
                         f == 0 -> drawCircle(faint, 6.dp.toPx(), Offset(x, top - 15.dp.toPx()), style = Stroke(2.5f))
                         f in base..(base + 4) -> drawCircle(dot, 11.dp.toPx(), Offset(x, top + (f - base + 0.5f) * fh))
                     }
                 }
             }
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(named?.let { Music.symbol(it) } ?: "—", color = if (named != null) P.Accent else P.Faint, fontSize = 34.sp, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Medium)
-                Text(Voicing(frets).text, color = P.Faint, fontSize = 13.sp, fontFamily = FontFamily.Monospace)
+                Text(named?.let { Music.symbol(it) } ?: "—", color = if (named != null) P.Accent else P.Faint, fontSize = 34.sp, fontFamily = SlothFonts.Serif, fontWeight = FontWeight.Medium)
+                Text(Voicing(frets).text, color = P.Faint, fontSize = 13.sp, fontFamily = SlothFonts.Mono)
                 val notes = frets.withIndex().filter { it.value >= 0 }.map { Music.name(tuning.strings[it.index] + it.value) }
                 Text(notes.joinToString(" "), color = P.Muted, fontSize = 14.sp)
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -231,7 +232,7 @@ internal fun ScalesTab(vm: MusicViewModel) {
     }
     Panel {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("${Music.COMMON[root]} ${scale.name.lowercase()}", color = P.Text, fontSize = 20.sp, fontFamily = FontFamily.Serif, modifier = Modifier.weight(1f))
+            Text("${Music.COMMON[root]} ${scale.name.lowercase()}", color = P.Text, fontSize = 20.sp, fontFamily = SlothFonts.Serif, modifier = Modifier.weight(1f))
             OutlinedButton(onClick = {
                 val low = tuning.strings.first() + 12
                 val start = low + ((root - low) % 12 + 12) % 12
@@ -275,7 +276,7 @@ private fun Fretboard(root: Int, scaleIndex: Int, tuning: Tuning, window: IntRan
         for (s in 0..5) drawLine(line, Offset(left, yOf(s)), Offset(size.width - right, yOf(s)), 1.5f)
         for (f in 0..frets) drawLine(if (f == 0) nut else line, Offset(left + f * fw, top), Offset(left + f * fw, top + 5 * sh), if (f == 0) 5f else 1.5f)
         listOf(3, 5, 7, 9, 12, 15).forEach { f ->
-            drawText(measurer, "$f", Offset(xOf(f) - 5.dp.toPx(), top + 5 * sh + 4.dp.toPx()), TextStyle(color = faint, fontSize = 10.sp))
+            drawText(measurer, "$f", Offset(xOf(f) - 5.dp.toPx(), top + 5 * sh + 4.dp.toPx()), TextStyle(fontFamily = SlothFonts.Sans, color = faint, fontSize = 10.sp))
         }
         val r = minOf(fw, sh) * 0.36f
         notes.forEach { (s, f, degree) ->
@@ -288,7 +289,7 @@ private fun Fretboard(root: Int, scaleIndex: Int, tuning: Tuning, window: IntRan
             }
             drawCircle(fill, r, Offset(xOf(f), yOf(s)))
             if (inside && !isRoot) drawCircle(accent, r, Offset(xOf(f), yOf(s)), style = Stroke(1.5f))
-            val label = measurer.measure(degree, TextStyle(color = if (isRoot && inside) onAccent else if (inside) text else faint, fontSize = 9.sp, fontWeight = FontWeight.Medium))
+            val label = measurer.measure(degree, TextStyle(fontFamily = SlothFonts.Sans, color = if (isRoot && inside) onAccent else if (inside) text else faint, fontSize = 9.sp, fontWeight = FontWeight.Medium))
             drawText(label, topLeft = Offset(xOf(f) - label.size.width / 2f, yOf(s) - label.size.height / 2f))
         }
     }

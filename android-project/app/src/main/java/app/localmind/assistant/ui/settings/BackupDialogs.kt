@@ -25,6 +25,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.localmind.assistant.ui.theme.SlothFonts
 import app.localmind.assistant.ui.theme.SlothPalette as P
 
 /** Optional password for a new backup. Empty = no password. */
@@ -178,7 +179,7 @@ fun DiagnosticsDialog(report: String?, onCopy: () -> Unit, onClear: () -> Unit, 
                     color = P.Muted, fontSize = 12.sp, lineHeight = 17.sp
                 )
                 Spacer(Modifier.height(10.dp))
-                Text(report ?: "Gathering…", color = P.Text, fontSize = 11.sp, lineHeight = 15.sp, fontFamily = FontFamily.Monospace)
+                Text(report ?: "Gathering…", color = P.Text, fontSize = 11.sp, lineHeight = 15.sp, fontFamily = SlothFonts.Mono)
             }
         },
         confirmButton = { TextButton(enabled = report != null, onClick = onCopy) { Text("Copy", color = P.Accent) } },

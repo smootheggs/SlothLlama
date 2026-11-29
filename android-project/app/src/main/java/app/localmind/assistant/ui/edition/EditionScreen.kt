@@ -631,7 +631,7 @@ private val PHONE_WIDTH = 600.dp
 @Composable
 private fun DeskJump(persona: Persona, has: Boolean, modifier: Modifier, onClick: () -> Unit) {
     Row(
-        modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(14.dp)).background(P.Card)
+        modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(16.dp)).background(P.Card)
             .clickable(role = Role.Button, onClickLabel = "Go to the desk", onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically

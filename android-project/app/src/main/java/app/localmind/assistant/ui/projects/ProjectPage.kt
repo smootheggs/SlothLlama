@@ -185,7 +185,7 @@ private fun PhaseStrip(phase: Phase, onPick: (Phase) -> Unit) {
                     Modifier.weight(1f).clip(RoundedCornerShape(8.dp)).clickable { onPick(ph) }.padding(vertical = 8.dp, horizontal = 2.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Box(Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(2.dp)).background(if (reached) P.Accent else P.Elevated))
+                    Box(Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(4.dp)).background(if (reached) P.Accent else P.Elevated))
                     Text(
                         ph.label, color = if (ph == phase) P.Accent else if (reached) P.Muted else P.Faint,
                         fontSize = 13.sp, fontWeight = if (ph == phase) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1, overflow = TextOverflow.Ellipsis

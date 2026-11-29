@@ -63,6 +63,7 @@ import app.localmind.assistant.ui.common.EmptyLine
 import app.localmind.assistant.ui.common.NameDialog
 import app.localmind.assistant.ui.common.ProgressBar
 import app.localmind.assistant.ui.common.SmallLabel
+import app.localmind.assistant.ui.theme.SlothFonts
 import app.localmind.assistant.ui.theme.SlothPalette as P
 import java.text.DateFormat
 import java.time.LocalDate
@@ -153,7 +154,7 @@ private fun ProjectList(
 private fun NoProjects(onNew: () -> Unit) {
     Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), contentAlignment = Alignment.TopCenter) {
         Column(Modifier.widthIn(max = 600.dp).padding(horizontal = 28.dp, vertical = 40.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Text("Keep a project here", color = P.Text, fontSize = 26.sp, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Medium)
+            Text("Keep a project here", color = P.Text, fontSize = 26.sp, fontFamily = SlothFonts.Serif, fontWeight = FontWeight.Medium)
             Text(
                 "Its record lives on this tablet: the brief, milestones, risks, the people, decisions and your updates. " +
                     "The tablet does the counting and the dates.",
@@ -181,7 +182,7 @@ private fun ProjectCard(p: Project, today: LocalDate, onClick: () -> Unit) {
         Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(P.Card).clickable(onClick = onClick).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Text(p.name, color = P.Text, fontSize = 20.sp, lineHeight = 26.sp, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(p.name, color = P.Text, fontSize = 20.sp, lineHeight = 26.sp, fontFamily = SlothFonts.Serif, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
         Row(verticalAlignment = Alignment.CenterVertically) {
             SmallLabel(p.phase.label, Modifier.weight(1f))
             StatusMark(g.status?.status)
@@ -230,7 +231,7 @@ internal fun WriteUpDialog(phase: Phase, onDismiss: () -> Unit, onPick: (DocKind
                 Projects.suggested(phase).forEachIndexed { i, kind ->
                     if (i == 3) SmallLabel("More", Modifier.padding(top = 10.dp, bottom = 4.dp))
                     Row(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { onPick(kind); onDismiss() }.padding(vertical = 10.dp, horizontal = 4.dp),
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { onPick(kind); onDismiss() }.padding(vertical = 10.dp, horizontal = 4.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(Modifier.weight(1f)) {

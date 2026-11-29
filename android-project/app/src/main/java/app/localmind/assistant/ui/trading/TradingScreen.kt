@@ -59,6 +59,7 @@ import app.localmind.assistant.domain.trading.Idea
 import app.localmind.assistant.domain.trading.IdeaDraft
 import app.localmind.assistant.domain.trading.IdeaStats
 import app.localmind.assistant.domain.trading.MetalsMath
+import app.localmind.assistant.ui.theme.SlothFonts
 import app.localmind.assistant.ui.theme.SlothPalette as P
 import java.time.Instant
 import java.time.LocalDate
@@ -159,7 +160,7 @@ private fun IdeasTab(ideas: List<Idea>, stats: IdeaStats, onNew: () -> Unit, onO
     val today = LocalDate.now()
     Row(Modifier.padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text(summary(stats), color = P.Muted, fontSize = 13.sp, style = TextStyle(fontFeatureSettings = "tnum"))
+            Text(summary(stats), color = P.Muted, fontSize = 13.sp, style = TextStyle(fontFamily = SlothFonts.Sans, fontFeatureSettings = "tnum"))
         }
         FilledButton("New idea", onClick = onNew)
     }
@@ -201,12 +202,12 @@ private fun Calibration(s: IdeaStats) {
         val (n, right) = pair
         val share = if (n == 0) 0f else right.toFloat() / n
         Row(Modifier.padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("$band%+", color = P.Muted, fontSize = 12.sp, style = TextStyle(fontFeatureSettings = "tnum"), modifier = Modifier.width(48.dp))
+            Text("$band%+", color = P.Muted, fontSize = 12.sp, style = TextStyle(fontFamily = SlothFonts.Sans, fontFeatureSettings = "tnum"), modifier = Modifier.width(48.dp))
             Box(Modifier.weight(1f).height(4.dp).clip(CircleShape).background(P.Border)) {
                 Box(Modifier.fillMaxWidth(share).height(4.dp).clip(CircleShape).background(P.Accent))
             }
             Text(
-                "$right of $n", color = P.Faint, fontSize = 12.sp, style = TextStyle(fontFeatureSettings = "tnum"),
+                "$right of $n", color = P.Faint, fontSize = 12.sp, style = TextStyle(fontFamily = SlothFonts.Sans, fontFeatureSettings = "tnum"),
                 modifier = Modifier.width(64.dp).padding(start = 10.dp)
             )
         }
@@ -291,7 +292,7 @@ private fun DraftSheet(d: IdeaDraft, onChange: (IdeaDraft) -> Unit, onSave: () -
             if (e != null && s != null && t != null && e != s) {
                 Text(
                     "Reward to risk %.1f".format(Locale.US, kotlin.math.abs(t - e) / kotlin.math.abs(e - s)),
-                    color = P.Muted, fontSize = 13.sp, style = TextStyle(fontFeatureSettings = "tnum"), modifier = Modifier.padding(top = 6.dp)
+                    color = P.Muted, fontSize = 13.sp, style = TextStyle(fontFamily = SlothFonts.Sans, fontFeatureSettings = "tnum"), modifier = Modifier.padding(top = 6.dp)
                 )
             }
             Field("Horizon", d.horizon, "2–4 weeks, into the Fed, by year end…") { onChange(d.copy(horizon = it)) }
@@ -365,7 +366,7 @@ private fun IdeaSheet(
                 idea.target?.let { "Target ${Idea.fmt(it)}" }, idea.rewardToRisk?.let { "R:R %.1f".format(Locale.US, it) }
             )
             if (levels.isNotEmpty()) {
-                Text(levels.joinToString("   "), color = P.Text, fontSize = 15.sp, style = TextStyle(fontFeatureSettings = "tnum"), modifier = Modifier.padding(top = 12.dp))
+                Text(levels.joinToString("   "), color = P.Text, fontSize = 15.sp, style = TextStyle(fontFamily = SlothFonts.Sans, fontFeatureSettings = "tnum"), modifier = Modifier.padding(top = 12.dp))
             }
             Detail("Horizon", idea.horizon)
             Detail("Size", idea.size)
@@ -481,14 +482,14 @@ internal fun Field(label: String, value: String, hint: String, number: Boolean =
             onValueChange = onChange,
             singleLine = lines == 1,
             minLines = lines,
-            textStyle = TextStyle(color = P.Text, fontSize = 16.sp, fontFeatureSettings = if (number) "tnum" else null),
+            textStyle = TextStyle(fontFamily = SlothFonts.Sans, color = P.Text, fontSize = 16.sp, fontFeatureSettings = if (number) "tnum" else null),
             cursorBrush = SolidColor(P.Accent),
             keyboardOptions = if (number) KeyboardOptions(keyboardType = KeyboardType.Decimal) else KeyboardOptions.Default,
             modifier = Modifier
                 .padding(top = 4.dp)
                 .fillMaxWidth()
                 .then(box)
-                .clip(RoundedCornerShape(10.dp))
+                .clip(RoundedCornerShape(12.dp))
                 .background(P.Elevated)
                 .padding(horizontal = 12.dp, vertical = if (lines == 1) 0.dp else 10.dp),
             decorationBox = { inner ->

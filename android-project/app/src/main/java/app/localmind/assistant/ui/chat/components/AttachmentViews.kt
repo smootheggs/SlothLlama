@@ -87,7 +87,7 @@ fun PhotoThumbnail(name: String, maxSide: Dp, modifier: Modifier = Modifier) {
             BitmapFactory.decodeFile(file.path, BitmapFactory.Options().apply { inSampleSize = sample })?.asImageBitmap()
         }
     }
-    val shape = RoundedCornerShape(14.dp)
+    val shape = RoundedCornerShape(16.dp)
     val bitmap = image
     if (bitmap != null) {
         Image(
@@ -197,7 +197,7 @@ fun ToolChips(results: List<ToolResult>, modifier: Modifier = Modifier) {
             Row(
                 Modifier
                     .widthIn(max = 480.dp)
-                    .clip(RoundedCornerShape(10.dp))
+                    .clip(RoundedCornerShape(12.dp))
                     .background(P.AccentSoft)
                     .padding(horizontal = 10.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically

@@ -85,11 +85,12 @@ import app.localmind.assistant.domain.persona.BuiltInPersonas
 import app.localmind.assistant.domain.persona.Persona
 import app.localmind.assistant.domain.persona.TutorLevel
 import app.localmind.assistant.ui.home.practisedAgo
+import app.localmind.assistant.ui.theme.SlothFonts
 import java.time.LocalDate
 import java.time.ZoneId
 import app.localmind.assistant.domain.persona.SpeechLanguage
 import app.localmind.assistant.domain.persona.ChineseRules
-import app.localmind.assistant.ui.models.SlothCard
+import app.localmind.assistant.ui.common.SlothCard
 import app.localmind.assistant.ui.common.SlothTopBar
 import app.localmind.assistant.ui.theme.SlothPalette as P
 import kotlin.math.roundToInt
@@ -358,7 +359,7 @@ private fun PersonaTile(
     ) {
         Row(verticalAlignment = Alignment.Top) {
             Box(
-                Modifier.size(52.dp).clip(RoundedCornerShape(14.dp)).background(P.AccentSoft),
+                Modifier.size(52.dp).clip(RoundedCornerShape(16.dp)).background(P.AccentSoft),
                 contentAlignment = Alignment.Center
             ) {
                 Text(mark, color = P.Accent, fontSize = if (mark.length > 1) 18.sp else 26.sp, fontWeight = FontWeight.Medium)
@@ -664,7 +665,7 @@ private fun LabeledSlider(
     Column {
         Row {
             Text(label, color = P.Muted, fontSize = 12.sp, modifier = Modifier.weight(1f))
-            Text(valueText, color = P.Text, fontSize = 12.sp, fontFamily = FontFamily.Monospace)
+            Text(valueText, color = P.Text, fontSize = 12.sp, fontFamily = SlothFonts.Mono)
         }
         Slider(
             value = value,

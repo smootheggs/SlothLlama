@@ -2,6 +2,8 @@ package app.localmind.assistant.ui.reader
 
 import app.localmind.assistant.domain.edition.Editions
 import app.localmind.assistant.ui.common.room
+import app.localmind.assistant.ui.theme.SlothChart
+import app.localmind.assistant.ui.theme.SlothFonts
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
 import androidx.compose.ui.platform.LocalDensity
@@ -589,7 +591,7 @@ private fun ReadingPage(
                                 places.forEach { hit ->
                                     Text(
                                         hit.named + " ›", color = P.Accent, fontSize = 13.sp,
-                                        modifier = Modifier.clip(RoundedCornerShape(6.dp)).clickable(onClickLabel = "Show ${hit.named} in the Atlas") { onPlace(hit) }
+                                        modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClickLabel = "Show ${hit.named} in the Atlas") { onPlace(hit) }
                                             .padding(horizontal = 6.dp, vertical = 6.dp)
                                     )
                                 }
@@ -782,9 +784,10 @@ private fun BlockView(
     onHold: () -> Unit
 ) {
     val accent = P.Accent
-    val mark = if (current) P.Warning.copy(alpha = 0.45f) else P.AccentSoft
+    // (1.70) The line being read aloud in the chart sky, not amber (which means a problem).
+    val mark = if (current) SlothChart.series(LocalSlothColors.current.isDark)[1].copy(alpha = 0.35f) else P.AccentSoft
     val text = remember(block, query, accent, mark) { styled(block.body, query, accent, mark) }
-    val serif = FontFamily.Serif
+    val serif = SlothFonts.Serif
     val body = (17 * scale).sp
     when (block) {
         is ReaderBlock.Heading -> {
@@ -810,8 +813,8 @@ private fun BlockView(
             block.links.firstOrNull()?.let { l -> PickMark(l.url in picked) { onPick(l.url) } }
         }
         is ReaderBlock.Code -> Text(
-            block.text, color = P.CodeText, fontSize = (14 * scale).sp, fontFamily = FontFamily.Monospace,
-            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(P.CodeBackground)
+            block.text, color = P.CodeText, fontSize = (14 * scale).sp, fontFamily = SlothFonts.Mono,
+            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(P.CodeBackground)
                 .horizontalScroll(rememberScrollState()).padding(12.dp)
                 .pointerInput(block) { detectTapGestures(onLongPress = { onHold() }) }
         )
@@ -838,7 +841,7 @@ private fun AsideView(
         Text(
             (if (unfolded) "Fold the page's lines" else "$n ${if (n == 1) "line" else "lines"} from the page · links, dates, captions") + (if (unfolded) " ˄" else " ˅"),
             color = P.Faint, fontSize = (13 * scale).sp,
-            modifier = Modifier.clip(RoundedCornerShape(6.dp))
+            modifier = Modifier.clip(RoundedCornerShape(8.dp))
                 .clickable(onClickLabel = if (unfolded) "Fold" else "Show") { unfolded = !unfolded }
                 .padding(vertical = 6.dp)
         )
@@ -992,13 +995,13 @@ private fun AskBeside(doc: ReaderDoc, modifier: Modifier) {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
                         t.question, color = P.Text, fontSize = 15.sp, lineHeight = 21.sp,
-                        modifier = Modifier.align(Alignment.End).clip(RoundedCornerShape(14.dp)).background(P.AccentSoft).padding(horizontal = 12.dp, vertical = 8.dp)
+                        modifier = Modifier.align(Alignment.End).clip(RoundedCornerShape(16.dp)).background(P.AccentSoft).padding(horizontal = 12.dp, vertical = 8.dp)
                     )
                     val writing = state.busy && i == state.turns.lastIndex
                     Text(
                         t.answer.ifBlank { if (writing) "…" else "No answer." },
                         color = P.Text, fontSize = 15.sp, lineHeight = 22.sp,
-                        modifier = Modifier.clip(RoundedCornerShape(14.dp)).background(P.Card).padding(horizontal = 12.dp, vertical = 8.dp)
+                        modifier = Modifier.clip(RoundedCornerShape(16.dp)).background(P.Card).padding(horizontal = 12.dp, vertical = 8.dp)
                     )
                 }
             }
@@ -1102,7 +1105,7 @@ private fun Field(value: String, onChange: (String) -> Unit, hint: String, modif
             value = value,
             onValueChange = onChange,
             singleLine = true,
-            textStyle = TextStyle(color = P.Text, fontSize = 15.sp),
+            textStyle = TextStyle(fontFamily = SlothFonts.Sans, color = P.Text, fontSize = 15.sp),
             cursorBrush = SolidColor(P.Accent),
             modifier = Modifier.fillMaxWidth()
         )
@@ -1146,7 +1149,7 @@ private fun StoryPicture(viewModel: ReaderViewModel, name: String) {
         bmp?.let { b ->
             Image(
                 b.asImageBitmap(), contentDescription = null, contentScale = ContentScale.FillWidth,
-                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
+                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
             )
         }
     }
@@ -1169,7 +1172,7 @@ private fun Action(label: String, muted: Boolean = false, onClick: () -> Unit) {
 /** A thin bar: how far through an article you are. */
 @Composable
 private fun ProgressLine(progress: Float, modifier: Modifier = Modifier) {
-    Box(modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(2.dp)).background(P.Border)) {
+    Box(modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(4.dp)).background(P.Border)) {
         Box(Modifier.fillMaxWidth(progress.coerceIn(0.02f, 1f)).height(3.dp).background(P.Accent))
     }
 }

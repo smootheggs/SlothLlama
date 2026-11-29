@@ -68,6 +68,7 @@ import app.localmind.assistant.ui.common.Preset
 import app.localmind.assistant.ui.common.Section
 import app.localmind.assistant.ui.common.SmallLabel
 import app.localmind.assistant.ui.common.showDay
+import app.localmind.assistant.ui.theme.SlothFonts
 import app.localmind.assistant.ui.theme.SlothPalette as P
 import java.time.LocalDate
 import java.util.Locale
@@ -174,7 +175,7 @@ private fun CheckCard(c: Call, check: PriceCheck, vm: PriceCallsViewModel) {
             SmallLabel("Check this result", Modifier.weight(1f))
             Text("nothing is marked until you confirm", color = P.Faint, fontSize = 12.sp)
         }
-        Text(c.question, color = P.Text, fontSize = 17.sp, lineHeight = 24.sp, fontFamily = FontFamily.Serif)
+        Text(c.question, color = P.Text, fontSize = 17.sp, lineHeight = 24.sp, fontFamily = SlothFonts.Serif)
         check.close?.let { close ->
             Fact2("Close, ${PriceCalls.showDate(check.day)}", "${PriceCalls.level(close)} · ${PriceCalls.sourceName(check.source)}")
         }
@@ -265,7 +266,7 @@ private fun OpenRow(c: Call, b: PriceBundle?) {
         Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(horizontal = 4.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text(c.question, color = P.Text, fontSize = 15.sp, fontFamily = FontFamily.Serif, modifier = Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(c.question, color = P.Text, fontSize = 15.sp, fontFamily = SlothFonts.Serif, modifier = Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
         last?.let { (_, close) ->
             val d = PriceCalls.distance(t, close)
             Column(horizontalAlignment = Alignment.End) {
@@ -284,7 +285,7 @@ private fun DoneRow(c: Call) {
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Column(Modifier.weight(1f)) {
-            Text(c.question, color = P.Text, fontSize = 15.sp, fontFamily = FontFamily.Serif, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(c.question, color = P.Text, fontSize = 15.sp, fontFamily = SlothFonts.Serif, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (c.evidence.isNotBlank()) Text(c.evidence, color = P.Faint, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         when {
