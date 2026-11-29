@@ -4,6 +4,16 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 1.71.1 — 2026-11-29
+
+**Fix: the build failed in ModelsViewModel**
+
+- 1.67 added the expected SHA-256 to `ModelLibrary.import` and `importProjector` as the last
+  parameter, after `onProgress`. The Models screen passes its progress as a trailing lambda,
+  and Kotlin gives a trailing lambda to the last parameter, so it landed on the SHA-256 and
+  the build stopped. The SHA-256 now comes before `onProgress`, so the progress lambda is last
+  again, and the Lobster's import names its SHA-256. Nothing else changes.
+
 ## SlothLlama 1.71.0 — 2026-11-29
 
 **Models: what you came for first**

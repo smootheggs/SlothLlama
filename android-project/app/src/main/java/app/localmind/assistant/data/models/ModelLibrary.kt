@@ -121,7 +121,7 @@ class ModelLibrary @Inject constructor(
      * Adds a vision projector (an "mmproj" .gguf from the same Hugging Face page as the model) to
      * [model], so it can look at photos. Stored next to the model and hidden from the model list.
      */
-    suspend fun importProjector(model: LocalModel, uri: Uri, onProgress: (Float) -> Unit, expectedSha256: String? = null): File = withContext(Dispatchers.IO) {
+    suspend fun importProjector(model: LocalModel, uri: Uri, expectedSha256: String? = null, onProgress: (Float) -> Unit): File = withContext(Dispatchers.IO) {
         val (name, size) = describe(uri)
         if (!name.endsWith(".gguf", ignoreCase = true)) error("$name isn't a .gguf file. Pick the mmproj .gguf for ${model.displayName}.")
         val target = projectorFile(model.file)
@@ -183,7 +183,7 @@ class ModelLibrary @Inject constructor(
      * [expectedSha256] (1.67): a model the Lobster brought must match the SHA-256 Hugging Face
      * publishes (which the Lobster sent in its sealed catch), checked here again as it's copied.
      */
-    suspend fun import(uri: Uri, onProgress: (Float) -> Unit, expectedSha256: String? = null): LocalModel = withContext(Dispatchers.IO) {
+    suspend fun import(uri: Uri, expectedSha256: String? = null, onProgress: (Float) -> Unit): LocalModel = withContext(Dispatchers.IO) {
         val (name, size) = describe(uri)
         val format = ModelFormat.of(File(name))
             ?: error("$name isn't a model file. SlothLlama runs .gguf (llama.cpp) and .task / .litertlm (MediaPipe) files.")

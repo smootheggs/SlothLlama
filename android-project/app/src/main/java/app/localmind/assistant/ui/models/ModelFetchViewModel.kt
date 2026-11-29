@@ -87,10 +87,10 @@ class ModelFetchViewModel @Inject constructor(
             try {
                 val main = ready.files.firstOrNull { it.role == "model" } ?: ready.files.first()
                 val uri = mailbox.modelFile(main.name) ?: error("${main.name} isn't in the mailbox's models folder (still syncing?)")
-                val model = library.import(uri, { p -> local.update { s -> s.copy(importing = mc.fileName to p * 0.9f) } }, expectedSha256 = main.sha256)
+                val model = library.import(uri, expectedSha256 = main.sha256) { p -> local.update { s -> s.copy(importing = mc.fileName to p * 0.9f) } }
                 ready.files.firstOrNull { it.role == "vision" }?.let { v ->
                     val vu = mailbox.modelFile(v.name) ?: error("${v.name} isn't in the mailbox's models folder")
-                    library.importProjector(model, vu, { p -> local.update { s -> s.copy(importing = mc.fileName to 0.9f + p * 0.1f) } }, expectedSha256 = v.sha256)
+                    library.importProjector(model, vu, expectedSha256 = v.sha256) { p -> local.update { s -> s.copy(importing = mc.fileName to 0.9f + p * 0.1f) } }
                 }
                 mailbox.doneWithModel(mc, deleteFiles = true)
                 local.update { it.copy(message = "Imported ${model.displayName}: its SHA-256 matches Hugging Face. Tap it to load.") }
