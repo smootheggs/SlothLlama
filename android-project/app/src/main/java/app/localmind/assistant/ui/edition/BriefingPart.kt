@@ -1,11 +1,11 @@
 package app.localmind.assistant.ui.edition
 
 import app.localmind.assistant.domain.forecasts.Forecasts
+import app.localmind.assistant.ui.common.AppMessages
 import app.localmind.assistant.ui.common.Preset
 import app.localmind.assistant.ui.common.CallItSheet
 import android.content.ClipboardManager
 import android.content.Context
-import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -89,7 +89,7 @@ internal fun BriefingPart(modifier: Modifier, onPlace: (app.localmind.assistant.
     val places by vm.places.collectAsStateWithLifecycle()
     val message by vm.message.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    LaunchedEffect(message) { message?.let { Toast.makeText(context, it, Toast.LENGTH_LONG).show(); vm.clearMessage() } }
+    LaunchedEffect(message) { message?.let { AppMessages.show(it, long = true); vm.clearMessage() } }
     var pasting by remember { mutableStateOf(false) }
     var watching by remember { mutableStateOf<String?>(null) }
     var news by remember { mutableStateOf<String?>(null) }

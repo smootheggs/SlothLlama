@@ -80,7 +80,7 @@ internal fun CallItSheet(
     note: String = ""
 ) {
     val config = LocalConfiguration.current
-    val side = config.screenWidthDp >= 840 && config.screenWidthDp > config.screenHeightDp
+    val side = windowRoom().wide && config.screenWidthDp > config.screenHeightDp
     var q by remember { mutableStateOf(question) }
     var chance by remember { mutableFloatStateOf((start * 100).roundToInt().toFloat().coerceIn(1f, 99f)) }
     var withChance by remember { mutableStateOf(!optionalChance) }

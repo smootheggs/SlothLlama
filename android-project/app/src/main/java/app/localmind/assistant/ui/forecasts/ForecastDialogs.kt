@@ -64,7 +64,7 @@ private fun NumberBox(label: String, value: String, onChange: (String) -> Unit, 
         singleLine = true,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
         colors = OutlinedTextFieldDefaults.colors(
-            focusedBorderColor = P.Accent, unfocusedBorderColor = P.Border, focusedTextColor = P.Text, unfocusedTextColor = P.Text,
+            focusedBorderColor = P.Accent, unfocusedBorderColor = P.Control, focusedTextColor = P.Text, unfocusedTextColor = P.Text,
             cursorColor = P.Accent, focusedLabelColor = P.Accent, unfocusedLabelColor = P.Muted
         ),
         modifier = modifier

@@ -66,6 +66,7 @@ import app.localmind.assistant.ui.common.EmptyLine
 import app.localmind.assistant.ui.common.ItemRow
 import app.localmind.assistant.ui.common.NameDialog
 import app.localmind.assistant.ui.common.Section
+import app.localmind.assistant.ui.common.room
 import app.localmind.assistant.ui.theme.SlothPalette as P
 import java.time.LocalDate
 
@@ -122,7 +123,7 @@ internal fun ProjectPage(p: Project, vm: ProjectsViewModel, today: LocalDate, on
             IconButton(onClick = { editing = Editing.DeleteProject }) { Icon(Icons.Outlined.Delete, contentDescription = "Delete the project", tint = P.Text) }
         }
         BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-            val wide = maxWidth >= 900.dp
+            val wide = room().wide
             Column(
                 Modifier.widthIn(max = 1280.dp).fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)

@@ -129,7 +129,7 @@ internal class NumSpec(val min: Double, val max: Double, val percent: Boolean = 
 @Composable
 private fun fieldColors() = OutlinedTextFieldDefaults.colors(
     focusedBorderColor = P.Accent,
-    unfocusedBorderColor = P.Border,
+    unfocusedBorderColor = P.Control,
     focusedTextColor = P.Text,
     unfocusedTextColor = P.Text,
     cursorColor = P.Accent,

@@ -510,7 +510,7 @@ internal fun Pill(label: String, selected: Boolean, quiet: Boolean = false, smal
     val bg: Modifier = when {
         selected && quiet -> Modifier.background(P.AccentSoft)
         selected -> Modifier.background(P.Accent)
-        else -> Modifier.border(1.dp, P.Border, shape)
+        else -> Modifier.border(1.dp, P.Control, shape)
     }
     Box(
         Modifier.heightIn(min = 40.dp).clip(shape).then(bg).clickable(onClick = onClick).padding(horizontal = if (small) 12.dp else 16.dp),

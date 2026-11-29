@@ -58,7 +58,7 @@ internal fun showDay(text: String): String = dayOf(text)?.format(dayFormat) ?: t
 @Composable
 private fun fieldColors() = OutlinedTextFieldDefaults.colors(
     focusedBorderColor = P.Accent,
-    unfocusedBorderColor = P.Border,
+    unfocusedBorderColor = P.Control,
     focusedTextColor = P.Text,
     unfocusedTextColor = P.Text,
     cursorColor = P.Accent,

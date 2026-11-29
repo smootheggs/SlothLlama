@@ -577,7 +577,7 @@ private fun CurveRow(fn: GraphFn, plot: Plot?, color: Color, index: Int, vm: Gra
                 placeholder = { Text("e.g. x² − 1", color = P.Faint) },
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedTextColor = P.Text, unfocusedTextColor = P.Text,
-                    focusedBorderColor = P.Accent, unfocusedBorderColor = P.Border, cursorColor = P.Accent
+                    focusedBorderColor = P.Accent, unfocusedBorderColor = P.Control, cursorColor = P.Accent
                 )
             )
             Box(

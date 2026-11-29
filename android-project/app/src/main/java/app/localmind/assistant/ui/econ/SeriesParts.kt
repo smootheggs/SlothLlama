@@ -234,7 +234,10 @@ internal class SeriesSections(private val vm: EconViewModel, private val act: Se
                         Text(fmt(k.fit.sigma2, 3), color = P.Muted, fontSize = 13.sp, fontFamily = Mono, modifier = Modifier.weight(1f), textAlign = TextAlign.End)
                         Text(fmtP(k.fit.tests.firstOrNull()?.p ?: Double.NaN), color = P.Muted, fontSize = 13.sp, fontFamily = Mono, modifier = Modifier.weight(1f), textAlign = TextAlign.End)
                     }
-                    Text("  ×", color = P.Faint, fontSize = 14.sp, modifier = Modifier.clickable { vm.unkeepOrder(o) }.semantics { contentDescription = "Take it away" }.padding(4.dp))
+                    Box(
+                        Modifier.size(44.dp).clip(CircleShape).clickable { vm.unkeepOrder(o) }.semantics { role = Role.Button; contentDescription = "Take it away" },
+                        contentAlignment = Alignment.Center
+                    ) { Text("×", color = P.Faint, fontSize = 16.sp) }
                 }
             }
             Small("Smallest AICc in moss. Tap one to use it. Models with a different d use different data, so compare those by their checks, not AICc.", P.Faint)
@@ -417,7 +420,7 @@ private fun Stepper(name: String, value: Int, min: Int, max: Int, onChange: (Int
 @Composable
 private fun Round(text: String, spoken: String, enabled: Boolean, onClick: () -> Unit) {
     Box(
-        Modifier.size(44.dp).clip(CircleShape).border(1.dp, P.Border, CircleShape)
+        Modifier.size(44.dp).clip(CircleShape).border(1.dp, P.Control, CircleShape)
             .clickable(enabled = enabled, onClick = onClick).semantics { role = Role.Button; contentDescription = spoken },
         contentAlignment = Alignment.Center
     ) { Text(text, color = if (enabled) P.Text else P.Faint, fontSize = 18.sp, fontWeight = FontWeight.Normal) }

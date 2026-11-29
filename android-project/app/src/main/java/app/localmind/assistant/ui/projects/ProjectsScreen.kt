@@ -56,6 +56,7 @@ import app.localmind.assistant.domain.projects.Phase
 import app.localmind.assistant.domain.projects.Project
 import app.localmind.assistant.domain.projects.ProjectDoc
 import app.localmind.assistant.domain.projects.Projects
+import app.localmind.assistant.ui.common.AppMessages
 import app.localmind.assistant.ui.common.SlothTopBar
 import app.localmind.assistant.ui.common.ConfirmDialog
 import app.localmind.assistant.ui.common.EmptyLine
@@ -261,7 +262,7 @@ private fun DocPage(p: Project, doc: ProjectDoc, onBack: () -> Unit, onRename: (
             IconButton(onClick = { renaming = true }) { Icon(Icons.Outlined.Edit, contentDescription = "Rename", tint = P.Text) }
             IconButton(onClick = {
                 clipboard.setText(AnnotatedString(doc.text))
-                android.widget.Toast.makeText(context, "Copied", android.widget.Toast.LENGTH_SHORT).show()
+                AppMessages.show("Copied")
             }) { Icon(Icons.Outlined.ContentCopy, contentDescription = "Copy", tint = P.Text) }
             IconButton(onClick = {
                 val send = Intent(Intent.ACTION_SEND).apply {

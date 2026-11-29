@@ -1,6 +1,7 @@
 package app.localmind.assistant.ui.reader
 
 import app.localmind.assistant.domain.edition.Editions
+import app.localmind.assistant.ui.common.room
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
 import androidx.compose.ui.platform.LocalDensity
@@ -149,7 +150,7 @@ fun ReaderScreen(
 
     WhitePage(white, statusBar = true) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
-            val wide = maxWidth >= WIDE
+            val wide = room().wide
             // A very large screen lying sideways (1.54) asks about the text beside it. (Worked
             // out here: the Column below can't see this scope's size.)
             val ultra = maxWidth >= ULTRA_PANE && maxWidth > maxHeight
@@ -1118,7 +1119,7 @@ private fun Chip(label: String, selected: Boolean, onClick: () -> Unit) {
         modifier = Modifier
             .clip(shape)
             .background(if (selected) P.AccentSoft else P.Canvas)
-            .border(1.dp, if (selected) P.Accent else P.Border, shape)
+            .border(1.dp, if (selected) P.Accent else P.Control, shape)
             .clickable(onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 6.dp)
     )

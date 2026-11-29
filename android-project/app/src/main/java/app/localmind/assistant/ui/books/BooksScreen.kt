@@ -92,6 +92,7 @@ import app.localmind.assistant.domain.books.Status
 import app.localmind.assistant.domain.books.UserShelf
 import app.localmind.assistant.domain.books.Works
 import app.localmind.assistant.ui.common.SlothTopBar
+import app.localmind.assistant.ui.common.room
 import app.localmind.assistant.ui.home.WIDE
 import app.localmind.assistant.ui.theme.SlothPalette as P
 import app.localmind.assistant.ui.trading.Field
@@ -160,7 +161,7 @@ fun BooksScreen(
     CompositionLocalProvider(LocalCovers provides viewModel::coverBitmap) {
     Box(Modifier.fillMaxSize().background(P.Canvas)) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
-            val wide = maxWidth >= WIDE
+            val wide = room().wide
             val inTab = books.filter { if (tab == BooksTab.PAPERS) it.isPaper else !it.isPaper }
             val listed = tab == BooksTab.SHELF || tab == BooksTab.PAPERS
             val selected = books.firstOrNull { it.id == selectedId }?.takeIf { listed && (it.isPaper == (tab == BooksTab.PAPERS)) }

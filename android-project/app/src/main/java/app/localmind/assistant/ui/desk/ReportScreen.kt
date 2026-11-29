@@ -44,6 +44,7 @@ import app.localmind.assistant.domain.desk.Gate
 import app.localmind.assistant.domain.desk.RuleWords
 import app.localmind.assistant.domain.desk.StrategyReport
 import app.localmind.assistant.ui.common.SlothTopBar
+import app.localmind.assistant.ui.common.room
 import app.localmind.assistant.ui.home.WIDE
 import app.localmind.assistant.ui.theme.SlothPalette as P
 import kotlin.math.abs
@@ -65,7 +66,7 @@ fun ReportScreen(r: StrategyReport, ui: DeskUi, vm: DeskViewModel, onBack: () ->
             onBack = onBack
         )
         BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-            if (maxWidth >= WIDE) {
+            if (room().wide) {
                 Row(
                     Modifier.widthIn(max = 1400.dp).fillMaxSize().padding(horizontal = 24.dp),
                     horizontalArrangement = Arrangement.spacedBy(32.dp)

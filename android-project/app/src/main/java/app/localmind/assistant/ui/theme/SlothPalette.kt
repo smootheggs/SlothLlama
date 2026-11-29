@@ -14,6 +14,8 @@ object SlothPalette {
     val Elevated: Color @Composable @ReadOnlyComposable get() = LocalSlothColors.current.elevated
     val Border: Color @Composable @ReadOnlyComposable get() = LocalSlothColors.current.border
     val BorderStrong: Color @Composable @ReadOnlyComposable get() = LocalSlothColors.current.borderStrong
+    /** (1.69) Outlines of things you can tap: 3:1 against the page, where Border is a hairline. */
+    val Control: Color @Composable @ReadOnlyComposable get() = LocalSlothColors.current.control
     val Text: Color @Composable @ReadOnlyComposable get() = LocalSlothColors.current.text
     val Muted: Color @Composable @ReadOnlyComposable get() = LocalSlothColors.current.muted
     val Faint: Color @Composable @ReadOnlyComposable get() = LocalSlothColors.current.faint

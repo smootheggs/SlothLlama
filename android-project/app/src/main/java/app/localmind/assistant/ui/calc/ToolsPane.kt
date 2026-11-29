@@ -146,7 +146,7 @@ private fun Field(label: String, value: String, onChange: (String) -> Unit, modi
         textStyle = TextStyle(color = P.Text, fontSize = 16.sp, fontFamily = FontFamily.Monospace),
         colors = OutlinedTextFieldDefaults.colors(
             focusedTextColor = P.Text, unfocusedTextColor = P.Text,
-            focusedBorderColor = P.Accent, unfocusedBorderColor = P.Border, cursorColor = P.Accent,
+            focusedBorderColor = P.Accent, unfocusedBorderColor = P.Control, cursorColor = P.Accent,
             focusedLabelColor = P.Accent, unfocusedLabelColor = P.Muted
         )
     )

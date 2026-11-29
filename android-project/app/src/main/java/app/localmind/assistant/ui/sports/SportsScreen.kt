@@ -1,6 +1,7 @@
 package app.localmind.assistant.ui.sports
 
-import android.widget.Toast
+import app.localmind.assistant.ui.common.AppMessages
+import app.localmind.assistant.ui.common.room
 import app.localmind.assistant.ui.home.WIDE
 import app.localmind.assistant.ui.common.Preset
 import app.localmind.assistant.ui.common.CallItSheet
@@ -40,7 +41,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -88,9 +88,8 @@ fun SportsScreen(viewModel: SportsViewModel, onBack: () -> Unit, onForecasts: ()
     val opened by viewModel.opened.collectAsStateWithLifecycle()
     val message by viewModel.message.collectAsStateWithLifecycle()
     val calls by viewModel.calls.collectAsStateWithLifecycle()
-    val context = LocalContext.current
     LaunchedEffect(message) {
-        message?.let { Toast.makeText(context, it, Toast.LENGTH_LONG).show(); viewModel.clearMessage() }
+        message?.let { AppMessages.show(it, long = true); viewModel.clearMessage() }
     }
     BackHandler(enabled = opened != null) { viewModel.open(null) }
 
@@ -147,7 +146,7 @@ fun SportsScreen(viewModel: SportsViewModel, onBack: () -> Unit, onForecasts: ()
         }
     }
     BoxWithConstraints(Modifier.fillMaxSize().background(P.Canvas)) {
-        val twoPanes = maxWidth >= WIDE && maxWidth > maxHeight
+        val twoPanes = room().wide && maxWidth > maxHeight
         // Worked out here: maxWidth can't be read inside the Row, whose scope hides this one's.
         val listWidth = minOf(600.dp, maxWidth * 0.48f)
         when {

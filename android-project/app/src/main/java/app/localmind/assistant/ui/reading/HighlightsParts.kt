@@ -1,6 +1,5 @@
 package app.localmind.assistant.ui.reading
 
-import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -25,7 +24,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
@@ -36,6 +34,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.localmind.assistant.domain.reading.Highlight
 import app.localmind.assistant.domain.reading.Highlights
+import app.localmind.assistant.ui.common.AppMessages
 import app.localmind.assistant.ui.theme.SlothPalette as P
 
 /**
@@ -47,7 +46,7 @@ import app.localmind.assistant.ui.theme.SlothPalette as P
 fun FromYourReading(modifier: Modifier = Modifier) {
     val vm: HighlightsViewModel = hiltViewModel()
     val due by vm.due.collectAsStateWithLifecycle()
-    Toasts(vm)
+    Messages(vm)
     if (due.isEmpty()) return
     val today = vm.today()
     Column(
@@ -78,7 +77,7 @@ fun FromYourReading(modifier: Modifier = Modifier) {
 fun HighlightsList(modifier: Modifier = Modifier) {
     val vm: HighlightsViewModel = hiltViewModel()
     val all by vm.all.collectAsStateWithLifecycle()
-    Toasts(vm)
+    Messages(vm)
     val today = vm.today()
     if (all.isEmpty()) {
         Box(modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.TopCenter) {
@@ -124,19 +123,18 @@ private fun Chip(text: String, quiet: Boolean = false, onClick: () -> Unit) {
     val shape = RoundedCornerShape(10.dp)
     Text(
         text, color = if (quiet) P.Muted else P.Text, fontSize = 13.sp,
-        modifier = Modifier.clip(shape).border(1.dp, P.Border, shape)
+        modifier = Modifier.clip(shape).border(1.dp, P.Control, shape)
             .clickable(role = Role.Button, onClick = onClick)
             .heightIn(min = 36.dp).padding(horizontal = 12.dp, vertical = 8.dp)
     )
 }
 
 @Composable
-private fun Toasts(vm: HighlightsViewModel) {
-    val context = LocalContext.current
+private fun Messages(vm: HighlightsViewModel) {
     val message by vm.message.collectAsStateWithLifecycle()
     LaunchedEffect(message) {
         message?.let {
-            Toast.makeText(context, it, Toast.LENGTH_SHORT).show()
+            AppMessages.show(it)
             vm.clearMessage()
         }
     }

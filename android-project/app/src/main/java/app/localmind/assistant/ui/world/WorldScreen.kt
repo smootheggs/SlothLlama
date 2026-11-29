@@ -1,6 +1,5 @@
 package app.localmind.assistant.ui.world
 
-import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -51,6 +50,7 @@ import app.localmind.assistant.domain.world.Point
 import app.localmind.assistant.domain.world.WorldData
 import app.localmind.assistant.domain.world.WorldMarket
 import app.localmind.assistant.domain.world.WorldYours
+import app.localmind.assistant.ui.common.AppMessages
 import app.localmind.assistant.ui.common.CallItSheet
 import app.localmind.assistant.ui.common.ChoicePill
 import app.localmind.assistant.ui.common.EditDialog
@@ -60,6 +60,7 @@ import app.localmind.assistant.ui.common.Preset
 import app.localmind.assistant.ui.common.Section
 import app.localmind.assistant.ui.common.SlothTopBar
 import app.localmind.assistant.ui.common.SmallLabel
+import app.localmind.assistant.ui.common.room
 import app.localmind.assistant.ui.common.showDay
 import app.localmind.assistant.ui.home.WIDE
 import app.localmind.assistant.ui.theme.SlothPalette as P
@@ -80,7 +81,7 @@ fun WorldScreen(viewModel: WorldViewModel, onBack: () -> Unit, onRecord: () -> U
     val news by viewModel.news.collectAsStateWithLifecycle()
     val message by viewModel.message.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    LaunchedEffect(message) { message?.let { Toast.makeText(context, it, Toast.LENGTH_LONG).show(); viewModel.clearMessage() } }
+    LaunchedEffect(message) { message?.let { AppMessages.show(it, long = true); viewModel.clearMessage() } }
     BackHandler(enabled = opened != null) { viewModel.open(null) }
     // Take what the Lobster brought, and ask again if the prices are over six hours old.
     LaunchedEffect(Unit) { viewModel.refresh() }
@@ -163,7 +164,7 @@ fun WorldScreen(viewModel: WorldViewModel, onBack: () -> Unit, onRecord: () -> U
     }
 
     BoxWithConstraints(Modifier.fillMaxSize().background(P.Canvas)) {
-        val twoPanes = maxWidth >= WIDE && maxWidth > maxHeight
+        val twoPanes = room().wide && maxWidth > maxHeight
         // Worked out here: maxWidth can't be read inside the Row, whose scope hides this one's.
         val listWidth = minOf(600.dp, maxWidth * 0.48f)
         when {

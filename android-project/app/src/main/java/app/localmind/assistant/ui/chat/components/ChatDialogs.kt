@@ -41,7 +41,7 @@ fun RenameConversationDialog(
                 singleLine = true,
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedBorderColor = P.Accent,
-                    unfocusedBorderColor = P.BorderStrong,
+                    unfocusedBorderColor = P.Control,
                     focusedTextColor = P.Text,
                     unfocusedTextColor = P.Text
                 ),

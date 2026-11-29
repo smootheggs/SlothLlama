@@ -51,6 +51,7 @@ import app.localmind.assistant.domain.trading.Idea
 import app.localmind.assistant.domain.trading.IdeaDraft
 import app.localmind.assistant.ui.common.ConfirmDialog
 import app.localmind.assistant.ui.common.SlothTopBar
+import app.localmind.assistant.ui.common.room
 import app.localmind.assistant.ui.home.WIDE
 import app.localmind.assistant.ui.trading.TradingViewModel
 import app.localmind.assistant.ui.theme.SlothPalette as P
@@ -91,7 +92,7 @@ fun IdeaScreen(ideaId: String, ui: DeskUi, vm: DeskViewModel, onBack: () -> Unit
             }
         )
         BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-            val wide = maxWidth >= WIDE
+            val wide = room().wide
             val words: @Composable () -> Unit = { YourWords(idea, vm) }
             val rule: @Composable () -> Unit = { TheRule(idea, item, ui, vm, onReview = { reviewing = true }) }
             if (wide) {
@@ -274,7 +275,7 @@ internal fun Choices(options: List<Pair<String, String>>, selected: String, onPi
             val shape = RoundedCornerShape(16.dp)
             Text(words, color = if (on) P.Accent else P.Muted, fontSize = 14.sp, fontWeight = FontWeight.Medium,
                 modifier = Modifier.heightIn(min = 40.dp).clip(shape).background(if (on) P.AccentSoft else P.Elevated)
-                    .border(1.dp, if (on) P.Accent else P.Border, shape)
+                    .border(1.dp, if (on) P.Accent else P.Control, shape)
                     .clickable(role = Role.RadioButton) { onPick(code) }
                     .padding(horizontal = 14.dp, vertical = 10.dp))
         }
@@ -330,7 +331,7 @@ private fun Area(label: String, value: String, hint: String, minLines: Int = 2, 
         minLines = minLines,
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
         colors = OutlinedTextFieldDefaults.colors(
-            focusedBorderColor = P.Accent, unfocusedBorderColor = P.Border, focusedTextColor = P.Text, unfocusedTextColor = P.Text,
+            focusedBorderColor = P.Accent, unfocusedBorderColor = P.Control, focusedTextColor = P.Text, unfocusedTextColor = P.Text,
             cursorColor = P.Accent, focusedLabelColor = P.Accent, unfocusedLabelColor = P.Muted
         ),
         modifier = Modifier.fillMaxWidth().padding(top = 16.dp)

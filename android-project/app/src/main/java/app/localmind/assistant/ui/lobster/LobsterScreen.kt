@@ -89,6 +89,7 @@ import app.localmind.assistant.data.lobster.OrderKind
 import app.localmind.assistant.data.lobster.OrderState
 import app.localmind.assistant.data.lobster.OrderView
 import app.localmind.assistant.ui.common.SlothTopBar
+import app.localmind.assistant.ui.common.room
 import app.localmind.assistant.ui.home.WIDE
 import app.localmind.assistant.ui.theme.SlothPalette as P
 import kotlinx.coroutines.delay
@@ -157,7 +158,7 @@ fun LobsterScreen(viewModel: LobsterViewModel, onBack: () -> Unit, onRead: (Stri
                 }
             )
             BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-                val wide = maxWidth >= WIDE
+                val wide = room().wide
                 when {
                     !state.enabled -> Intro(onTurnOn = {
                         viewModel.setEnabled(true)
@@ -734,7 +735,7 @@ private fun Chip(label: String, selected: Boolean, small: Boolean = false, onCli
             .heightIn(min = if (small) 32.dp else 38.dp)
             .clip(shape)
             .background(if (selected) LobsterSoft else P.Canvas)
-            .border(1.dp, if (selected) P.Lobster.copy(alpha = 0.5f) else P.Border, shape)
+            .border(1.dp, if (selected) P.Lobster.copy(alpha = 0.5f) else P.Control, shape)
             .clickable(role = Role.RadioButton, onClick = onClick)
             .semantics { this.selected = selected }
             .padding(horizontal = if (small) 12.dp else 16.dp, vertical = if (small) 7.dp else 9.dp)

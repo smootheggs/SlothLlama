@@ -175,7 +175,7 @@ private fun Choice(label: String, on: Boolean, onClick: () -> Unit) {
         Modifier
             .clip(RoundedCornerShape(16.dp))
             .background(if (on) P.AccentSoft else P.Elevated)
-            .border(1.dp, if (on) P.Accent else P.Border, RoundedCornerShape(16.dp))
+            .border(1.dp, if (on) P.Accent else P.Control, RoundedCornerShape(16.dp))
             .clickable(role = Role.RadioButton, onClick = onClick)
             .padding(horizontal = 14.dp)
             .height(34.dp),

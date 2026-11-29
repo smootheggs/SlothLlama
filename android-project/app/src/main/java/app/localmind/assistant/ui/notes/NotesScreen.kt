@@ -133,7 +133,7 @@ fun NotesScreen(viewModel: NotesViewModel, onBack: () -> Unit, onRead: (String) 
                     minLines = 3,
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedTextColor = P.Text, unfocusedTextColor = P.Text,
-                        focusedBorderColor = P.Accent, unfocusedBorderColor = P.Border, cursorColor = P.Accent
+                        focusedBorderColor = P.Accent, unfocusedBorderColor = P.Control, cursorColor = P.Accent
                     )
                 )
             },

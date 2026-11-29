@@ -1,6 +1,5 @@
 package app.localmind.assistant.ui.desk
 
-import android.widget.Toast
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -46,7 +45,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -61,6 +59,7 @@ import app.localmind.assistant.domain.forecasts.PriceCalls
 import app.localmind.assistant.domain.forecasts.PriceCheck
 import app.localmind.assistant.domain.forecasts.PriceTerms
 import app.localmind.assistant.domain.forecasts.Verdict
+import app.localmind.assistant.ui.common.AppMessages
 import app.localmind.assistant.ui.common.CallItSheet
 import app.localmind.assistant.ui.common.ChoicePill
 import app.localmind.assistant.ui.common.DateField
@@ -84,8 +83,7 @@ fun PriceCallsPane(vm: PriceCallsViewModel, wide: Boolean, onAskPrices: () -> Un
     val prices by vm.prices.collectAsStateWithLifecycle()
     val calls by vm.calls.collectAsStateWithLifecycle()
     val message by vm.message.collectAsStateWithLifecycle()
-    val context = LocalContext.current
-    LaunchedEffect(message) { message?.let { Toast.makeText(context, it, Toast.LENGTH_LONG).show(); vm.clearMessage() } }
+    LaunchedEffect(message) { message?.let { AppMessages.show(it, long = true); vm.clearMessage() } }
 
     val today = LocalDate.now()
     val available = PriceCalls.SERIES.filter { PriceCallsViewModel.closes(prices, it) != null }
@@ -334,7 +332,7 @@ private fun NewLevel(
                 value = levelText, onValueChange = onLevel, singleLine = true, label = { Text("Level") },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = P.Accent, unfocusedBorderColor = P.Border, focusedTextColor = P.Text, unfocusedTextColor = P.Text,
+                    focusedBorderColor = P.Accent, unfocusedBorderColor = P.Control, focusedTextColor = P.Text, unfocusedTextColor = P.Text,
                     cursorColor = P.Accent, focusedLabelColor = P.Accent, unfocusedLabelColor = P.Muted
                 ),
                 modifier = Modifier.width(130.dp)

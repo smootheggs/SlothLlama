@@ -61,7 +61,7 @@ internal fun ChoicePill(text: String, chosen: Boolean, onClick: () -> Unit, colo
             .heightIn(min = 40.dp)
             .clip(RoundedCornerShape(20.dp))
             .background(if (chosen) color.copy(alpha = 0.16f) else Color.Transparent)
-            .border(1.dp, if (chosen) color else P.Border, RoundedCornerShape(20.dp))
+            .border(1.dp, if (chosen) color else P.Control, RoundedCornerShape(20.dp))
             .clickable(onClick = onClick)
             .padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically,

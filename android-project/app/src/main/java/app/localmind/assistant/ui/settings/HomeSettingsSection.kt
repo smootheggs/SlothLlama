@@ -87,7 +87,7 @@ internal fun HomeSettingsSection() {
             colors = OutlinedTextFieldDefaults.colors(
                 focusedTextColor = P.Text, unfocusedTextColor = P.Text,
                 focusedContainerColor = P.Card, unfocusedContainerColor = P.Card,
-                focusedBorderColor = P.Accent, unfocusedBorderColor = P.Border,
+                focusedBorderColor = P.Accent, unfocusedBorderColor = P.Control,
                 focusedLabelColor = P.Accent, unfocusedLabelColor = P.Muted, cursorColor = P.Accent
             )
         )
@@ -272,7 +272,7 @@ private fun BirthdayDialog(current: Pair<Int, Int>?, onDone: (Pair<Int, Int>?) -
                     shape = RoundedCornerShape(12.dp),
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedTextColor = P.Text, unfocusedTextColor = P.Text,
-                        focusedBorderColor = P.Accent, unfocusedBorderColor = P.Border,
+                        focusedBorderColor = P.Accent, unfocusedBorderColor = P.Control,
                         focusedLabelColor = P.Accent, unfocusedLabelColor = P.Muted, cursorColor = P.Accent
                     )
                 )

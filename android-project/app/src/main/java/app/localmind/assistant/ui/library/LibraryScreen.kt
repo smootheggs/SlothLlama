@@ -68,6 +68,7 @@ import app.localmind.assistant.data.library.MeaningIndex
 import app.localmind.assistant.data.meaning.MeaningModelState
 import app.localmind.assistant.domain.attachments.LibraryPassage
 import app.localmind.assistant.ui.common.SlothTopBar
+import app.localmind.assistant.ui.common.room
 import app.localmind.assistant.ui.home.WIDE
 import app.localmind.assistant.ui.theme.SlothPalette as P
 
@@ -116,7 +117,7 @@ fun LibraryScreen(
         Column(Modifier.fillMaxSize()) {
             if (topBar) SlothTopBar(title = "Library", subtitle = "Private · offline", onBack = onBack)
             BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-                val wide = maxWidth >= WIDE
+                val wide = room().wide
                 val shelf: @Composable (Modifier) -> Unit = { m ->
                     Shelf(
                         items = items,
@@ -253,7 +254,7 @@ private fun AddButton(icon: ImageVector, label: String, detail: String, modifier
         modifier
             .clip(shape)
             .background(P.Card)
-            .border(1.dp, P.Border, shape)
+            .border(1.dp, P.Control, shape)
             .clickable(enabled = enabled, onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically

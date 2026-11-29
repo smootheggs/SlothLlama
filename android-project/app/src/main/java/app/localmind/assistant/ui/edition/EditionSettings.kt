@@ -52,6 +52,7 @@ import app.localmind.assistant.domain.edition.EditionSetup
 import app.localmind.assistant.domain.edition.EditionTime
 import app.localmind.assistant.domain.edition.Editions
 import app.localmind.assistant.domain.persona.Persona
+import app.localmind.assistant.ui.common.room
 import app.localmind.assistant.ui.settings.ToggleRow
 import app.localmind.assistant.ui.theme.SlothPalette as P
 import app.localmind.assistant.ui.trading.Field
@@ -81,7 +82,7 @@ internal fun EditionSettings(setup: EditionSetup, personas: List<Persona>, vm: E
     var swapFrom by rememberSaveable { mutableStateOf(-1) }
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val wide = maxWidth >= 840.dp
+        val wide = room().wide
         val pad = if (wide) 40.dp else 20.dp
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = pad).padding(bottom = 48.dp)) {
             SendCard(setup, onSend = { vm.send(now = false) }, onSendNow = { vm.send(now = true) })
@@ -288,7 +289,7 @@ private fun SendCard(setup: EditionSetup, onSend: () -> Unit, onSendNow: () -> U
 @Composable
 private fun Stepper(value: Int, min: Int, max: Int, onChange: (Int) -> Unit) {
     Row(
-        Modifier.height(36.dp).border(1.dp, P.Border, RoundedCornerShape(18.dp)).padding(horizontal = 2.dp),
+        Modifier.height(36.dp).border(1.dp, P.Control, RoundedCornerShape(18.dp)).padding(horizontal = 2.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         StepButton("−", "Fewer", value > min) { onChange(value - 1) }

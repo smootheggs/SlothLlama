@@ -34,6 +34,7 @@ import app.localmind.assistant.data.atlas.AtlasWorld
 import app.localmind.assistant.domain.atlas.AtlasFacts
 import app.localmind.assistant.domain.atlas.AtlasQuiz
 import app.localmind.assistant.ui.common.SlothTopBar
+import app.localmind.assistant.ui.common.room
 import app.localmind.assistant.ui.home.WIDE
 import app.localmind.assistant.ui.theme.SlothPalette as P
 import app.localmind.assistant.ui.trading.FilledButton
@@ -74,7 +75,7 @@ internal fun CountryPage(info: CountryInfo, world: AtlasWorld, vm: AtlasViewMode
 
     SlothTopBar(title = c.english, subtitle = c.formal.takeIf { it.isNotBlank() && it != c.english } ?: "Country card", onBack = onBack)
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val wide = maxWidth >= WIDE
+        val wide = room().wide
         val pad = if (wide) 36.dp else 20.dp
         val header: @Composable () -> Unit = {
             Row(verticalAlignment = Alignment.CenterVertically) {

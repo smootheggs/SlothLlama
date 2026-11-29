@@ -446,7 +446,7 @@ private fun CardFace(r: ReviewView, showReading: Boolean, typed: Boolean, big: B
                 label = { Text(if (askWord) "The meaning" else "The word") },
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = { vm.reveal() }),
-                colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = P.Accent, unfocusedBorderColor = P.BorderStrong, focusedTextColor = P.Text, unfocusedTextColor = P.Text),
+                colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = P.Accent, unfocusedBorderColor = P.Control, focusedTextColor = P.Text, unfocusedTextColor = P.Text),
                 modifier = Modifier.fillMaxWidth()
             )
         }
@@ -607,7 +607,7 @@ private fun BrowsePane(cards: List<Flashcard>, now: Long, vm: FlashcardsViewMode
                     OutlinedTextField(
                         value = query, onValueChange = { query = it.take(60) }, singleLine = true,
                         label = { Text("Find a card") },
-                        colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = P.Accent, unfocusedBorderColor = P.BorderStrong, focusedTextColor = P.Text, unfocusedTextColor = P.Text),
+                        colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = P.Accent, unfocusedBorderColor = P.Control, focusedTextColor = P.Text, unfocusedTextColor = P.Text),
                         modifier = Modifier.fillMaxWidth()
                     )
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

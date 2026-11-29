@@ -4,7 +4,6 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
-import android.widget.Toast
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -63,6 +62,7 @@ import app.localmind.assistant.domain.model.ChatMessage
 import app.localmind.assistant.domain.model.MessageRole
 import app.localmind.assistant.domain.model.MessageStatus
 import app.localmind.assistant.domain.attachments.Attachments
+import app.localmind.assistant.ui.common.AppMessages
 import app.localmind.assistant.ui.speech.LocalSpeakAction
 import app.localmind.assistant.ui.study.LocalSaveWordAction
 import app.localmind.assistant.domain.model.MessageNotes
@@ -214,7 +214,7 @@ fun AssistantMessageBubble(
                 ActionIcon(Icons.Outlined.ContentCopy, "Copy") {
                     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                     clipboard.setPrimaryClip(ClipData.newPlainText("Response", replyText))
-                    Toast.makeText(context, "Copied", Toast.LENGTH_SHORT).show()
+                    AppMessages.show("Copied")
                 }
                 if (speak != null) {
                     ActionIcon(Icons.AutoMirrored.Filled.VolumeUp, "Read aloud") { speak(replyText) }

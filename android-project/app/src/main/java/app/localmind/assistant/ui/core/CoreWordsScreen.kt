@@ -64,6 +64,7 @@ import app.localmind.assistant.domain.persona.ChineseScript
 import app.localmind.assistant.domain.persona.SpeechLanguage
 import app.localmind.assistant.ui.chat.components.LocalChineseScale
 import app.localmind.assistant.ui.common.SlothTopBar
+import app.localmind.assistant.ui.common.room
 import app.localmind.assistant.ui.practice.SpeakingPracticeSheet
 import app.localmind.assistant.ui.speech.rememberTutorSpeaker
 import app.localmind.assistant.ui.theme.SlothPalette as P
@@ -111,7 +112,7 @@ fun CoreWordsScreen(
     )
 
     BoxWithConstraints(Modifier.fillMaxSize().background(P.Canvas)) {
-        val wide = maxWidth >= 840.dp
+        val wide = room().wide
         Column(Modifier.fillMaxSize()) {
             SlothTopBar(title = "Core words", subtitle = language.source, onBack = onBack)
             Row(Modifier.fillMaxSize()) {
@@ -299,7 +300,7 @@ private fun SearchBox(query: String, language: CoreLanguage, onQuery: (String) -
         if (query.isNotEmpty()) {
             Icon(
                 Icons.Outlined.Close, contentDescription = "Clear", tint = P.Faint,
-                modifier = Modifier.size(20.dp).clip(RoundedCornerShape(10.dp)).clickable { onQuery("") }
+                modifier = Modifier.size(44.dp).clip(RoundedCornerShape(22.dp)).clickable { onQuery("") }.padding(12.dp)
             )
         }
     }
@@ -394,7 +395,7 @@ internal fun Chip(label: String, selected: Boolean, small: Boolean = false, quie
     val background = when {
         selected && quiet -> Modifier.background(P.AccentSoft)
         selected -> Modifier.background(P.Accent)
-        else -> Modifier.border(1.dp, P.Border, shape)
+        else -> Modifier.border(1.dp, P.Control, shape)
     }
     Text(
         label,

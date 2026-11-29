@@ -1,6 +1,5 @@
 package app.localmind.assistant.ui.models
 
-import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -30,7 +29,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -42,6 +40,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.localmind.assistant.data.lobster.OrderState
 import app.localmind.assistant.data.models.ModelLibrary
+import app.localmind.assistant.ui.common.AppMessages
 import app.localmind.assistant.ui.theme.SlothPalette as P
 
 /**
@@ -54,10 +53,9 @@ import app.localmind.assistant.ui.theme.SlothPalette as P
 fun LobsterFetchCard() {
     val vm: ModelFetchViewModel = hiltViewModel()
     val s by vm.state.collectAsStateWithLifecycle()
-    val context = LocalContext.current
     LaunchedEffect(s.message) {
         s.message?.let {
-            Toast.makeText(context, it, Toast.LENGTH_LONG).show()
+            AppMessages.show(it, long = true)
             vm.clearMessage()
         }
     }
@@ -185,7 +183,7 @@ private fun Field(label: String, value: String, placeholder: String, hint: Strin
             singleLine = true,
             textStyle = androidx.compose.ui.text.TextStyle(fontFamily = FontFamily.Monospace, fontSize = 14.sp, color = P.Text),
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false, imeAction = ImeAction.Next),
-            colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = P.Accent, unfocusedBorderColor = P.Border),
+            colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = P.Accent, unfocusedBorderColor = P.Control),
             modifier = Modifier.fillMaxWidth()
         )
         if (hint != null) Text(hint, color = P.Faint, fontSize = 12.sp, modifier = Modifier.padding(top = 2.dp))
@@ -200,7 +198,7 @@ private fun Pill(text: String, primary: Boolean = false, onClick: () -> Unit) {
         color = if (primary) P.OnAccent else P.Text, fontSize = 14.sp,
         fontWeight = if (primary) FontWeight.Medium else FontWeight.Normal,
         modifier = Modifier.clip(shape)
-            .then(if (primary) Modifier.background(P.Accent) else Modifier.border(1.dp, P.BorderStrong, shape))
+            .then(if (primary) Modifier.background(P.Accent) else Modifier.border(1.dp, P.Control, shape))
             .clickable(role = Role.Button, onClick = onClick)
             .heightIn(min = 40.dp)
             .padding(horizontal = 14.dp, vertical = 10.dp)

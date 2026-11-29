@@ -112,6 +112,7 @@ import app.localmind.assistant.domain.persona.SpeechLanguage
 import app.localmind.assistant.ui.chat.components.chineseToday
 import app.localmind.assistant.ui.chat.components.clockText
 import app.localmind.assistant.ui.chat.components.slothHello
+import app.localmind.assistant.ui.common.room
 import app.localmind.assistant.ui.theme.SlothPalette as P
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
@@ -485,7 +486,7 @@ fun HomeScreen(
         // Two pages when the screen lies on its side and has room for both: the tablet in
         // landscape, and an open foldable held sideways. Upright, one page.
         val twoPages = maxWidth >= TWO_PAGES && maxWidth > maxHeight
-        val roomy = maxWidth >= WIDE
+        val roomy = room().wide
         if (twoPages) {
             // Landscape (and an open foldable): two pages, each one screen tall, sharing the work
             // (1.44). Left, you: the hello, the main actions, favourites, Learn and the day's
@@ -1166,7 +1167,7 @@ private fun FavouriteChip(
     val frame = when {
         picked -> Modifier.background(P.AccentSoft).border(2.dp, P.Accent, shape)
         arranging -> Modifier.dashedBorder(P.BorderStrong, 28.dp)
-        else -> Modifier.border(1.dp, P.Border, shape)
+        else -> Modifier.border(1.dp, P.Control, shape)
     }
     Row(
         Modifier

@@ -12,7 +12,11 @@ mailbox folder with SlothLlama and never anything more.
 - **Do:** offline tools (sums, units, time zones, dates, timers, calendar), the Lobster.
 
 **Design rules.** OLED black and quiet. 🦥 is you and the app, 🦞 the Lobster, flags are for
-languages, and at most one emoji per line. Icons, not emoji, on buttons and chips.
+languages, and at most one emoji per line. Icons, not emoji, on buttons and chips. (1.69) Every
+colour comes from the theme, Material's roles included, so nothing falls back to its purples;
+anything you can tap is outlined in Control (3:1 or more), hairlines are for dividers; screens
+lay themselves out by the app's five rooms (phone, phone on its side, tablet, wide, Ultra), not
+their own widths; messages are the app's own snackbar, not Toasts; and every target is 44 dp.
 
 **Guarantees, checked on every build.** The APK has no network permissions (CI fails if one
 appears). Unit tests cover the tools' pattern matching, the message format and the mailbox

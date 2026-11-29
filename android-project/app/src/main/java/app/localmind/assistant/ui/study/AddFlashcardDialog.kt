@@ -126,7 +126,7 @@ private fun Chip(label: String, selected: Boolean, onClick: () -> Unit) {
         fontSize = 13.sp,
         modifier = Modifier
             .clip(RoundedCornerShape(8.dp))
-            .border(1.dp, if (selected) P.Accent else P.Border, RoundedCornerShape(8.dp))
+            .border(1.dp, if (selected) P.Accent else P.Control, RoundedCornerShape(8.dp))
             .clickable(onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 6.dp)
     )
@@ -146,7 +146,7 @@ private fun Field(label: String, value: String, singleLine: Boolean = true, onCh
             focusedContainerColor = P.Card,
             unfocusedContainerColor = P.Card,
             focusedBorderColor = P.Accent,
-            unfocusedBorderColor = P.Border,
+            unfocusedBorderColor = P.Control,
             focusedLabelColor = P.Accent,
             unfocusedLabelColor = P.Muted,
             cursorColor = P.Accent

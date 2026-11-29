@@ -53,6 +53,7 @@ import app.localmind.assistant.ui.chat.components.DefaultStarterPrompts
 import app.localmind.assistant.ui.chat.components.DeleteConversationDialog
 import app.localmind.assistant.ui.chat.components.MessageList
 import app.localmind.assistant.ui.chat.components.RenameConversationDialog
+import app.localmind.assistant.ui.common.windowRoom
 import app.localmind.assistant.ui.speech.LocalSpeakAction
 import app.localmind.assistant.ui.speech.rememberTutorSpeaker
 import app.localmind.assistant.data.study.StudyLanguage
@@ -118,7 +119,7 @@ fun ChatScreen(
     modifier: Modifier = Modifier
 ) {
     // Landscape on a tablet: the chat list stays open on the left instead of sliding over.
-    val wide = LocalConfiguration.current.screenWidthDp.dp >= WIDE
+    val wide = windowRoom().wide
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val voiceState by viewModel.voiceState.collectAsStateWithLifecycle()
     val voiceLevel by viewModel.voiceLevel.collectAsStateWithLifecycle()

@@ -69,6 +69,7 @@ import app.localmind.assistant.data.atlas.AtlasWorld
 import app.localmind.assistant.domain.atlas.AtlasCountry
 import app.localmind.assistant.domain.atlas.AtlasFacts
 import app.localmind.assistant.ui.common.SlothTopBar
+import app.localmind.assistant.ui.common.room
 import app.localmind.assistant.ui.home.WIDE
 import app.localmind.assistant.ui.theme.LightColors
 import app.localmind.assistant.ui.theme.LocalSlothColors
@@ -105,6 +106,7 @@ internal val PaperColors = SlothColors(
     elevated = Color(0xFFEFE4CB),
     border = Color(0xFFD6C8AB),
     borderStrong = Color(0xFFBFAF8F),
+    control = Color(0xFF8F7D60),
     text = Color(0xFF3B2D1E),
     muted = Color(0xFF5E4C38),
     faint = Color(0xFF6E5C47),
@@ -259,7 +261,7 @@ private fun AtlasContent(vm: AtlasViewModel, onBack: () -> Unit, mapColors: MapC
                     // The map edge to edge, and under it (beside it on a wide screen) the picked
                     // country's card, or the world's: search, your places and the quizzes.
                     BoxWithConstraints(Modifier.fillMaxSize().padding(top = 4.dp)) {
-                        val wide = maxWidth >= WIDE
+                        val wide = room().wide
                         val mapHeight = maxHeight * 0.5f
                         val map: @Composable (Modifier) -> Unit = { m ->
                             Box(m) {
@@ -349,7 +351,7 @@ private fun LayerChip(label: String, on: Boolean, color: Color, round: Boolean, 
     Row(
         Modifier.height(36.dp).clip(shape)
             .background(if (on) P.Elevated else P.Canvas.copy(alpha = 0.88f))
-            .border(1.dp, if (on) color else P.Border, shape)
+            .border(1.dp, if (on) color else P.Control, shape)
             .toggleable(value = on, role = Role.Switch, onValueChange = onChange)
             .padding(horizontal = 14.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically

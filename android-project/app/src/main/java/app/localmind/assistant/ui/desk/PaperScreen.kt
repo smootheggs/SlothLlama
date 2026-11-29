@@ -40,6 +40,7 @@ import app.localmind.assistant.data.desk.JournalEntry
 import app.localmind.assistant.domain.desk.DeskPath
 import app.localmind.assistant.ui.common.ConfirmDialog
 import app.localmind.assistant.ui.common.SlothTopBar
+import app.localmind.assistant.ui.common.room
 import app.localmind.assistant.ui.home.WIDE
 import app.localmind.assistant.ui.theme.SlothPalette as P
 import java.time.LocalDate
@@ -65,7 +66,7 @@ fun PaperScreen(key: String, ui: DeskUi, vm: DeskViewModel, onBack: () -> Unit) 
             return@Column
         }
         BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-            val wide = maxWidth >= WIDE
+            val wide = room().wide
             val left: @Composable () -> Unit = {
                 PathChips(if (t.progress.done) DeskPath.Stage.REVIEW else DeskPath.Stage.PAPER)
                 Label("TONIGHT'S TICKET · DATA FROM ${dayName(t.report.ticket.dataDate).uppercase()}'S CLOSE")

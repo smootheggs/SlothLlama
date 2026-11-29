@@ -4,6 +4,39 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 1.69.0 — 2026-11-29
+
+**Design foundations: the first fixes from the design review**
+
+- **No more purple.** The theme now sets every one of Material's colour roles. Snackbars were a
+  pale lavender bar with a purple action on OLED black; they're a raised card in the app's own
+  colours with a moss action. Sliders, the one filter chip and the time pickers no longer pick up
+  purple tones either.
+- **Controls you can see.** A new Control outline (#636A62 on black, 3.8:1; #7E847C on white)
+  for chips, outlined buttons, steppers and text fields, where they used the hairline colour at
+  1.4:1. The hairline stays for dividers and card edges. The white theme's faint text (#646962)
+  and red (#B91C1C) now pass 4.5:1 on input fields.
+- **The phone on its side is a phone.** One shared set of rooms (phone, phone on its side,
+  tablet, wide, Ultra) replaces each screen's own breakpoints. A window under 480 dp tall is a
+  phone on its side, so the S25+ no longer gets a tablet's pinned chat list or two-pane Library,
+  Reader, Lobster, SlothDesk, Books, Atlas, World, Sports, Projects, Forecasts, the Express or
+  Settings. Back in the Reader now does the same whichever way the phone is held. Econometrics
+  and Read a photo use the same rooms (no change to how they look). The graph and calculator keys
+  keep their own fit.
+- **Back keeps your place.** Each screen remembers its scroll, tabs and what's open while it's in
+  the back stack: Ask the tutor from Econometrics, then Back, and you're on the same tab and view.
+  A screen that leaves the stack starts fresh next time.
+- **The keyboard no longer covers fields.** Every screen but the chat (which already places its
+  composer over the keyboard) is kept clear of it: Econometrics' formula, Lobster orders, Notes,
+  SlothDesk's ideas and the model-fetch fields.
+- **One kind of message.** The 16 Toasts (copied, kept on the desk, read-aloud and voice notes,
+  the model fetch…) are now the app's own snackbar, over the keyboard and clear of the composer
+  and Home's bar. Only the hand-off from the Lobster, which has no screen of its own, still uses a
+  Toast.
+- **Bigger targets.** The search clear buttons (chat list, Dictionary, Core words) and the × on a
+  kept ARIMA model grow from 18–22 dp to 44 dp; they look the same.
+- No layout redesigns yet: those come from the approved mockups, starting with Models.
+
 ## SlothLlama 1.68.0 — 2026-11-29
 
 **Time series in Econometrics**

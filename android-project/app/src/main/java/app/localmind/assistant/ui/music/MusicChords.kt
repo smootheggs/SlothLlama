@@ -67,7 +67,7 @@ internal fun ChordsTab(vm: MusicViewModel) {
             OutlinedTextField(
                 value = query, onValueChange = { query = it.take(16) }, label = { Text("Chord") }, singleLine = true,
                 colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = P.Accent, unfocusedBorderColor = P.Border, focusedTextColor = P.Text, unfocusedTextColor = P.Text,
+                    focusedBorderColor = P.Accent, unfocusedBorderColor = P.Control, focusedTextColor = P.Text, unfocusedTextColor = P.Text,
                     cursorColor = P.Accent, focusedLabelColor = P.Accent, unfocusedLabelColor = P.Muted
                 ),
                 modifier = Modifier.width(170.dp)

@@ -14,7 +14,11 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.compose.runtime.Composable
@@ -239,7 +243,11 @@ private fun SlothRoot(
     val stack: List<String> = savedStack.split(',')
         .filter { name -> Destination.entries.any { it.name == name } }
         .ifEmpty { listOf(first.name) }
+    // (1.69) Each screen keeps its place (scroll, tabs, what's open) while it's in the stack, so
+    // Back lands where you were; a screen that leaves the stack starts fresh next time.
+    val saved = rememberSaveableStateHolder()
     fun setStack(value: List<String>) {
+        stack.filter { it !in value }.forEach { saved.removeState(it) }
         savedStack = value.joinToString(",")
     }
     val destination = Destination.valueOf(stack.last())
@@ -326,7 +334,6 @@ private fun SlothRoot(
         navigate(Destination.ATLAS)
     }
     val rootScope = androidx.compose.runtime.rememberCoroutineScope()
-    val rootContext = androidx.compose.ui.platform.LocalContext.current
     // The reader: one for the whole app, so Back from a chat it opened returns to the same text.
     val reader: ReaderViewModel = hiltViewModel()
     val read: (ReaderSource, String) -> Unit = { source, ref ->
@@ -341,6 +348,10 @@ private fun SlothRoot(
     // edge to edge); padding here also covers pages, snackbars and buttons that don't pad themselves.
     Box(Modifier.fillMaxSize().background(P.Canvas).navigationBarsPadding()) {
         Crossfade(targetState = destination, animationSpec = tween(180), label = "destination") { screen ->
+            // (1.69) Every screen but the chat (which places its composer over the keyboard
+            // itself) is kept clear of the keyboard, so a field near the bottom stays in view.
+            saved.SaveableStateProvider(screen.name) {
+            Box(if (screen == Destination.CHAT) Modifier.fillMaxSize() else Modifier.fillMaxSize().imePadding()) {
             when (screen) {
                 Destination.HOME -> HomeRoute(
                     chatViewModel = chatViewModel,
@@ -389,19 +400,19 @@ private fun SlothRoot(
                     onSaveRule = { reply -> if (trading.offerRuleCard(reply)) navigate(Destination.DESK) },
                     onSaveGist = { reply ->
                         rootScope.launch {
-                            android.widget.Toast.makeText(rootContext, books.saveGistFrom(reply), android.widget.Toast.LENGTH_SHORT).show()
+                            app.localmind.assistant.ui.common.AppMessages.show(books.saveGistFrom(reply))
                         }
                     },
                     deskPersonaId = deskAsk?.second,
                     onKeepOnDesk = { reply ->
                         rootScope.launch {
-                            android.widget.Toast.makeText(rootContext, edition.keepDesk(reply), android.widget.Toast.LENGTH_SHORT).show()
+                            app.localmind.assistant.ui.common.AppMessages.show(edition.keepDesk(reply))
                         }
                     },
                     projectAsk = askedProject,
                     onKeepInProject = { reply ->
                         rootScope.launch {
-                            android.widget.Toast.makeText(rootContext, projects.keep(reply), android.widget.Toast.LENGTH_SHORT).show()
+                            app.localmind.assistant.ui.common.AppMessages.show(projects.keep(reply))
                         }
                     }
                 )
@@ -540,6 +551,13 @@ private fun SlothRoot(
                     onBack = goHome
                 )
             }
+            }
+            }
         }
+        // (1.69) The app's messages ("Copied", "Kept on the desk"), over the keyboard and clear of
+        // the composer and Home's bar.
+        app.localmind.assistant.ui.common.AppMessageHost(
+            Modifier.align(androidx.compose.ui.Alignment.BottomCenter).imePadding().padding(start = 16.dp, end = 16.dp, bottom = 80.dp)
+        )
     }
 }

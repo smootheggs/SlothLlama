@@ -27,6 +27,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.BoxWithConstraints
+import app.localmind.assistant.ui.common.room
 import app.localmind.assistant.ui.home.WIDE
 import app.localmind.assistant.domain.persona.SpeechLanguage
 import app.localmind.assistant.domain.persona.TutorLevel
@@ -180,7 +181,7 @@ fun SettingsScreen(
         SlothTopBar(title = "Settings", onBack = onBack)
         // Landscape: two columns of sections instead of one narrow strip.
         BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-            val twoColumns = maxWidth >= WIDE
+            val twoColumns = room().wide
             val leftSections: @Composable () -> Unit = {
                 Section("Appearance") {
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {

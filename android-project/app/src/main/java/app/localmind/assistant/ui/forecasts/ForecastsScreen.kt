@@ -70,6 +70,7 @@ import app.localmind.assistant.ui.common.EmptyLine
 import app.localmind.assistant.ui.common.Section
 import app.localmind.assistant.ui.common.SlothTopBar
 import app.localmind.assistant.ui.common.SmallLabel
+import app.localmind.assistant.ui.common.room
 import app.localmind.assistant.ui.common.showDay
 import app.localmind.assistant.ui.theme.SlothPalette as P
 import java.time.LocalDate
@@ -119,7 +120,7 @@ private fun Ledger(calls: List<Call>, area: Area?, today: LocalDate, onBack: () 
             Area.entries.forEach { a -> ChoicePill(a.label, area == a, { vm.showArea(a) }) }
         }
         BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-            val wide = maxWidth >= 900.dp
+            val wide = room().wide
             // Sideways on a wide screen: how you're doing on the left, the calls on the right.
             val twoColumns = maxWidth >= 1100.dp && maxWidth > maxHeight
             val places = remember(calls) { Forecasts.byPlace(calls) }

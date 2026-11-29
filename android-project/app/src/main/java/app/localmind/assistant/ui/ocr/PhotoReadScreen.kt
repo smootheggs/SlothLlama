@@ -72,11 +72,13 @@ import app.localmind.assistant.data.dictionary.DictionaryEntry
 import app.localmind.assistant.domain.ocr.OcrPage
 import app.localmind.assistant.domain.ocr.OcrScript
 import app.localmind.assistant.domain.persona.SpeechLanguage
+import app.localmind.assistant.ui.common.Room
 import app.localmind.assistant.ui.common.SlothTopBar
+import app.localmind.assistant.ui.common.room
 import app.localmind.assistant.ui.theme.SlothPalette as P
 import kotlin.math.min
 
-private enum class Room { PHONE, SIDE, WIDE }
+private enum class Layout { PHONE, SIDE, WIDE }
 
 /**
  * Read a photo (1.64): take or pick a photo, see the text found in it, tap a word for the offline
@@ -129,10 +131,11 @@ fun PhotoReadScreen(viewModel: PhotoReadViewModel, onBack: () -> Unit) {
     val copy: (String) -> Unit = { clipboard.setText(AnnotatedString(it)) }
 
     BoxWithConstraints(Modifier.fillMaxSize().background(P.Canvas)) {
-        val room = when {
-            maxHeight < 480.dp && maxWidth >= 600.dp -> Room.SIDE
-            maxWidth >= 840.dp -> Room.WIDE
-            else -> Room.PHONE
+        // (1.69) From the app's shared rooms: a phone on its side, or wide; else one column.
+        val room = when (room()) {
+            Room.PHONE_SIDEWAYS -> Layout.SIDE
+            Room.WIDE, Room.ULTRA -> Layout.WIDE
+            else -> Layout.PHONE
         }
         val found = page?.lines?.size ?: 0
         Column(Modifier.fillMaxSize()) {
@@ -163,7 +166,7 @@ fun PhotoReadScreen(viewModel: PhotoReadViewModel, onBack: () -> Unit) {
                 AllTextCard(lines, script, onAsk = { viewModel.askTutor(aboutWord = false) }, onNotes = viewModel::saveToNotes, onCopy = { copy(page?.text.orEmpty()) })
             }
             when (room) {
-                Room.PHONE -> Column(
+                Layout.PHONE -> Column(
                     Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
@@ -179,7 +182,7 @@ fun PhotoReadScreen(viewModel: PhotoReadViewModel, onBack: () -> Unit) {
                         Pill("Choose a photo", onClick = choose)
                     }
                 }
-                Room.SIDE, Room.WIDE -> Row(Modifier.fillMaxSize().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Layout.SIDE, Layout.WIDE -> Row(Modifier.fillMaxSize().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Column(Modifier.weight(1.25f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         photoView(Modifier.fillMaxWidth().weight(1f))
                         ScriptRow(script, viewModel::setScript)

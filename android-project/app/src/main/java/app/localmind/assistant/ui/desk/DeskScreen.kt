@@ -63,6 +63,7 @@ import app.localmind.assistant.domain.desk.Chart
 import app.localmind.assistant.domain.desk.Gate
 import app.localmind.assistant.domain.desk.Metrics
 import app.localmind.assistant.ui.common.SlothTopBar
+import app.localmind.assistant.ui.common.room
 import app.localmind.assistant.ui.home.WIDE
 import app.localmind.assistant.ui.trading.DeskTab
 import app.localmind.assistant.ui.trading.DeskTabs
@@ -209,16 +210,16 @@ fun DeskScreen(
             when (tab) {
                 DeskTab.CALLS -> {
                     val priceCalls: PriceCallsViewModel = hiltViewModel()
-                    BoxWithConstraints(Modifier.fillMaxSize()) { PriceCallsPane(priceCalls, maxWidth >= WIDE, onAskPrices = { viewModel.updateNow() }) }
+                    BoxWithConstraints(Modifier.fillMaxSize()) { PriceCallsPane(priceCalls, room().wide, onAskPrices = { viewModel.updateNow() }) }
                 }
                 DeskTab.STRATEGIES -> BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
                     val dailyMissing = remember(ui.state) { viewModel.dailyMissing() }
-                    DeskFront(ui, viewModel, trading, wide = maxWidth >= WIDE, prices = {
+                    DeskFront(ui, viewModel, trading, wide = room().wide, prices = {
                         PricesLine(ui, lobsterReady, onUpdate = viewModel::updateNow, onImport = pick, onOpenLobster = onOpenLobster,
                             dailyMissing = dailyMissing, onUpdateDaily = viewModel::updateDaily)
                     })
                 }
-                else -> BoxWithConstraints(Modifier.fillMaxSize()) { TradingPane(trading, tab, maxWidth >= WIDE, snackbar, onEconometrics) }
+                else -> BoxWithConstraints(Modifier.fillMaxSize()) { TradingPane(trading, tab, room().wide, snackbar, onEconometrics) }
             }
         }
         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))

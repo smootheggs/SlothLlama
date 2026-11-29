@@ -3,7 +3,6 @@ package app.localmind.assistant.ui.home
 import app.localmind.assistant.data.home.HomeSettings
 import android.content.Intent
 import android.text.format.DateUtils
-import android.widget.Toast
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
@@ -22,6 +21,7 @@ import androidx.compose.material.icons.outlined.SportsBasketball
 import androidx.compose.material.icons.outlined.StickyNote2
 import androidx.compose.material.icons.outlined.Style
 import androidx.compose.material.icons.outlined.FormatListNumbered
+import app.localmind.assistant.ui.common.AppMessages
 import app.localmind.assistant.ui.trading.TradingViewModel
 import androidx.compose.material.icons.outlined.TrackChanges
 import androidx.compose.material.icons.outlined.Translate
@@ -131,7 +131,7 @@ fun HomeRoute(
 
     LaunchedEffect(message) {
         message?.let {
-            Toast.makeText(context, it, Toast.LENGTH_SHORT).show()
+            AppMessages.show(it)
             home.clearMessage()
         }
     }
@@ -332,7 +332,7 @@ fun HomeRoute(
                     Icons.Outlined.Translate, "Ourjong", "",
                     onClick = {
                         if (intent != null) runCatching { context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                        else Toast.makeText(context, "Ourjong isn't installed. Add it in Obtainium, then it opens from here.", Toast.LENGTH_LONG).show()
+                        else AppMessages.show("Ourjong isn't installed. Add it in Obtainium, then it opens from here.", long = true)
                     },
                     mark = "中",
                     key = "ourjong"

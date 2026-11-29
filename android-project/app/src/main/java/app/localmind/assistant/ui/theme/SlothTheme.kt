@@ -39,6 +39,8 @@ data class SlothColors(
     val elevated: Color,      // composer, user bubble, inputs
     val border: Color,        // hairlines
     val borderStrong: Color,  // focused / emphasized outlines
+    /** (1.69) The outline of a control you can tap (chips, outlined buttons, steppers, fields): 3:1 or more. */
+    val control: Color,
     val text: Color,
     val muted: Color,         // secondary text
     val faint: Color,         // tertiary text, inactive icons
@@ -68,6 +70,7 @@ val OledColors = SlothColors(
     elevated = Color(0xFF161917),
     border = Color(0xFF222624),
     borderStrong = Color(0xFF333833),
+    control = Color(0xFF636A62),      // 3.8:1 on black, 3.2:1 on elevated
     text = Color(0xFFF2F2EF),
     muted = Color(0xFFA9ADA7),
     faint = Color(0xFF858A83),
@@ -91,15 +94,16 @@ val LightColors = SlothColors(
     elevated = Color(0xFFF1F2F4),
     border = Color(0xFFE3E5E8),
     borderStrong = Color(0xFFCDD1D6),
+    control = Color(0xFF7E847C),      // 3.8:1 on white, 3.6:1 on surface
     text = Color(0xFF131418),
     muted = Color(0xFF5A6058),
-    faint = Color(0xFF6E736C),
+    faint = Color(0xFF646962),        // 5.0:1 on elevated (was 4.3:1)
     accent = Color(0xFF3D6B2C),       // deep moss: 6.3:1 on white (the dark theme's moss is too pale)
     onAccent = Color(0xFFFFFFFF),
     accentSoft = Color(0xFFEEF4EA),
     success = Color(0xFF047857),
     warning = Color(0xFFB45309),
-    danger = Color(0xFFDC2626),
+    danger = Color(0xFFB91C1C),       // 5.8:1 on elevated (was 4.3:1)
     dangerSoft = Color(0xFFFDECEC),
     codeBackground = Color(0xFFF5F6F8),
     codeText = Color(0xFF1F2328),
@@ -133,25 +137,53 @@ fun SlothTheme(colors: SlothColors, content: @Composable () -> Unit) {
         darkColorScheme(
             primary = colors.accent, onPrimary = colors.onAccent,
             primaryContainer = colors.accentSoft, onPrimaryContainer = colors.accent,
+            inversePrimary = colors.accent,
+            // (1.69) Every role is set, so nothing falls back to Material's own purples: the
+            // secondary and tertiary roles (sliders, filter chips, the time picker's AM/PM) are
+            // the moss and its quiet neutrals, and the inverse ones (snackbars) a raised card.
+            secondary = colors.accent, onSecondary = colors.onAccent,
+            secondaryContainer = colors.accentSoft, onSecondaryContainer = colors.accent,
+            tertiary = colors.accent, onTertiary = colors.onAccent,
+            tertiaryContainer = colors.accentSoft, onTertiaryContainer = colors.accent,
             background = colors.canvas, onBackground = colors.text,
             surface = colors.canvas, onSurface = colors.text,
             surfaceVariant = colors.elevated, onSurfaceVariant = colors.muted,
+            surfaceTint = colors.canvas,
+            inverseSurface = colors.elevated, inverseOnSurface = colors.text,
+            surfaceBright = colors.elevated, surfaceDim = colors.canvas,
+            surfaceContainerLowest = colors.canvas,
             surfaceContainer = colors.surface, surfaceContainerHigh = colors.elevated,
             surfaceContainerHighest = colors.elevated, surfaceContainerLow = colors.surface,
-            outline = colors.borderStrong, outlineVariant = colors.border,
-            error = colors.danger, onError = colors.canvas, scrim = colors.scrim
+            outline = colors.control, outlineVariant = colors.border,
+            error = colors.danger, onError = colors.canvas,
+            errorContainer = colors.dangerSoft, onErrorContainer = colors.danger,
+            scrim = colors.scrim
         )
     } else {
         lightColorScheme(
             primary = colors.accent, onPrimary = colors.onAccent,
             primaryContainer = colors.accentSoft, onPrimaryContainer = colors.accent,
+            inversePrimary = colors.accent,
+            // (1.69) Every role is set, so nothing falls back to Material's own purples: the
+            // secondary and tertiary roles (sliders, filter chips, the time picker's AM/PM) are
+            // the moss and its quiet neutrals, and the inverse ones (snackbars) a raised card.
+            secondary = colors.accent, onSecondary = colors.onAccent,
+            secondaryContainer = colors.accentSoft, onSecondaryContainer = colors.accent,
+            tertiary = colors.accent, onTertiary = colors.onAccent,
+            tertiaryContainer = colors.accentSoft, onTertiaryContainer = colors.accent,
             background = colors.canvas, onBackground = colors.text,
             surface = colors.canvas, onSurface = colors.text,
             surfaceVariant = colors.elevated, onSurfaceVariant = colors.muted,
+            surfaceTint = colors.canvas,
+            inverseSurface = colors.elevated, inverseOnSurface = colors.text,
+            surfaceBright = colors.elevated, surfaceDim = colors.canvas,
+            surfaceContainerLowest = colors.canvas,
             surfaceContainer = colors.surface, surfaceContainerHigh = colors.elevated,
             surfaceContainerHighest = colors.elevated, surfaceContainerLow = colors.surface,
-            outline = colors.borderStrong, outlineVariant = colors.border,
-            error = colors.danger, onError = colors.canvas, scrim = colors.scrim
+            outline = colors.control, outlineVariant = colors.border,
+            error = colors.danger, onError = colors.canvas,
+            errorContainer = colors.dangerSoft, onErrorContainer = colors.danger,
+            scrim = colors.scrim
         )
     }
     CompositionLocalProvider(LocalSlothColors provides colors) {

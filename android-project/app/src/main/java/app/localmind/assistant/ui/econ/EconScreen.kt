@@ -71,13 +71,14 @@ import app.localmind.assistant.domain.econ.EconData
 import app.localmind.assistant.domain.econ.Ols
 import app.localmind.assistant.domain.econ.Ols.fmt
 import app.localmind.assistant.domain.econ.Ols.fmtP
+import app.localmind.assistant.ui.common.Room
 import app.localmind.assistant.ui.common.SlothTopBar
+import app.localmind.assistant.ui.common.room
 import app.localmind.assistant.ui.theme.SlothPalette as P
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /** How much room there is, as the mockups drew it. */
-private enum class Room { PHONE, SIDE, TABLET, WIDE, ULTRA }
 
 private enum class Dialog { PASTE, SAMPLES, DESK, HISTORY, TEST, PREDICT, START_OVER, COLUMN, KEPT }
 
@@ -149,17 +150,10 @@ fun EconScreen(
     )
 
     BoxWithConstraints(Modifier.fillMaxSize().background(P.Canvas)) {
-        // A phone on its side (the S25+ is about 891 × 412 dp) is told apart by its height first;
-        // the Tab S11 Ultra by the width the reader uses for it (1360 dp), which a Y700 doesn't reach.
-        val room = when {
-            maxHeight < 480.dp && maxWidth >= 600.dp -> Room.SIDE
-            maxWidth >= 1360.dp -> Room.ULTRA
-            maxWidth >= 840.dp -> Room.WIDE
-            maxWidth >= 600.dp -> Room.TABLET
-            else -> Room.PHONE
-        }
+        // (1.69) The app's shared rooms: a phone on its side by its height first, the Ultra from 1,360 dp.
+        val room = room()
         val tabs = when (room) {
-            Room.PHONE, Room.SIDE -> listOf("Data", "Model", "Checks", "Series")
+            Room.PHONE, Room.PHONE_SIDEWAYS -> listOf("Data", "Model", "Checks", "Series")
             Room.TABLET, Room.WIDE -> listOf("Data", "Model and checks", "Time series")
             Room.ULTRA -> listOf("Regression", "Time series")
         }
@@ -177,7 +171,7 @@ fun EconScreen(
 
         Column(Modifier.fillMaxSize()) {
             SlothTopBar(title = "Econometrics", subtitle = subtitle, onBack = onBack) {
-                if (room == Room.SIDE) Segments(tabs, shown, compact = true) { tab = it }
+                if (room == Room.PHONE_SIDEWAYS) Segments(tabs, shown, compact = true) { tab = it }
                 if (busy) CircularProgressIndicator(Modifier.padding(horizontal = 8.dp).size(16.dp), color = P.Accent, strokeWidth = 2.dp)
                 Box {
                     IconButton(onClick = { menu = true }) { Icon(Icons.Outlined.MoreHoriz, contentDescription = "More: open a file, paste, samples, copy the report", tint = P.Muted) }
@@ -203,7 +197,7 @@ fun EconScreen(
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = P.Accent) }
                 return@Column
             }
-            if (tabs.isNotEmpty() && room != Room.SIDE) Segments(tabs, shown, modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp)) { tab = it }
+            if (tabs.isNotEmpty() && room != Room.PHONE_SIDEWAYS) Segments(tabs, shown, modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp)) { tab = it }
 
             val data = loaded?.data
             val s = Sections(viewModel, loaded, columns, spec, fit, compared, act)
@@ -219,7 +213,7 @@ fun EconScreen(
                         else -> s.checks()
                     }
                 }
-                Room.SIDE -> Row(Modifier.fillMaxSize().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Room.PHONE_SIDEWAYS -> Row(Modifier.fillMaxSize().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     when (shown) {
                         0 -> {
                             Pane(Modifier.width(330.dp).fillMaxHeight(), pad = false) { s.sources(); s.dataCard() }
@@ -359,7 +353,7 @@ private fun SeriesRooms(room: Room, view: Int, onView: (Int) -> Unit, t: SeriesS
                 SeriesView.VOL -> { t.volCluster(); t.volToday(); t.garch() }
             }
         }
-        Room.SIDE -> Row(Modifier.fillMaxSize().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Room.PHONE_SIDEWAYS -> Row(Modifier.fillMaxSize().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Pane(Modifier.width(330.dp).fillMaxHeight(), pad = false) {
                 Segments(views, v.ordinal, compact = false, onPick = onView)
                 when (v) {

@@ -69,6 +69,7 @@ import app.localmind.assistant.domain.desk.Sizing
 import app.localmind.assistant.ui.common.ConfirmDialog
 import app.localmind.assistant.ui.common.NameDialog
 import app.localmind.assistant.ui.common.SlothTopBar
+import app.localmind.assistant.ui.common.room
 import app.localmind.assistant.ui.home.WIDE
 import app.localmind.assistant.ui.theme.SlothPalette as P
 
@@ -122,7 +123,7 @@ fun RuleEditor(my: MyRule, ui: DeskUi, vm: DeskViewModel, lobsterReady: Boolean 
                 // Three panes on a big tablet; the phone held sideways keeps the rule and the
                 // assumptions side by side; upright, one column.
                 val rail = maxWidth >= RAIL_FROM
-                if (maxWidth >= WIDE) {
+                if (room().wide) {
                     Row(Modifier.fillMaxSize()) {
                         if (rail) {
                             Rail(ui, my.id, vm, Modifier.width(240.dp).fillMaxHeight().verticalScroll(rememberScrollState()).padding(16.dp))

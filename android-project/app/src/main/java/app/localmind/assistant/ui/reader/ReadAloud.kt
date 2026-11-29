@@ -6,7 +6,7 @@ import android.os.Handler
 import android.os.Looper
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
-import android.widget.Toast
+import app.localmind.assistant.ui.common.AppMessages
 import java.util.Locale
 
 /**
@@ -142,7 +142,7 @@ class ReadAloud(
         onEnd()
     }
 
-    private fun toast(message: String) = Toast.makeText(appContext, message, Toast.LENGTH_SHORT).show()
+    private fun toast(message: String) = AppMessages.show(message)
 
     companion object {
         /** Speed choices: a touch slower, normal, brisk, quick. */

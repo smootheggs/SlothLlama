@@ -117,7 +117,7 @@ fun DictionaryScreen(viewModel: DictionaryViewModel, onBack: () -> Unit, onReadP
                         if (query.isNotEmpty()) {
                             Icon(
                                 Icons.Outlined.Close, contentDescription = "Clear", tint = P.Faint,
-                                modifier = Modifier.size(20.dp).clip(RoundedCornerShape(10.dp)).clickable { viewModel.onQueryChange("") }
+                                modifier = Modifier.size(44.dp).clip(RoundedCornerShape(22.dp)).clickable { viewModel.onQueryChange("") }.padding(12.dp)
                             )
                         }
                     }
@@ -198,7 +198,7 @@ private fun LanguageChip(label: String, selected: Boolean, onClick: () -> Unit) 
         fontSize = 13.sp,
         modifier = Modifier
             .clip(shape)
-            .then(if (selected) Modifier.background(P.Accent) else Modifier.border(1.dp, P.Border, shape))
+            .then(if (selected) Modifier.background(P.Accent) else Modifier.border(1.dp, P.Control, shape))
             .clickable(onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 7.dp)
     )

@@ -93,7 +93,7 @@ internal fun Chip(text: String, on: Boolean = false, removable: Boolean = false,
         val shape = RoundedCornerShape(18.dp)
         Row(
             Modifier.height(36.dp).clip(shape).background(if (on) P.Elevated else Color.Transparent)
-                .border(1.dp, if (on) P.Accent else P.Border, shape).padding(horizontal = 12.dp),
+                .border(1.dp, if (on) P.Accent else P.Control, shape).padding(horizontal = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(text, color = if (on) P.Accent else P.Muted, fontSize = 13.sp, style = if (serif) Serif else TextStyle.Default, maxLines = 1)
@@ -112,7 +112,7 @@ internal fun Button(text: String, primary: Boolean = false, small: Boolean = fal
     ) {
         Box(
             Modifier.height(h).clip(shape).background(if (primary) P.Accent else Color.Transparent)
-                .then(if (primary) Modifier else Modifier.border(1.dp, P.Border, shape)).padding(horizontal = 16.dp),
+                .then(if (primary) Modifier else Modifier.border(1.dp, P.Control, shape)).padding(horizontal = 16.dp),
             contentAlignment = Alignment.Center
         ) {
             Text(text, color = if (primary) P.OnAccent else P.Text, fontSize = 14.sp, fontWeight = if (primary) FontWeight.Medium else FontWeight.Normal, maxLines = 1)
@@ -144,7 +144,7 @@ internal fun Field(
             else -> TextStyle(fontSize = 15.sp, color = P.Text)
         },
         colors = OutlinedTextFieldDefaults.colors(
-            focusedBorderColor = P.Accent, unfocusedBorderColor = P.Border, focusedLabelColor = P.Accent,
+            focusedBorderColor = P.Accent, unfocusedBorderColor = P.Control, focusedLabelColor = P.Accent,
             unfocusedLabelColor = P.Muted, cursorColor = P.Accent
         ),
         modifier = modifier.fillMaxWidth()

@@ -99,7 +99,7 @@ private fun PasswordField(label: String, value: String, onChange: (String) -> Un
         colors = OutlinedTextFieldDefaults.colors(
             focusedTextColor = P.Text, unfocusedTextColor = P.Text,
             focusedContainerColor = P.Card, unfocusedContainerColor = P.Card,
-            focusedBorderColor = P.Accent, unfocusedBorderColor = P.Border,
+            focusedBorderColor = P.Accent, unfocusedBorderColor = P.Control,
             focusedLabelColor = P.Accent, unfocusedLabelColor = P.Muted, cursorColor = P.Accent
         )
     )

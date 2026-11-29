@@ -643,7 +643,7 @@ private fun SlothField(
             focusedContainerColor = P.Card,
             unfocusedContainerColor = P.Card,
             focusedBorderColor = P.Accent,
-            unfocusedBorderColor = P.Border,
+            unfocusedBorderColor = P.Control,
             focusedLabelColor = P.Accent,
             unfocusedLabelColor = P.Muted,
             cursorColor = P.Accent

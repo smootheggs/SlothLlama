@@ -1,5 +1,7 @@
 package app.localmind.assistant.ui.edition
 
+import app.localmind.assistant.ui.common.room
+import app.localmind.assistant.ui.common.windowRoom
 import app.localmind.assistant.ui.reader.Reading
 import app.localmind.assistant.ui.reader.ReaderDoc
 import app.localmind.assistant.ui.reader.ReaderSource
@@ -263,7 +265,7 @@ fun EditionScreen(
     BoxWithConstraints(Modifier.fillMaxSize().background(P.Canvas)) {
         // Sideways on a wide screen the clean story sits beside the paper; upright it has the screen.
         // (Worked out here: the Row below hides this scope's maxWidth.)
-        val beside = maxWidth >= WIDE && maxWidth > maxHeight
+        val beside = room().wide && maxWidth > maxHeight
         // A phone keeps one action in its top bar and the rest under ⋮ (1.53).
         val phone = maxWidth < PHONE_WIDTH
         // A very large screen sideways (1.54): the contents as a rail, the paper and the story side by side.
@@ -439,7 +441,7 @@ private fun Paper(
     val places by vm.places.collectAsStateWithLifecycle()
     // The long-press menu: a popover beside the row on a wide screen lying on its side, else a sheet.
     val config = LocalConfiguration.current
-    val sideMenu = config.screenWidthDp >= WIDE.value && config.screenWidthDp > config.screenHeightDp
+    val sideMenu = windowRoom().wide && config.screenWidthDp > config.screenHeightDp
     var menuKey by remember(s.edition.id) { mutableStateOf<String?>(null) }
     val e = s.edition
     val now = remember(e.id) { System.currentTimeMillis() }

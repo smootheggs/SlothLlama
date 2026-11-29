@@ -6,13 +6,13 @@ import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import android.speech.tts.Voice
 import android.util.Log
-import android.widget.Toast
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import app.localmind.assistant.domain.persona.SpeechLanguage
+import app.localmind.assistant.ui.common.AppMessages
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.delay
@@ -311,7 +311,7 @@ class TutorSpeaker(context: Context) : TextToSpeech.OnInitListener {
     }
 
     private fun toast(message: String, long: Boolean = false) {
-        Toast.makeText(appContext, message, if (long) Toast.LENGTH_LONG else Toast.LENGTH_SHORT).show()
+        AppMessages.show(message, long)
     }
 
     companion object {

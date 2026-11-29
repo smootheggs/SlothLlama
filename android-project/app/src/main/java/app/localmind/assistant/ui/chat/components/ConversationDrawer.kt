@@ -234,7 +234,7 @@ private fun SearchField(query: String, onChange: (String) -> Unit) {
         if (query.isNotEmpty()) {
             Icon(
                 Icons.Outlined.Close, contentDescription = "Clear search", tint = P.Faint,
-                modifier = Modifier.size(18.dp).clip(RoundedCornerShape(9.dp)).clickable { onChange("") }
+                modifier = Modifier.size(44.dp).clip(RoundedCornerShape(22.dp)).clickable { onChange("") }.padding(13.dp)
             )
         }
     }
