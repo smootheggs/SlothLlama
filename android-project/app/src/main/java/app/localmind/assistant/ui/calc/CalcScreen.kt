@@ -275,7 +275,7 @@ private fun ModeSwitch(mode: CalcMode, onPick: (CalcMode) -> Unit, modifier: Mod
                     .semantics { role = Role.Tab },
                 contentAlignment = Alignment.Center
             ) {
-                Text(m.label, color = if (on) P.Accent else P.Muted, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                Text(m.label, color = if (on) P.Accent else P.Muted, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }

@@ -718,7 +718,7 @@ private fun Card(modifier: Modifier = Modifier, padding: androidx.compose.ui.uni
 private fun Label(text: String) {
     Text(
         text, color = P.Faint, fontSize = 12.sp, letterSpacing = 1.4.sp, fontWeight = FontWeight.Medium,
-        modifier = Modifier.padding(top = 28.dp, bottom = 12.dp).semantics { heading() }
+        modifier = Modifier.padding(top = 24.dp, bottom = 12.dp).semantics { heading() }
     )
 }
 

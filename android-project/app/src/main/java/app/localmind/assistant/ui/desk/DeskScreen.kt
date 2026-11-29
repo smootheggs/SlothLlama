@@ -400,7 +400,7 @@ internal fun Footer() {
 
 @Composable
 internal fun Card(modifier: Modifier = Modifier, padding: androidx.compose.ui.unit.Dp = 16.dp, content: @Composable () -> Unit) {
-    val shape = RoundedCornerShape(18.dp)
+    val shape = app.localmind.assistant.ui.theme.SlothShapes.Card
     Column(
         modifier.fillMaxWidth().clip(shape).background(P.Card).border(1.dp, P.Border, shape).padding(padding)
     ) { content() }
@@ -410,7 +410,7 @@ internal fun Card(modifier: Modifier = Modifier, padding: androidx.compose.ui.un
 internal fun Label(text: String) {
     Text(
         text, color = P.Faint, fontSize = 12.sp, letterSpacing = 1.4.sp, fontWeight = FontWeight.Medium,
-        modifier = Modifier.padding(top = 28.dp, bottom = 10.dp).semantics { heading() }
+        modifier = Modifier.padding(top = 24.dp, bottom = 10.dp).semantics { heading() }
     )
 }
 

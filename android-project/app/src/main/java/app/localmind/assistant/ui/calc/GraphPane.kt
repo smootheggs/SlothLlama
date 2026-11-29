@@ -1,5 +1,6 @@
 package app.localmind.assistant.ui.calc
 
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -406,7 +407,7 @@ private fun Readout(plots: List<Plot>, pois: List<Poi>, picked: Picked?, tool: G
                         .border(1.dp, if (on) P.Accent else P.BorderStrong, RoundedCornerShape(22.dp))
                         .clickable { onTool(t) }.semantics { role = Role.Tab },
                     contentAlignment = Alignment.Center
-                ) { Text(t.label, color = if (on) P.OnAccent else P.Text, fontSize = 13.sp, fontWeight = if (on) FontWeight.Medium else FontWeight.Normal) }
+                ) { Text(t.label, color = if (on) P.OnAccent else P.Text, fontSize = 13.sp, fontWeight = if (on) FontWeight.Medium else FontWeight.Normal, maxLines = 1, overflow = TextOverflow.Ellipsis) }
             }
         }
         val shape = RoundedCornerShape(16.dp)

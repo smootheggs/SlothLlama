@@ -1,5 +1,6 @@
 package app.localmind.assistant.ui.books
 
+import app.localmind.assistant.ui.common.SlothTabs
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.BackHandler
@@ -251,26 +252,7 @@ private fun ShelfMenu(onImport: () -> Unit, onAskShelf: () -> Unit, onCovers: ()
 /** Plain text tabs with a moss underline, like SlothDesk's. */
 @Composable
 private fun BooksTabs(tab: BooksTab, onTab: (BooksTab) -> Unit, modifier: Modifier = Modifier, tabs: List<BooksTab> = BooksTab.entries) {
-    Row(modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(28.dp)) {
-        tabs.forEach { t ->
-            val on = t == tab
-            Column(
-                Modifier
-                    .heightIn(min = 44.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .clickable(role = Role.Tab, onClick = { onTab(t) })
-                    .semantics { this.selected = on },
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Bottom
-            ) {
-                Text(
-                    t.label, fontSize = 15.sp, color = if (on) P.Text else P.Muted,
-                    fontWeight = if (on) FontWeight.Medium else FontWeight.Normal, modifier = Modifier.padding(bottom = 8.dp)
-                )
-                Box(Modifier.width(28.dp).height(2.dp).clip(CircleShape).background(if (on) P.Accent else Color.Transparent))
-            }
-        }
-    }
+    SlothTabs(tabs.map { it.label }, tabs.indexOf(tab).coerceAtLeast(0), modifier) { onTab(tabs[it]) }
 }
 
 // --- papers ---

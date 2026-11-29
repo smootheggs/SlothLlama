@@ -1,5 +1,6 @@
 package app.localmind.assistant.ui.trading
 
+import app.localmind.assistant.ui.common.SlothTabs
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -70,31 +71,10 @@ import java.util.Locale
 /** SlothDesk's three tabs: the strategies, the idea book, the desk's sums. */
 enum class DeskTab(val label: String) { STRATEGIES("Desk"), IDEAS("Trade ideas"), CALLS("Price calls"), SUMS("Calculators") }
 
-/** Plain text tabs with a moss underline: navigation, so quieter than any button. */
+/** The desk's tabs: the shared [SlothTabs], which scroll rather than wrap on a phone. */
 @Composable
 fun DeskTabs(tab: DeskTab, onTab: (DeskTab) -> Unit, modifier: Modifier = Modifier) {
-    Row(modifier, horizontalArrangement = Arrangement.spacedBy(28.dp)) {
-        DeskTab.entries.forEach { t ->
-            val selected = t == tab
-            Column(
-                Modifier
-                    .heightIn(min = 44.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .clickable(role = Role.Tab, onClick = { onTab(t) })
-                    .semantics { this.selected = selected },
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Bottom
-            ) {
-                Text(
-                    t.label, fontSize = 15.sp,
-                    color = if (selected) P.Text else P.Muted,
-                    fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
-                    modifier = Modifier.padding(bottom = 8.dp)
-                )
-                Box(Modifier.width(28.dp).height(2.dp).clip(CircleShape).background(if (selected) P.Accent else Color.Transparent))
-            }
-        }
-    }
+    SlothTabs(DeskTab.entries.map { it.label }, tab.ordinal, modifier) { onTab(DeskTab.entries[it]) }
 }
 
 /**
@@ -467,7 +447,7 @@ internal fun String.num(): Double? = trim().replace(",", "").toDoubleOrNull()
 internal fun SectionLabel(label: String) {
     Text(
         label.uppercase(), color = P.Faint, fontSize = 12.sp, letterSpacing = 1.4.sp,
-        modifier = Modifier.padding(top = 32.dp, bottom = 14.dp)
+        modifier = Modifier.padding(top = 24.dp, bottom = 12.dp)
     )
 }
 

@@ -4,6 +4,34 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 1.72.0 — 2026-11-29
+
+**Polish: nothing wraps, less empty space**
+
+- **Tabs never break a word.** SlothDesk's and SlothBooks' tabs are one shared row (`SlothTabs`):
+  each name on one line, and when they don't all fit (a phone, a large system font) the row
+  scrolls sideways. On the S25+ "Calculators" no longer splits over two lines. The quieter
+  underline switch inside screens scrolls the same way. The calculator's mode switch, the
+  graph's tools and Flashcards' Review/Browse keep their names on one line.
+- **Home on the Y700 upright.** The places along the bottom are the phone's labelled bar, pinned
+  to the foot of the screen, with as many places as fit (eight on the Y700) and More for the
+  rest and Arrange. Before, they sat inside the page as bare icons with the model's name in the
+  middle. A tall upright screen spreads the sections further apart and gives Know and Weigh the
+  taller tiles, instead of leaving an empty band at the bottom.
+- **Home, everywhere.** Continue and New chat are always the same height. Continue's first line
+  is just "Continue" (it wrapped on the phone); when you last wrote sits beside who you wrote to.
+  Favourites are one line that scrolls sideways with every favourite and its whole name (a
+  phone had room for one chip, cut to "Mandarin Pa…"), all the same height. Learn's word tools
+  are equal outlined pills, two by two on a phone, four across on a tablet, and the practice
+  count reads "3 of 7 days". A tile's line may take two lines when its icon sits above its name.
+- **SlothDesk's front.** The path's four steps go two by two on a phone, so "0 testing" is read
+  whole. Sections sit closer (24 dp above a label, not 28 to 32, also in the Trader and the
+  Lobster). The ready-made rules share the width two to a row, say "Not tested yet" until
+  they're tested, and a key under them says what the dots mean. "New idea" is a button lined up
+  with the text above it. Sunday's review is one quiet line until there's one to do. Desk cards
+  use the system's 16 dp corners.
+- The design ratchet's text-size count goes down from 1,471 to 1,462.
+
 ## SlothLlama 1.71.1 — 2026-11-29
 
 **Fix: the build failed in ModelsViewModel**

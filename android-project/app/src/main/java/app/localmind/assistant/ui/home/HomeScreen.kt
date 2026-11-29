@@ -14,6 +14,9 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import app.localmind.assistant.ui.theme.SlothType
+import app.localmind.assistant.ui.theme.SlothShapes
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -296,16 +299,17 @@ fun HomeScreen(
         }
     }
     val mainActions: @Composable () -> Unit = {
-        Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        // (1.72) The two cards always the same height, whichever has more to say.
+        Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             if (last != null) {
                 ContinueCard(
                     title = last.title.ifBlank { "Last chat" },
                     persona = personaOf[last.personaId]?.name.orEmpty(),
                     ago = ago(last.updatedAt, now),
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f).fillMaxHeight()
                 ) { onOpenConversation(last.id) }
             }
-            NewChatCard(Modifier.weight(1f), onNewChat)
+            NewChatCard(Modifier.weight(1f).fillMaxHeight(), onNewChat)
         }
     }
     // Arranging: tap a tile, then another in the same section, and they swap.
@@ -347,11 +351,14 @@ fun HomeScreen(
     val favouritesRow: @Composable () -> Unit = {
         Column {
             SectionLabel("Favourites")
-            BoxWithConstraints {
-                // As many chips as fit on one line, then "+".
-                val fits = ((maxWidth - 66.dp) / (FAV_CHIP + 10.dp)).toInt().coerceAtLeast(1)
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    favourites.take(fits).forEachIndexed { i, persona ->
+            // (1.72) One line that scrolls sideways, so every favourite is there with its whole name
+            // (before, a phone had room for one chip, cut to "Mandarin Pa…"), then "+".
+            Box {
+                Row(
+                    Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically
+                ) {
+                    favourites.forEachIndexed { i, persona ->
                         FavouriteChip(
                             persona = persona,
                             note = favouriteNotes[persona.id],
@@ -378,11 +385,21 @@ fun HomeScreen(
                         Spacer(Modifier.width(16.dp))
                         PracticeDots(week)
                         Spacer(Modifier.width(8.dp))
-                        Text("${week.count} of 7", color = P.Faint, fontSize = 12.sp, modifier = Modifier.clearAndSetSemantics {})
+                        Text("${week.count} of 7 days", color = P.Faint, style = SlothType.Small, maxLines = 1, modifier = Modifier.clearAndSetSemantics {})
                     }
                 }
-                FlowRow(Modifier.offset(x = (-12).dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    learn.forEach { tile -> MoreButton(tile) }
+                // (1.72) The word tools as equal outlined pills, four across, or two by two in a
+                // phone's column, instead of a loose run of links.
+                BoxWithConstraints(Modifier.padding(top = 8.dp)) {
+                    val perRow = if (maxWidth < PHONE_COLUMN && learn.size > 2) 2 else learn.size.coerceAtMost(4)
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        learn.chunked(perRow).forEach { row ->
+                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                row.forEach { tile -> LearnPill(tile, Modifier.weight(1f)) }
+                                repeat(perRow - row.size) { Spacer(Modifier.weight(1f)) }
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -532,19 +549,31 @@ fun HomeScreen(
             }
         } else {
             // Portrait: one page. The sections spread over the screen's height when they fit, and
-            // never sit closer than the smallest gap: past one screen the page scrolls.
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-                HomePage(Modifier.widthIn(max = 760.dp).fillMaxWidth().padding(horizontal = 24.dp), top = 16.dp, bottom = 20.dp) {
+            // never sit closer than the smallest gap: past one screen the page scrolls. (1.72) The
+            // quiet row is the same labelled bar as the phone's, pinned along the bottom, with as
+            // many places as it has room for; before, it sat inside the page as bare icons. A tall
+            // tablet (the Y700 upright) gets taller tiles and wider gaps, rather than an empty band
+            // at the foot of the page.
+            val tall = maxHeight >= TALL_PORTRAIT
+            Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+                HomePage(
+                    Modifier.weight(1f).widthIn(max = 760.dp).fillMaxWidth().padding(horizontal = 24.dp),
+                    top = 16.dp, bottom = 20.dp, maxGap = if (tall) 64.dp else 48.dp
+                ) {
                     top()
                     greetingBlock(false)
                     mainActions()
                     daily(true)
                     favouritesRow()
                     learnSection()
-                    pillar("Know", "know", know, false)
-                    weigh(false)
-                    footer()
+                    pillar("Know", "know", know, tall)
+                    weigh(tall)
                 }
+                PhoneBar(
+                    more = more, arranging = arranging,
+                    onArrange = { arranging = true; picked = null },
+                    onDone = { arranging = false; picked = null }
+                )
             }
         }
     }
@@ -552,7 +581,7 @@ fun HomeScreen(
 
 /** A page of Home: its sections spread over the height available, scrolling only if they can't fit. */
 @Composable
-private fun HomePage(modifier: Modifier, top: Dp = 0.dp, bottom: Dp = 0.dp, content: @Composable () -> Unit) {
+private fun HomePage(modifier: Modifier, top: Dp = 0.dp, bottom: Dp = 0.dp, maxGap: Dp = 48.dp, content: @Composable () -> Unit) {
     BoxWithConstraints(modifier.fillMaxHeight()) {
         val height = maxHeight
         Column(
@@ -561,7 +590,7 @@ private fun HomePage(modifier: Modifier, top: Dp = 0.dp, bottom: Dp = 0.dp, cont
                 .verticalScroll(rememberScrollState())
                 .heightIn(min = height)
                 .padding(top = top, bottom = bottom),
-            verticalArrangement = Spread(20.dp, 48.dp)
+            verticalArrangement = Spread(20.dp, maxGap)
         ) { content() }
     }
 }
@@ -572,12 +601,23 @@ private val TWO_PAGES = 720.dp
 /** Narrower than this upright is a phone (a Galaxy S25+ is about 412 dp; a small tablet 600+). */
 private val PHONE = 600.dp
 
+/** An upright screen at least this tall (a Y700 is about 1,280 dp) spreads Home out more. */
+private val TALL_PORTRAIT = 1000.dp
+
+/** The bottom bar's widest: the page's own width, so its places line up with the page. */
+private val BAR_MAX = 760.dp
+
+/** Room each place in the bottom bar needs for its icon and one-line name. */
+private val BAR_SLOT = 84.dp
+
 /** A pillar narrower than this is in a phone's column. */
 private val PHONE_COLUMN = 440.dp
 
 /**
- * The quiet row on a phone (1.53): a bar of four places (the Lobster always among them, for its
- * count) and More, which holds the rest and Arrange. Each item is at least 56 dp tall.
+ * The quiet row on an upright screen (1.53, all upright screens since 1.72): a bar of places (the
+ * Lobster always among them, for its count) and More, which holds the rest and Arrange. A phone
+ * has room for four places; a tablet for as many as fit at [BAR_SLOT] each. Each item is at
+ * least 56 dp tall and its name is one line.
  */
 @Composable
 private fun PhoneBar(more: List<HomeTile>, arranging: Boolean, onArrange: () -> Unit, onDone: () -> Unit) {
@@ -594,30 +634,33 @@ private fun PhoneBar(more: List<HomeTile>, arranging: Boolean, onArrange: () -> 
             }
             return@Column
         }
-        val lobster = more.firstOrNull { it.key == "lobster" }
-        val shown = more.filter { it.key != "lobster" }.take(if (lobster != null) 3 else 4) + listOfNotNull(lobster)
-        val rest = more.filter { it !in shown }
         var menuOpen by remember { mutableStateOf(false) }
-        Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
-            shown.forEach { tile -> BarItem(tile.icon, barLabel(tile), toneColor(tile.tone), tile.mark, Modifier.weight(1f), tile.onClick) }
-            Box(Modifier.weight(1f)) {
-                BarItem(Icons.Outlined.MoreHoriz, "More", P.Muted, null, Modifier.fillMaxWidth()) { menuOpen = true }
-                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }, modifier = Modifier.background(P.Elevated)) {
-                    rest.forEach { tile ->
+        BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+            val places = ((minOf(maxWidth, BAR_MAX) / BAR_SLOT).toInt() - 1).coerceAtLeast(4)
+            val lobster = more.firstOrNull { it.key == "lobster" }
+            val shown = more.filter { it.key != "lobster" }.take(if (lobster != null) places - 1 else places) + listOfNotNull(lobster)
+            val rest = more.filter { it !in shown }
+            Row(Modifier.widthIn(max = BAR_MAX).fillMaxWidth().padding(horizontal = 4.dp)) {
+                shown.forEach { tile -> BarItem(tile.icon, barLabel(tile), toneColor(tile.tone), tile.mark, Modifier.weight(1f), tile.onClick) }
+                Box(Modifier.weight(1f)) {
+                    BarItem(Icons.Outlined.MoreHoriz, "More", P.Muted, null, Modifier.fillMaxWidth()) { menuOpen = true }
+                    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }, modifier = Modifier.background(P.Elevated)) {
+                        rest.forEach { tile ->
+                            DropdownMenuItem(
+                                text = { Text(if (tile.detail.isBlank()) tile.label else "${tile.label} · ${tile.detail}", color = toneColor(tile.tone)) },
+                                leadingIcon = {
+                                    if (tile.mark != null) Text(tile.mark, color = toneColor(tile.tone), fontSize = 15.sp)
+                                    else Icon(tile.icon, contentDescription = null, tint = toneColor(tile.tone))
+                                },
+                                onClick = { menuOpen = false; tile.onClick() }
+                            )
+                        }
                         DropdownMenuItem(
-                            text = { Text(if (tile.detail.isBlank()) tile.label else "${tile.label} · ${tile.detail}", color = toneColor(tile.tone)) },
-                            leadingIcon = {
-                                if (tile.mark != null) Text(tile.mark, color = toneColor(tile.tone), fontSize = 15.sp)
-                                else Icon(tile.icon, contentDescription = null, tint = toneColor(tile.tone))
-                            },
-                            onClick = { menuOpen = false; tile.onClick() }
+                            text = { Text("Arrange Home", color = P.Text) },
+                            leadingIcon = { Icon(Icons.Outlined.DragIndicator, contentDescription = null, tint = P.Muted) },
+                            onClick = { menuOpen = false; onArrange() }
                         )
                     }
-                    DropdownMenuItem(
-                        text = { Text("Arrange Home", color = P.Text) },
-                        leadingIcon = { Icon(Icons.Outlined.DragIndicator, contentDescription = null, tint = P.Muted) },
-                        onClick = { menuOpen = false; onArrange() }
-                    )
                 }
             }
         }
@@ -641,8 +684,11 @@ private fun BarItem(icon: ImageVector, label: String, color: Color, mark: String
     }
 }
 
-/** Width a favourite chip is given when working out how many fit. */
-private val FAV_CHIP = 170.dp
+/** A favourite chip's widest; past it a long name ends in "…". */
+private val FAV_CHIP = 240.dp
+
+/** Every favourite chip is this tall, with or without its "today" line. */
+private val FAV_HEIGHT = 60.dp
 
 // --- The date, today in Chinese, and the almanac ----------------------------------------------
 
@@ -975,13 +1021,17 @@ private fun ContinueCard(title: String, persona: String, ago: String, modifier: 
             .padding(horizontal = 20.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
+        // (1.72) "Continue" alone on the first line, so it never wraps on a phone; when you last
+        // wrote goes beside who you wrote to.
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Outlined.Schedule, contentDescription = null, tint = P.Faint, modifier = Modifier.size(16.dp))
             Spacer(Modifier.width(6.dp))
-            Text("Continue · $ago", color = P.Faint, fontSize = 13.sp)
+            Text("Continue", color = P.Faint, style = SlothType.Small, maxLines = 1)
         }
         Text(title, color = P.Text, fontSize = 19.sp, lineHeight = 25.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        if (persona.isNotBlank()) Text(persona, color = P.Muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Spacer(Modifier.weight(1f))
+        Text(listOf(persona, ago).filter { it.isNotBlank() }.joinToString(" · "), color = P.Muted, style = SlothType.Small,
+            maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -1002,7 +1052,7 @@ private fun NewChatCard(modifier: Modifier, onClick: () -> Unit) {
             Icon(Icons.Outlined.Add, contentDescription = null, tint = P.Accent, modifier = Modifier.size(24.dp))
         }
         Text("New chat", color = P.OnAccent, fontSize = 22.sp, fontWeight = FontWeight.Medium)
-        Text("Ask anything · private, on this tablet", color = P.OnAccent, fontSize = 14.sp, maxLines = 2)
+        Text("Ask anything · private, on this device", color = P.OnAccent, fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -1111,7 +1161,7 @@ private fun ThingTile(tile: HomeTile, stacked: Boolean, arranging: Boolean, pick
                 // A lit tile's line keeps its own colour (the badge carries the count); a status line takes the accent.
                 Text(
                     line, color = if (picked || (tile.tone == Tone.ACCENT && tile.badge == null)) P.Accent else P.Muted, fontSize = 13.sp,
-                    lineHeight = 17.sp, maxLines = if (stacked) 1 else 2, overflow = TextOverflow.Ellipsis
+                    lineHeight = 17.sp, maxLines = 2, overflow = TextOverflow.Ellipsis
                 )
             }
         }
@@ -1172,7 +1222,7 @@ private fun FavouriteChip(
     Row(
         Modifier
             .widthIn(max = FAV_CHIP)
-            .heightIn(min = 56.dp)
+            .heightIn(min = FAV_HEIGHT)
             .clip(shape)
             .then(frame)
             .combinedClickable(
@@ -1208,9 +1258,9 @@ private val GOLD = Color(0xFFE2C26B)
 private fun AddFavourite(onClick: () -> Unit) {
     Box(
         Modifier
-            .size(56.dp)
+            .size(FAV_HEIGHT)
             .clip(CircleShape)
-            .dashedBorder(P.BorderStrong, 28.dp)
+            .dashedBorder(P.BorderStrong, 30.dp)
             .clickable(role = Role.Button, onClickLabel = "Choose favourites", onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
@@ -1259,6 +1309,32 @@ private fun MoreButton(tile: HomeTile, iconOnly: Boolean = false) {
         } else if (tile.badge != null) {
             Spacer(Modifier.width(4.dp))
             Text(tile.badge, color = color, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+        }
+    }
+}
+
+/**
+ * (1.72) A word tool under Learn: an outlined pill with its icon and name, and a count when one is
+ * waiting ("3 due", in the accent). Equal widths in their row.
+ */
+@Composable
+private fun LearnPill(tile: HomeTile, modifier: Modifier) {
+    val color = if (tile.tone == Tone.ACCENT) P.Accent else P.Text
+    Row(
+        modifier
+            .heightIn(min = 48.dp)
+            .clip(SlothShapes.Round)
+            .border(1.dp, P.Control, SlothShapes.Round)
+            .clickable(role = Role.Button, onClick = tile.onClick)
+            .padding(horizontal = 14.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(tile.icon, contentDescription = null, tint = if (tile.tone == Tone.ACCENT) P.Accent else P.Muted, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(8.dp))
+        Text(tile.label, color = P.Text, style = SlothType.Body, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+        if (tile.detail.isNotBlank()) {
+            Spacer(Modifier.width(6.dp))
+            Text(tile.detail, color = color, style = SlothType.Small, maxLines = 1)
         }
     }
 }

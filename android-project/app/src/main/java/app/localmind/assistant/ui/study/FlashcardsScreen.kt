@@ -175,7 +175,7 @@ private fun Segment(label: String, selected: Boolean, modifier: Modifier, onClic
             .clickable(role = Role.Tab, onClick = onClick).padding(horizontal = 8.dp),
         contentAlignment = Alignment.Center
     ) {
-        Text(label, color = if (selected) P.Accent else P.Muted, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+        Text(label, color = if (selected) P.Accent else P.Muted, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 

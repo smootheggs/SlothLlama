@@ -1,5 +1,7 @@
 package app.localmind.assistant.ui.calc
 
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -179,9 +181,9 @@ private fun Choice(options: List<String>, chosen: Int, onPick: (Int) -> Unit) {
                 Modifier.weight(1f).heightIn(min = 44.dp).clip(RoundedCornerShape(22.dp))
                     .background(if (on) P.AccentSoft else Color.Transparent)
                     .border(1.dp, if (on) P.Accent.copy(alpha = 0.5f) else P.BorderStrong, RoundedCornerShape(22.dp))
-                    .clickable { onPick(i) }.semantics { role = Role.Tab },
+                    .clickable { onPick(i) }.semantics { role = Role.Tab }.padding(horizontal = 8.dp, vertical = 4.dp),
                 contentAlignment = Alignment.Center
-            ) { Text(o, color = if (on) P.Accent else P.Text, fontSize = 13.sp) }
+            ) { Text(o, color = if (on) P.Accent else P.Text, fontSize = 13.sp, lineHeight = 16.sp, maxLines = 2, textAlign = TextAlign.Center, overflow = TextOverflow.Ellipsis) }
         }
     }
 }

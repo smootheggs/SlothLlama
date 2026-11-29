@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.OutlinedTextField
@@ -228,7 +230,8 @@ fun Segments(items: List<String>, chosen: Int, modifier: Modifier = Modifier, co
 @Composable
 fun Underlines(items: List<String>, chosen: Int, modifier: Modifier = Modifier, onPick: (Int) -> Unit) {
     Column(modifier.fillMaxWidth()) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+        // (1.72) Scrolls sideways instead of wrapping when the names don't fit a phone.
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
             items.forEachIndexed { i, t ->
                 val on = i == chosen
                 Column(
@@ -236,7 +239,7 @@ fun Underlines(items: List<String>, chosen: Int, modifier: Modifier = Modifier, 
                     verticalArrangement = Arrangement.Bottom
                 ) {
                     Text(
-                        t, color = if (on) P.Text else P.Muted, maxLines = 1,
+                        t, color = if (on) P.Text else P.Muted, maxLines = 1, softWrap = false,
                         style = SlothType.Small.copy(fontSize = 14.sp, fontWeight = if (on) FontWeight.Medium else FontWeight.Normal),
                         modifier = Modifier.padding(top = 12.dp, bottom = 10.dp)
                     )
@@ -245,5 +248,38 @@ fun Underlines(items: List<String>, chosen: Int, modifier: Modifier = Modifier, 
             }
         }
         Box(Modifier.fillMaxWidth().height(1.dp).background(P.Border))
+    }
+}
+
+/**
+ * (1.72) A screen's own tabs (SlothDesk, SlothBooks): plain words with a short moss underline,
+ * quieter than any button. One line each, always; when the names don't fit (a phone, a large
+ * system font) the row scrolls sideways instead of breaking a word over two lines.
+ */
+@Composable
+fun SlothTabs(items: List<String>, chosen: Int, modifier: Modifier = Modifier, onPick: (Int) -> Unit) {
+    Row(
+        modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(22.dp)
+    ) {
+        items.forEachIndexed { i, t ->
+            val on = i == chosen
+            Column(
+                Modifier
+                    .heightIn(min = 44.dp)
+                    .clip(SlothShapes.Row)
+                    .clickable { onPick(i) }
+                    .semantics { role = Role.Tab; selected = on },
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Bottom
+            ) {
+                Text(
+                    t, color = if (on) P.Text else P.Muted, maxLines = 1, softWrap = false,
+                    style = SlothType.Body.copy(fontWeight = if (on) FontWeight.Medium else FontWeight.Normal),
+                    modifier = Modifier.padding(bottom = 8.dp)
+                )
+                Box(Modifier.width(28.dp).height(2.dp).clip(CircleShape).background(if (on) P.Accent else Color.Transparent))
+            }
+        }
     }
 }

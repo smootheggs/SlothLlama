@@ -1,13 +1,18 @@
 package app.localmind.assistant.ui.desk
 
 import androidx.compose.foundation.background
+import app.localmind.assistant.ui.theme.SlothType
+import app.localmind.assistant.domain.desk.Gate
+import app.localmind.assistant.ui.theme.SlothShapes
+import app.localmind.assistant.ui.common.SlothButton
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -70,7 +75,8 @@ internal fun DeskFront(ui: DeskUi, vm: DeskViewModel, trading: TradingViewModel,
             ui.tonight.forEach { t -> TonightCard(t, vm, compact = true) }
         }
         if (ui.ready) {
-            Label("SUNDAY'S REVIEW")
+            // (1.72) The label only when a review is waiting; otherwise the card is one quiet line.
+            if (ui.reviewWaiting != null) Label("SUNDAY'S REVIEW") else Spacer(Modifier.height(16.dp))
             SundayCard(ui, vm)
         }
         ui.waiting.forEach { (name, missing) ->
@@ -103,7 +109,7 @@ private fun counts(ui: DeskUi): Map<DeskPath.Stage, String> {
     fun n(s: DeskPath.Stage, one: String, many: String) = (by[s] ?: 0).let { if (it == 1) "1 $one" else "$it $many" }
     return mapOf(
         DeskPath.Stage.IDEA to n(DeskPath.Stage.IDEA, "idea", "ideas"),
-        DeskPath.Stage.TEST to n(DeskPath.Stage.TEST, "being tested", "being tested"),
+        DeskPath.Stage.TEST to n(DeskPath.Stage.TEST, "testing", "testing"),
         DeskPath.Stage.PAPER to n(DeskPath.Stage.PAPER, "on paper", "on paper"),
         DeskPath.Stage.REVIEW to when {
             ui.reviewWaiting != null -> "ready"
@@ -119,19 +125,31 @@ private fun counts(ui: DeskUi): Map<DeskPath.Stage, String> {
  */
 @Composable
 internal fun PathChips(current: DeskPath.Stage?, counts: Map<DeskPath.Stage, String>? = null) {
-    Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        DeskPath.Stage.entries.forEachIndexed { i, s ->
-            val on = s == current
-            val shape = RoundedCornerShape(12.dp)
-            Column(
-                Modifier.weight(1f).clip(shape).background(if (on) P.AccentSoft else P.Card).border(1.dp, if (on) P.Accent else P.Border, shape)
-                    .semantics { contentDescription = "Step ${i + 1}, ${s.label}" + (counts?.get(s)?.let { ": $it" } ?: "") + if (on) ", here" else "" }
-                    .padding(horizontal = 10.dp, vertical = 8.dp)
-            ) {
-                Text("${i + 1} · ${s.label}", color = if (on) P.Accent else P.Text, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1)
-                counts?.get(s)?.let { Text(it, color = P.Faint, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+    // (1.72) Four across from 440 dp; on a phone two by two, so neither the step nor its count
+    // is cut short.
+    BoxWithConstraints(Modifier.fillMaxWidth().padding(top = 8.dp)) {
+        val perRow = if (maxWidth < 440.dp) 2 else 4
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            DeskPath.Stage.entries.withIndex().chunked(perRow).forEach { row ->
+                Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    row.forEach { (i, s) -> PathChip(i, s, s == current, counts?.get(s), Modifier.weight(1f).fillMaxHeight()) }
+                }
             }
         }
+    }
+}
+
+@Composable
+private fun PathChip(i: Int, s: DeskPath.Stage, on: Boolean, count: String?, modifier: Modifier) {
+    val shape = SlothShapes.Field
+    Column(
+        modifier.clip(shape).background(if (on) P.AccentSoft else P.Card).border(1.dp, if (on) P.Accent else P.Border, shape)
+            .semantics { contentDescription = "Step ${i + 1}, ${s.label}" + (count?.let { ": $it" } ?: "") + if (on) ", here" else "" }
+            .padding(horizontal = 12.dp, vertical = 8.dp)
+    ) {
+        Text("${i + 1} · ${s.label}", color = if (on) P.Accent else P.Text, style = SlothType.Small.copy(fontWeight = FontWeight.Medium),
+            maxLines = 1, overflow = TextOverflow.Ellipsis)
+        count?.let { Text(it, color = P.Faint, style = SlothType.Small, maxLines = 1, overflow = TextOverflow.Ellipsis) }
     }
 }
 
@@ -149,9 +167,8 @@ private fun YourIdeas(ui: DeskUi, vm: DeskViewModel, trading: TradingViewModel) 
             if (i > 0) HorizontalDivider(color = P.Border)
             PathRow(item, ui, vm)
         }
-        Row(Modifier.padding(top = 6.dp)) {
-            Action("New idea") { trading.newPathIdea() }
-        }
+        // (1.72) A real button, flush with the text above it, instead of a link indented by its own padding.
+        SlothButton("New idea", modifier = Modifier.padding(top = 12.dp)) { trading.newPathIdea() }
     }
 }
 
@@ -202,25 +219,54 @@ internal fun StageDot(s: DeskPath.Stage) {
 
 // --- the shelf ---
 
-@OptIn(ExperimentalLayoutApi::class)
+/**
+ * (1.72) The ready-made rules, two to a row so the cards share the width evenly, with a key
+ * for the dots (each of the six questions a test asks).
+ */
 @Composable
 private fun Shelf(ui: DeskUi, vm: DeskViewModel) {
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        DeskStrategies.templates.forEach { t ->
-            val r = ui.reports.firstOrNull { it.key == t.key }
-            val shape = RoundedCornerShape(16.dp)
-            Column(
-                Modifier.widthIn(min = 150.dp).clip(shape).background(P.Card).border(1.dp, P.Border, shape)
-                    .clickable(role = Role.Button, onClickLabel = "See its test") { if (r != null) vm.openReport(t.key) else vm.copyShelf(t.key) }
-                    .padding(horizontal = 12.dp, vertical = 10.dp)
-            ) {
-                Text(t.label.substringBefore(" with ").substringBefore(" ("), color = P.Text, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-                if (r != null) Row(Modifier.padding(top = 4.dp)) { GateDots(r.gates) }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        DeskStrategies.templates.chunked(2).forEach { pair ->
+            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                pair.forEach { t ->
+                    val r = ui.reports.firstOrNull { it.key == t.key }
+                    val shape = SlothShapes.Card
+                    Column(
+                        Modifier.weight(1f).fillMaxHeight().heightIn(min = 56.dp).clip(shape).background(P.Card).border(1.dp, P.Border, shape)
+                            .clickable(role = Role.Button, onClickLabel = if (r != null) "See its test" else "Copy it") {
+                                if (r != null) vm.openReport(t.key) else vm.copyShelf(t.key)
+                            }
+                            .padding(horizontal = 14.dp, vertical = 12.dp)
+                    ) {
+                        Text(t.label.substringBefore(" with ").substringBefore(" ("), color = P.Text, fontSize = 14.sp,
+                            fontWeight = FontWeight.Medium, lineHeight = 19.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Spacer(Modifier.weight(1f))
+                        if (r != null) Row(Modifier.padding(top = 6.dp)) { GateDots(r.gates) }
+                        else Text("Not tested yet", color = P.Faint, style = SlothType.Small, modifier = Modifier.padding(top = 4.dp))
+                    }
+                }
+                if (pair.size == 1) Spacer(Modifier.weight(1f))
             }
         }
     }
     Text("Ready-made rules to start from: copy one and it becomes your idea, with its tries so far.",
-        color = P.Faint, fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(top = 8.dp))
+        color = P.Faint, fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(top = 10.dp))
+    if (ui.reports.any { r -> DeskStrategies.templates.any { it.key == r.key } }) GateKey(Modifier.padding(top = 6.dp))
+}
+
+/** What the dots mean: one per question the test asks. */
+@Composable
+private fun GateKey(modifier: Modifier = Modifier) {
+    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        GateDots(listOf(Gate("", true, "")))
+        Text("passed", color = P.Faint, style = SlothType.Small)
+        Spacer(Modifier.width(4.dp))
+        GateDots(listOf(Gate("", false, "")))
+        Text("didn't pass", color = P.Faint, style = SlothType.Small)
+        Spacer(Modifier.width(4.dp))
+        GateDots(listOf(Gate("", null, "")))
+        Text("can't tell yet", color = P.Faint, style = SlothType.Small)
+    }
 }
 
 // --- tonight ---
@@ -319,7 +365,7 @@ private fun SundayCard(ui: DeskUi, vm: DeskViewModel) {
         val mine = ui.state.journal.filter { it.strategy in ui.state.paper.keys && it.dataDate >= start }
         Triple(mine.size, mine.count { it.followed == "yes" }, mine.count { it.followed == "no" })
     }
-    Card {
+    Card(padding = if (waiting != null) 16.dp else 14.dp) {
         if (waiting != null) {
             val today = waiting == LocalDate.now()
             Text(if (today) "Sunday's review is ready" else "Last Sunday's review is waiting", color = P.Text, fontSize = 16.sp,
@@ -328,8 +374,13 @@ private fun SundayCard(ui: DeskUi, vm: DeskViewModel) {
                 color = P.Muted, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(top = 4.dp))
             Row(Modifier.padding(top = 10.dp)) { Button("Start the review") { vm.openReview() } }
         } else {
-            Text(when (ui.daysToSunday) { 0 -> "This week's review is done"; 1 -> "Sunday's review is tomorrow"; else -> "Sunday's review in ${ui.daysToSunday} days" },
-                color = P.Text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+            // (1.72) Nothing to do yet, so one line: what, then when, on the same row.
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Sunday's review", color = P.Text, style = SlothType.Body.copy(fontWeight = FontWeight.Medium), maxLines = 1,
+                    modifier = Modifier.weight(1f))
+                Text(when (ui.daysToSunday) { 0 -> "done this week"; 1 -> "tomorrow"; else -> "in ${ui.daysToSunday} days" },
+                    color = P.Muted, style = SlothType.Small, maxLines = 1)
+            }
             val (n, yes, no) = week
             if (n > 0) {
                 Text("$n ticket${if (n == 1) "" else "s"} this week · followed $yes" + (if (no > 0) " · $no slip${if (no == 1) "" else "s"}" else ""),
