@@ -102,6 +102,8 @@ import app.localmind.assistant.ui.trading.QuietButton
 /** SlothBooks' three tabs. */
 enum class BooksTab(val label: String) {
     SHELF("Shelf"), PAPERS("Papers"), INSIGHTS("Insights"),
+    /** (1.66) Passages highlighted in the Reader, coming back in the paper. */
+    HIGHLIGHTS("Highlights"),
     /** The Library (1.44): the documents and offline Wikipedia the llama searches, as its own tab. */
     READS("What the llama reads")
 }
@@ -173,11 +175,11 @@ fun BooksScreen(
                     onBack = if (!wide && selected != null) ({ selectedId = null }) else onBack,
                     actions = {
                         when (tab) {
-                            BooksTab.READS -> Unit
+                            BooksTab.READS, BooksTab.HIGHLIGHTS -> Unit
                             BooksTab.PAPERS -> QuietButton("Add a PDF") { pdfPicker.launch(arrayOf("application/pdf")) }
                             else -> QuietButton("Add a book") { editing = viewModel.newBook() }
                         }
-                        if (tab != BooksTab.READS) ShelfMenu(onImport = pickSheet, onAskShelf = { viewModel.askShelf() }, onCovers = viewModel::fetchCovers)
+                        if (tab != BooksTab.READS && tab != BooksTab.HIGHLIGHTS) ShelfMenu(onImport = pickSheet, onAskShelf = { viewModel.askShelf() }, onCovers = viewModel::fetchCovers)
                     }
                 )
                 if (wide || selected == null) {
@@ -199,12 +201,13 @@ fun BooksScreen(
                             onPick = { selectedId = it.id; viewModel.seen(it) },
                             onAdd = { pdfPicker.launch(arrayOf("application/pdf")) }
                         )
-                        BooksTab.INSIGHTS, BooksTab.READS -> Unit
+                        BooksTab.INSIGHTS, BooksTab.READS, BooksTab.HIGHLIGHTS -> Unit
                     }
                 }
                 when {
                     tab == BooksTab.INSIGHTS -> Insights(stats, Modifier.fillMaxSize(), wide, onAsk = { viewModel.askShelf(it) })
                     tab == BooksTab.READS -> Box(Modifier.fillMaxSize()) { reads?.invoke() }
+                    tab == BooksTab.HIGHLIGHTS -> app.localmind.assistant.ui.reading.HighlightsList(Modifier.fillMaxSize())
                     wide -> Row(Modifier.fillMaxSize().padding(horizontal = 24.dp)) {
                         list(Modifier.weight(1f).fillMaxHeight())
                         Box(Modifier.padding(horizontal = 24.dp, vertical = 16.dp).width(1.dp).fillMaxHeight().background(P.Card))

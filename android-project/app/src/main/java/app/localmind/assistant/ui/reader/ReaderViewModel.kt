@@ -74,7 +74,8 @@ class ReaderViewModel @Inject constructor(
     private val askInbox: AskInbox,
     private val later: ReadingList,
     private val atlas: app.localmind.assistant.data.atlas.AtlasRepository,
-    private val editions: app.localmind.assistant.data.edition.EditionStore
+    private val editions: app.localmind.assistant.data.edition.EditionStore,
+    private val highlights: app.localmind.assistant.data.reading.HighlightStore
 ) : ViewModel() {
 
     /** The papers' lead pictures, for an Express story's. */
@@ -336,6 +337,20 @@ class ReaderViewModel @Inject constructor(
     }
 
     // --- passages ---
+
+    /** (1.66) Keeps the passage to come back in the morning paper (Library › Highlights). */
+    fun highlight(passage: String) = act {
+        val d = _doc.value
+        val where = when (d?.source) {
+            ReaderSource.LIBRARY -> "Library"
+            ReaderSource.LATER -> "Later"
+            ReaderSource.EXPRESS -> "The Sloth Express"
+            ReaderSource.CATCH -> "The Lobster"
+            ReaderSource.NOTE -> "Notes"
+            null -> "Reader"
+        }
+        if (highlights.add(passage, d?.title ?: "Reader", where)) "Highlighted: it comes back in three days" else "Already highlighted"
+    }
 
     fun highlightToNotes(passage: String) = act {
         val d = _doc.value

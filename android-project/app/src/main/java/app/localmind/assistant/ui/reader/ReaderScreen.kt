@@ -759,6 +759,7 @@ private fun ReadingPage(
             onDismiss = { passageMenu = null },
             hint = "Asking opens a new chat with this passage, ready to send or edit.",
             options = buildList<Pair<String, () -> Unit>> {
+                add("Highlight" to { viewModel.highlight(passage) })
                 add("Save to Notes" to { viewModel.highlightToNotes(passage) })
                 ParagraphAsk.entries.forEach { a -> add(a.label to { viewModel.ask(a, passage) }) }
                 add("Copy" to { copy(context, "Passage", passage) })

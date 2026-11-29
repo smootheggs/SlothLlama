@@ -122,7 +122,8 @@ class BackupManager @Inject constructor(
     private val study: app.localmind.assistant.data.study.StudyBook,
     private val sports: app.localmind.assistant.data.sports.SportsStore,
     private val briefings: app.localmind.assistant.data.briefing.BriefingBook,
-    private val world: app.localmind.assistant.data.world.WorldStore
+    private val world: app.localmind.assistant.data.world.WorldStore,
+    private val highlights: app.localmind.assistant.data.reading.HighlightStore
 ) {
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
@@ -191,6 +192,7 @@ class BackupManager @Inject constructor(
         writeSettings(contents.settings)
         notes.reload()
         home.reload()
+        highlights.reload()
         contents.desk?.let { runCatching { desk.mergeBackup(it) } }
         contents.later?.let { runCatching { later.mergeBackup(it) } }
         contents.trading?.let { runCatching { ideas.mergeBackup(it) } }
@@ -331,6 +333,6 @@ class BackupManager @Inject constructor(
         private const val PBKDF2_ROUNDS = 310_000
         private const val CIPHER = "AES/GCM/NoPadding"
         /** Settings worth carrying over (appearance, Chinese, assistant, persona models). */
-        private val SETTINGS_FILES = listOf("appearance", "chinese_style", "assistant", "persona_models", "tutor_levels", "notes", "memory", "home", "core_words")
+        private val SETTINGS_FILES = listOf("appearance", "chinese_style", "assistant", "persona_models", "tutor_levels", "notes", "memory", "home", "core_words", "highlights")
     }
 }

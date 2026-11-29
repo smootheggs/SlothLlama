@@ -557,6 +557,7 @@ private fun Paper(
                         Column(Modifier.weight(1f)) {
                             // Watch items due today: asked at the top of the right-hand page.
                             DueCalls(Modifier.padding(top = 18.dp), onRecord)
+                            app.localmind.assistant.ui.reading.FromYourReading(Modifier.padding(top = 14.dp))
                             desk()
                             corners()
                         }
@@ -570,6 +571,7 @@ private fun Paper(
                         }
                     }
                     DueCalls(Modifier.padding(top = 14.dp), onRecord)
+                    app.localmind.assistant.ui.reading.FromYourReading(Modifier.padding(top = 14.dp))
                     news()
                     desk()
                     corners()

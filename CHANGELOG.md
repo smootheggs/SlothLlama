@@ -4,6 +4,25 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 1.66.0 — 2026-11-28
+
+**Highlights that come back**
+
+- **Highlight** in the Reader: press and hold a passage (a Library document, Later, an Express
+  story, a catch, a note) and choose Highlight. It's kept with its title and where you read it.
+- **From your reading** in the morning paper: the highlights due that day, at most three, the
+  longest-waiting first. The first comes back three days after you saved it; **Remembered**
+  sends it back after a week, then a month, three months and eight; **Again soon** brings it
+  back tomorrow and starts the ladder over. **Ask the Librarian** opens a chat with the passage
+  attached as a document. **Make a card** shows for Chinese passages only (the passage and its
+  Pinyin from the dictionary); for other languages there's no offline dictionary to make a
+  card from.
+- **Library › Highlights**: every passage kept, newest first, with when it comes back, Ask the
+  Librarian and Remove.
+- Kept on the tablet (up to 1,000 passages of 800 characters, cleaned of control characters)
+  and in backups with the settings; no database change.
+- 5 new tests (HighlightsUnitTests).
+
 ## SlothLlama 1.65.0 — 2026-11-28
 
 **Lookups while answering, and saves that wait for your tap**

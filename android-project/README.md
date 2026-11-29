@@ -480,6 +480,13 @@ the pictures to `app/build/outputs/roborazzi/`.
   opens a link. Press and hold a paragraph to save it to Notes or ask a new chat to explain,
   simplify, translate or sum it up (the passage goes along as an attachment). Share sends the
   text as Markdown. On a tablet held sideways the catch, the Library and Notes sit beside it.
+- **Highlights that come back** (1.66). Press and hold a passage in the Reader (a Library
+  document, Later, an Express story, a catch) and choose **Highlight**. Three days later it comes
+  back in the morning paper under **From your reading** (at most three a morning), with
+  **Remembered** (it returns after a week, then a month, three months, eight), **Again soon**
+  (tomorrow), **Make a card** for a Chinese passage (the passage with its Pinyin) and **Ask the
+  Librarian** (a new chat with the passage attached). All of them are in Library › Highlights.
+  Kept on the tablet, up to 1,000, and in backups with the settings.
 - **Backups.** Settings → Backup: one file with chats, custom personas, flashcards, notes, the SlothBooks shelf and settings,
   optionally AES-256 encrypted with a password. Restore adds it back. Models aren't included, but
   a backup lists their names (and the Library's), so a restore shows what to import again.
