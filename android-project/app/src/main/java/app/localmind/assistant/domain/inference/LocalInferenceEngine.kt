@@ -113,8 +113,16 @@ data class GenerationRequest(
     /** Reasoning models only: think before answering (slower, sometimes smarter). */
     val allowThinking: Boolean = false,
     /** A tutor's language: its finished replies get their Pinyin / Jyutping checked against the dictionary. */
-    val speechLanguage: app.localmind.assistant.domain.persona.SpeechLanguage? = null
+    val speechLanguage: app.localmind.assistant.domain.persona.SpeechLanguage? = null,
+    /** The shape of the cards this persona writes (1.63); llama.cpp keeps a card to it once one starts. */
+    val shape: ReplyShape? = null
 )
+
+/**
+ * A GBNF grammar the reply is held to from where one of [triggers] (regular expressions) matches;
+ * the grammar starts at the pattern's first group. Before that, the reply is free.
+ */
+data class ReplyShape(val grammar: String, val triggers: List<String>)
 
 data class PromptTurn(
     val role: String,

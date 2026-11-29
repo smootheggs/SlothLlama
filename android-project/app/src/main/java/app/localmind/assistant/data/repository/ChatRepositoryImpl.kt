@@ -10,6 +10,7 @@ import app.localmind.assistant.data.persona.PersonaRepository
 import app.localmind.assistant.data.persona.TutorLevelStore
 import app.localmind.assistant.domain.persona.TutorRules
 import app.localmind.assistant.data.settings.AssistantSettingsStore
+import app.localmind.assistant.domain.inference.CardShapes
 import app.localmind.assistant.domain.inference.EngineRuntimeState
 import app.localmind.assistant.domain.inference.GenerationEvent
 import app.localmind.assistant.domain.inference.GenerationRequest
@@ -217,7 +218,9 @@ class ChatRepositoryImpl @Inject constructor(
             temperature = persona.temperature,
             maxOutputTokens = persona.maxOutputTokens,
             allowThinking = assistantSettings.thinking.value,
-            speechLanguage = persona.speech
+            speechLanguage = persona.speech,
+            // The Trader's and the Librarian's cards keep their lines (1.63).
+            shape = CardShapes.forPersona(persona.id)
         )
 
         // 5. Update assistant status to STREAMING

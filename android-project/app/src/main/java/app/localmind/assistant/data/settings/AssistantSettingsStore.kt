@@ -76,13 +76,69 @@ class AssistantSettingsStore @Inject constructor(@ApplicationContext context: Co
         _calendarOn.value = on
     }
 
-    private companion object {
-        const val KEY_TOOLS = "tools_on"
-        const val KEY_TOOLS_TUTORS = "tools_for_tutors"
-        const val KEY_CALENDAR = "calendar_on"
-        const val KEY_OPEN_TO_HOME = "open_to_home"
-        const val KEY_THINKING = "thinking"
-        const val KEY_REMINDER = "review_reminder"
-        const val KEY_REMINDER_HOUR = "review_reminder_hour"
+    // --- Model engine (1.63) -------------------------------------------------------------------
+
+    private val _contextTokens = MutableStateFlow(prefs.getInt(KEY_CONTEXT, DEFAULT_CONTEXT).let { if (it in CONTEXT_CHOICES) it else DEFAULT_CONTEXT })
+    /** How much the model keeps in view, in tokens (capped at what the model was trained for). */
+    val contextTokens: StateFlow<Int> = _contextTokens.asStateFlow()
+
+    fun setContextTokens(tokens: Int) {
+        val t = if (tokens in CONTEXT_CHOICES) tokens else DEFAULT_CONTEXT
+        prefs.edit().putInt(KEY_CONTEXT, t).apply()
+        _contextTokens.value = t
+    }
+
+    private val _cache8Bit = MutableStateFlow(prefs.getBoolean(KEY_CACHE_8BIT, false))
+    /** An 8-bit cache: about half the memory for the same context, very slightly less exact. */
+    val cache8Bit: StateFlow<Boolean> = _cache8Bit.asStateFlow()
+
+    fun setCache8Bit(on: Boolean) {
+        prefs.edit().putBoolean(KEY_CACHE_8BIT, on).apply()
+        _cache8Bit.value = on
+    }
+
+    private val _modelTemplate = MutableStateFlow(prefs.getBoolean(KEY_MODEL_TEMPLATE, true))
+    /** The model's own chat template (off: llama.cpp's built-in formats, as before 1.63). */
+    val modelTemplate: StateFlow<Boolean> = _modelTemplate.asStateFlow()
+
+    fun setModelTemplate(on: Boolean) {
+        prefs.edit().putBoolean(KEY_MODEL_TEMPLATE, on).apply()
+        _modelTemplate.value = on
+    }
+
+    private val _savedStarts = MutableStateFlow(prefs.getBoolean(KEY_SAVED_STARTS, true))
+    /** A persona's long prompt is kept on the tablet once read, so the next chat starts sooner. */
+    val savedStarts: StateFlow<Boolean> = _savedStarts.asStateFlow()
+
+    fun setSavedStarts(on: Boolean) {
+        prefs.edit().putBoolean(KEY_SAVED_STARTS, on).apply()
+        _savedStarts.value = on
+    }
+
+    private val _shapeCards = MutableStateFlow(prefs.getBoolean(KEY_SHAPE_CARDS, true))
+    /** Idea, rule and gist cards are held to their lines once one starts. */
+    val shapeCards: StateFlow<Boolean> = _shapeCards.asStateFlow()
+
+    fun setShapeCards(on: Boolean) {
+        prefs.edit().putBoolean(KEY_SHAPE_CARDS, on).apply()
+        _shapeCards.value = on
+    }
+
+    companion object {
+        /** Context sizes offered in Settings; 6144 was the only size before 1.63. */
+        val CONTEXT_CHOICES = listOf(4096, 6144, 8192, 12288, 16384)
+        const val DEFAULT_CONTEXT = 6144
+        private const val KEY_CONTEXT = "context_tokens"
+        private const val KEY_CACHE_8BIT = "cache_8bit"
+        private const val KEY_MODEL_TEMPLATE = "model_template"
+        private const val KEY_SAVED_STARTS = "saved_starts"
+        private const val KEY_SHAPE_CARDS = "shape_cards"
+        private const val KEY_TOOLS = "tools_on"
+        private const val KEY_TOOLS_TUTORS = "tools_for_tutors"
+        private const val KEY_CALENDAR = "calendar_on"
+        private const val KEY_OPEN_TO_HOME = "open_to_home"
+        private const val KEY_THINKING = "thinking"
+        private const val KEY_REMINDER = "review_reminder"
+        private const val KEY_REMINDER_HOUR = "review_reminder_hour"
     }
 }

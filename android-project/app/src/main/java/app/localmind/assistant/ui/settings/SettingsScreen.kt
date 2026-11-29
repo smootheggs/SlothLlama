@@ -1,5 +1,7 @@
 package app.localmind.assistant.ui.settings
 
+import app.localmind.assistant.data.settings.AssistantSettingsStore
+
 import android.Manifest
 import android.content.pm.PackageManager
 import androidx.compose.foundation.Image
@@ -108,6 +110,11 @@ fun SettingsScreen(
     val toolsOn by vm.toolsOn.collectAsStateWithLifecycle()
     val toolsForTutors by vm.toolsForTutors.collectAsStateWithLifecycle()
     val calendarOn by vm.calendarOn.collectAsStateWithLifecycle()
+    val contextTokens by vm.contextTokens.collectAsStateWithLifecycle()
+    val cache8Bit by vm.cache8Bit.collectAsStateWithLifecycle()
+    val modelTemplate by vm.modelTemplate.collectAsStateWithLifecycle()
+    val savedStarts by vm.savedStarts.collectAsStateWithLifecycle()
+    val shapeCards by vm.shapeCards.collectAsStateWithLifecycle()
     val levels by vm.levels.collectAsStateWithLifecycle()
     val backupDialog by vm.dialog.collectAsStateWithLifecycle()
     val busy by vm.busy.collectAsStateWithLifecycle()
@@ -309,6 +316,67 @@ fun SettingsScreen(
                     LinkRow("Personas", "Built-in and custom personas", onOpenPersonas)
                     HorizontalDivider(color = P.Border)
                     LinkRow("SlothLobster 🦞", "The separate app that goes online for you: mailbox and pairing", onOpenLobster)
+                }
+
+                Section("Model engine") {
+                    Text(
+                        "How llama.cpp runs GGUF models. A change applies from the next message; the context " +
+                            "and 8-bit memory reload the model.",
+                        color = P.Muted, fontSize = 12.sp, lineHeight = 17.sp,
+                        modifier = Modifier.padding(start = 4.dp, bottom = 4.dp)
+                    )
+                    Text("Context", color = P.Text, fontSize = 14.sp, modifier = Modifier.padding(start = 4.dp, top = 4.dp))
+                    Text(
+                        "How much of a chat the model keeps in view, in tokens (about ¾ of a word each). Longer uses " +
+                            "more memory; a model's own limit still applies.",
+                        color = P.Muted, fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(start = 4.dp)
+                    )
+                    Row(Modifier.padding(start = 4.dp, top = 6.dp, bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        AssistantSettingsStore.CONTEXT_CHOICES.forEach { tokens ->
+                            val selected = tokens == contextTokens
+                            Text(
+                                "${tokens / 1024}K",
+                                color = if (selected) P.Accent else P.Muted, fontSize = 13.sp,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .border(1.dp, if (selected) P.Accent else P.Border, RoundedCornerShape(10.dp))
+                                    .clickable { vm.setContextTokens(tokens) }
+                                    .padding(horizontal = 12.dp, vertical = 6.dp)
+                            )
+                        }
+                    }
+                    HorizontalDivider(color = P.Border)
+                    ToggleRow(
+                        title = "8-bit memory",
+                        detail = "About half the memory for the same context, so a longer one fits. Answers stay " +
+                            "nearly the same; on the GPU it can be a little slower. Off if this device can't.",
+                        checked = cache8Bit,
+                        onCheckedChange = vm::setCache8Bit
+                    )
+                    HorizontalDivider(color = P.Border)
+                    ToggleRow(
+                        title = "Model's own chat format",
+                        detail = "Use the chat template that ships inside the model file, as its makers intended. " +
+                            "Off: llama.cpp's built-in formats, for a model whose template misbehaves.",
+                        checked = modelTemplate,
+                        onCheckedChange = vm::setModelTemplate
+                    )
+                    HorizontalDivider(color = P.Border)
+                    ToggleRow(
+                        title = "Quicker starts",
+                        detail = "A persona's long instructions are read once and kept in the app's private cache " +
+                            "(a few files, at most 600 MB, never backed up), so a new chat starts sooner. Off deletes them.",
+                        checked = savedStarts,
+                        onCheckedChange = vm::setSavedStarts
+                    )
+                    HorizontalDivider(color = P.Border)
+                    ToggleRow(
+                        title = "Shape cards",
+                        detail = "Once the Trader starts an idea or rule card, or the Librarian a gist, the model " +
+                            "can only write that card's lines, in order, so Save always finds a whole card.",
+                        checked = shapeCards,
+                        onCheckedChange = vm::setShapeCards
+                    )
                 }
 
                 Section("Memory") {

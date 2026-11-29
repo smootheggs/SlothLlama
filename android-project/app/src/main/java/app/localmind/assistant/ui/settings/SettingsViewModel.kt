@@ -62,6 +62,18 @@ class SettingsViewModel @Inject constructor(
     val toolsForTutors: StateFlow<Boolean> = assistant.toolsForTutors
     val calendarOn: StateFlow<Boolean> = assistant.calendarOn
 
+    // Model engine (1.63)
+    val contextTokens: StateFlow<Int> = assistant.contextTokens
+    val cache8Bit: StateFlow<Boolean> = assistant.cache8Bit
+    val modelTemplate: StateFlow<Boolean> = assistant.modelTemplate
+    val savedStarts: StateFlow<Boolean> = assistant.savedStarts
+    val shapeCards: StateFlow<Boolean> = assistant.shapeCards
+    fun setContextTokens(tokens: Int) = assistant.setContextTokens(tokens)
+    fun setCache8Bit(on: Boolean) = assistant.setCache8Bit(on)
+    fun setModelTemplate(on: Boolean) = assistant.setModelTemplate(on)
+    fun setSavedStarts(on: Boolean) = assistant.setSavedStarts(on)
+    fun setShapeCards(on: Boolean) = assistant.setShapeCards(on)
+
     fun setToolsOn(on: Boolean) = assistant.setToolsOn(on)
     fun setToolsForTutors(on: Boolean) = assistant.setToolsForTutors(on)
     fun setCalendarOn(on: Boolean) = assistant.setCalendarOn(on)

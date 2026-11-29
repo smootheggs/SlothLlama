@@ -53,11 +53,36 @@ object LlamaNative {
      */
     external fun setThreads(threads: Int): Int
 
+    /** Sampling for the next reply; takes off any grammar from [setGrammar]. */
     external fun setSampling(temperature: Float, topP: Float, topK: Int)
 
     /**
-     * Resets the chat and prefills [roles]/[contents] ("system" | "user" | "assistant") in one pass.
-     * 0 = ok, 1 = too long for the context, 2 = decode failed.
+     * A GBNF grammar for the next reply (call after [setSampling], before the prompt). With
+     * [triggers] (regular expressions) it's lazy: the reply is free until one matches, and the
+     * grammar starts at its first group. It never applies inside the model's reasoning.
+     * 0 = it will be used, 1 = it doesn't parse (the reply stays free).
+     */
+    external fun setGrammar(grammar: String, triggers: Array<String>): Int
+
+    /** True when the last prompt ended inside an open <think> block, so the reply starts mid-reasoning. */
+    external fun promptOpensThink(): Boolean
+
+    /**
+     * Engine options (1.63), set before [prepare]: the model's own chat template ([modelTemplate]),
+     * an 8-bit cache ([cache8Bit]), and the folder for saved starts ([savedStartsDir], "" = off).
+     * The template choice also applies at once to a loaded model (its chat is reset).
+     */
+    external fun setEngineOptions(modelTemplate: Boolean, cache8Bit: Boolean, savedStartsDir: String)
+
+    /** True when the loaded model got an 8-bit cache (it may not, on a device without flash attention). */
+    external fun cacheIs8Bit(): Boolean
+
+    /** True when the loaded model's own chat template is in use. */
+    external fun usesModelTemplate(): Boolean
+
+    /**
+     * Sets the chat to [roles]/[contents] ("system" | "user" | "assistant"), keeping what the cache
+     * already holds of it. 0 = ok, 1 = too long for the context, 2 = decode failed.
      */
     external fun loadConversation(roles: Array<String>, contents: Array<String>): Int
 
@@ -86,12 +111,12 @@ object LlamaNative {
     /** Tokens currently held in the model's context (prompt + history + reply so far). */
     external fun usedTokens(): Int
 
-    /** True if the loaded model is a reasoning model (its chat template uses <think>). */
+    /** True if the loaded model is a reasoning model that thinks in <think> blocks. */
     external fun supportsThinking(): Boolean
 
     /**
-     * For reasoning models: let the next reply think first ("<think>" is pre-filled, so the reply
-     * starts inside the thinking block), or skip thinking with an empty think block.
+     * For reasoning models: let the next reply think first, or skip thinking (the template's own
+     * switch when it has one, else an empty think block). See [promptOpensThink].
      */
     external fun setThinking(enabled: Boolean)
 

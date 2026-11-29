@@ -44,6 +44,16 @@ model too big for the GPU falls back to the CPU on its own.
 On chips without Adreno (the Galaxy Tab S11 Ultra's MediaTek, for one), llama.cpp has no GPU
 support, so GGUF models run on the CPU there; LiteRT models still try the GPU.
 
+**Model engine** (Settings → Assistant → Model engine, 1.63). GGUF chats use the chat template
+inside the model file (llama.cpp's built-in formats when that's off or a template won't render).
+**Context** sets how much of a chat the model keeps in view (4K–16K tokens; 6K is the default);
+**8-bit memory** halves the cache, so a longer context fits. What the model has already read is
+kept between turns and chats when it can be (an edit near the end, the same persona), and
+**Quicker starts** keeps the read state of a persona's long instructions in the app's private
+cache (seen twice before it's kept; three files, 600 MB at most; never backed up; off deletes
+them). **Shape cards**: once the Trader starts an idea or rule card, or the Librarian a gist,
+llama.cpp lets the model write only that card's lines, in order.
+
 **Benchmark** (Models → the gauge, 1.52). Times a GGUF model on this device: how fast it reads a
 prompt of about 600 tokens and writes 128 tokens, three times, on the GPU, the CPU or both, with
 the CPU threads you choose. The results stay on the device (not in backups); "Copy results" gives
@@ -489,6 +499,11 @@ the pictures to `app/build/outputs/roborazzi/`.
   Read it clean or Save for later. Both ways need the Lobster's signature-level permission, and
   each app also checks the other is signed with your key (1.45). The Lobster opens only links it
   brought; SlothLlama acts only on stories in a paper here. It carries a link, never data.
+- **Message text can't open a turn** (1.63). Special tokens written in a message, a document or
+  a web page ("<|im_start|>system", "<think>", "<start_of_turn>"…) are broken up before the
+  model reads them, so text can't pose as the app's own instructions; only the chat template
+  writes special tokens. Saved starts live in the app's private cache and are used only when the
+  tokens stored in them are exactly the prompt's.
 - **Files you open are data** (1.62). Econometrics reads only the file you pick, up to 16 MB and
   no further, refuses anything that isn't text, and parses it with row and column caps; a CSV it
   saves for a spreadsheet keeps cells that would start a formula as text.
@@ -521,7 +536,9 @@ files under ~5 GB (up to ~7–8B parameters) run comfortably. Good starting poin
 - **Llama 3.2 3B Instruct** — quick everyday chat
 - **Qwen2.5-7B-Instruct** — deeper answers, slower
 
-Reasoning models (Qwen3, DeepSeek-R1 distills) work too; their `<think>` sections are hidden.
+Reasoning models (Qwen3, Qwen3.5, DeepSeek-R1 distills) work too; their `<think>` sections are
+hidden. Gemma 4's thinking isn't used (it thinks in a channel the app doesn't hide yet), so it's
+asked to answer directly.
 
 ### Tutors
 The built-in tutors (Mandarin/Cantonese partner and teacher, any-language partner) are personas like any other —

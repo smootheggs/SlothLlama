@@ -20,6 +20,7 @@ import kotlinx.coroutines.withContext
 import app.localmind.assistant.data.attachments.AttachmentStore
 import app.localmind.assistant.data.dictionary.ReplyPolisher
 import app.localmind.assistant.data.models.ModelLibrary
+import app.localmind.assistant.data.settings.AssistantSettingsStore
 import app.localmind.assistant.domain.bench.Bench
 import app.localmind.assistant.domain.bench.BenchTiming
 import app.localmind.assistant.domain.attachments.Attachments
@@ -44,8 +45,30 @@ class LlamaCppInferenceEngine @Inject constructor(
     private val gpu: GpuSettings,
     private val library: ModelLibrary,
     private val attachments: AttachmentStore,
-    private val polisher: ReplyPolisher
+    private val polisher: ReplyPolisher,
+    private val settings: AssistantSettingsStore
 ) {
+    /** Settings → Assistant → Model engine (1.63): the context and cache need a reload, the rest don't. */
+    private data class EngineOptions(val context: Int, val cache8Bit: Boolean, val modelTemplate: Boolean, val savedStarts: Boolean)
+
+    private fun currentOptions() = EngineOptions(
+        settings.contextTokens.value, settings.cache8Bit.value, settings.modelTemplate.value, settings.savedStarts.value
+    )
+
+    /** Where a persona's read prompt is kept (the app's private cache: never backed up). */
+    private val savedStartsDir: File get() = File(context.cacheDir, "saved-starts")
+
+    /** Hands [o] to llama.cpp; turning saved starts off also deletes the ones kept. */
+    private fun applyOptions(o: EngineOptions) {
+        val dir = if (o.savedStarts) savedStartsDir.apply { mkdirs() }.absolutePath else {
+            savedStartsDir.listFiles()?.forEach { it.delete() }
+            ""
+        }
+        LlamaNative.setEngineOptions(o.modelTemplate, o.cache8Bit, dir)
+    }
+
+    @Volatile private var loadedOptions: EngineOptions? = null
+
     /** Every native call happens on this one thread. */
     private val nativeThread = Dispatchers.IO.limitedParallelism(1)
 
@@ -84,13 +107,27 @@ class LlamaCppInferenceEngine @Inject constructor(
     suspend fun loadFile(file: File): Result<Unit> = withContext(nativeThread) {
         runCatching { initNative() }
         val wantGpu = gpu.shouldUseGpu(file.name)
-        if (loadedFile == file && loadedWantsGpu == wantGpu) return@withContext Result.success(Unit)
+        val options = currentOptions()
+        val loaded = loadedOptions
+        if (loadedFile == file && loadedWantsGpu == wantGpu && loaded != null &&
+            loaded.context == options.context && loaded.cache8Bit == options.cache8Bit
+        ) {
+            // The template and saved starts change without a reload (the chat is replayed).
+            if (loaded != options) {
+                runCatching { applyOptions(options) }
+                loadedOptions = options
+                nativeChat = null
+            }
+            return@withContext Result.success(Unit)
+        }
         unloadOnThread()
         runCatching {
             ModelLibrary.ggufProblem(file)?.let { error("${file.name} can't be loaded: $it.") }
             initNative()
-            val onGpu = if (wantGpu) loadOnGpu(file) else false
-            if (!onGpu) loadOnCpu(file)
+            applyOptions(options)
+            val onGpu = if (wantGpu) loadOnGpu(file, options.context) else false
+            if (!onGpu) loadOnCpu(file, options.context)
+            loadedOptions = options
             loadedFile = file
             loadedWantsGpu = wantGpu
             loadedOnGpu = onGpu
@@ -103,7 +140,8 @@ class LlamaCppInferenceEngine @Inject constructor(
                     canSee = library.projectorFor(file) != null
                 )
             )
-            Log.i(TAG, "Loaded ${file.name} on ${gpuName ?: "CPU"}, context=$loadedContext\n${LlamaNative.systemInfo()}")
+            Log.i(TAG, "Loaded ${file.name} on ${gpuName ?: "CPU"}, context=$loadedContext, 8-bit cache=${LlamaNative.cacheIs8Bit()}, " +
+                "own template=${LlamaNative.usesModelTemplate()}\n${LlamaNative.systemInfo()}")
             Unit
         }.onFailure { e ->
             loadedFile = null
@@ -118,7 +156,7 @@ class LlamaCppInferenceEngine @Inject constructor(
      * Tries the whole model on the GPU. Returns false (with nothing loaded) when the GPU can't hold
      * it, so the caller falls back to the CPU. A hard GPU crash is caught by [GpuSettings] instead.
      */
-    private fun loadOnGpu(file: File): Boolean {
+    private fun loadOnGpu(file: File, contextTokens: Int): Boolean {
         val note = if (gpu.firstGpuSetup()) "Setting up the GPU (first time, about a minute)" else "Loading on the GPU"
         status.set(EngineRuntimeState.Loading(file.name, note))
         gpu.beginAttempt(file.name)
@@ -127,7 +165,7 @@ class LlamaCppInferenceEngine @Inject constructor(
             gpu.endAttempt()
             return false
         }
-        val rc = LlamaNative.prepare(CONTEXT_TOKENS, /* warmup */ true)
+        val rc = LlamaNative.prepare(contextTokens, /* warmup */ true)
         if (rc != 0) {
             Log.w(TAG, "GPU context failed for ${file.name} (rc=$rc); using the CPU")
             LlamaNative.unload()
@@ -141,14 +179,15 @@ class LlamaCppInferenceEngine @Inject constructor(
         return true
     }
 
-    private fun loadOnCpu(file: File) {
+    private fun loadOnCpu(file: File, contextTokens: Int) {
         status.set(EngineRuntimeState.Loading(file.name))
         check(LlamaNative.load(file.absolutePath, 0) == 0) {
             "llama.cpp couldn't open ${file.name} — the architecture may be unsupported or the file damaged."
         }
-        if (LlamaNative.prepare(CONTEXT_TOKENS, /* warmup */ false) != 0) {
+        if (LlamaNative.prepare(contextTokens, /* warmup */ false) != 0) {
             LlamaNative.unload()
-            error("Not enough memory to set up ${file.name}. Try a smaller model or quantization (e.g. Q4_K_M).")
+            error("Not enough memory to set up ${file.name}. Try a smaller model or quantization (e.g. Q4_K_M), " +
+                "or a shorter context in Settings → Assistant.")
         }
     }
 
@@ -170,8 +209,11 @@ class LlamaCppInferenceEngine @Inject constructor(
             onStage("Loading ${file.nameWithoutExtension}")
             val loadStart = SystemClock.elapsedRealtime()
             // The same rules as a chat: no GPU, or a model that took the app down on it, means the CPU.
-            val gpuOk = onGpu && !gpu.gpuName.value.isNullOrEmpty() && file.name !in gpu.cpuOnlyModels.value && loadOnGpu(file)
-            if (!gpuOk) loadOnCpu(file)
+            val options = currentOptions()
+            applyOptions(options)
+            val gpuOk = onGpu && !gpu.gpuName.value.isNullOrEmpty() && file.name !in gpu.cpuOnlyModels.value && loadOnGpu(file, options.context)
+            if (!gpuOk) loadOnCpu(file, options.context)
+            loadedOptions = options
             val loadMillis = SystemClock.elapsedRealtime() - loadStart
             loadedFile = file
             loadedWantsGpu = onGpu
@@ -244,6 +286,7 @@ class LlamaCppInferenceEngine @Inject constructor(
             runCatching { LlamaNative.unload() }
         }
         loadedFile = null
+        loadedOptions = null
         loadedContext = 0
         loadedWantsGpu = false
         loadedOnGpu = false
@@ -376,6 +419,12 @@ class LlamaCppInferenceEngine @Inject constructor(
             nativeChat = null
 
             LlamaNative.setSampling(request.temperature, TOP_P, TOP_K)
+            // A persona's cards keep their lines once one starts (Settings → Assistant → Shape cards).
+            request.shape?.takeIf { settings.shapeCards.value }?.let { shape ->
+                if (LlamaNative.setGrammar(shape.grammar, shape.triggers.toTypedArray()) != 0) {
+                    Log.w(TAG, "Card grammar didn't parse; the reply is free")
+                }
+            }
             val promptRc = if (image != null) {
                 LlamaNative.processUserPromptWithImage(
                     userText.ifBlank { "Describe this photo." }, image.rgb, image.width, image.height, effective.maxOutputTokens
@@ -400,8 +449,8 @@ class LlamaCppInferenceEngine @Inject constructor(
                 return@flow
             }
 
-            // When thinking, the prompt already opened "<think>", so the reply starts inside it.
-            val filter = ReplyFilter(startsThinking = thinks)
+            // When the prompt opened "<think>", the reply starts inside it.
+            val filter = ReplyFilter(startsThinking = LlamaNative.promptOpensThink())
             var pieces = 0
             var firstTokenAt = 0L
             // Small models sometimes get stuck repeating a line; stop as soon as that happens.
@@ -512,11 +561,6 @@ class LlamaCppInferenceEngine @Inject constructor(
         /** Room kept for a photo (a ~900 px photo is a few hundred tokens for Qwen-VL style models). */
         const val PHOTO_TOKENS = 900
         const val EARLIER_PHOTO = "[The learner shared a photo here.]"
-        /**
-         * Tokens of context. 6144 leaves room for longer tutoring sessions and for thinking, while a
-         * 7B Q4 model plus its cache still fits comfortably in a 12 GB tablet.
-         */
-        const val CONTEXT_TOKENS = 6144
         /** Extra reply budget for hidden reasoning when thinking is on. */
         const val THINKING_TOKENS = 1536
         const val TOP_P = 0.95f

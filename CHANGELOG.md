@@ -4,6 +4,54 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 1.63.0 — 2026-11-28
+
+**The engine: the model's own chat format, cards that keep their shape, quicker starts**
+
+No new screens; Settings → Assistant has a new **Model engine** section, and each change has its
+own switch.
+
+- **The model's own chat format.** GGUF chats now use the Jinja template inside the model file,
+  as llama.cpp's own server does, so newer models (Qwen3.5, Gemma 4, Phi-3.5, Mistral) are spoken
+  to exactly as they were trained. A template that won't render falls back to llama.cpp's built-in
+  formats, then to plain lines, so a model whose template those formats don't know (Gemma 4, for
+  one) now chats instead of failing at its first message. Reasoning models with a thinking switch
+  in their template (Qwen3, Qwen3.5) use it; DeepSeek-R1 distills keep the think block opened or
+  closed by hand. Gemma 4's thinking isn't used yet (its thought channel isn't hidden), so it's
+  asked to answer directly.
+- **Cards keep their shape.** Once the Trader writes "Instrument:" or "Rule:" at the start of a
+  line, or the Librarian "Book:", llama.cpp's grammar lets the model write only that card's lines,
+  in order: Instrument, Direction, Entry, Stop, Target, Horizon, Size, Thesis, Wrong if; a rule's
+  lines from the labels the Desk reads; Book, Thesis, three to five Claims, Pushback and two Recall
+  questions. Bullets and bold still work, the text before and after a card is free, and the
+  grammar never touches hidden reasoning. Save under the reply always finds a whole card.
+- **Context and 8-bit memory.** Choose 4K, 6K (as before), 8K, 12K or 16K tokens; 8-bit memory
+  halves the cache so a longer context fits (with the usual cache if this device can't).
+- **What was read is kept.** Replaying a chat keeps whatever the model already holds of it (the
+  same persona's instructions, all but an edited last turn), instead of reading everything again.
+  The history is written the way the next turn's prompt will write it (Qwen3 templates, for
+  instance, drop an empty think block once another turn follows), so the next message reads only
+  itself.
+- **Quicker starts.** The part of a persona's instructions that stays the same between messages
+  (before the memories picked for each one) is saved once it's been seen twice, in the app's
+  private cache, never backed up: at most three files and 600 MB, used only when the tokens stored
+  in a file are exactly the prompt's, deleted if damaged, and all deleted when the switch is off.
+  After a restart, a long persona prompt is read from the file instead of decoded again.
+- **Safety.** Special tokens written in a message, a document or a web page ("<|im_start|>system",
+  "<think>", "<start_of_turn>"…) are broken up before the model reads them, so text can't open a
+  turn of its own or pose as the app's instructions; the photo marker is renamed too, so only the
+  app places a photo.
+- **Fixes found on the way.** A long chat on Qwen3.5 (or a Qwen-VL model) no longer stops the app
+  when it fills the context: those models can't be shifted, so the reply ends cleanly and the
+  next turn replays a trimmed history. After a context shift the reply's positions now continue
+  from where the cache is, not past a gap. Llama and Gemma models no longer get a start-of-text
+  token in the middle of every turn. A reply's length limit no longer counts the prompt twice.
+- Checked on the computer against llama.cpp itself: 413 template checks over 13 model templates
+  (Qwen3, Qwen3.5, Qwen2.5, R1 distill, Gemma 2 and 4, Llama 3.2, Phi-3.5, Mistral Nemo…) and
+  the card grammars with llama.cpp's grammar parser; and with small random-weight Qwen3 and
+  Qwen3.5 models, that a kept cache, a rebuild and a saved start give the same next-token
+  scores as reading the chat afresh. 7 new tests (EngineUnitTests).
+
 ## SlothLlama 1.62.0 — 2026-11-28
 
 **Econometrics: regressions on your own data, with the essentials of Stata, EViews and RStudio**
