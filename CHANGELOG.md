@@ -4,6 +4,14 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 1.74.1 — 2026-11-29
+
+**Fix: the build failed in HomeScreen**
+
+- 1.74.0 read the screen's height (`maxHeight`) from inside a box nested in Home's layout, where
+  Compose doesn't allow reaching the outer layout's size. It's now read once at the outer level,
+  beside the width checks, and passed down. Nothing else changes.
+
 ## SlothLlama 1.74.0 — 2026-11-29
 
 **Four places, and Home as Today**

@@ -447,6 +447,8 @@ fun HomeScreen(
         // empty band a phone showed above the bar.
         val twoPages = maxWidth >= TWO_PAGES && maxWidth > maxHeight
         val phone = maxWidth < PHONE
+        // Read here, in the box's own scope: inside the Box below, maxHeight isn't reachable.
+        val tallScreen = maxHeight >= TALL_PORTRAIT
         val roomy = room().wide
         Column(Modifier.fillMaxSize()) {
             if (editing) EditBar { editing = false }
@@ -487,7 +489,7 @@ fun HomeScreen(
                     }
                     else -> HomePage(
                         Modifier.widthIn(max = 760.dp).fillMaxWidth().padding(horizontal = 24.dp),
-                        top = 16.dp, bottom = 20.dp, maxGap = if (maxHeight >= TALL_PORTRAIT) 56.dp else 40.dp
+                        top = 16.dp, bottom = 20.dp, maxGap = if (tallScreen) 56.dp else 40.dp
                     ) {
                         top(false)
                         greetingBlock(false)

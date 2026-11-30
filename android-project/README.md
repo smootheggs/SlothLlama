@@ -17,7 +17,7 @@ on a phone held upright, a bar along the bottom with a fifth button you choose (
 start). Learn and Know each have a page with everything in them; Know's includes The world
 (Markets, Sports, World). Home is Today: your chats, what's waiting, favourites and what you've
 pinned, with Edit beside what it changes. Pages sit in a clipped area beside the rail and leave
-the mark to it (`LocalRailShown`); only the app's frame pads for the navigation bar.
+the mark to it (`LocalRailShown`); only the app's frame pads for the navigation bar. A layout's size is read in its own scope, never from a box nested inside it (1.74.1).
 
 **Design rules.** OLED black and quiet. 🦥 is you and the app, 🦞 the Lobster, flags are for
 languages, and at most one emoji per line. Icons, not emoji, on buttons and chips. (1.69) Every
