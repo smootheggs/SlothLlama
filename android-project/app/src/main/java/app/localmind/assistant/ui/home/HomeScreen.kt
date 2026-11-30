@@ -1,6 +1,15 @@
 package app.localmind.assistant.ui.home
 
 
+import app.localmind.assistant.ui.common.SlothLink
+import app.localmind.assistant.ui.common.SlothButton
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
+import androidx.compose.material.icons.outlined.Remove
+import androidx.compose.material.icons.outlined.Edit
+import androidx.activity.compose.BackHandler
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.material.icons.outlined.TrackChanges
 import android.provider.Settings
 import android.text.format.DateUtils
@@ -15,9 +24,7 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import app.localmind.assistant.ui.theme.SlothType
-import app.localmind.assistant.ui.common.fadeEdges
 import app.localmind.assistant.ui.theme.SlothShapes
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -35,7 +42,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -183,19 +189,25 @@ data class HomeActions(
     val onAddWord: (DailyWord) -> Unit = {},
     val onAskWord: (DailyWord) -> Unit = {},
     val onAskIdiom: (Idiom) -> Unit = {},
-    /** Arranging Home: swap two tiles of a section ("fav", "know", "do") by position. */
-    val onSwap: (String, Int, Int) -> Unit = { _, _, _ -> }
+    /** (1.74) Editing Home: move an item of a section ("fav", "pin") from one position to the next. */
+    val onMove: (String, Int, Int) -> Unit = { _, _, _ -> },
+    /** Take an item off a section, by its id or key. */
+    val onRemove: (String, String) -> Unit = { _, _ -> },
+    /** Pin a place on Home, by its key. */
+    val onPin: (String) -> Unit = {}
 )
 
+/** (1.74) Something waiting for you on Today, with the place it's from ("Learn", "Know"). */
+data class TodayItem(val from: String, val tile: HomeTile)
+
 /**
- * The main page. Top: the date, today in Chinese and the almanac line, with search and settings.
- * Then a hello with a quiet status line, the two main actions (continue the last chat, start a new
- * one), a word and an idiom for the day, then the three pillars: Learn (the tutors, one chip per
- * language with the week's practice, and the word tools), Know and Weigh, and a quiet row for the rest
- * (where the Lobster and Ourjong live since 1.37).
- * Colour is kept for the one main action and live numbers; icons stay neutral. What needs you
- * (cards due, an unread edition, a catch, tickets to mark) lights up its own tile, so nothing shows twice.
- * Everything fits on one screen: two columns in landscape, one spread over the height in portrait.
+ * (1.74) Home as Today. Top: the date, today in Chinese and the almanac line, and a ⋯ menu (Edit
+ * Home, Settings). Then a hello with a quiet status line; a new chat beside your last three; Today,
+ * only what's waiting, from every place, each card saying where it's from; a word and an idiom for
+ * the day; your favourites, whole; and what you've pinned. Learn and Know have pages of their own on
+ * the rail (or the bar), so Home no longer repeats them.
+ * Editing moves favourites and pins with arrows (a screen reader can use them too) and takes them
+ * off with −, under a bar that stays at the top with Done; Edit sits by each section it changes.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -203,19 +215,15 @@ fun HomeScreen(
     script: ChineseScript,
     conversations: List<Conversation>,
     personas: List<Persona>,
-    /** The quiet line under the hello: what's calm, and any problem. What needs you lights up its own tile. */
+    /** The quiet line under the hello: what's calm, and any problem. What needs you is on Today. */
     status: List<StatusNote> = emptyList(),
-    /** Learn: word tools shown under the tutors (Core words, Flashcards, Dictionary). */
-    learn: List<HomeTile>,
-    /** Know: SlothBooks, Notes, Later. */
-    know: List<HomeTile>,
-    /** Weigh: SlothDesk, Sports and World. */
-    act: List<HomeTile>,
-    /** The record line under Weigh; null hides it. */
-    record: RecordLine? = null,
-    /** (1.73) Tools on Home: the calculator, Notes, Projects, the Lobster, Ourjong. */
-    tools: List<HomeTile>,
-    /** (1.73) The rail is showing: it carries the SlothLlama mark, Search and Settings, so Home doesn't. */
+    /** What's waiting, from every place. */
+    today: List<TodayItem>,
+    /** Your pinned places, in order. */
+    pinned: List<HomeTile>,
+    /** Places that could be pinned and aren't. */
+    pinnable: List<HomeTile> = emptyList(),
+    /** The rail is showing: it carries the SlothLlama mark, Search and Settings, so Home doesn't. */
     railed: Boolean = false,
     /** Favourite personas, in order: a chip each that starts a chat. */
     favourites: List<Persona> = emptyList(),
@@ -225,6 +233,8 @@ fun HomeScreen(
     onChooseFavourites: () -> Unit = {},
     onSearch: () -> Unit,
     onSettings: () -> Unit,
+    /** Every chat, with its search. */
+    onAllChats: () -> Unit = onSearch,
     onOpenConversation: (String) -> Unit,
     onNewChat: () -> Unit,
     onStartWith: (Persona) -> Unit,
@@ -260,13 +270,15 @@ fun HomeScreen(
     }
     val word = remember(day, s.wordLanguage) { DailyWords.wordFor(day.toEpochDay(), s.wordLanguage) }
     val idiom = remember(day) { DailyWords.idiomFor(day.toEpochDay()) }
-    val last = conversations.firstOrNull()
     val personaOf = personas.associateBy { it.id }
     val tutorGroups = remember(personas) { tutorGroups(personas) }
     val chineseLine = chineseToday(now, script) +
         if (s.chineseZodiac) " · ${SkyCalendar.BRANCHES[SkyCalendar.doubleHour(hour)]}${if (traditional) "時" else "时"}" else ""
 
-    val top: @Composable () -> Unit = {
+    var editing by rememberSaveable { mutableStateOf(false) }
+    BackHandler(enabled = editing) { editing = false }
+
+    val top: @Composable (Boolean) -> Unit = { _ ->
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
             DateBlock(
                 clock = clockText(now),
@@ -275,14 +287,13 @@ fun HomeScreen(
                 rows = { almanac(day, hour, s, lunar, traditional) },
                 modifier = Modifier.weight(1f).padding(top = 4.dp)
             )
+            // Beside the rail, Search and Settings are the rail's.
             if (!railed) {
                 IconButton(onClick = onSearch, modifier = Modifier.size(48.dp)) {
                     Icon(Icons.Outlined.Search, contentDescription = "Search chats", tint = P.Muted)
                 }
-                IconButton(onClick = onSettings, modifier = Modifier.size(48.dp)) {
-                    Icon(Icons.Outlined.Settings, contentDescription = "Settings", tint = P.Muted)
-                }
             }
+            HomeMenu(onEdit = { editing = true }, onSettings = onSettings)
         }
     }
     val greetingBlock: @Composable (Boolean) -> Unit = { compact ->
@@ -307,41 +318,23 @@ fun HomeScreen(
             }
         }
     }
-    val mainActions: @Composable () -> Unit = {
-        // (1.72) The two cards always the same height, whichever has more to say.
-        Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            if (last != null) {
-                ContinueCard(
-                    title = last.title.ifBlank { "Last chat" },
-                    persona = personaOf[last.personaId]?.name.orEmpty(),
-                    ago = ago(last.updatedAt, now),
-                    modifier = Modifier.weight(1f).fillMaxHeight()
-                ) { onOpenConversation(last.id) }
+    val mainActions: @Composable (Boolean) -> Unit = { phone ->
+        val recent = conversations.take(if (phone) 2 else 3)
+        if (phone) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                NewChatBar(onNewChat)
+                if (recent.isNotEmpty()) RecentChats(recent, personaOf, now, onOpenConversation, onAllChats, Modifier.fillMaxWidth())
             }
-            NewChatCard(Modifier.weight(1f).fillMaxHeight(), onNewChat)
+        } else if (recent.isEmpty()) {
+            NewChatCard(Modifier.fillMaxWidth(), onNewChat)
+        } else {
+            // A new chat beside your last three, the same height.
+            Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                NewChatCard(Modifier.weight(2f).fillMaxHeight(), onNewChat)
+                RecentChats(recent, personaOf, now, onOpenConversation, onAllChats, Modifier.weight(3f).fillMaxHeight())
+            }
         }
     }
-    // Arranging: tap a tile, then another in the same section, and they swap.
-    var arranging by remember { mutableStateOf(false) }
-    var picked by remember { mutableStateOf<Pair<String, Int>?>(null) }
-    fun tap(section: String, index: Int, go: () -> Unit) {
-        if (!arranging) {
-            go()
-            return
-        }
-        val p = picked
-        picked = when {
-            p == null -> section to index
-            p.first == section && p.second != index -> {
-                actions.onSwap(section, p.second, index)
-                null
-            }
-            p.first == section -> null
-            else -> section to index
-        }
-    }
-    fun isPicked(section: String, index: Int) = picked?.let { it.first == section && it.second == index } ?: false
-
     val daily: @Composable (Boolean) -> Unit = { sideBySide ->
         if (s.wordOfDay || s.idiomOfDay) {
             Column {
@@ -357,94 +350,19 @@ fun HomeScreen(
             }
         }
     }
-    val favouritesRow: @Composable () -> Unit = {
+    val todaySection: @Composable () -> Unit = {
         Column {
-            SectionLabel("Favourites")
-            // (1.72) One line that scrolls sideways, so every favourite is there with its whole name
-            // (before, a phone had room for one chip, cut to "Mandarin Pa…"), then "+". (1.72.1)
-            // The edge that has more fades out, instead of a chip sliced by the page's margin.
-            val favScroll = rememberScrollState()
-            Box {
-                Row(
-                    Modifier.fadeEdges(favScroll).horizontalScroll(favScroll),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically
-                ) {
-                    favourites.forEachIndexed { i, persona ->
-                        FavouriteChip(
-                            persona = persona,
-                            note = favouriteNotes[persona.id],
-                            active = persona.speech != null && persona.speech in extras.todayLanguages,
-                            picked = isPicked("fav", i),
-                            arranging = arranging,
-                            onClick = { tap("fav", i) { onStartWith(persona) } },
-                            onDrill = if (s.tutorDrills && persona.speech != null && !arranging) ({
-                                tutorGroups.firstOrNull { it.language == persona.speech }?.let { actions.onDrill(drillTutor(it)) }
-                            }) else null
-                        )
-                    }
-                    AddFavourite(onChooseFavourites)
-                }
-            }
-        }
-    }
-    val learnSection: @Composable () -> Unit = {
-        if (learn.isNotEmpty()) {
-            Column {
-                Row(Modifier.padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    SectionLabel("Learn", gap = 0.dp)
-                    extras.practice?.takeIf { s.practiceWeek }?.let { week ->
-                        Spacer(Modifier.width(16.dp))
-                        PracticeDots(week)
-                        Spacer(Modifier.width(8.dp))
-                        Text("past 7 days", color = P.Faint, style = SlothType.Small, maxLines = 1, modifier = Modifier.clearAndSetSemantics {})
-                    }
-                }
-                // (1.72.1) The word tools as outlined pills, each as wide as its name and count,
-                // wrapping onto a second line on a phone; equal widths cut "Flashcards · 9 due".
-                FlowRow(
-                    Modifier.padding(top = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    learn.forEach { tile -> LearnPill(tile, Modifier) }
-                }
-            }
-        }
-    }
-    // Know and Do: one row each, three or four tiles (four when each still gets 120 dp). The icon
-    // sits beside the name whenever every name fits that way: at equal widths if it can, else with
-    // widths that follow the names (The Sloth Express gets more room than Atlas). Only when they
-    // can't does the icon go above the name. More than fits wraps, rather than any being left out.
-    // [tall]: sideways, where the places have a page to themselves, the tiles are taller.
-    val pillar: @Composable (String, String, List<HomeTile>, Boolean) -> Unit = { label, section, tiles, tall ->
-        if (tiles.isNotEmpty()) {
-            Column {
-                SectionLabel(label)
-                BoxWithConstraints {
-                    val full = maxWidth
-                    // A phone's column keeps four across with the icon above the name (1.53).
-                    val minUnit = if (full < PHONE_COLUMN) 76.dp else 120.dp
-                    val perRow = if (tiles.size >= 4 && (full - 36.dp) / 4 >= minUnit) 4 else 3
-                    val gaps = 12.dp * (perRow - 1)
-                    val rows = tiles.chunked(perRow)
-                    val needs = rows.map { row -> row.map { besideWidth(it) } }
-                    val unit = (full - gaps) / perRow
-                    val equal = needs.all { row -> row.all { it <= unit } }
-                    val shaped = needs.all { row -> row.fold(0.dp) { a, b -> a + b } + MIN_TILE * (perRow - row.size) + gaps <= full }
-                    val stacked = !equal && !shaped
+            SectionLabel("Today")
+            if (today.isEmpty()) {
+                Text("Nothing's waiting.", color = P.Muted, style = SlothType.Body)
+            } else {
+                BoxWithConstraints(Modifier.fillMaxWidth()) {
+                    val perRow = columns(maxWidth, TODAY_MIN, least = 1)
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        rows.forEachIndexed { r, row ->
+                        today.chunked(perRow).forEach { row ->
                             Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                row.forEachIndexed { j, tile ->
-                                    val i = r * perRow + j
-                                    val weight = if (!equal && shaped) needs[r][j].value else 1f
-                                    ThingTile(
-                                        tile, stacked = stacked, arranging = arranging, picked = isPicked(section, i),
-                                        modifier = Modifier.weight(weight).fillMaxHeight().heightIn(min = if (tall) TALL_TILE else 0.dp),
-                                        onClick = { tap(section, i, tile.onClick) }
-                                    )
-                                }
-                                repeat(perRow - row.size) { Spacer(Modifier.weight(if (!equal && shaped) MIN_TILE.value else 1f)) }
+                                row.forEach { item -> TodayCard(item, Modifier.weight(1f).fillMaxHeight()) }
+                                repeat(perRow - row.size) { Spacer(Modifier.weight(1f)) }
                             }
                         }
                     }
@@ -452,122 +370,133 @@ fun HomeScreen(
             }
         }
     }
-    // Weigh, with your record as one line under its tiles.
-    val weigh: @Composable (Boolean) -> Unit = { tall ->
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            pillar("Weigh", "do", act, tall)
-            record?.let { RecordRow(it) }
+    val favouritesSection: @Composable () -> Unit = {
+        Column {
+            SectionHead("Favourites", if (editing) null else ({ editing = true }))
+            // (1.74) Every favourite, wrapping onto more lines, rather than a row to swipe.
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                favourites.forEachIndexed { i, persona ->
+                    FavouriteChip(
+                        persona = persona,
+                        note = favouriteNotes[persona.id],
+                        active = persona.speech != null && persona.speech in extras.todayLanguages,
+                        editing = editing,
+                        onClick = { onStartWith(persona) },
+                        onDrill = if (s.tutorDrills && persona.speech != null && !editing) ({
+                            tutorGroups.firstOrNull { it.language == persona.speech }?.let { actions.onDrill(drillTutor(it)) }
+                        }) else null,
+                        onEarlier = if (i > 0) ({ actions.onMove("fav", i, i - 1) }) else null,
+                        onLater = if (i < favourites.lastIndex) ({ actions.onMove("fav", i, i + 1) }) else null,
+                        onRemove = { actions.onRemove("fav", persona.id) }
+                    )
+                }
+                AddFavourite(onChooseFavourites)
+            }
         }
     }
-    // (1.73) The tools that aren't a pillar of their own, as pills like Learn's, and Arrange last.
-    // They replaced the bar along the bottom when the places moved to the rail.
-    val toolsSection: @Composable () -> Unit = {
-        if (tools.isNotEmpty()) {
+    val pinnedSection: @Composable () -> Unit = {
+        if (pinned.isNotEmpty() || editing) {
             Column {
-                SectionLabel("Tools")
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    tools.forEach { tile -> LearnPill(tile, Modifier) }
-                    LearnPill(
-                        HomeTile(Icons.Outlined.DragIndicator, "Arrange", "", { arranging = true; picked = null }),
-                        Modifier
-                    )
+                SectionHead("Pinned", if (editing) null else ({ editing = true }))
+                BoxWithConstraints(Modifier.fillMaxWidth()) {
+                    val perRow = columns(maxWidth, PIN_MIN)
+                    val cells: List<HomeTile?> = pinned + if (editing) listOf(null) else emptyList()
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        cells.chunked(perRow).forEachIndexed { r, row ->
+                            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                row.forEachIndexed { j, tile ->
+                                    val i = r * perRow + j
+                                    val m = Modifier.weight(1f).fillMaxHeight()
+                                    when {
+                                        tile == null -> PinPlace(pinnable, m) { actions.onPin(it) }
+                                        editing -> EditTile(
+                                            tile, m,
+                                            onEarlier = if (i > 0) ({ actions.onMove("pin", i, i - 1) }) else null,
+                                            onLater = if (i < pinned.lastIndex) ({ actions.onMove("pin", i, i + 1) }) else null,
+                                            onRemove = { actions.onRemove("pin", tile.key) }
+                                        )
+                                        else -> ThingTile(tile, stacked = false, arranging = false, picked = false, modifier = m, onClick = tile.onClick)
+                                    }
+                                }
+                                repeat(perRow - row.size) { Spacer(Modifier.weight(1f)) }
+                            }
+                        }
+                    }
                 }
             }
         }
     }
-    // While arranging, one line at the top says how, with Done.
-    val arrangeBar: @Composable () -> Unit = {
-        Row(
-            Modifier.fillMaxWidth().clip(SlothShapes.Field).background(P.AccentSoft).padding(start = 16.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text("Tap a tile, then the one to swap it with.", color = P.Text, style = SlothType.Small, modifier = Modifier.weight(1f))
-            Text(
-                "Done", color = P.Accent, style = SlothType.Body.copy(fontWeight = FontWeight.Medium),
-                modifier = Modifier
-                    .heightIn(min = 48.dp)
-                    .clip(RoundedCornerShape(24.dp))
-                    .clickable(role = Role.Button) { arranging = false; picked = null }
-                    .padding(horizontal = 16.dp, vertical = 14.dp)
-            )
-        }
+    // Editing: Today fills itself, so the page shows only what can be arranged.
+    val editingPage: @Composable () -> Unit = {
+        favouritesSection()
+        pinnedSection()
+        Text(
+            "Today fills itself with what's waiting in Learn and Know. Long-press a tutor among your favourites for a five-minute drill.",
+            color = P.Muted, style = SlothType.Small
+        )
     }
+
     BoxWithConstraints(
         Modifier
             .fillMaxSize()
             .background(P.Canvas)
             .statusBarsPadding()
-            .navigationBarsPadding()
     ) {
-        // Two pages when the screen lies on its side and has room for both: the tablet in
-        // landscape, and an open foldable held sideways. Upright, one page.
+        // (1.74) No padding for the navigation bar here: the app's frame already keeps every page
+        // clear of it and of the places' bar, and padding again here is the likely source of the
+        // empty band a phone showed above the bar.
         val twoPages = maxWidth >= TWO_PAGES && maxWidth > maxHeight
+        val phone = maxWidth < PHONE
         val roomy = room().wide
-        if (twoPages) {
-            // Landscape (and an open foldable): two pages, each one screen tall, sharing the work
-            // (1.44). Left, you: the hello, the main actions, favourites, Learn and the day's
-            // Chinese. Right, places: Know and Weigh, with taller tiles. The quiet row runs under
-            // both, the full width, so its links fit on one line with their names.
-            Column(Modifier.fillMaxSize().padding(horizontal = if (roomy) 40.dp else 24.dp, vertical = 16.dp)) {
-                if (arranging) arrangeBar()
-                top()
-                Row(Modifier.weight(1f).padding(top = 12.dp)) {
-                    HomePage(Modifier.weight(1f)) {
+        Column(Modifier.fillMaxSize()) {
+            if (editing) EditBar { editing = false }
+            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+                when {
+                    editing -> HomePage(
+                        Modifier.widthIn(max = 760.dp).fillMaxWidth().padding(horizontal = if (phone) 16.dp else 24.dp),
+                        top = 16.dp, bottom = 20.dp, maxGap = 32.dp
+                    ) { editingPage() }
+                    twoPages -> {
+                        // Sideways: you on the left (the hello, chats, favourites, the day's
+                        // Chinese), what's waiting and your pins on the right.
+                        Column(Modifier.fillMaxSize().padding(horizontal = if (roomy) 40.dp else 24.dp, vertical = 16.dp)) {
+                            top(false)
+                            Row(Modifier.weight(1f).padding(top = 12.dp)) {
+                                HomePage(Modifier.weight(1f)) {
+                                    greetingBlock(true)
+                                    mainActions(false)
+                                    favouritesSection()
+                                    daily(false)
+                                }
+                                Box(Modifier.padding(horizontal = if (roomy) 32.dp else 20.dp, vertical = 8.dp).width(1.dp).fillMaxHeight().background(P.Card))
+                                HomePage(Modifier.weight(1f), top = 8.dp) {
+                                    todaySection()
+                                    pinnedSection()
+                                }
+                            }
+                        }
+                    }
+                    phone -> HomePage(Modifier.fillMaxWidth().padding(horizontal = 16.dp), top = 12.dp, bottom = 16.dp) {
+                        top(true)
                         greetingBlock(true)
-                        mainActions()
-                        favouritesRow()
-                        learnSection()
-                        daily(false)
+                        mainActions(true)
+                        todaySection()
+                        daily(true)
+                        favouritesSection()
+                        pinnedSection()
                     }
-                    Box(Modifier.padding(horizontal = if (roomy) 32.dp else 20.dp, vertical = 8.dp).width(1.dp).fillMaxHeight().background(P.Card))
-                    HomePage(Modifier.weight(1f), top = 8.dp) {
-                        pillar("Know", "know", know, true)
-                        weigh(true)
-                        toolsSection()
+                    else -> HomePage(
+                        Modifier.widthIn(max = 760.dp).fillMaxWidth().padding(horizontal = 24.dp),
+                        top = 16.dp, bottom = 20.dp, maxGap = if (maxHeight >= TALL_PORTRAIT) 56.dp else 40.dp
+                    ) {
+                        top(false)
+                        greetingBlock(false)
+                        mainActions(false)
+                        todaySection()
+                        daily(true)
+                        favouritesSection()
+                        pinnedSection()
                     }
-                }
-            }
-        } else if (maxWidth < PHONE) {
-            // A phone upright (1.53): narrower margins and the smaller hello. (1.73) The places are
-            // the app's bar along the bottom, outside Home.
-            Column(Modifier.fillMaxSize()) {
-                HomePage(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp), top = 12.dp, bottom = 12.dp) {
-                    if (arranging) arrangeBar()
-                    top()
-                    greetingBlock(true)
-                    mainActions()
-                    daily(true)
-                    favouritesRow()
-                    learnSection()
-                    pillar("Know", "know", know, false)
-                    weigh(false)
-                    toolsSection()
-                }
-            }
-        } else {
-            // Portrait: one page. The sections spread over the screen's height when they fit, and
-            // never sit closer than the smallest gap: past one screen the page scrolls. A tall
-            // tablet (the Y700 upright) gets taller tiles and wider gaps, rather than an empty band
-            // at the foot of the page. (1.73) The places are the app's rail, outside Home.
-            val tall = maxHeight >= TALL_PORTRAIT
-            Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-                HomePage(
-                    Modifier.weight(1f).widthIn(max = 760.dp).fillMaxWidth().padding(horizontal = 24.dp),
-                    top = 16.dp, bottom = 20.dp, maxGap = if (tall) 64.dp else 48.dp
-                ) {
-                    if (arranging) arrangeBar()
-                    top()
-                    greetingBlock(false)
-                    mainActions()
-                    daily(true)
-                    favouritesRow()
-                    learnSection()
-                    pillar("Know", "know", know, tall)
-                    weigh(tall)
-                    toolsSection()
                 }
             }
         }
@@ -599,11 +528,12 @@ private val PHONE = 600.dp
 /** An upright screen at least this tall (a Y700 is about 1,280 dp) spreads Home out more. */
 private val TALL_PORTRAIT = 1000.dp
 
-/** A pillar narrower than this is in a phone's column. */
-private val PHONE_COLUMN = 440.dp
+/** A favourite's name gets at most this much room; past it, it ends in "…". */
+private val FAV_NAME = 180.dp
 
-/** A favourite chip's widest; past it a long name ends in "…". */
-private val FAV_CHIP = 240.dp
+/** Today's cards and the pinned tiles: the narrowest each gets before the grid drops a column. */
+private val TODAY_MIN = 300.dp
+private val PIN_MIN = 200.dp
 
 /** Every favourite chip is this tall, with or without its "today" line. */
 private val FAV_HEIGHT = 60.dp
@@ -914,8 +844,6 @@ private fun SectionLabel(text: String, gap: Dp = SECTION_LABEL_GAP) {
     )
 }
 
-/** Space between the page's sections, and under a section's label. */
-private val SECTION_GAP = 32.dp
 private val SECTION_LABEL_GAP = 14.dp
 
 /**
@@ -934,32 +862,6 @@ private class Spread(private val min: Dp, private val max: Dp) : Arrangement.Ver
             outPositions[i] = y
             y += size + gap
         }
-    }
-}
-
-@Composable
-private fun ContinueCard(title: String, persona: String, ago: String, modifier: Modifier, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(20.dp)
-    Column(
-        modifier
-            .heightIn(min = 124.dp)
-            .clip(shape)
-            .background(P.Elevated)
-            .clickable(role = Role.Button, onClickLabel = "Continue this chat", onClick = onClick)
-            .padding(horizontal = 20.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp)
-    ) {
-        // (1.72) "Continue" alone on the first line, so it never wraps on a phone; when you last
-        // wrote goes beside who you wrote to.
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Outlined.Schedule, contentDescription = null, tint = P.Faint, modifier = Modifier.size(16.dp))
-            Spacer(Modifier.width(6.dp))
-            Text("Continue", color = P.Faint, style = SlothType.Small, maxLines = 1)
-        }
-        Text(title, color = P.Text, fontSize = 19.sp, lineHeight = 25.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        Spacer(Modifier.weight(1f))
-        Text(listOf(persona, ago).filter { it.isNotBlank() }.joinToString(" · "), color = P.Muted, style = SlothType.Small,
-            maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -1012,29 +914,6 @@ private fun StatusLine(notes: List<StatusNote>) {
         Text(text, color = P.Muted, fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
-
-/**
- * How wide a tile must be to put its icon beside its name. A short line ("2 to read · 2 min")
- * gets room for one line; a long one may take two.
- */
-private fun besideWidth(tile: HomeTile): Dp {
-    val name = (tile.label.length * 7.6f).dp
-    val line = when {
-        tile.detail.isBlank() -> 0.dp
-        tile.detail.length <= 22 -> (tile.detail.length * 6.6f).dp
-        else -> (tile.detail.length * 6.2f / 2f + 10f).dp
-    }
-    return maxOf(MIN_TILE, BESIDE_CHROME + maxOf(name, line))
-}
-
-/** Padding, icon and gap around a tile's name when the icon sits beside it. */
-private val BESIDE_CHROME = 62.dp
-
-/** The narrowest a Know or Weigh tile gets. */
-private val MIN_TILE = 120.dp
-
-/** A Know or Weigh tile's height sideways, where the places have the right page to themselves. */
-private val TALL_TILE = 88.dp
 
 /**
  * A place to go: an outlined tile with an icon, a name and a live line. Narrow: the icon above the
@@ -1119,7 +998,8 @@ private fun Modifier.dashedBorder(color: Color, radius: Dp): Modifier = drawBehi
 
 /**
  * A favourite persona: its badge, its name and when you last wrote to it. A tap starts a chat;
- * a long press on a tutor starts a five-minute drill.
+ * a long press on a tutor starts a five-minute drill. (1.74) Editing: a dashed outline, arrows to
+ * move it a step, and − to take it off the favourites.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -1127,45 +1007,47 @@ private fun FavouriteChip(
     persona: Persona,
     note: String?,
     active: Boolean,
-    picked: Boolean,
-    arranging: Boolean,
+    editing: Boolean,
     onClick: () -> Unit,
-    onDrill: (() -> Unit)?
+    onDrill: (() -> Unit)?,
+    onEarlier: (() -> Unit)?,
+    onLater: (() -> Unit)?,
+    onRemove: () -> Unit
 ) {
-    val shape = RoundedCornerShape(28.dp)
-    val frame = when {
-        picked -> Modifier.background(P.AccentSoft).border(2.dp, P.Accent, shape)
-        arranging -> Modifier.dashedBorder(P.BorderStrong, 28.dp)
-        else -> Modifier.border(1.dp, P.Control, shape)
-    }
-    Row(
-        Modifier
-            .widthIn(max = FAV_CHIP)
-            .heightIn(min = FAV_HEIGHT)
-            .clip(shape)
-            .then(frame)
-            .combinedClickable(
-                role = Role.Button,
-                onClickLabel = if (arranging) "Pick to swap" else "Chat with ${persona.name}",
-                onLongClickLabel = if (onDrill != null) "Five-minute drill" else null,
-                onLongClick = onDrill,
-                onClick = onClick
-            )
-            .padding(start = 8.dp, end = 16.dp, top = 6.dp, bottom = 6.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Box(
-            Modifier.size(40.dp).clip(CircleShape).background(if (active) P.AccentSoft else P.Elevated),
-            contentAlignment = Alignment.Center
+    val shape = RoundedCornerShape(30.dp)
+    Box {
+        Row(
+            Modifier
+                .heightIn(min = FAV_HEIGHT)
+                .clip(shape)
+                .then(if (editing) Modifier.dashedBorder(P.BorderStrong, 30.dp) else Modifier.border(1.dp, P.Control, shape))
+                .then(
+                    if (editing) Modifier
+                    else Modifier.combinedClickable(
+                        role = Role.Button,
+                        onClickLabel = "Chat with ${persona.name}",
+                        onLongClickLabel = if (onDrill != null) "Five-minute drill" else null,
+                        onLongClick = onDrill,
+                        onClick = onClick
+                    )
+                )
+                .padding(start = 8.dp, end = if (editing) 6.dp else 16.dp, top = 6.dp, bottom = 6.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(persona.badge, color = if (persona.badge == "Au") GOLD else P.Accent, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+            Box(
+                Modifier.size(40.dp).clip(CircleShape).background(if (active) P.AccentSoft else P.Elevated),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(persona.badge, color = if (persona.badge == "Au") GOLD else P.Accent, style = SlothType.Body.copy(fontWeight = FontWeight.Medium), maxLines = 1)
+            }
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.widthIn(max = FAV_NAME)) {
+                Text(persona.name, color = P.Text, style = SlothType.Body, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (!note.isNullOrBlank() && !editing) Text(note, color = P.Faint, style = SlothType.Small, maxLines = 1)
+            }
+            if (editing) MoveArrows(persona.name, onEarlier, onLater)
         }
-        Spacer(Modifier.width(10.dp))
-        Column {
-            Text(persona.name, color = P.Text, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            val line = if (picked) "Picked" else note
-            if (!line.isNullOrBlank()) Text(line, color = if (picked) P.Accent else P.Faint, fontSize = 12.sp, maxLines = 1)
-        }
+        if (editing) RemoveBadge("Take ${persona.name} off favourites", onRemove)
     }
 }
 
@@ -1203,34 +1085,6 @@ private fun TileMark(mark: String) {
 }
 
 
-/**
- * (1.72) A word tool under Learn: an outlined pill with its icon and name, and a count when one is
- * waiting ("3 due", in the accent), as wide as they need.
- */
-@Composable
-private fun LearnPill(tile: HomeTile, modifier: Modifier) {
-    // (1.73) Home's tools use the same pill: the Lobster in its coral, Ourjong with its tile.
-    val lit = tile.tone == Tone.ACCENT || tile.tone == Tone.LOBSTER
-    Row(
-        modifier
-            .heightIn(min = 48.dp)
-            .clip(SlothShapes.Round)
-            .border(1.dp, P.Control, SlothShapes.Round)
-            .clickable(role = Role.Button, onClick = tile.onClick)
-            .padding(start = 14.dp, end = 18.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        if (tile.mark != null) TileMark(tile.mark)
-        else Icon(tile.icon, contentDescription = null, tint = if (lit) toneColor(tile.tone) else P.Muted, modifier = Modifier.size(18.dp))
-        Spacer(Modifier.width(8.dp))
-        Text(tile.label, color = P.Text, style = SlothType.Body, maxLines = 1)
-        if (tile.detail.isNotBlank()) {
-            Spacer(Modifier.width(6.dp))
-            Text(tile.detail, color = if (lit) toneColor(tile.tone) else P.Muted, style = SlothType.Small, maxLines = 1)
-        }
-    }
-}
-
 /** Screens at least this wide get two panes (a Y700 in landscape is about 1,280 dp). */
 val WIDE = 840.dp
 
@@ -1253,5 +1107,226 @@ internal fun RecordRow(r: RecordLine) {
         Text(r.detail, color = P.Muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
         if (r.toMark > 0) Text("${r.toMark} to mark", color = P.Accent, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1)
         Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = P.Faint, modifier = Modifier.size(18.dp))
+    }
+}
+
+/** (1.74) Home's ⋯ menu: Edit Home (favourites and pins) and Settings. */
+@Composable
+private fun HomeMenu(onEdit: () -> Unit, onSettings: () -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { open = true }, modifier = Modifier.size(48.dp)) {
+            Icon(Icons.Outlined.MoreHoriz, contentDescription = "More: edit Home, settings", tint = P.Muted)
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }, modifier = Modifier.background(P.Elevated)) {
+            DropdownMenuItem(
+                text = { Text("Edit Home", color = P.Text) },
+                leadingIcon = { Icon(Icons.Outlined.Edit, contentDescription = null, tint = P.Muted) },
+                onClick = { open = false; onEdit() }
+            )
+            DropdownMenuItem(
+                text = { Text("Settings", color = P.Text) },
+                leadingIcon = { Icon(Icons.Outlined.Settings, contentDescription = null, tint = P.Muted) },
+                onClick = { open = false; onSettings() }
+            )
+        }
+    }
+}
+
+/** A section's label, with Edit at its end when the section can be arranged. */
+@Composable
+private fun SectionHead(text: String, onEdit: (() -> Unit)?) {
+    Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.weight(1f)) { SectionLabel(text, gap = 0.dp) }
+        if (onEdit != null) SlothLink("Edit", onClick = onEdit)
+    }
+}
+
+/** (1.74) While editing: one bar at the top that stays put, saying what to do, with Done. */
+@Composable
+private fun EditBar(onDone: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().background(P.AccentSoft).padding(start = 24.dp, end = 16.dp, top = 10.dp, bottom = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text("Editing Home", color = P.Text, style = SlothType.Heading, modifier = Modifier.semantics { heading() })
+            Text("Move with the arrows, take off with −.", color = P.Muted, style = SlothType.Small)
+        }
+        SlothButton("Done", primary = true, onClick = onDone)
+    }
+}
+
+/** Two small arrows that move an item a step earlier or later; one that can't is left out. */
+@Composable
+private fun MoveArrows(name: String, onEarlier: (() -> Unit)?, onLater: (() -> Unit)?) {
+    Row(Modifier.padding(start = 4.dp)) {
+        IconButton(onClick = { onEarlier?.invoke() }, enabled = onEarlier != null, modifier = Modifier.size(44.dp)) {
+            Icon(
+                Icons.AutoMirrored.Outlined.KeyboardArrowLeft, contentDescription = "Move $name earlier",
+                tint = if (onEarlier != null) P.Text else P.Border
+            )
+        }
+        IconButton(onClick = { onLater?.invoke() }, enabled = onLater != null, modifier = Modifier.size(44.dp)) {
+            Icon(
+                Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = "Move $name later",
+                tint = if (onLater != null) P.Text else P.Border
+            )
+        }
+    }
+}
+
+/** The − at an item's top left while editing. */
+@Composable
+private fun BoxScope.RemoveBadge(label: String, onClick: () -> Unit) {
+    Box(
+        Modifier
+            .align(Alignment.TopStart)
+            .offset(x = (-8).dp, y = (-8).dp)
+            .size(44.dp)
+            .clip(CircleShape)
+            .clickable(role = Role.Button, onClickLabel = label, onClick = onClick)
+            .semantics { contentDescription = label },
+        contentAlignment = Alignment.Center
+    ) {
+        Box(Modifier.size(24.dp).clip(CircleShape).background(P.DangerSoft), contentAlignment = Alignment.Center) {
+            Icon(Icons.Outlined.Remove, contentDescription = null, tint = P.Danger, modifier = Modifier.size(16.dp))
+        }
+    }
+}
+
+/** A pinned place while editing: its icon and name, the arrows, and −. */
+@Composable
+private fun EditTile(tile: HomeTile, modifier: Modifier, onEarlier: (() -> Unit)?, onLater: (() -> Unit)?, onRemove: () -> Unit) {
+    Box(modifier) {
+        Row(
+            Modifier.fillMaxSize().heightIn(min = 72.dp).clip(SlothShapes.Card).dashedBorder(P.BorderStrong, 16.dp)
+                .padding(start = 16.dp, end = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (tile.mark != null) TileMark(tile.mark)
+            else Icon(tile.icon, contentDescription = null, tint = P.Muted, modifier = Modifier.size(22.dp))
+            Spacer(Modifier.width(12.dp))
+            Text(tile.label, color = P.Text, style = SlothType.Body, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            MoveArrows(tile.label, onEarlier, onLater)
+        }
+        RemoveBadge("Unpin ${tile.label}", onRemove)
+    }
+}
+
+/** "Pin a place": a dashed tile that lists every place not pinned yet. */
+@Composable
+private fun PinPlace(pinnable: List<HomeTile>, modifier: Modifier, onPin: (String) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box(modifier) {
+        Row(
+            Modifier.fillMaxSize().heightIn(min = 72.dp).clip(SlothShapes.Card).dashedBorder(P.BorderStrong, 16.dp)
+                .clickable(role = Role.Button, enabled = pinnable.isNotEmpty()) { open = true },
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(Icons.Outlined.Add, contentDescription = null, tint = P.Accent, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(if (pinnable.isEmpty()) "Everything's pinned" else "Pin a place", color = P.Accent, style = SlothType.Body)
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }, modifier = Modifier.background(P.Elevated)) {
+            pinnable.forEach { tile ->
+                DropdownMenuItem(
+                    text = { Text(tile.label, color = P.Text) },
+                    leadingIcon = {
+                        if (tile.mark != null) TileMark(tile.mark)
+                        else Icon(tile.icon, contentDescription = null, tint = P.Muted)
+                    },
+                    onClick = { open = false; onPin(tile.key) }
+                )
+            }
+        }
+    }
+}
+
+/**
+ * (1.74) A card on Today: the icon, where it's from ("LEARN"), the place, and what's waiting, in its
+ * colour (moss, or the Lobster's coral). The whole card opens the place.
+ */
+@Composable
+private fun TodayCard(item: TodayItem, modifier: Modifier) {
+    val tile = item.tile
+    val color = toneColor(tile.tone).takeIf { tile.tone.needsYou } ?: P.Muted
+    val shape = SlothShapes.Card
+    Row(
+        modifier
+            .heightIn(min = 76.dp)
+            .clip(shape)
+            .border(1.dp, if (tile.tone.needsYou) color.copy(alpha = 0.55f) else P.Border, shape)
+            .clickable(role = Role.Button, onClick = tile.onClick)
+            .padding(start = 16.dp, end = 10.dp, top = 10.dp, bottom = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        if (tile.mark != null) TileMark(tile.mark)
+        else Icon(tile.icon, contentDescription = null, tint = color, modifier = Modifier.size(24.dp))
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            Text(item.from.uppercase(), color = P.Faint, style = SlothType.Label, maxLines = 1)
+            Text(tile.label, color = P.Text, style = SlothType.Heading.copy(fontWeight = FontWeight.Normal), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (tile.detail.isNotBlank()) Text(tile.detail, color = color, style = SlothType.Small, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
+        Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null, tint = P.Faint, modifier = Modifier.size(20.dp))
+    }
+}
+
+/**
+ * (1.74) Your last chats, each a row to tap (what it's about, who with, when), and All chats. Took
+ * the place of the one Continue card.
+ */
+@Composable
+private fun RecentChats(
+    recent: List<Conversation>,
+    personaOf: Map<String, Persona>,
+    now: Long,
+    onOpen: (String) -> Unit,
+    onAll: () -> Unit,
+    modifier: Modifier
+) {
+    Column(modifier.clip(RoundedCornerShape(20.dp)).background(P.Elevated).padding(start = 20.dp, end = 12.dp, top = 6.dp, bottom = 6.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Outlined.Schedule, contentDescription = null, tint = P.Faint, modifier = Modifier.size(16.dp))
+            Spacer(Modifier.width(6.dp))
+            Text("Pick up where you left off", color = P.Faint, style = SlothType.Small, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            SlothLink("All chats", onClick = onAll)
+        }
+        recent.forEachIndexed { i, c ->
+            if (i > 0) HorizontalDivider(color = P.Border)
+            Column(
+                Modifier.fillMaxWidth().heightIn(min = 52.dp)
+                    .clickable(role = Role.Button, onClickLabel = "Continue this chat") { onOpen(c.id) }
+                    .padding(vertical = 8.dp),
+                verticalArrangement = Arrangement.Center
+            ) {
+                Text(c.title.ifBlank { "Chat" }, color = P.Text, style = SlothType.Body, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(
+                    listOf(personaOf[c.personaId]?.name.orEmpty(), ago(c.updatedAt, now)).filter { it.isNotBlank() }.joinToString(" · "),
+                    color = P.Muted, style = SlothType.Small, maxLines = 1, overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+    }
+}
+
+/** (1.74) A phone's new chat: one filled row, as tall as a touch wants, with the promise beside it. */
+@Composable
+private fun NewChatBar(onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 64.dp).clip(RoundedCornerShape(20.dp)).background(P.Accent)
+            .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(Modifier.size(36.dp).clip(CircleShape).background(P.OnAccent), contentAlignment = Alignment.Center) {
+            Icon(Icons.Outlined.Add, contentDescription = null, tint = P.Accent, modifier = Modifier.size(20.dp))
+        }
+        Spacer(Modifier.width(14.dp))
+        Column {
+            Text("New chat", color = P.OnAccent, style = SlothType.Title.copy(fontWeight = FontWeight.Medium))
+            Text("Ask anything · private, on this device", color = P.OnAccent, style = SlothType.Small, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
     }
 }

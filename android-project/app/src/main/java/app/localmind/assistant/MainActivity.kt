@@ -19,6 +19,9 @@ import app.localmind.assistant.ui.common.Room
 import app.localmind.assistant.ui.common.SlothBar
 import app.localmind.assistant.ui.common.SlothRail
 import app.localmind.assistant.ui.common.Place
+import app.localmind.assistant.ui.common.NavSlot
+import app.localmind.assistant.ui.common.slotIcon
+import app.localmind.assistant.data.home.BarSlot
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -230,21 +233,20 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private enum class Destination { HOME, LEARN, KNOW, WEIGH, CHAT, PERSONAS, MODELS, BENCHMARK, SETTINGS, FLASHCARDS, DICTIONARY, LIBRARY, NOTES, LOBSTER, READER, DESK, CORE, BOOKS, EDITION, ATLAS, PROJECTS, FORECASTS, MUSIC, SPORTS, WORLD, CALC, ECON, PHOTO }
+private enum class Destination { HOME, LEARN, KNOW, CHAT, PERSONAS, MODELS, BENCHMARK, SETTINGS, FLASHCARDS, DICTIONARY, LIBRARY, NOTES, LOBSTER, READER, DESK, CORE, BOOKS, EDITION, ATLAS, PROJECTS, FORECASTS, MUSIC, SPORTS, WORLD, CALC, ECON, PHOTO }
 
 /**
- * (1.73) Which of the five places a screen belongs to, for the rail and the bar. Models, Personas,
- * the benchmark and Settings belong to none: Settings is marked instead. The Lobster is one of
- * Home's tools.
+ * (1.73) Which place a screen belongs to, for the rail and the bar. Models, Personas, the benchmark
+ * and Settings belong to none: Settings is marked instead. (1.74) Markets, Sports, World and your
+ * record are Know's "The world"; the calculator and the Lobster are Home's (pinned there).
  */
 private fun placeOf(d: Destination): Place? = when (d) {
-    Destination.HOME, Destination.LOBSTER -> Place.HOME
+    Destination.HOME, Destination.LOBSTER, Destination.CALC -> Place.HOME
     Destination.CHAT -> Place.CHATS
     Destination.LEARN, Destination.FLASHCARDS, Destination.DICTIONARY, Destination.CORE, Destination.MUSIC, Destination.PHOTO -> Place.LEARN
     Destination.KNOW, Destination.LIBRARY, Destination.BOOKS, Destination.NOTES, Destination.EDITION, Destination.ATLAS,
-    Destination.READER, Destination.PROJECTS -> Place.KNOW
-    Destination.WEIGH, Destination.DESK, Destination.SPORTS, Destination.WORLD, Destination.FORECASTS, Destination.ECON,
-    Destination.CALC -> Place.WEIGH
+    Destination.READER, Destination.PROJECTS, Destination.DESK, Destination.SPORTS, Destination.WORLD, Destination.FORECASTS,
+    Destination.ECON -> Place.KNOW
     Destination.PERSONAS, Destination.MODELS, Destination.BENCHMARK, Destination.SETTINGS -> null
 }
 
@@ -398,7 +400,6 @@ private fun SlothRoot(
             Place.CHATS -> Destination.CHAT
             Place.LEARN -> Destination.LEARN
             Place.KNOW -> Destination.KNOW
-            Place.WEIGH -> Destination.WEIGH
         }
         setStack(listOfNotNull(Destination.HOME.name, to?.name))
     }
@@ -407,6 +408,33 @@ private fun SlothRoot(
         setStack(listOf(Destination.HOME.name, Destination.CHAT.name))
     }
     val openSettings: () -> Unit = { setStack(listOf(Destination.HOME.name, Destination.SETTINGS.name)) }
+    // (1.74) The fifth place, chosen in Settings → Home: Settings to start. The Lobster's slot
+    // falls back to Settings while the Lobster is off.
+    val homePrefsVm: app.localmind.assistant.ui.home.HomeViewModel = hiltViewModel()
+    val homeSettings by homePrefsVm.settings.collectAsStateWithLifecycle()
+    val chosen = homeSettings.barSlot.takeIf { it != BarSlot.LOBSTER || openLobster != null } ?: BarSlot.SETTINGS
+    fun openFromSlot(to: Destination) = setStack(listOf(Destination.HOME.name, to.name))
+    val slot = NavSlot(
+        chosen.label, slotIcon(chosen),
+        selected = when (chosen) {
+            BarSlot.SETTINGS -> underSettings(destination)
+            BarSlot.SEARCH -> false
+            BarSlot.CALCULATOR -> destination == Destination.CALC
+            BarSlot.NOTES -> destination == Destination.NOTES
+            BarSlot.MARKETS -> destination == Destination.DESK
+            BarSlot.LOBSTER -> destination == Destination.LOBSTER
+        },
+        onClick = when (chosen) {
+            BarSlot.SETTINGS -> openSettings
+            BarSlot.SEARCH -> openSearch
+            BarSlot.CALCULATOR -> ({ calcTools = false; openFromSlot(Destination.CALC) })
+            BarSlot.NOTES -> ({ openFromSlot(Destination.NOTES) })
+            BarSlot.MARKETS -> ({ openFromSlot(Destination.DESK) })
+            BarSlot.LOBSTER -> ({ openFromSlot(Destination.LOBSTER) })
+        }
+    )
+    // While your fifth place is open, it's the one marked, not the place it belongs to.
+    val current = if (slot.selected && chosen != BarSlot.SETTINGS) null else placeOf(destination)
     // The camera's preview has the screen to itself.
     val navShown = destination != Destination.PHOTO
     val keyboardUp = WindowInsets.isImeVisible
@@ -418,8 +446,9 @@ private fun SlothRoot(
         Row(Modifier.fillMaxSize()) {
             if (railed && navShown) {
                 SlothRail(
-                    current = placeOf(destination), settingsOpen = underSettings(destination), counts = counts,
+                    current = current, settingsOpen = underSettings(destination), counts = counts,
                     compact = room == Room.PHONE_SIDEWAYS,
+                    slot = slot.takeIf { chosen != BarSlot.SETTINGS && chosen != BarSlot.SEARCH },
                     onPlace = openPlace, onSearch = openSearch, onSettings = openSettings,
                     modifier = Modifier.statusBarsPadding()
                 )
@@ -436,7 +465,7 @@ private fun SlothRoot(
                         saved.SaveableStateProvider(screen.name) {
                         Box(if (screen == Destination.CHAT) Modifier.fillMaxSize() else Modifier.fillMaxSize().imePadding()) {
                         when (screen) {
-                            Destination.HOME, Destination.LEARN, Destination.KNOW, Destination.WEIGH -> HomeRoute(
+                            Destination.HOME, Destination.LEARN, Destination.KNOW -> HomeRoute(
                                 page = placeOf(screen) ?: Place.HOME,
                                 railed = railed,
                                 chatViewModel = chatViewModel,
@@ -642,7 +671,7 @@ private fun SlothRoot(
                     }
                     }
                 }
-                if (barShown) SlothBar(placeOf(destination), counts, openPlace)
+                if (barShown) SlothBar(current, counts, slot, openPlace)
             }
         }
         // (1.69) The app's messages ("Copied", "Kept on the desk"), over the keyboard and clear of

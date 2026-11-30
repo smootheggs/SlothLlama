@@ -11,12 +11,13 @@ mailbox folder with SlothLlama and never anything more.
 - **Know:** the Library (your books and documents, offline Wikipedia), Notes.
 - **Do:** offline tools (sums, units, time zones, dates, timers, calendar), the Lobster.
 
-**Getting around (1.73).** Five places on every screen: Home, Chats, Learn, Know and Weigh, as
-a rail on the left (the SlothLlama mark on top, Search and Settings at the foot, like
-SlothLobster's) or, on a phone held upright, a bar along the bottom. Learn, Know and Weigh each
-have a page with everything in them; Home keeps a few of each and its Tools. Pages sit in a
-clipped area beside the rail, so nothing waiting off a page's edge (the chat's list) shows over
-it, and a page beside the rail leaves the mark to the rail (`LocalRailShown`, 1.73.1).
+**Getting around (1.74).** Four places on every screen, as SlothLobster has: Home, Chats, Learn
+and Know, as a rail on the left (the SlothLlama mark on top, Search and Settings at the foot) or,
+on a phone held upright, a bar along the bottom with a fifth button you choose (Settings to
+start). Learn and Know each have a page with everything in them; Know's includes The world
+(Markets, Sports, World). Home is Today: your chats, what's waiting, favourites and what you've
+pinned, with Edit beside what it changes. Pages sit in a clipped area beside the rail and leave
+the mark to it (`LocalRailShown`); only the app's frame pads for the navigation bar.
 
 **Design rules.** OLED black and quiet. 🦥 is you and the app, 🦞 the Lobster, flags are for
 languages, and at most one emoji per line. Icons, not emoji, on buttons and chips. (1.69) Every

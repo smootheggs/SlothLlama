@@ -4,6 +4,31 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 1.74.0 — 2026-11-29
+
+**Four places, and Home as Today**
+
+- **Four places, as SlothLobster has: Home, Chats, Learn and Know.** Weigh's Markets, Sports and
+  World moved into Know under **The world**, with your record; Know's page is now Reading, The
+  world and Your own (Notes, Projects).
+- **Your fifth place.** On a phone the bar's fifth button is yours: Settings to start, or Search,
+  the calculator, Notes, Markets or the Lobster (Settings → Home → Getting around). On the rail it
+  sits under Know, unless it's Search or Settings, which are always at the rail's foot.
+- **Home shows what's waiting, not a copy of the rail.** From the top: the date and a ⋯ menu (Edit
+  Home, Settings); the hello; a new chat beside your last three chats (on a phone, a new-chat bar
+  over your last two), with All chats; **Today**, only what needs you, from every place, each
+  card saying where it's from (cards due, new stories, what's saved to read, a late milestone, the
+  Lobster's catch, calls to mark); a word and an idiom for the day; your **favourites**, all of
+  them, wrapping rather than scrolling; and what you've **pinned** (the calculator, Notes, the
+  Lobster, Ourjong, Projects and the Atlas to start).
+- **Editing has its own place.** **Edit** sits beside Favourites and Pinned, and **Edit Home** in the
+  ⋯ menu. While editing, a bar at the top stays put with Done; each favourite and pin has arrows to
+  move it a step and − to take it off, and **Pin a place** lists everything you can pin. Back ends
+  editing. The old Arrange pill, and the tap-to-swap it used, are gone.
+- **The empty band above the phone's bar** (an upright phone showed black between Home and the
+  bar): Home no longer adds its own padding for the navigation bar, which the app's frame already
+  keeps clear.
+
 ## SlothLlama 1.73.1 — 2026-11-29
 
 **Fix: the chat's list covered the rail**

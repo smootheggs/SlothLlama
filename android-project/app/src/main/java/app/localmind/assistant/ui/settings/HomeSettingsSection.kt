@@ -44,6 +44,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.hilt.navigation.compose.hiltViewModel
 import app.localmind.assistant.data.home.HomePrefs
 import app.localmind.assistant.data.home.HomeSettings
+import app.localmind.assistant.data.home.BarSlot
 import app.localmind.assistant.domain.home.GreetingLanguage
 import app.localmind.assistant.domain.home.WordLanguage
 import app.localmind.assistant.ui.theme.SlothPalette as P
@@ -158,19 +159,27 @@ internal fun HomeSettingsSection() {
         }
 
         Divider()
-        Group("Tiles")
-        ToggleRow("Tickets on the SlothDesk tile", "Paper tickets still to mark light it up, while they're fresh.", s.deskTile) { v ->
+        Group("Getting around")
+        ChoiceRow(
+            "Your fifth place",
+            "The last place on a phone's bar, after Home, Chats, Learn and Know. On the rail it sits under Know; Search and Settings are always at the rail's foot.",
+            BarSlot.entries, s.barSlot, { it.label }
+        ) { v -> vm.update { it.copy(barSlot = v) } }
+
+        Divider()
+        Group("Today and the tiles")
+        ToggleRow("Tickets on Markets", "Paper tickets still to mark light Markets up on Today, while they're fresh.", s.deskTile) { v ->
             vm.update { it.copy(deskTile = v) }
         }
         ToggleRow(
             "Practice this week",
-            "Seven dots by Tutors, and when you last practised each language. A chat with a tutor or a flashcard review counts.",
+            "Seven dots on Learn's page, and when you last practised each language. A chat with a tutor or a flashcard review counts.",
             s.practiceWeek
         ) { v -> vm.update { it.copy(practiceWeek = v) } }
         ToggleRow("Five-minute drills", "Long-press a tutor, or open its menu, for quick questions at your level.", s.tutorDrills) { v ->
             vm.update { it.copy(tutorDrills = v) }
         }
-        ToggleRow("Ourjong", "A link in the bottom row that opens the Ourjong mahjong app, if it's installed.", s.ourjongTile) { v ->
+        ToggleRow("Ourjong", "A place you can pin on Home that opens the Ourjong mahjong app, if it's installed.", s.ourjongTile) { v ->
             vm.update { it.copy(ourjongTile = v) }
         }
     }

@@ -377,7 +377,13 @@ fun HomeRoute(
         app.localmind.assistant.domain.forecasts.Forecasts.due(c, todayDate) &&
             c.price == null && c.source != "briefing" && !c.source.startsWith("world:")
     }
-    val record = if (uncovered > 0) RecordLine("Your record", "your own calls", uncovered, onForecasts) else null
+
+    // (1.74) Your record, as a tile: on Know's "The world", and pinnable.
+    val recordTile = HomeTile(
+        Icons.Outlined.Checklist, "Your record",
+        if (uncovered > 0) "$uncovered to mark" else "every call, and how it went",
+        onForecasts, if (uncovered > 0) Tone.ACCENT else Tone.QUIET, key = "record"
+    )
 
     when (page) {
         Place.LEARN -> {
@@ -405,30 +411,13 @@ fun HomeRoute(
             return
         }
         Place.KNOW -> {
+            // (1.74) Know holds what you read, the world you keep up with (Weigh until 1.73), and your own.
             PlaceScreen(
                 Place.KNOW,
                 listOf(
                     PlaceSection("Reading", tiles = knowArranged),
+                    PlaceSection("The world", tiles = actArranged + recordTile),
                     PlaceSection("Your own", tiles = listOf(notesTile, projectsTile))
-                )
-            )
-            return
-        }
-        Place.WEIGH -> {
-            PlaceScreen(
-                Place.WEIGH,
-                listOf(
-                    PlaceSection(
-                        "Markets and the world", tiles = actArranged,
-                        footer = record
-                    ),
-                    PlaceSection(
-                        "Working it out",
-                        tiles = listOf(
-                            calcTile,
-                            HomeTile(Icons.Outlined.Checklist, "Your record", "every call with a chance and a date", onForecasts, key = "record")
-                        )
-                    )
                 )
             )
             return
@@ -436,22 +425,35 @@ fun HomeRoute(
         else -> Unit
     }
 
+    // (1.74) Today: only what's waiting, from every place, each card saying where it's from. A
+    // lit tile is one that needs you (cards due, unread news, a catch, a late milestone); Later
+    // counts when something's saved to read.
+    val today = buildList {
+        learn.filter { it.tone.needsYou }.forEach { add(TodayItem("Learn", it)) }
+        knowArranged.filter { it.tone.needsYou || (it.key == "later" && it.detail.isNotBlank()) }.forEach { add(TodayItem("Know", it)) }
+        actArranged.filter { it.tone.needsYou }.forEach { add(TodayItem("The world", it)) }
+        if (uncovered > 0) add(TodayItem("The world", recordTile))
+        tools.filter { it.tone.needsYou }.forEach { add(TodayItem(if (it.key == "lobster") "Lobster" else "Yours", it)) }
+    }
+    // Pinned: any place, by its key, in your order. What isn't pinned can be.
+    val pinnable = (tools + knowArranged + actArranged + recordTile + learn).distinctBy { it.key }
+    val pinned = settings.pinned.mapNotNull { key -> pinnable.firstOrNull { it.key == key } }
+
     HomeScreen(
         script = script,
         conversations = ui.conversations,
         personas = ui.personas,
         status = status,
-        learn = learn,
-        know = knowArranged,
-        act = actArranged,
-        record = record,
-        tools = tools,
+        today = today,
+        pinned = pinned,
+        pinnable = pinnable.filter { it !in pinned },
         railed = railed,
         favourites = favourites,
         favouriteNotes = favouriteNotes,
         onChooseFavourites = onPersonas,
         onSearch = onSearch,
         onSettings = onSettings,
+        onAllChats = onOpenChats,
         onOpenConversation = { id ->
             chatViewModel.selectConversation(id)
             onOpenChat()
@@ -482,13 +484,20 @@ fun HomeRoute(
                 startAndSend(teacherFor(language), askWord(word, script == ChineseScript.TRADITIONAL))
             },
             onAskIdiom = { idiom -> startAndSend(teacherFor(SpeechLanguage.MANDARIN), askIdiom(idiom, script == ChineseScript.TRADITIONAL)) },
-            onSwap = { section, a, b ->
+            // (1.74) Editing Home: a favourite or a pin moves one step, or comes off; a place is pinned.
+            onMove = { section, a, b ->
                 when (section) {
-                    "know" -> home.update { it.copy(knowOrder = HomeSettings.swapped(knowArranged.map { t -> t.key }, a, b)) }
-                    "do" -> home.update { it.copy(doOrder = HomeSettings.swapped(actArranged.map { t -> t.key }, a, b)) }
                     "fav" -> home.update { it.copy(favourites = HomeSettings.swapped(favourites.map { p -> p.id }, a, b) + it.favourites.filter { id -> favourites.none { p -> p.id == id } }) }
+                    "pin" -> home.update { it.copy(pinned = HomeSettings.swapped(pinned.map { t -> t.key }, a, b) + it.pinned.filter { k -> pinned.none { t -> t.key == k } }) }
                 }
-            }
+            },
+            onRemove = { section, key ->
+                when (section) {
+                    "fav" -> home.update { it.copy(favourites = it.favourites - key) }
+                    "pin" -> home.update { it.copy(pinned = it.pinned - key) }
+                }
+            },
+            onPin = { key -> home.update { if (key in it.pinned) it else it.copy(pinned = it.pinned + key) } }
         )
     )
 }

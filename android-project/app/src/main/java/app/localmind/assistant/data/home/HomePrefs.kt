@@ -38,7 +38,11 @@ data class HomeSettings(
     val favourites: List<String> = DEFAULT_FAVOURITES,
     /** The order of the Know and Do tiles, by key ("library", "desk"…); missing keys go last. */
     val knowOrder: List<String> = emptyList(),
-    val doOrder: List<String> = emptyList()
+    val doOrder: List<String> = emptyList(),
+    /** (1.74) Home's pinned places, by tile key, in order. */
+    val pinned: List<String> = DEFAULT_PINNED,
+    /** (1.74) The fifth place on a phone's bar (and on the rail, unless it's Search or Settings). */
+    val barSlot: BarSlot = BarSlot.SETTINGS
 ) {
     /** True when [month]/[day] is your birthday (29 February is kept on the 28th in other years). */
     fun isBirthday(month: Int, day: Int, leapYear: Boolean): Boolean {
@@ -48,6 +52,8 @@ data class HomeSettings(
     }
 
     companion object {
+        val DEFAULT_PINNED = listOf("calculator", "notes", "lobster", "ourjong", "projects", "atlas")
+
         val DEFAULT_FAVOURITES = listOf(
             "persona-trader", "persona-librarian", "persona-mandarin-partner", "persona-cantonese-partner", "persona-general-assistant"
         )
@@ -75,6 +81,16 @@ data class HomeSettings(
             return m to d
         }
     }
+}
+
+/** (1.74) What the fifth place on the bar opens. Settings to start, as most phone apps keep it there. */
+enum class BarSlot(val label: String) {
+    SETTINGS("Settings"),
+    SEARCH("Search"),
+    CALCULATOR("Calculator"),
+    NOTES("Notes"),
+    MARKETS("Markets"),
+    LOBSTER("Lobster")
 }
 
 /**
@@ -111,6 +127,8 @@ class HomePrefs @Inject constructor(@ApplicationContext context: Context) {
             .putString("favourites", next.favourites.joinToString(","))
             .putString("know_order", next.knowOrder.joinToString(","))
             .putString("do_order", next.doOrder.joinToString(","))
+            .putString("pinned", next.pinned.joinToString(","))
+            .putString("bar_slot", next.barSlot.name)
             .apply()
         _settings.value = next
     }
@@ -141,7 +159,10 @@ class HomePrefs @Inject constructor(@ApplicationContext context: Context) {
             ourjongTile = prefs.getBoolean("ourjong_tile", d.ourjongTile),
             favourites = prefs.getString("favourites", null)?.let { split(it) } ?: d.favourites,
             knowOrder = prefs.getString("know_order", null)?.let { split(it) }.orEmpty(),
-            doOrder = prefs.getString("do_order", null)?.let { split(it) }.orEmpty()
+            doOrder = prefs.getString("do_order", null)?.let { split(it) }.orEmpty(),
+            // An empty string is a choice (nothing pinned); only a missing one means the default.
+            pinned = prefs.getString("pinned", null)?.let { split(it) } ?: d.pinned,
+            barSlot = BarSlot.entries.firstOrNull { it.name == prefs.getString("bar_slot", null) } ?: d.barSlot
         )
     }
 

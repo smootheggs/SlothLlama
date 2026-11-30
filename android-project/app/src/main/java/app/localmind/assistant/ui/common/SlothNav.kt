@@ -23,7 +23,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AutoStories
-import androidx.compose.material.icons.outlined.Balance
+import androidx.compose.material.icons.outlined.Calculate
+import androidx.compose.material.icons.outlined.Sailing
+import androidx.compose.material.icons.outlined.ShowChart
+import androidx.compose.material.icons.outlined.StickyNote2
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.School
@@ -47,20 +50,34 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.localmind.assistant.R
+import app.localmind.assistant.data.home.BarSlot
 import app.localmind.assistant.ui.theme.SlothPalette as P
 import app.localmind.assistant.ui.theme.SlothType
 
 /**
- * (1.73) The app's five places, the same on every screen: Home, your chats, and the three pillars.
- * Everything else lives inside one of them (Flashcards in Learn, the Atlas in Know, SlothDesk in
- * Weigh) or behind Settings (Models, Personas).
+ * (1.73) The app's places, the same on every screen: Home, your chats, Learn and Know. (1.74) Four,
+ * as SlothLobster has: Weigh's Markets, Sports and World are Know's "The world". Everything else
+ * lives inside one of them (Flashcards in Learn, the Atlas in Know), on Home (pinned) or behind
+ * Settings (Models, Personas).
  */
 enum class Place(val label: String, val icon: ImageVector) {
     HOME("Home", Icons.Outlined.Home),
     CHATS("Chats", Icons.Outlined.ChatBubbleOutline),
     LEARN("Learn", Icons.Outlined.School),
-    KNOW("Know", Icons.Outlined.AutoStories),
-    WEIGH("Weigh", Icons.Outlined.Balance)
+    KNOW("Know", Icons.Outlined.AutoStories)
+}
+
+/** (1.74) The place you chose for the bar's fifth slot (Settings to start), ready to draw. */
+data class NavSlot(val label: String, val icon: ImageVector, val selected: Boolean, val onClick: () -> Unit)
+
+/** The icon for each choice of fifth place. */
+fun slotIcon(slot: BarSlot): ImageVector = when (slot) {
+    BarSlot.SETTINGS -> Icons.Outlined.Settings
+    BarSlot.SEARCH -> Icons.Outlined.Search
+    BarSlot.CALCULATOR -> Icons.Outlined.Calculate
+    BarSlot.NOTES -> Icons.Outlined.StickyNote2
+    BarSlot.MARKETS -> Icons.Outlined.ShowChart
+    BarSlot.LOBSTER -> Icons.Outlined.Sailing
 }
 
 /**
@@ -71,7 +88,7 @@ enum class Place(val label: String, val icon: ImageVector) {
 val LocalRailShown = staticCompositionLocalOf { false }
 
 /**
- * The rail, built like SlothLobster's: the SlothLlama mark at the top, the five places, and Search
+ * The rail, built like SlothLobster's: the SlothLlama mark at the top, the places, your fifth, and Search
  * and Settings at the foot. The place you're on is moss, with a mark at the rail's edge. Used on
  * every screen but a phone held upright (the Y700 either way, the Ultra, a phone on its side).
  * A count rides on its place ("9" on Learn for cards due). [compact] (a phone on its side) packs
@@ -84,6 +101,8 @@ fun SlothRail(
     settingsOpen: Boolean,
     counts: Map<Place, Int>,
     compact: Boolean,
+    /** Your fifth place, when it isn't already at the rail's foot (Search, Settings). */
+    slot: NavSlot?,
     onPlace: (Place) -> Unit,
     onSearch: () -> Unit,
     onSettings: () -> Unit,
@@ -92,7 +111,7 @@ fun SlothRail(
     val item = if (compact) 48.dp else 64.dp
     val mark = if (compact) 36.dp else 56.dp
     // Everything stacked, gaps included; a shorter screen scrolls the rail rather than lose Settings.
-    val needs = mark + (if (compact) 4.dp else 14.dp) + item * (Place.entries.size + 2) + (if (compact) 16.dp else 32.dp) +
+    val needs = mark + (if (compact) 4.dp else 14.dp) + item * (Place.entries.size + 2 + (if (slot != null) 1 else 0)) + (if (compact) 16.dp else 32.dp) +
         (if (compact) 0.dp else 6.dp * (Place.entries.size + 3))
     BoxWithConstraints(modifier.width(if (compact) 80.dp else 96.dp).fillMaxHeight()) {
         val fits = maxHeight >= needs
@@ -113,6 +132,7 @@ fun SlothRail(
             Place.entries.forEach { p ->
                 RailItem(p.icon, p.label, selected = p == current && !settingsOpen, count = counts[p], height = item) { onPlace(p) }
             }
+            slot?.let { RailItem(it.icon, it.label, selected = it.selected, count = null, height = item, onClick = it.onClick) }
             if (fits) Spacer(Modifier.weight(1f))
             RailItem(Icons.Outlined.Search, "Search", selected = false, count = null, height = item, onClick = onSearch)
             RailItem(Icons.Outlined.Settings, "Settings", selected = settingsOpen, count = null, height = item, onClick = onSettings)
@@ -155,26 +175,28 @@ private fun RailItem(icon: ImageVector, label: String, selected: Boolean, count:
 }
 
 /**
- * The same five places along the bottom of a phone held upright, as SlothLobster's bar: an icon
+ * The same places along the bottom of a phone held upright, with your fifth (1.74), as SlothLobster's bar: an icon
  * over its name, moss on the place you're on, with a short mark above it. Hidden while the
  * keyboard is up, so a chat's box keeps the room.
  */
 @Composable
-fun SlothBar(current: Place?, counts: Map<Place, Int>, onPlace: (Place) -> Unit, modifier: Modifier = Modifier) {
+fun SlothBar(current: Place?, counts: Map<Place, Int>, slot: NavSlot, onPlace: (Place) -> Unit, modifier: Modifier = Modifier) {
     Column(modifier.fillMaxWidth().background(P.Canvas)) {
         HorizontalDivider(color = P.Border)
         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp)) {
-            Place.entries.forEach { p ->
-                val on = p == current
+            // The four places, then your fifth.
+            val items = Place.entries.map { p -> NavSlot(p.label, p.icon, p == current) { onPlace(p) } to counts[p] } + (slot to null)
+            items.forEach { (item, count) ->
+                val on = item.selected
                 Box(
                     Modifier
                         .weight(1f)
                         .heightIn(min = 60.dp)
                         .clip(RoundedCornerShape(14.dp))
-                        .clickable(role = Role.Tab) { onPlace(p) }
+                        .clickable(role = Role.Tab, onClick = item.onClick)
                         .semantics {
                             selected = on
-                            counts[p]?.takeIf { it > 0 }?.let { contentDescription = "${p.label}, $it" }
+                            count?.takeIf { it > 0 }?.let { contentDescription = "${item.label}, $it" }
                         },
                     contentAlignment = Alignment.Center
                 ) {
@@ -185,9 +207,9 @@ fun SlothBar(current: Place?, counts: Map<Place, Int>, onPlace: (Place) -> Unit,
                         )
                     }
                     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        CountedIcon(p.icon, if (on) P.Accent else P.Muted, counts[p])
+                        CountedIcon(item.icon, if (on) P.Accent else P.Muted, count)
                         Text(
-                            p.label, color = if (on) P.Text else P.Muted, maxLines = 1, softWrap = false,
+                            item.label, color = if (on) P.Text else P.Muted, maxLines = 1, softWrap = false,
                             style = SlothType.Small.copy(fontWeight = if (on) FontWeight.Medium else FontWeight.Normal)
                         )
                     }
