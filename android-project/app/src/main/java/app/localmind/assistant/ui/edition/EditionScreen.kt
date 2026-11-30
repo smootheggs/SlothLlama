@@ -1,5 +1,6 @@
 package app.localmind.assistant.ui.edition
 
+import app.localmind.assistant.ui.theme.TraderGold
 import app.localmind.assistant.ui.common.room
 import app.localmind.assistant.ui.common.windowRoom
 import app.localmind.assistant.ui.reader.Reading
@@ -636,7 +637,7 @@ private fun DeskJump(persona: Persona, has: Boolean, modifier: Modifier, onClick
             .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Badge(persona.badge, 30.dp, if (persona.id == Editions.TRADER_ID) Color(0xFFE2C26B) else null)
+        Badge(persona.badge, 30.dp, if (persona.id == Editions.TRADER_ID) TraderGold else null)
         Text(
             if (has) "The desk · ${persona.name}'s notes on today" else "The desk · what ${persona.name.lowercase()}'s desk would watch today",
             color = P.Text, fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
@@ -678,7 +679,7 @@ private fun Desk(s: SavedEdition, setup: EditionSetup, personas: List<Persona>, 
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Badge(persona.badge, 30.dp, if (persona.id == Editions.TRADER_ID) Color(0xFFE2C26B) else null)
+            Badge(persona.badge, 30.dp, if (persona.id == Editions.TRADER_ID) TraderGold else null)
             Text(
                 "What ${persona.name.lowercase()}'s desk would watch today", color = P.Text, fontSize = 14.sp,
                 modifier = Modifier.weight(1f).padding(horizontal = 10.dp), maxLines = 2, overflow = TextOverflow.Ellipsis

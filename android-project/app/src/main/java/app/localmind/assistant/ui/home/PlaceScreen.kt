@@ -131,22 +131,27 @@ private fun TileGrid(tiles: List<HomeTile>) {
     }
 }
 
-/** Tutors as rows: their badge, name and when you last wrote, two or more across on a wide page. */
+/**
+ * (1.75) Tutors as small cards, four across on a tablet upright and two on a phone, rather than
+ * pills stretched across half the page: the badge, the name over two lines if it needs them, and
+ * when you last wrote. Practised today, the badge is moss. A long press is a five-minute drill.
+ */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun PeopleGrid(people: List<PlacePerson>) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val perRow = columns(maxWidth, PERSON_MIN, least = 1)
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        val perRow = columns(maxWidth, PERSON_MIN)
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             people.chunked(perRow).forEach { row ->
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     row.forEach { p ->
-                        Row(
+                        Column(
                             Modifier
                                 .weight(1f)
-                                .heightIn(min = 60.dp)
-                                .clip(SlothShapes.Round)
-                                .border(1.dp, P.Control, SlothShapes.Round)
+                                .fillMaxHeight()
+                                .heightIn(min = 120.dp)
+                                .clip(SlothShapes.Card)
+                                .border(1.dp, P.Border, SlothShapes.Card)
                                 .combinedClickable(
                                     role = Role.Button,
                                     onClickLabel = "Chat with ${p.name}",
@@ -154,8 +159,8 @@ private fun PeopleGrid(people: List<PlacePerson>) {
                                     onLongClick = p.onLongClick,
                                     onClick = p.onClick
                                 )
-                                .padding(start = 8.dp, end = 16.dp, top = 6.dp, bottom = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                                .padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Box(
                                 Modifier.size(40.dp).clip(CircleShape).background(if (p.active) P.AccentSoft else P.Elevated),
@@ -163,9 +168,8 @@ private fun PeopleGrid(people: List<PlacePerson>) {
                             ) {
                                 Text(p.badge, color = P.Accent, style = SlothType.Small.copy(fontWeight = FontWeight.Medium), maxLines = 1)
                             }
-                            Spacer(Modifier.width(10.dp))
-                            Column(Modifier.weight(1f)) {
-                                Text(p.name, color = P.Text, style = SlothType.Body, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Column {
+                                Text(p.name, color = P.Text, style = SlothType.Body, maxLines = 2, overflow = TextOverflow.Ellipsis)
                                 p.note?.takeIf { it.isNotBlank() }?.let {
                                     Text(it, color = P.Faint, style = SlothType.Small, maxLines = 1)
                                 }
@@ -186,8 +190,8 @@ internal fun columns(width: Dp, min: Dp, least: Int = 2): Int =
 /** A tile's narrowest on a place's page. */
 private val TILE_MIN = 220.dp
 
-/** A tutor row's narrowest. */
-private val PERSON_MIN = 280.dp
+/** A tutor card's narrowest. */
+private val PERSON_MIN = 140.dp
 
 /** A place's page is no wider than this, centred, so a line of tiles stays easy to take in. */
 private val PAGE_MAX = 1040.dp

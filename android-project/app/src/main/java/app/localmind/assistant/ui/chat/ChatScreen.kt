@@ -1,5 +1,21 @@
 package app.localmind.assistant.ui.chat
 
+import app.localmind.assistant.ui.theme.SlothType
+import app.localmind.assistant.ui.theme.SlothShapes
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.Archive
+import androidx.compose.material.icons.outlined.DriveFileRenameOutline
+import androidx.compose.material.icons.outlined.ExpandMore
+import androidx.compose.material.icons.outlined.MoreHoriz
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -66,7 +82,6 @@ import app.localmind.assistant.ui.chat.components.StartPage
 import app.localmind.assistant.ui.chat.components.QuickActions
 import app.localmind.assistant.domain.model.MessageStatus
 import app.localmind.assistant.domain.model.MessageRole
-import app.localmind.assistant.ui.chat.components.defaultStartTiles
 import androidx.hilt.navigation.compose.hiltViewModel
 import kotlinx.coroutines.launch
 import app.localmind.assistant.domain.persona.SpeechLanguage
@@ -80,10 +95,8 @@ import app.localmind.assistant.ui.speech.TutorSpeaker
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.material3.VerticalDivider
-import androidx.compose.material.icons.outlined.Home
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.navigationBarsPadding
 import app.localmind.assistant.ui.home.WIDE
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -236,17 +249,7 @@ fun ChatScreen(
                     onArchiveConversation = viewModel::archiveConversation,
                     onDeleteConversation = viewModel::requestDeleteConversation,
                     onClearAll = viewModel::requestClearAll,
-                    onOpenPersonas = { closeDrawerThen(onOpenPersonas) },
-                    onOpenModels = { closeDrawerThen(onOpenModels) },
-                    onOpenSettings = { closeDrawerThen(onOpenSettings) },
-                    onOpenFlashcards = { closeDrawerThen(onOpenFlashcards) },
-                    onOpenDictionary = { closeDrawerThen(onOpenDictionary) },
-                    onOpenHome = { closeDrawerThen(onOpenHome) },
-                    onOpenLibrary = { closeDrawerThen(onOpenLibrary) },
-                    onOpenNotes = { closeDrawerThen(onOpenNotes) },
-                    onOpenLobster = onOpenLobster?.let { go -> { closeDrawerThen(go) } },
-                    flashcardsDue = flashcardState.dueCount,
-                    modelStatus = uiState.activeModelName
+                    personaOf = { id -> uiState.personas.firstOrNull { it.id == id } }
                 )
     }
 
@@ -277,32 +280,34 @@ fun ChatScreen(
                 contentWindowInsets = WindowInsets(0, 0, 0, 0),
                 topBar = {
                     Column {
+                        // (1.75) The rail (or the bar) gets you around, so no Home here. Beside the
+                        // list on a wide screen there's nothing to open; otherwise ☰ opens it. The
+                        // model is a chip that opens Models; ⋯ holds what you can do with this chat.
                         TopAppBar(
                             navigationIcon = {
-                                if (wide) {
-                                    IconButton(onClick = onOpenHome) {
-                                        Icon(Icons.Outlined.Home, contentDescription = "Home", tint = P.Text)
-                                    }
-                                } else {
+                                if (!wide) {
                                     IconButton(onClick = { scope.launch { drawerState.open() } }) {
-                                        Icon(Icons.Default.Menu, contentDescription = "Open menu", tint = P.Text)
+                                        Icon(Icons.Default.Menu, contentDescription = "Chats", tint = P.Text)
                                     }
                                 }
                             },
                             title = {
-                                Column {
-                                    Text(
-                                        uiState.activeConversation?.title ?: "New chat",
-                                        color = P.Text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
-                                        maxLines = 1, overflow = TextOverflow.Ellipsis
-                                    )
-                                    ModelStatusLine(uiState)
-                                }
+                                Text(
+                                    uiState.activeConversation?.title ?: "New chat",
+                                    color = P.Text, style = SlothType.Title.copy(fontWeight = FontWeight.Medium),
+                                    maxLines = 1, overflow = TextOverflow.Ellipsis
+                                )
                             },
                             actions = {
-                                IconButton(onClick = { viewModel.createNewConversation() }, enabled = !uiState.isGenerating) {
-                                    Icon(Icons.Outlined.EditNote, contentDescription = "New chat", tint = P.Text)
-                                }
+                                ModelChip(uiState, compact = !wide, onClick = onOpenModels)
+                                ChatMenu(
+                                    canChange = uiState.activeConversation != null,
+                                    generating = uiState.isGenerating,
+                                    onNew = viewModel::createNewConversation,
+                                    onRename = { uiState.activeConversation?.let(viewModel::requestRenameConversation) },
+                                    onArchive = { uiState.activeConversation?.let(viewModel::archiveConversation) },
+                                    onDelete = { uiState.activeConversation?.let(viewModel::requestDeleteConversation) }
+                                )
                             },
                             colors = TopAppBarDefaults.topAppBarColors(containerColor = P.Canvas)
                         )
@@ -394,15 +399,6 @@ fun ChatScreen(
                         emptyContent = {
                             StartPage(
                                 persona = persona,
-                                script = chineseStyle.script,
-                                tiles = defaultStartTiles(
-                                    lastConversation = uiState.conversations.firstOrNull { it.id != uiState.activeConversationId },
-                                    flashcardsDue = flashcardState.dueCount,
-                                    onContinue = viewModel::selectConversation,
-                                    onMandarin = { viewModel.startConversationWith(BuiltInPersonas.MANDARIN_PARTNER.id) },
-                                    onCantonese = { viewModel.startConversationWith(BuiltInPersonas.CANTONESE_PARTNER.id) },
-                                    onFlashcards = onOpenFlashcards
-                                ),
                                 suggestions = persona.starterPrompts.ifEmpty { DefaultStarterPrompts },
                                 onSuggestion = { prompt ->
                                     viewModel.onInputTextChanged(prompt)
@@ -418,13 +414,12 @@ fun ChatScreen(
 
     if (wide) {
         Row(Modifier.fillMaxSize().background(P.Canvas)) {
+            // (1.75) The list as a page of its own beside the chat, on the canvas like the rail.
             Box(
                 Modifier
-                    .width(320.dp)
+                    .width(340.dp)
                     .fillMaxHeight()
-                    .background(P.Card)
                     .statusBarsPadding()
-                    .navigationBarsPadding()
             ) { drawerContent() }
             VerticalDivider(color = P.Border)
             Box(Modifier.weight(1f).fillMaxHeight()) { chatContent() }
@@ -502,19 +497,86 @@ fun ChatScreen(
 }
 
 /** "● Qwen2.5-3B-Instruct" — a small coloured dot shows whether the model is ready. */
+/**
+ * (1.75) The model as a chip: its state as a dot (moss writing, green ready, amber none loaded,
+ * red trouble) and its name, or "Writing…". A tap opens Models, to change it.
+ */
 @Composable
-private fun ModelStatusLine(uiState: ChatUiState) {
+private fun ModelChip(uiState: ChatUiState, compact: Boolean, onClick: () -> Unit) {
     val dot = when (uiState.modelStatus) {
         ModelRuntimeStatus.GENERATING -> P.Accent
         ModelRuntimeStatus.READY -> P.Success
         ModelRuntimeStatus.NO_MODEL_LOADED -> P.Warning
         ModelRuntimeStatus.ERROR -> P.Danger
     }
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        Box(Modifier.size(6.dp).clip(CircleShape).background(dot))
-        Text(
-            if (uiState.isGenerating) "Generating…" else uiState.activeModelName,
-            color = P.Muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis
-        )
+    val name = when {
+        uiState.isGenerating -> "Writing…"
+        uiState.activeModelName.isBlank() -> "Choose a model"
+        else -> uiState.activeModelName
+    }
+    Row(
+        Modifier
+            .heightIn(min = 44.dp)
+            .clickable(role = Role.Button, onClickLabel = "Change the model", onClick = onClick)
+            .semantics { contentDescription = "Model: $name" }
+            .padding(horizontal = 2.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Row(
+            Modifier
+                .widthIn(max = if (compact) 150.dp else 260.dp)
+                .clip(SlothShapes.Round)
+                .border(1.dp, P.Control, SlothShapes.Round)
+                .padding(start = 10.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Box(Modifier.size(7.dp).clip(CircleShape).background(dot))
+            Text(name, color = P.Muted, style = SlothType.Small, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+            Icon(Icons.Outlined.ExpandMore, contentDescription = null, tint = P.Muted, modifier = Modifier.size(16.dp))
+        }
+    }
+}
+
+/** (1.75) What you can do with this chat: start another, rename it, archive it, delete it. */
+@Composable
+private fun ChatMenu(
+    canChange: Boolean,
+    generating: Boolean,
+    onNew: () -> Unit,
+    onRename: () -> Unit,
+    onArchive: () -> Unit,
+    onDelete: () -> Unit
+) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { open = true }) {
+            Icon(Icons.Outlined.MoreHoriz, contentDescription = "More for this chat", tint = P.Text)
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }, modifier = Modifier.background(P.Elevated)) {
+            DropdownMenuItem(
+                text = { Text("New chat", color = P.Text) },
+                leadingIcon = { Icon(Icons.Outlined.EditNote, contentDescription = null, tint = P.Muted) },
+                enabled = !generating,
+                onClick = { open = false; onNew() }
+            )
+            if (canChange) {
+                DropdownMenuItem(
+                    text = { Text("Rename", color = P.Text) },
+                    leadingIcon = { Icon(Icons.Outlined.DriveFileRenameOutline, contentDescription = null, tint = P.Muted) },
+                    onClick = { open = false; onRename() }
+                )
+                DropdownMenuItem(
+                    text = { Text("Archive", color = P.Text) },
+                    leadingIcon = { Icon(Icons.Outlined.Archive, contentDescription = null, tint = P.Muted) },
+                    onClick = { open = false; onArchive() }
+                )
+                DropdownMenuItem(
+                    text = { Text("Delete", color = P.Danger) },
+                    leadingIcon = { Icon(Icons.Outlined.DeleteOutline, contentDescription = null, tint = P.Danger) },
+                    onClick = { open = false; onDelete() }
+                )
+            }
+        }
     }
 }

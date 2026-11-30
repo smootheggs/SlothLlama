@@ -334,3 +334,31 @@ class TitleAndAgeUnitTests {
         assertEquals("Prices 10 days old", app.localmind.assistant.ui.home.pricesAge(LocalDate.of(2026, 11, 19), today))
     }
 }
+
+/** (1.75) The chat list's days. */
+class ChatGroupsUnitTests {
+    private val zone = java.time.ZoneId.of("America/Chicago")
+    private fun at(y: Int, m: Int, d: Int, h: Int = 12) =
+        java.time.LocalDateTime.of(y, m, d, h, 0).atZone(zone).toInstant().toEpochMilli()
+    private fun chat(id: String, at: Long) =
+        app.localmind.assistant.domain.model.Conversation(id = id, title = id, personaId = "p", modelId = "m", createdAt = at, updatedAt = at)
+
+    @Test fun groupsByDayNewestFirst() {
+        val now = at(2026, 11, 29, 19)
+        val chats = listOf(
+            chat("old", at(2026, 11, 8)), chat("today-early", at(2026, 11, 29, 8)), chat("today-late", at(2026, 11, 29, 18)),
+            chat("yesterday", at(2026, 11, 28)), chat("wednesday", at(2026, 11, 25)), chat("six-days", at(2026, 11, 23))
+        )
+        val groups = app.localmind.assistant.ui.chat.components.chatGroups(chats, now, zone)
+        assertEquals(listOf("Today", "Yesterday", "This week", "Earlier"), groups.map { it.first })
+        assertEquals(listOf("today-late", "today-early"), groups[0].second.map { it.id })
+        assertEquals(listOf("wednesday", "six-days"), groups[2].second.map { it.id })
+        assertEquals(listOf("old"), groups[3].second.map { it.id })
+    }
+
+    @Test fun emptyGroupsAreLeftOut() {
+        val now = at(2026, 11, 29, 19)
+        val groups = app.localmind.assistant.ui.chat.components.chatGroups(listOf(chat("a", at(2026, 11, 1))), now, zone)
+        assertEquals(listOf("Earlier"), groups.map { it.first })
+    }
+}

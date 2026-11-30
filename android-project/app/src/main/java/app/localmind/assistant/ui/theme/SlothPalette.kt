@@ -30,3 +30,6 @@ object SlothPalette {
     val CodeText: Color @Composable @ReadOnlyComposable get() = LocalSlothColors.current.codeText
     val Lobster: Color @Composable @ReadOnlyComposable get() = LocalSlothColors.current.lobster
 }
+
+/** (1.75) The Trader's Au, in gold, wherever its badge shows (Home, the chat list, the edition). */
+val TraderGold = androidx.compose.ui.graphics.Color(0xFFE2C26B)

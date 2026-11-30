@@ -1,8 +1,16 @@
 package app.localmind.assistant.ui.chat.components
 
+import app.localmind.assistant.ui.theme.SlothShapes
+import app.localmind.assistant.ui.theme.SlothType
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.background
 import android.icu.util.ChineseCalendar
 import android.icu.util.Calendar as IcuCalendar
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -20,159 +28,97 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableLongStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import app.localmind.assistant.R
-import app.localmind.assistant.domain.model.Conversation
 import app.localmind.assistant.domain.persona.ChineseScript
 import app.localmind.assistant.domain.persona.Persona
-import kotlinx.coroutines.delay
 import java.text.DateFormat
 import java.util.Calendar
 import java.util.Date
 import app.localmind.assistant.ui.theme.SlothPalette as P
 
-/** A way in from the start page: a small label over one line of text. */
-data class StartTile(val label: String, val text: String, val onClick: () -> Unit)
-
 /**
- * The start page, shown when the app opens and after New chat. Calm on purpose, like Sloth
- * Lobster's: the time, today in Chinese, a hello, and a few ways to begin. Fully offline, so
- * there's no weather: the Chinese calendar fills that spot.
+ * (1.75) An empty chat: who you're talking to (the persona's badge, name and line) and a few
+ * things to try, as cards, two across when there's room. The date, the hello and the ways in
+ * (Continue, Flashcards) are Home's now, so this page is short enough to sit above the message
+ * box even on a tablet held sideways.
  */
 @Composable
 fun StartPage(
     persona: Persona,
-    script: ChineseScript,
-    tiles: List<StartTile>,
     suggestions: List<String>,
     onSuggestion: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    // Keep the clock right while the page is showing.
-    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(Unit) {
-        while (true) {
-            delay(20_000)
-            now = System.currentTimeMillis()
-        }
-    }
-    val (hello, sub) = remember(now / 3_600_000) { slothHello(now) }
-
-    BoxWithConstraints(modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+    BoxWithConstraints(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        val perRow = if (maxWidth >= TWO_ACROSS) 2 else 1
+        val shown = suggestions.take(if (perRow == 2) 4 else 3)
         Column(
             Modifier
-                .widthIn(max = 560.dp)
+                .widthIn(max = 640.dp)
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .padding(start = 24.dp, end = 24.dp, top = maxHeight * 0.10f, bottom = 24.dp)
+                .padding(horizontal = 24.dp, vertical = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(20.dp)
         ) {
-            Text(clockText(now), color = P.Muted, fontSize = 14.sp)
-            Text(chineseToday(now, script), color = P.Faint, fontSize = 14.sp, modifier = Modifier.padding(top = 2.dp))
-
-            Spacer(Modifier.height(18.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                // (1.73.1) Beside the rail, the mark is the rail's.
-                if (!app.localmind.assistant.ui.common.LocalRailShown.current) {
-                    Image(
-                        painter = painterResource(R.drawable.sloth_llama),
-                        contentDescription = null,
-                        modifier = Modifier.size(width = 46.dp, height = 40.dp)
-                    )
-                    Spacer(Modifier.width(12.dp))
+                Box(
+                    Modifier.size(56.dp).clip(CircleShape).background(P.AccentSoft),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(persona.badge, color = P.Accent, style = SlothType.Title, maxLines = 1)
                 }
-                Text(hello, color = P.Text, fontSize = 27.sp, fontWeight = FontWeight.SemiBold, lineHeight = 32.sp)
-            }
-            Text(sub, color = P.Muted, fontSize = 16.sp, modifier = Modifier.padding(top = 6.dp))
-            if (persona.speech != null || persona.tagline.isNotBlank()) {
-                Text(
-                    "${persona.badge} ${persona.name}",
-                    color = P.Faint, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp)
-                )
-            }
-
-            Spacer(Modifier.height(22.dp))
-            tiles.take(4).chunked(2).forEach { row ->
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    row.forEach { tile -> Tile(tile, Modifier.weight(1f)) }
-                    if (row.size == 1) Spacer(Modifier.weight(1f))
-                }
-                Spacer(Modifier.height(10.dp))
-            }
-
-            if (suggestions.isNotEmpty()) {
-                Spacer(Modifier.height(14.dp))
-                Text("TRY ASKING", color = P.Faint, fontSize = 11.sp, letterSpacing = 1.2.sp)
-                Spacer(Modifier.height(6.dp))
-                suggestions.take(3).forEach { prompt ->
+                Spacer(Modifier.width(16.dp))
+                Column {
+                    Text(persona.name, color = P.Text, style = SlothType.Display.copy(fontWeight = FontWeight.SemiBold), maxLines = 2,
+                        modifier = Modifier.semantics { heading() })
                     Text(
-                        prompt,
-                        color = P.Muted, fontSize = 14.sp, lineHeight = 20.sp,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            .clickable { onSuggestion(prompt) }
-                            .padding(vertical = 8.dp, horizontal = 2.dp)
+                        persona.tagline.ifBlank { "Ask anything. Private, on this device." },
+                        color = P.Muted, style = SlothType.Small, maxLines = 2, overflow = TextOverflow.Ellipsis
                     )
+                }
+            }
+            if (shown.isNotEmpty()) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("TRY ASKING", color = P.Faint, style = SlothType.Label, modifier = Modifier.semantics { heading() })
+                    shown.chunked(perRow).forEach { row ->
+                        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            row.forEach { prompt -> Starter(prompt, Modifier.weight(1f).fillMaxHeight()) { onSuggestion(prompt) } }
+                            repeat(perRow - row.size) { Spacer(Modifier.weight(1f)) }
+                        }
+                    }
                 }
             }
         }
     }
 }
 
+/** A thing to try: the prompt in a card; a tap sends it. */
 @Composable
-private fun Tile(tile: StartTile, modifier: Modifier) {
+private fun Starter(prompt: String, modifier: Modifier, onClick: () -> Unit) {
     Box(
         modifier
             .heightIn(min = 64.dp)
-            .clip(RoundedCornerShape(16.dp))
-            .border(1.dp, P.Border, RoundedCornerShape(16.dp))
-            .clickable(onClick = tile.onClick)
-            .padding(horizontal = 14.dp, vertical = 11.dp)
+            .clip(SlothShapes.Card)
+            .border(1.dp, P.Border, SlothShapes.Card)
+            .clickable(role = Role.Button, onClickLabel = "Send this", onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        contentAlignment = Alignment.CenterStart
     ) {
-        Column {
-            Text(tile.label, color = P.Faint, fontSize = 12.sp)
-            Text(
-                tile.text, color = P.Text, fontSize = 15.sp, lineHeight = 20.sp,
-                maxLines = 2, overflow = TextOverflow.Ellipsis
-            )
-        }
+        Text(prompt, color = P.Text, style = SlothType.Body, maxLines = 3, overflow = TextOverflow.Ellipsis)
     }
 }
 
-/** Tiles for the start page: the last chat, the two tutors, and flashcards. */
-fun defaultStartTiles(
-    lastConversation: Conversation?,
-    flashcardsDue: Int,
-    onContinue: (String) -> Unit,
-    onMandarin: () -> Unit,
-    onCantonese: () -> Unit,
-    onFlashcards: () -> Unit
-): List<StartTile> = listOfNotNull(
-    lastConversation?.let { StartTile("Continue", it.title.ifBlank { "Last chat" }) { onContinue(it.id) } },
-    StartTile("Mandarin", "Practise a conversation", onMandarin),
-    StartTile("Cantonese", "練下廣東話", onCantonese),
-    StartTile(
-        "Flashcards",
-        if (flashcardsDue > 0) "$flashcardsDue due for review" else "Review your words",
-        onFlashcards
-    )
-)
+/** From this width the things to try go two across. */
+private val TWO_ACROSS = 520.dp
 
 // --- Greeting -------------------------------------------------------------------------------
 

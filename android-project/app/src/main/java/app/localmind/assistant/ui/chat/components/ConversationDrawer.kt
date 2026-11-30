@@ -1,6 +1,21 @@
 package app.localmind.assistant.ui.chat.components
 
-import androidx.compose.foundation.Image
+import app.localmind.assistant.ui.theme.TraderGold
+import java.util.Locale
+import java.time.format.DateTimeFormatter
+import java.time.ZoneId
+import java.time.Instant
+import android.text.format.DateUtils
+import app.localmind.assistant.ui.theme.SlothType
+import app.localmind.assistant.domain.persona.Persona
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material.icons.outlined.Add
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -23,21 +38,11 @@ import androidx.compose.material.icons.outlined.Archive
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.DeleteSweep
 import androidx.compose.material.icons.outlined.DriveFileRenameOutline
-import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
-import androidx.compose.material.icons.outlined.LocalLibrary
-import androidx.compose.material.icons.outlined.Sailing
-import androidx.compose.material.icons.outlined.StickyNote2
-import androidx.compose.material.icons.outlined.Memory
 import androidx.compose.material.icons.outlined.MoreHoriz
-import androidx.compose.material.icons.outlined.PersonOutline
-import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.Style
-import androidx.compose.material.icons.outlined.Translate
 import androidx.compose.material.icons.outlined.Unarchive
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -46,8 +51,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.res.painterResource
-import app.localmind.assistant.R
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -55,20 +58,19 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.localmind.assistant.domain.model.Conversation
-import app.localmind.assistant.ui.theme.SlothFonts
 import app.localmind.assistant.ui.theme.SlothPalette as P
 
 /**
- * The app's navigation, Claude-style: new chat, the main destinations, then recent chats.
+ * (1.75) The chat list: "Chats" with New chat, the search, then your conversations by day (Today,
+ * Yesterday, This week, Earlier), each with its persona's badge, who it's with and when. Getting
+ * around is the rail's (or the bar's) job, so the list no longer carries the app's links or its
+ * mark. Archived chats and Delete all sit at the end of the list.
  */
 @Composable
 fun ConversationDrawerContent(
@@ -81,93 +83,76 @@ fun ConversationDrawerContent(
     onArchiveConversation: (Conversation) -> Unit,
     onDeleteConversation: (Conversation) -> Unit,
     onClearAll: () -> Unit,
-    onOpenPersonas: () -> Unit = {},
-    onOpenModels: () -> Unit = {},
-    onOpenSettings: () -> Unit = {},
-    onOpenFlashcards: () -> Unit = {},
-    onOpenDictionary: () -> Unit = {},
-    onOpenHome: () -> Unit = {},
-    onOpenLibrary: () -> Unit = {},
-    onOpenNotes: () -> Unit = {},
-    onOpenLobster: (() -> Unit)? = null,
-    flashcardsDue: Int = 0,
-    modelStatus: String = "",
+    /** The persona a chat is with, for its badge and name. */
+    personaOf: (String) -> Persona? = { null },
     searchQuery: String = "",
-    onSearchQueryChange: (String) -> Unit = {}
+    onSearchQueryChange: (String) -> Unit = {},
+    modifier: Modifier = Modifier
 ) {
     var archivedOpen by remember { mutableStateOf(false) }
+    val now = System.currentTimeMillis()
+    val groups = remember(conversations, searchQuery, now / 60_000) {
+        if (searchQuery.isBlank()) chatGroups(conversations, now, ZoneId.systemDefault()) else listOf("Matches" to conversations)
+    }
 
-    Column(Modifier.fillMaxHeight().background(P.Card).padding(horizontal = 12.dp)) {
+    Column(modifier.fillMaxHeight().padding(horizontal = 12.dp)) {
         Row(
-            Modifier.padding(start = 10.dp, top = 18.dp, bottom = 14.dp),
+            Modifier.fillMaxWidth().padding(start = 10.dp, end = 4.dp, top = 12.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Image(
-                painter = painterResource(R.drawable.sloth_llama),
-                contentDescription = null,
-                modifier = Modifier.size(width = 37.dp, height = 32.dp)
+            Text(
+                "Chats", color = P.Text, style = SlothType.Display,
+                modifier = Modifier.weight(1f).semantics { heading() }
             )
-            Spacer(Modifier.width(10.dp))
-            Text("SlothLlama", color = P.Text, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+            NewChatButton(onNewConversation)
         }
-
-        NavRow(Icons.Outlined.Home, "Home", onOpenHome)
-        NavRow(Icons.Outlined.EditNote, "New chat", onNewConversation, highlighted = true)
-        NavRow(Icons.Outlined.PersonOutline, "Personas", onOpenPersonas)
-        NavRow(Icons.Outlined.Style, "Flashcards", onOpenFlashcards, trailing = if (flashcardsDue > 0) "$flashcardsDue due" else "")
-        NavRow(Icons.Outlined.Translate, "Dictionary", onOpenDictionary)
-        NavRow(Icons.Outlined.LocalLibrary, "Library", onOpenLibrary)
-        NavRow(Icons.Outlined.StickyNote2, "Notes", onOpenNotes)
-        onOpenLobster?.let { NavRow(Icons.Outlined.Sailing, "SlothLobster", it) }
-        NavRow(Icons.Outlined.Memory, "Models", onOpenModels, trailing = modelStatus)
-        NavRow(Icons.Outlined.Settings, "Settings", onOpenSettings)
-
-        HorizontalDivider(color = P.Border, modifier = Modifier.padding(vertical = 12.dp, horizontal = 8.dp))
-
         SearchField(searchQuery, onSearchQueryChange)
-        Text(
-            if (searchQuery.isBlank()) "Recent" else "Matches", color = P.Faint, fontSize = 12.sp, fontWeight = FontWeight.Medium,
-            modifier = Modifier.padding(start = 12.dp, top = 8.dp, bottom = 4.dp)
-        )
 
-        LazyColumn(Modifier.weight(1f)) {
+        LazyColumn(Modifier.weight(1f).padding(top = 4.dp)) {
             if (conversations.isEmpty()) {
                 item {
                     Text(
                         if (searchQuery.isBlank()) "No conversations yet" else "No chats mention “${searchQuery.trim()}”",
-                        color = P.Faint, fontSize = 13.sp,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                        color = P.Faint, style = SlothType.Small,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp)
                     )
                 }
             }
-            items(conversations, key = { it.id }) { conversation ->
-                ConversationDrawerItem(
-                    conversation = conversation,
-                    isActive = conversation.id == activeConversationId,
-                    onSelect = { onSelectConversation(conversation.id) },
-                    onRename = { onRenameConversation(conversation) },
-                    onArchive = { onArchiveConversation(conversation) },
-                    onDelete = { onDeleteConversation(conversation) }
-                )
+            groups.forEach { (label, list) ->
+                item(key = "group-$label") { GroupLabel(label) }
+                items(list, key = { it.id }) { conversation ->
+                    ConversationDrawerItem(
+                        conversation = conversation,
+                        persona = personaOf(conversation.personaId),
+                        now = now,
+                        isActive = conversation.id == activeConversationId,
+                        onSelect = { onSelectConversation(conversation.id) },
+                        onRename = { onRenameConversation(conversation) },
+                        onArchive = { onArchiveConversation(conversation) },
+                        onDelete = { onDeleteConversation(conversation) }
+                    )
+                }
             }
             if (archivedConversations.isNotEmpty()) {
-                item {
+                item(key = "archived-head") {
                     Row(
                         Modifier
                             .fillMaxWidth()
+                            .padding(top = 8.dp)
+                            .heightIn(min = 44.dp)
                             .clip(RoundedCornerShape(12.dp))
                             .clickable { archivedOpen = !archivedOpen }
-                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                            .padding(horizontal = 10.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            "Archived (${archivedConversations.size})",
-                            color = P.Faint, fontSize = 12.sp, fontWeight = FontWeight.Medium,
+                            "ARCHIVED · ${archivedConversations.size}", color = P.Faint, style = SlothType.Label,
                             modifier = Modifier.weight(1f)
                         )
                         Icon(
                             if (archivedOpen) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
-                            contentDescription = null, tint = P.Faint, modifier = Modifier.size(18.dp)
+                            contentDescription = if (archivedOpen) "Hide archived chats" else "Show archived chats",
+                            tint = P.Faint, modifier = Modifier.size(18.dp)
                         )
                     }
                 }
@@ -175,6 +160,8 @@ fun ConversationDrawerContent(
                     items(archivedConversations, key = { "archived-${it.id}" }) { conversation ->
                         ConversationDrawerItem(
                             conversation = conversation,
+                            persona = personaOf(conversation.personaId),
+                            now = now,
                             isActive = conversation.id == activeConversationId,
                             onSelect = { onSelectConversation(conversation.id) },
                             onRename = { onRenameConversation(conversation) },
@@ -184,24 +171,52 @@ fun ConversationDrawerContent(
                     }
                 }
             }
-        }
-
-        if (conversations.isNotEmpty() || archivedConversations.isNotEmpty()) {
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 8.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .clickable(onClick = onClearAll)
-                    .padding(horizontal = 12.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(Icons.Outlined.DeleteSweep, contentDescription = null, tint = P.Faint, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(10.dp))
-                Text("Delete all conversations", color = P.Faint, fontSize = 13.sp)
+            if (conversations.isNotEmpty() || archivedConversations.isNotEmpty()) {
+                item(key = "clear-all") {
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(top = 12.dp, bottom = 8.dp)
+                            .heightIn(min = 44.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable(onClick = onClearAll)
+                            .padding(horizontal = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(Icons.Outlined.DeleteSweep, contentDescription = null, tint = P.Faint, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(10.dp))
+                        Text("Delete all conversations", color = P.Faint, style = SlothType.Small)
+                    }
+                }
             }
         }
     }
+}
+
+/** The list's one filled button. */
+@Composable
+private fun NewChatButton(onClick: () -> Unit) {
+    Row(
+        Modifier
+            .heightIn(min = 44.dp)
+            .clip(RoundedCornerShape(22.dp))
+            .background(P.Accent)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(start = 12.dp, end = 16.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(Icons.Outlined.Add, contentDescription = null, tint = P.OnAccent, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(6.dp))
+        Text("New chat", color = P.OnAccent, style = SlothType.Body.copy(fontWeight = FontWeight.Medium), maxLines = 1)
+    }
+}
+
+@Composable
+private fun GroupLabel(text: String) {
+    Text(
+        text.uppercase(), color = P.Faint, style = SlothType.Label,
+        modifier = Modifier.padding(start = 10.dp, top = 16.dp, bottom = 6.dp).semantics { heading() }
+    )
 }
 
 /** Searches chat titles and everything said in them. */
@@ -210,10 +225,10 @@ private fun SearchField(query: String, onChange: (String) -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
-            .padding(horizontal = 4.dp)
-            .clip(RoundedCornerShape(12.dp))
+            .heightIn(min = 48.dp)
+            .clip(RoundedCornerShape(24.dp))
             .background(P.Elevated)
-            .padding(horizontal = 12.dp, vertical = 9.dp),
+            .padding(start = 16.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Icon(Icons.Outlined.Search, contentDescription = null, tint = P.Faint, modifier = Modifier.size(18.dp))
@@ -222,12 +237,12 @@ private fun SearchField(query: String, onChange: (String) -> Unit) {
             value = query,
             onValueChange = onChange,
             singleLine = true,
-            textStyle = TextStyle(fontFamily = SlothFonts.Sans, color = P.Text, fontSize = 14.sp),
+            textStyle = SlothType.Body.copy(color = P.Text),
             cursorBrush = SolidColor(P.Accent),
             modifier = Modifier.weight(1f),
             decorationBox = { inner ->
                 Box {
-                    if (query.isEmpty()) Text("Search chats", color = P.Faint, fontSize = 14.sp)
+                    if (query.isEmpty()) Text("Search chats", color = P.Faint, style = SlothType.Body)
                     inner()
                 }
             }
@@ -241,41 +256,15 @@ private fun SearchField(query: String, onChange: (String) -> Unit) {
     }
 }
 
-@Composable
-private fun NavRow(
-    icon: ImageVector,
-    label: String,
-    onClick: () -> Unit,
-    highlighted: Boolean = false,
-    trailing: String = ""
-) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 11.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Icon(icon, contentDescription = null, tint = if (highlighted) P.Accent else P.Muted, modifier = Modifier.size(20.dp))
-        Spacer(Modifier.width(14.dp))
-        // The label keeps its full width; a long status (e.g. "Loading …") is cut with "…" instead.
-        Text(
-            label, color = if (highlighted) P.Accent else P.Text, fontSize = 15.sp,
-            fontWeight = if (highlighted) FontWeight.SemiBold else FontWeight.Normal,
-            maxLines = 1, softWrap = false
-        )
-        Text(
-            trailing, color = P.Faint, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
-            textAlign = TextAlign.End,
-            modifier = Modifier.weight(1f).padding(start = 12.dp)
-        )
-    }
-}
-
+/**
+ * A chat in the list: its persona's badge, the title, and who it's with and when. The open one is
+ * moss-tinted; ⋯ renames, archives or deletes.
+ */
 @Composable
 fun ConversationDrawerItem(
     conversation: Conversation,
+    persona: Persona?,
+    now: Long,
     isActive: Boolean,
     onSelect: () -> Unit,
     onRename: () -> Unit,
@@ -287,23 +276,34 @@ fun ConversationDrawerItem(
         Row(
             Modifier
                 .fillMaxWidth()
+                .heightIn(min = 60.dp)
                 .clip(RoundedCornerShape(12.dp))
-                .background(if (isActive) P.Elevated else P.Card)
+                .background(if (isActive) P.AccentSoft else Color.Transparent)
                 .clickable(onClick = onSelect)
-                .padding(start = 12.dp, end = 2.dp)
-                .height(44.dp),
+                .semantics { selected = isActive }
+                .padding(start = 10.dp, end = 2.dp, top = 6.dp, bottom = 6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                conversation.title,
-                color = if (isActive) P.Text else P.Muted,
-                fontSize = 14.sp,
-                fontWeight = if (isActive) FontWeight.Medium else FontWeight.Normal,
-                maxLines = 1, overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f)
-            )
-            IconButton(onClick = { menuOpen = true }, modifier = Modifier.size(36.dp)) {
-                Icon(Icons.Outlined.MoreHoriz, contentDescription = "Conversation options", tint = P.Faint, modifier = Modifier.size(18.dp))
+            Box(Modifier.size(36.dp).clip(CircleShape).background(P.Elevated), contentAlignment = Alignment.Center) {
+                Text(
+                    persona?.badge.orEmpty().ifBlank { "·" }, color = if (persona?.badge == "Au") TraderGold else P.Accent,
+                    style = SlothType.Small.copy(fontWeight = FontWeight.Medium), maxLines = 1
+                )
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    conversation.title.ifBlank { "Chat" }, color = P.Text, style = SlothType.Body,
+                    fontWeight = if (isActive) FontWeight.Medium else FontWeight.Normal,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    listOfNotNull(persona?.name, whenText(conversation.updatedAt, now)).joinToString(" · "),
+                    color = P.Muted, style = SlothType.Small, maxLines = 1, overflow = TextOverflow.Ellipsis
+                )
+            }
+            IconButton(onClick = { menuOpen = true }, modifier = Modifier.size(44.dp)) {
+                Icon(Icons.Outlined.MoreHoriz, contentDescription = "Options for ${conversation.title}", tint = P.Faint, modifier = Modifier.size(18.dp))
             }
         }
         DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }, modifier = Modifier.align(Alignment.TopEnd)) {
@@ -329,4 +329,37 @@ fun ConversationDrawerItem(
             )
         }
     }
+}
+
+/** "2 hr. ago" today and yesterday; the weekday this week; the date before that. */
+private fun whenText(time: Long, now: Long): String {
+    val zone = ZoneId.systemDefault()
+    val day = Instant.ofEpochMilli(time).atZone(zone).toLocalDate()
+    val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
+    val days = java.time.temporal.ChronoUnit.DAYS.between(day, today)
+    return when {
+        now - time < 60_000 -> "just now"
+        days <= 1 -> DateUtils.getRelativeTimeSpanString(time, now, DateUtils.MINUTE_IN_MILLIS, DateUtils.FORMAT_ABBREV_RELATIVE).toString()
+        days < 7 -> day.format(DateTimeFormatter.ofPattern("EEE", Locale.getDefault()))
+        else -> day.format(DateTimeFormatter.ofPattern("d MMM", Locale.getDefault()))
+    }
+}
+
+/**
+ * (1.75) Chats by day, newest first within each: Today, Yesterday, This week (the six days before
+ * yesterday), Earlier. Empty groups are left out.
+ */
+internal fun chatGroups(conversations: List<Conversation>, now: Long, zone: ZoneId): List<Pair<String, List<Conversation>>> {
+    val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
+    fun groupOf(c: Conversation): String {
+        val days = java.time.temporal.ChronoUnit.DAYS.between(Instant.ofEpochMilli(c.updatedAt).atZone(zone).toLocalDate(), today)
+        return when {
+            days <= 0 -> "Today"
+            days == 1L -> "Yesterday"
+            days < 7 -> "This week"
+            else -> "Earlier"
+        }
+    }
+    val byGroup = conversations.sortedByDescending { it.updatedAt }.groupBy(::groupOf)
+    return listOf("Today", "Yesterday", "This week", "Earlier").mapNotNull { g -> byGroup[g]?.let { g to it } }
 }

@@ -1,6 +1,7 @@
 package app.localmind.assistant.ui.home
 
 
+import app.localmind.assistant.ui.theme.TraderGold
 import app.localmind.assistant.ui.common.SlothLink
 import app.localmind.assistant.ui.common.SlothButton
 import androidx.compose.foundation.layout.BoxScope
@@ -1040,7 +1041,7 @@ private fun FavouriteChip(
                 Modifier.size(40.dp).clip(CircleShape).background(if (active) P.AccentSoft else P.Elevated),
                 contentAlignment = Alignment.Center
             ) {
-                Text(persona.badge, color = if (persona.badge == "Au") GOLD else P.Accent, style = SlothType.Body.copy(fontWeight = FontWeight.Medium), maxLines = 1)
+                Text(persona.badge, color = if (persona.badge == "Au") TraderGold else P.Accent, style = SlothType.Body.copy(fontWeight = FontWeight.Medium), maxLines = 1)
             }
             Spacer(Modifier.width(10.dp))
             Column(Modifier.widthIn(max = FAV_NAME)) {
@@ -1053,8 +1054,6 @@ private fun FavouriteChip(
     }
 }
 
-/** The Trader's Au, in gold. */
-private val GOLD = Color(0xFFE2C26B)
 
 /** After the favourites: choose them in Personas (the star on each). */
 @Composable

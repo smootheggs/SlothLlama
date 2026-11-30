@@ -395,13 +395,19 @@ private fun SlothRoot(
         ?.let { it.stories.size - it.readCount }?.takeIf { it > 0 } ?: 0
     val counts = mapOf(Place.LEARN to cardsDue, Place.KNOW to unreadNews)
     val openPlace: (Place) -> Unit = { p ->
-        val to = when (p) {
-            Place.HOME -> null
-            Place.CHATS -> Destination.CHAT
-            Place.LEARN -> Destination.LEARN
-            Place.KNOW -> Destination.KNOW
+        // (1.75) Chats again while a chat is open shows the list (beside it on a wide screen, it
+        // already is): the place's first page, as for the others.
+        if (p == Place.CHATS && destination == Destination.CHAT) {
+            chatViewModel.setDrawerOpen(true)
+        } else {
+            val to = when (p) {
+                Place.HOME -> null
+                Place.CHATS -> Destination.CHAT
+                Place.LEARN -> Destination.LEARN
+                Place.KNOW -> Destination.KNOW
+            }
+            setStack(listOfNotNull(Destination.HOME.name, to?.name))
         }
-        setStack(listOfNotNull(Destination.HOME.name, to?.name))
     }
     val openSearch: () -> Unit = {
         chatViewModel.setDrawerOpen(true)

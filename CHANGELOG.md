@@ -4,6 +4,29 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 1.75.0 — 2026-11-29
+
+**Chats, without the clutter; tutors as cards**
+
+- **The chat list is only chats.** At the top, Chats with **New chat**; then the search; then your
+  conversations by day (Today, Yesterday, This week, Earlier), each with its persona's badge, who
+  it's with and when. The open one is moss-tinted; ⋯ renames, archives or deletes. Archived chats
+  and Delete all are at the end of the list. The ten links (Home, Personas, Flashcards and the
+  rest) and the second SlothLlama mark are gone: the rail and the bar get you around.
+- **A quieter top bar.** No Home button (the rail and the bar have one) and no New chat beside the
+  list; ☰ opens the list where it slides over. The model is a chip with its state as a dot; a tap
+  opens Models to change it. ⋯ holds New chat, Rename, Archive and Delete for the open chat.
+- **An empty chat is about who you're talking to:** the persona's badge, name and line, and a few
+  things to try as cards (two across from 520 dp). The date, the hello and Continue/Flashcards are
+  Home's, so it all fits above the message box, even on the Y700 held sideways.
+- **Chats again opens the list.** Tapping Chats while a chat is open shows the list, the way a
+  place's button returns to its first page.
+- **Learn's tutors are cards**, four across on the Y700 upright and two on a phone, instead of
+  pills stretched across half the page: the badge, the name, when you last wrote. Long press for a
+  five-minute drill, as before.
+- The Trader's gold is one colour in the theme (`TraderGold`). The design ratchet goes down: text
+  sizes 1,452 → 1,427, hex colours 78 → 75.
+
 ## SlothLlama 1.74.1 — 2026-11-29
 
 **Fix: the build failed in HomeScreen**
