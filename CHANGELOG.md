@@ -4,6 +4,16 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 1.79.1 — 2026-12-03
+
+**Ourjong leaves Home**
+
+- Ourjong is its own app, so SlothLlama no longer has a tile for it: the Ourjong place, its
+  switch in Settings → Home and the little 中 tile mark are gone, and SlothLlama no longer asks
+  Android whether Ourjong is installed. If you had it pinned, Home simply leaves it out. Open
+  Ourjong from your launcher as before.
+- The design ratchet goes down: text sizes 1,427 → 1,426.
+
 ## SlothLlama 1.79.0 — 2026-12-03
 
 **One tones sheet, everywhere a syllable shows**

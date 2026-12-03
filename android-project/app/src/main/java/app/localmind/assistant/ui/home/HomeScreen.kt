@@ -148,8 +148,6 @@ data class HomeTile(
     val detail: String,
     val onClick: () -> Unit,
     val tone: Tone = Tone.QUIET,
-    /** Drawn as a little mahjong tile instead of the icon (Ourjong's 中). */
-    val mark: String? = null,
     /** Stable name for arranging ("library", "desk"…). */
     val key: String = label,
     /** A small count on the icon ("24" unread) when the tile needs you; the line under the name stays as it is. */
@@ -935,8 +933,7 @@ internal fun ThingTile(tile: HomeTile, stacked: Boolean, arranging: Boolean, pic
     }
     val icon: @Composable () -> Unit = {
         Box {
-            if (tile.mark != null) TileMark(tile.mark)
-            else Icon(tile.icon, contentDescription = null, tint = if (lit || tile.tone == Tone.LOBSTER) litColor else P.Muted, modifier = Modifier.size(22.dp))
+            Icon(tile.icon, contentDescription = null, tint = if (lit || tile.tone == Tone.LOBSTER) litColor else P.Muted, modifier = Modifier.size(22.dp))
             if (lit && !picked && !arranging) {
                 Box(
                     Modifier
@@ -1070,22 +1067,6 @@ private fun AddFavourite(onClick: () -> Unit) {
     }
 }
 
-/** A tiny mahjong tile, the red dragon's 中, in the space an icon takes. */
-@Composable
-private fun TileMark(mark: String) {
-    Box(
-        Modifier
-            .size(width = 20.dp, height = 26.dp)
-            .clip(RoundedCornerShape(4.dp))
-            .background(P.Elevated)
-            .border(1.dp, P.BorderStrong, RoundedCornerShape(4.dp)),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(mark, color = P.Danger, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-    }
-}
-
-
 /** Screens at least this wide get two panes (a Y700 in landscape is about 1,280 dp). */
 val WIDE = 840.dp
 
@@ -1205,8 +1186,7 @@ private fun EditTile(tile: HomeTile, modifier: Modifier, onEarlier: (() -> Unit)
                 .padding(start = 16.dp, end = 4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            if (tile.mark != null) TileMark(tile.mark)
-            else Icon(tile.icon, contentDescription = null, tint = P.Muted, modifier = Modifier.size(22.dp))
+            Icon(tile.icon, contentDescription = null, tint = P.Muted, modifier = Modifier.size(22.dp))
             Spacer(Modifier.width(12.dp))
             Text(tile.label, color = P.Text, style = SlothType.Body, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             MoveArrows(tile.label, onEarlier, onLater)
@@ -1235,8 +1215,7 @@ private fun PinPlace(pinnable: List<HomeTile>, modifier: Modifier, onPin: (Strin
                 DropdownMenuItem(
                     text = { Text(tile.label, color = P.Text) },
                     leadingIcon = {
-                        if (tile.mark != null) TileMark(tile.mark)
-                        else Icon(tile.icon, contentDescription = null, tint = P.Muted)
+                        Icon(tile.icon, contentDescription = null, tint = P.Muted)
                     },
                     onClick = { open = false; onPin(tile.key) }
                 )
@@ -1263,8 +1242,7 @@ private fun TodayCard(item: TodayItem, modifier: Modifier) {
             .padding(start = 16.dp, end = 10.dp, top = 10.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        if (tile.mark != null) TileMark(tile.mark)
-        else Icon(tile.icon, contentDescription = null, tint = color, modifier = Modifier.size(24.dp))
+        Icon(tile.icon, contentDescription = null, tint = color, modifier = Modifier.size(24.dp))
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Text(item.from.uppercase(), color = P.Faint, style = SlothType.Label, maxLines = 1)

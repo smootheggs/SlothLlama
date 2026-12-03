@@ -4,7 +4,6 @@ import app.localmind.assistant.ui.chat.components.rememberFloatAsBubble
 import app.localmind.assistant.ui.common.Place
 import androidx.compose.material.icons.outlined.Checklist
 import app.localmind.assistant.data.home.HomeSettings
-import android.content.Intent
 import android.text.format.DateUtils
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.BookmarkBorder
@@ -33,9 +32,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.platform.LocalContext
 import androidx.hilt.navigation.compose.hiltViewModel
-import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.localmind.assistant.data.backup.AutoBackupState
 import app.localmind.assistant.data.lobster.MailboxState
@@ -102,7 +99,6 @@ fun HomeRoute(
     /** Search: the chat list with its search, opened. */
     onSearch: () -> Unit = onOpenChats
 ) {
-    val context = LocalContext.current
     val ui by chatViewModel.uiState.collectAsStateWithLifecycle()
     val flashcards: FlashcardsViewModel = hiltViewModel()
     val cards by flashcards.uiState.collectAsStateWithLifecycle()
@@ -143,13 +139,6 @@ fun HomeRoute(
             AppMessages.show(it)
             home.clearMessage()
         }
-    }
-
-    // Ourjong is a separate app: look for it each time Home comes back into view.
-    var ourjong by remember { mutableStateOf<Intent?>(null) }
-    LifecycleResumeEffect(Unit) {
-        ourjong = OURJONG.firstNotNullOfOrNull { pkg -> runCatching { context.packageManager.getLaunchIntentForPackage(pkg) }.getOrNull() }
-        onPauseOrDispose { }
     }
 
     val lobsterLine = lobster?.let { lobsterStatus(it, now) }
@@ -319,7 +308,7 @@ fun HomeRoute(
     val calcTile = HomeTile(Icons.Outlined.Calculate, "Calculator", "", onCalc, key = "calculator")
     val notesTile = HomeTile(Icons.Outlined.StickyNote2, "Notes", "", onNotes, key = "notes")
     val tools = listOf(calcTile, notesTile, projectsTile) + buildList {
-        // The Lobster and Ourjong are places you go, not things to weigh: they joined this row in 1.37.
+        // The Lobster is a place you go, not a thing to weigh: it joined this row in 1.37.
         // A catch still shows: the Lobster's coral, with the count.
         if (onLobster != null && lobsterLine != null) {
             add(
@@ -327,20 +316,6 @@ fun HomeRoute(
                     Icons.Outlined.Sailing, "Lobster", if (caught > 0) "${badgeCount(caught)} new" else "",
                     onLobster, if (caught > 0) Tone.LOBSTER else Tone.QUIET, key = "lobster",
                     badge = caught.takeIf { it > 0 }?.let(::badgeCount)
-                )
-            )
-        }
-        if (settings.ourjongTile) {
-            val intent = ourjong
-            add(
-                HomeTile(
-                    Icons.Outlined.Translate, "Ourjong", "",
-                    onClick = {
-                        if (intent != null) runCatching { context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                        else AppMessages.show("Ourjong isn't installed. Add it in Obtainium, then it opens from here.", long = true)
-                    },
-                    mark = "中",
-                    key = "ourjong"
                 )
             )
         }
@@ -513,8 +488,6 @@ fun HomeRoute(
 /** Languages practised within two weeks keep their chip on Home. */
 private const val RECENT_MS = 14 * 24 * 60 * 60 * 1000L
 
-/** Ourjong's release build, then its dev build ("Ourjong Dev"). */
-private val OURJONG = listOf("app.ourjong", "app.ourjong.debug")
 
 /** Desk tickets older than this many business days aren't "today" any more. */
 private const val FRESH_DAYS = 2

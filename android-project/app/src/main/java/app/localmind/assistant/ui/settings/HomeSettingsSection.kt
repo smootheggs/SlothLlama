@@ -179,9 +179,6 @@ internal fun HomeSettingsSection() {
         ToggleRow("Five-minute drills", "Long-press a tutor, or open its menu, for quick questions at your level.", s.tutorDrills) { v ->
             vm.update { it.copy(tutorDrills = v) }
         }
-        ToggleRow("Ourjong", "A place you can pin on Home that opens the Ourjong mahjong app, if it's installed.", s.ourjongTile) { v ->
-            vm.update { it.copy(ourjongTile = v) }
-        }
     }
 
     if (birthdayOpen) {

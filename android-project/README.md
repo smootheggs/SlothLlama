@@ -276,7 +276,7 @@ the pictures to `app/build/outputs/roborazzi/`.
   play), tap a chord for its shape, and let it scroll while you play. **Ear**: intervals and chord
   types, played and guessed; the tally isn't kept. Songs are in backups.
 - **Weigh and Forecasts** (1.37). Home's third pillar is now **Weigh**: SlothDesk, Forecasts and
-  Projects (Sports joins it next). The Lobster and Ourjong moved to the bottom row; a catch still
+  Projects (Sports joins it next). The Lobster moved to the bottom row; a catch still
   shows there in coral, with its count. **Forecasts** keeps every call with a chance and a date: a
   yes-or-no, one of several outcomes, or above or below a number. Change your chance whenever you
   learn something, with a line on why; add a market's chance or price if you like (33%, 1.87, −115,
@@ -376,7 +376,7 @@ the pictures to `app/build/outputs/roborazzi/`.
   **Today** (flashcards due, what the Lobster brought back, SlothDesk's tickets, the weekly
   backup), **Favourites**, Learn and the day's Chinese. The right page is places: Know (Library,
   News, Atlas, Later) and Weigh (Markets, Sports, World, then Your record). The quiet row (Chats,
-  Personas, Models, Notes, Projects, the Lobster, Ourjong) runs under both pages on one line
+  Personas, Models, Notes, Projects, the Lobster) runs under both pages on one line
   (1.44). OLED black with a moss-green accent, kept for the main action and live numbers; coral
   is the Lobster's. Home uses plain names; the places keep theirs inside (Library → SlothBooks,
   News → The Sloth Express, Markets → SlothDesk).
@@ -396,8 +396,8 @@ the pictures to `app/build/outputs/roborazzi/`.
   **A little Chinese**: a word of the day (Mandarin and Cantonese in turn) to hear, keep as a
   flashcard or ask the teacher about, and an idiom with its story. Seven dots for the week's
   practice, and "last practised" on each favourite tutor.
-  SlothDesk's fresh tickets in Today, the Lobster's top headline on its tile, and an Ourjong
-  tile that opens the mahjong app if it's installed. All offline, from short lists in the app.
+  SlothDesk's fresh tickets in Today and the Lobster's top headline on its tile. All offline,
+  from short lists in the app. (1.79.1) Ourjong is its own app; Home no longer has a tile for it.
 - **Later, a read-it-later shelf.** In any app, share a link and pick **Save for later**: the
   SlothLobster fetches a clean copy and SlothLlama shelves it under Later in the Reader, with
   minutes to read, a progress bar, Done to archive, favourites and a copy to the Library. Any

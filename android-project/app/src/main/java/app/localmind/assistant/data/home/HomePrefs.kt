@@ -33,7 +33,6 @@ data class HomeSettings(
     val lobsterHeadline: Boolean = true,
     val practiceWeek: Boolean = true,
     val tutorDrills: Boolean = true,
-    val ourjongTile: Boolean = true,
     /** Persona ids on Home's favourites row, in order. */
     val favourites: List<String> = DEFAULT_FAVOURITES,
     /** The order of the Know and Do tiles, by key ("library", "desk"…); missing keys go last. */
@@ -52,7 +51,7 @@ data class HomeSettings(
     }
 
     companion object {
-        val DEFAULT_PINNED = listOf("calculator", "notes", "lobster", "ourjong", "projects", "atlas")
+        val DEFAULT_PINNED = listOf("calculator", "notes", "lobster", "projects", "atlas")
 
         val DEFAULT_FAVOURITES = listOf(
             "persona-trader", "persona-librarian", "persona-mandarin-partner", "persona-cantonese-partner", "persona-general-assistant"
@@ -123,7 +122,8 @@ class HomePrefs @Inject constructor(@ApplicationContext context: Context) {
             .putBoolean("lobster_headline", next.lobsterHeadline)
             .putBoolean("practice_week", next.practiceWeek)
             .putBoolean("tutor_drills", next.tutorDrills)
-            .putBoolean("ourjong_tile", next.ourjongTile)
+            // (1.79.1) Ourjong is its own app now, not a place on Home.
+            .remove("ourjong_tile")
             .putString("favourites", next.favourites.joinToString(","))
             .putString("know_order", next.knowOrder.joinToString(","))
             .putString("do_order", next.doOrder.joinToString(","))
@@ -156,7 +156,6 @@ class HomePrefs @Inject constructor(@ApplicationContext context: Context) {
             lobsterHeadline = prefs.getBoolean("lobster_headline", d.lobsterHeadline),
             practiceWeek = prefs.getBoolean("practice_week", d.practiceWeek),
             tutorDrills = prefs.getBoolean("tutor_drills", d.tutorDrills),
-            ourjongTile = prefs.getBoolean("ourjong_tile", d.ourjongTile),
             favourites = prefs.getString("favourites", null)?.let { split(it) } ?: d.favourites,
             knowOrder = prefs.getString("know_order", null)?.let { split(it) }.orEmpty(),
             doOrder = prefs.getString("do_order", null)?.let { split(it) }.orEmpty(),

@@ -33,9 +33,6 @@
         <intent>
             <action android:name="android.intent.action.TTS_SERVICE" />
         </intent>
-        <!-- Ourjong, the mahjong app (release and dev builds): only so Home can open it. Nothing is shared with it. -->
-        <package android:name="app.ourjong" />
-        <package android:name="app.ourjong.debug" />
         <!-- The SlothLobster: only to hand it a story's link to open. -->
         <package android:name="app.slothlobster" />
         <package android:name="app.slothlobster.debug" />
