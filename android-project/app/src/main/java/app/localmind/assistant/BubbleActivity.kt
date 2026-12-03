@@ -31,8 +31,11 @@ import app.localmind.assistant.ui.chat.ChatViewModel
 import app.localmind.assistant.ui.chat.ChatScreen
 import app.localmind.assistant.ui.chat.components.BubbleTabs
 import app.localmind.assistant.ui.chat.components.LocalChineseScale
+import app.localmind.assistant.ui.dictionary.DictionaryViewModel
+import app.localmind.assistant.ui.dictionary.LookUpPane
 import app.localmind.assistant.ui.notes.QuickNotePane
 import app.localmind.assistant.ui.notes.QuickNoteViewModel
+import app.localmind.assistant.ui.pinyin.TonesPane
 import app.localmind.assistant.ui.theme.AppearanceStore
 import app.localmind.assistant.ui.theme.SlothPalette
 import app.localmind.assistant.ui.theme.SlothTheme
@@ -46,6 +49,7 @@ import javax.inject.Inject
  * model rests until you send, so the app behind isn't pushed out of memory just by opening it.
  * (1.78) A tutor's bubble opens the chat you last had with it there, or a new one.
  * (1.82) Every bubble has tabs: Chat and Note. SlothLlama's own bubble opens on Note.
+ * (1.84) And Look up and Tones, shown in place; a word goes into the note in one tap.
  */
 @AndroidEntryPoint
 class BubbleActivity : ComponentActivity() {
@@ -78,6 +82,7 @@ class BubbleActivity : ComponentActivity() {
         // Made only when the Chat tab is first shown, so a quick note doesn't wake the chat.
         val chat: ChatViewModel by viewModels()
         val notes: QuickNoteViewModel by viewModels()
+        val dictionary: DictionaryViewModel by viewModels()
         // Open in SlothLlama: the chat on screen, or a new chat with the tutor if none's started.
         val openInApp = {
             val open = chat.uiState.value.activeConversationId
@@ -101,6 +106,9 @@ class BubbleActivity : ComponentActivity() {
                 onDispose { }
             }
             var tab by rememberSaveable { mutableStateOf(BubbleRules.startTab(target)) }
+            // (1.84) The syllable on the Tones tab, and the tone it was opened for.
+            var syllable by rememberSaveable { mutableStateOf("ma") }
+            var tone by rememberSaveable { mutableStateOf<Int?>(null) }
             SlothTheme(resolveColors(mode)) {
                 CompositionLocalProvider(LocalChineseScale provides chineseStyle.charScale) {
                     Column(Modifier.fillMaxSize().background(SlothPalette.Canvas)) {
@@ -117,6 +125,18 @@ class BubbleActivity : ComponentActivity() {
                                     onOpenInApp = openInApp
                                 )
                                 BubbleTab.NOTE -> QuickNotePane(notes, onOpenNotes = openNotes, modifier = Modifier.fillMaxSize())
+                                BubbleTab.LOOK_UP -> LookUpPane(
+                                    dictionary,
+                                    onAddToNote = { line -> notes.appendText(line); tab = BubbleTab.NOTE },
+                                    onTones = { s, t -> syllable = s; tone = t; tab = BubbleTab.TONES },
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                                BubbleTab.TONES -> TonesPane(
+                                    syllable, tone,
+                                    onSyllable = { s -> syllable = s; tone = null },
+                                    onCharacter = { c -> dictionary.lookUpAt(c, 0); tab = BubbleTab.LOOK_UP },
+                                    modifier = Modifier.fillMaxSize()
+                                )
                             }
                         }
                     }

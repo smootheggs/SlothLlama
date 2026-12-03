@@ -12,6 +12,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -27,8 +28,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.Text
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -41,12 +44,15 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.localmind.assistant.data.bubble.ChatBubbles
+import app.localmind.assistant.ui.common.SlothChip
+import app.localmind.assistant.ui.dictionary.DictionaryViewModel
+import app.localmind.assistant.ui.dictionary.LookUpPane
 import app.localmind.assistant.ui.notes.QuickNotePane
 import app.localmind.assistant.ui.notes.QuickNoteViewModel
+import app.localmind.assistant.ui.pinyin.SyllableSheet
 import app.localmind.assistant.ui.theme.AppearanceStore
 import app.localmind.assistant.ui.theme.SlothPalette
 import app.localmind.assistant.ui.theme.SlothTheme
-import app.localmind.assistant.ui.theme.SlothType
 import app.localmind.assistant.ui.theme.resolveColors
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
@@ -63,12 +69,18 @@ class NoteActivity : ComponentActivity() {
     @Inject lateinit var appearance: AppearanceStore
 
     private val notes: QuickNoteViewModel by viewModels()
+    private val dictionary: DictionaryViewModel by viewModels()
+
+    /** The selected words, short enough to look up. */
+    private var picked: String? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         // Read once: on a rotation the quote is already in the draft.
-        if (savedInstanceState == null) selection(intent)?.let(notes::pasteQuote)
+        val selected = selection(intent)
+        picked = selected?.takeIf { it.length <= LOOK_UP_MAX }
+        if (savedInstanceState == null) selected?.let(notes::pasteQuote)
         val openNotes: (String?) -> Unit = { id ->
             startActivity(ChatBubbles.openNotesIntent(this, id))
             finish()
@@ -98,17 +110,36 @@ class NoteActivity : ComponentActivity() {
                             .pointerInput(Unit) { detectTapGestures { } }
                             .navigationBarsPadding()
                     ) {
-                        Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 4.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text("Note", color = SlothPalette.Text, style = SlothType.Title, modifier = Modifier.weight(1f))
+                        // (1.84) Note, or Look up the selected words (Chinese is looked up as it is).
+                        var lookingUp by rememberSaveable { mutableStateOf(false) }
+                        var tones by remember { mutableStateOf<Pair<String, Int>?>(null) }
+                        Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                SlothChip("Note", on = !lookingUp) { lookingUp = false }
+                                SlothChip("Look up", on = lookingUp) {
+                                    if (!lookingUp && dictionary.query.value.isBlank()) picked?.let(dictionary::onQueryChange)
+                                    lookingUp = true
+                                }
+                            }
                             IconButton(onClick = { finish() }) {
                                 Icon(Icons.Outlined.Close, contentDescription = "Close; what you wrote waits as a draft", tint = SlothPalette.Muted, modifier = Modifier.size(20.dp))
                             }
                         }
-                        QuickNotePane(
-                            notes, onOpenNotes = openNotes, showLatest = false,
-                            onSaved = { finish() },
-                            modifier = Modifier.fillMaxWidth().weight(1f)
-                        )
+                        if (lookingUp) {
+                            LookUpPane(
+                                dictionary,
+                                onAddToNote = { line -> notes.appendText(line); lookingUp = false },
+                                onTones = { syllable, tone -> tones = syllable to tone },
+                                modifier = Modifier.fillMaxWidth().weight(1f)
+                            )
+                        } else {
+                            QuickNotePane(
+                                notes, onOpenNotes = openNotes, showLatest = false,
+                                onSaved = { finish() },
+                                modifier = Modifier.fillMaxWidth().weight(1f)
+                            )
+                        }
+                        tones?.let { (syllable, tone) -> SyllableSheet(syllable = syllable, tone = tone, onDismiss = { tones = null }) }
                     }
                 }
             }
@@ -117,12 +148,16 @@ class NoteActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        selection(intent)?.let(notes::pasteQuote)
+        val selected = selection(intent)
+        picked = selected?.takeIf { it.length <= LOOK_UP_MAX }
+        selected?.let(notes::pasteQuote)
     }
 
     private companion object {
         const val SCRIM = 0.55f
         const val SHEET_HEIGHT = 0.85f
+        /** Longer selections are passages to quote, not words to look up. */
+        const val LOOK_UP_MAX = 40
     }
 
     /** The selected text, as plain text and cut to a quote's length. */

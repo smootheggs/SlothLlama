@@ -561,6 +561,12 @@ the pictures to `app/build/outputs/roborazzi/`.
   which it closes (Undo first). Closed unsaved, the words wait as the bubble's draft; a selection
   that replaces a quote you hadn't saved offers Undo. Works with bubbles off. Sharing a link offers
   **I'm reading this**, which makes that page the source for notes from the bubble and selections.
+  (1.84) **Look up** and **Tones** tabs in every bubble, shown in place rather than as sheets over
+  a small window: the Dictionary's search and a word's entry (`WordLookupContent`), with **Add to
+  note** putting "饱 bǎo — full; satiated" into the Note tab's box; a Pinyin syllable opens the
+  Tones tab (`SyllableTones`, then the initial's syllables to browse), and a character there opens
+  it in Look up. The selection note has Note and Look up too; Look up starts with the selection
+  when it's short.
 - **Highlights that come back** (1.66). Press and hold a passage in the Reader (a Library
   document, Later, an Express story, a catch) and choose **Highlight**. Three days later it comes
   back in the morning paper under **From your reading** (at most three a morning), with

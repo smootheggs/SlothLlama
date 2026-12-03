@@ -120,6 +120,13 @@ class QuickNoteViewModel @Inject constructor(
         }
     }
 
+    /** (1.84) A line from elsewhere in the bubble (a looked-up word) added to your words. */
+    fun appendText(line: String) {
+        val l = line.trim()
+        if (l.isEmpty()) return
+        setText(_draft.value.text.trimEnd().let { if (it.isEmpty()) l else "$it\n$l" })
+    }
+
     fun setReading(source: NoteSource?) = store.setReading(source)
 
     fun setPage(page: String) {

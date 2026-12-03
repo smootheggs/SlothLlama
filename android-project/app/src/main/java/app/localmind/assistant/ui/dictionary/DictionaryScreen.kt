@@ -175,7 +175,7 @@ fun DictionaryScreen(
 }
 
 @Composable
-private fun ResultRow(
+internal fun ResultRow(
     entry: DictionaryEntry,
     script: app.localmind.assistant.domain.persona.ChineseScript,
     language: SpeechLanguage,
@@ -201,7 +201,7 @@ private fun ResultRow(
 }
 
 @Composable
-private fun LanguageChip(label: String, selected: Boolean, onClick: () -> Unit) {
+internal fun LanguageChip(label: String, selected: Boolean, onClick: () -> Unit) {
     val shape = RoundedCornerShape(16.dp)
     Text(
         label,
@@ -216,6 +216,6 @@ private fun LanguageChip(label: String, selected: Boolean, onClick: () -> Unit) 
 }
 
 @Composable
-private fun Hint(text: String) {
+internal fun Hint(text: String) {
     Text(text, color = P.Faint, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(top = 12.dp, start = 4.dp))
 }

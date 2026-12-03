@@ -19,6 +19,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
+import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.RecordVoiceOver
 import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -71,43 +72,71 @@ fun WordLookupSheet(
     var tones by remember { mutableStateOf<Pair<String, Int>?>(null) }
     val openTones: (String, Int) -> Unit = { syllable, tone -> tones = syllable to tone }
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = P.Card) {
-        Column(
-            Modifier
+        WordLookupContent(
+            lookup, script, language, onSpeak, onPractise, onSave, onSyllable = openTones,
+            modifier = Modifier
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 24.dp)
                 .padding(bottom = 24.dp)
                 .navigationBarsPadding()
-        ) {
-            val spoken = lookup.entries.firstOrNull()?.let { if (script == ChineseScript.TRADITIONAL) it.traditional else it.simplified }
-                ?: lookup.word
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                SheetAction(Icons.AutoMirrored.Filled.VolumeUp, "Listen") { onSpeak(spoken) }
-                if (onPractise != null) SheetAction(Icons.Outlined.RecordVoiceOver, "Practise saying it") { onPractise(spoken) }
-            }
-            Spacer(Modifier.height(12.dp))
-
-            if (lookup.entries.isEmpty()) {
-                // A Cantonese word CC-CEDICT doesn't have: its reading, then each character.
-                Text(lookup.word, color = P.Text, fontSize = 36.sp, fontWeight = FontWeight.Medium)
-                lookup.cantoneseReading?.let { Text("Jyutping  $it", color = P.Accent, fontSize = 16.sp) }
-                Text("Cantonese word · meanings of each character:", color = P.Faint, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
-                lookup.characters.forEach { entry ->
-                    HorizontalDivider(color = P.Border, modifier = Modifier.padding(vertical = 12.dp))
-                    EntryBlock(entry, script, language, compact = true, onSave = onSave, onSyllable = openTones)
-                }
-            } else {
-                lookup.entries.take(MAX_ENTRIES).forEachIndexed { i, entry ->
-                    if (i > 0) HorizontalDivider(color = P.Border, modifier = Modifier.padding(vertical = 14.dp))
-                    EntryBlock(entry, script, language, compact = i > 0, onSave = onSave, onSyllable = openTones)
-                }
-            }
-            Spacer(Modifier.height(16.dp))
-            Text("CC-CEDICT · CC BY-SA 4.0", color = P.Faint, fontSize = 10.sp)
-        }
+        )
     }
     // Opened from a word, so its characters don't open another lookup.
     tones?.let { (syllable, tone) -> SyllableSheet(syllable = syllable, tone = tone, onDismiss = { tones = null }) }
+}
+
+/**
+ * (1.84) What the sheet shows, for places that show a word in place (the bubble's Look up):
+ * Listen, Practise, and [onAddToNote] when there's a note to add it to; [onSyllable] opens a
+ * syllable's tones.
+ */
+@Composable
+fun WordLookupContent(
+    lookup: WordLookup,
+    script: ChineseScript,
+    language: SpeechLanguage,
+    onSpeak: (String) -> Unit,
+    onPractise: ((String) -> Unit)?,
+    onSave: (DictionaryEntry) -> Unit,
+    onSyllable: (String, Int) -> Unit,
+    modifier: Modifier = Modifier,
+    onAddToNote: ((String) -> Unit)? = null
+) {
+    Column(modifier) {
+        val spoken = lookup.entries.firstOrNull()?.let { if (script == ChineseScript.TRADITIONAL) it.traditional else it.simplified }
+            ?: lookup.word
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            SheetAction(Icons.AutoMirrored.Filled.VolumeUp, "Listen") { onSpeak(spoken) }
+            if (onPractise != null) SheetAction(Icons.Outlined.RecordVoiceOver, "Practise saying it") { onPractise(spoken) }
+            if (onAddToNote != null) SheetAction(Icons.Outlined.EditNote, "Add to note") { onAddToNote(noteLine(lookup, script, language)) }
+        }
+        Spacer(Modifier.height(12.dp))
+
+        if (lookup.entries.isEmpty()) {
+            // A Cantonese word CC-CEDICT doesn't have: its reading, then each character.
+            Text(lookup.word, color = P.Text, fontSize = 36.sp, fontWeight = FontWeight.Medium)
+            lookup.cantoneseReading?.let { Text("Jyutping  $it", color = P.Accent, fontSize = 16.sp) }
+            Text("Cantonese word · meanings of each character:", color = P.Faint, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
+            lookup.characters.forEach { entry ->
+                HorizontalDivider(color = P.Border, modifier = Modifier.padding(vertical = 12.dp))
+                EntryBlock(entry, script, language, compact = true, onSave = onSave, onSyllable = onSyllable)
+            }
+        } else {
+            lookup.entries.take(MAX_ENTRIES).forEachIndexed { i, entry ->
+                if (i > 0) HorizontalDivider(color = P.Border, modifier = Modifier.padding(vertical = 14.dp))
+                EntryBlock(entry, script, language, compact = i > 0, onSave = onSave, onSyllable = onSyllable)
+            }
+        }
+        Spacer(Modifier.height(16.dp))
+        Text("CC-CEDICT · CC BY-SA 4.0", color = P.Faint, fontSize = 10.sp)
+    }
+}
+
+/** "饱 bǎo — full; satiated": a word as a line in a note. */
+internal fun noteLine(lookup: WordLookup, script: ChineseScript, language: SpeechLanguage): String {
+    val entry = lookup.entries.firstOrNull() ?: return listOfNotNull(lookup.word, lookup.cantoneseReading).joinToString(" ")
+    return "${entry.headword(script, language)} ${entry.reading(language)} — ${entry.definitions.take(2).joinToString("; ")}".trim()
 }
 
 @Composable

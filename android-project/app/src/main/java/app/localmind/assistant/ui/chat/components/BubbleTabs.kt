@@ -14,6 +14,8 @@ import androidx.compose.foundation.background
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.EditNote
+import androidx.compose.material.icons.outlined.GridView
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -67,4 +69,6 @@ fun BubbleTabs(chosen: BubbleTab, onPick: (BubbleTab) -> Unit) {
 private fun iconOf(t: BubbleTab): ImageVector = when (t) {
     BubbleTab.CHAT -> Icons.Outlined.ChatBubbleOutline
     BubbleTab.NOTE -> Icons.Outlined.EditNote
+    BubbleTab.LOOK_UP -> Icons.Outlined.Search
+    BubbleTab.TONES -> Icons.Outlined.GridView
 }

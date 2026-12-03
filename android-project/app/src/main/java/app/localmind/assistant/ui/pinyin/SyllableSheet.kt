@@ -57,6 +57,31 @@ fun SyllableSheet(
     onCharacter: ((String) -> Unit)? = null,
     onDismiss: () -> Unit
 ) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = P.Card
+    ) {
+        SyllableTones(
+            syllable, tone, onCharacter,
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 24.dp)
+                .padding(bottom = 24.dp)
+                .navigationBarsPadding()
+        )
+    }
+}
+
+/** (1.84) The sheet's tones, for places that show them in place (the bubble's Tones tab). */
+@Composable
+fun SyllableTones(
+    syllable: String,
+    tone: Int? = null,
+    onCharacter: ((String) -> Unit)? = null,
+    modifier: Modifier = Modifier
+) {
     // One for the whole screen: the examples are worked out once and kept.
     val viewModel: PinyinTableViewModel = hiltViewModel()
     val examples by viewModel.examplesByKey.collectAsStateWithLifecycle()
@@ -74,44 +99,30 @@ fun SyllableSheet(
     // (1.78) Only what the voice says in the tone shown: a character read alone takes its
     // everyday tone, so 啊 shown for á would be heard as a.
     val spoken = tones.mapNotNull { it.second?.takeIf { e -> e.speakable }?.let(::shown) }
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = P.Card
-    ) {
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 24.dp)
-                .padding(bottom = 24.dp)
-                .navigationBarsPadding(),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(syllable, color = P.Text, style = SlothType.Display, modifier = Modifier.weight(1f))
-                if (spoken.size > 1) SlothButton("Hear all", primary = true) { onSpeak(spoken.joinToString("。")) }
-            }
-            when {
-                !viewModel.hasDictionary -> Text("This build has no dictionary, so there are no characters to hear.", color = P.Muted, style = SlothType.Small)
-                examples == null -> Text("Finding characters…", color = P.Muted, style = SlothType.Small)
-            }
-            tones.forEach { (t, example) ->
-                ToneRow(
-                    marked = PinyinTable.marked(syllable, t),
-                    name = PinyinTable.toneName(t),
-                    character = example?.let(::shown),
-                    other = example?.takeIf { script == ChineseScript.BOTH && it.traditional != it.simplified }?.traditional,
-                    gloss = example?.gloss,
-                    speakable = example?.speakable == true,
-                    picked = t == tone,
-                    onSpeak = onSpeak,
-                    onCharacter = onCharacter
-                )
-            }
-            if (onCharacter != null && spoken.isNotEmpty()) {
-                Text("Tap a character for its dictionary entry.", color = P.Faint, style = SlothType.Small, modifier = Modifier.padding(top = 6.dp))
-            }
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(syllable, color = P.Text, style = SlothType.Display, modifier = Modifier.weight(1f))
+            if (spoken.size > 1) SlothButton("Hear all", primary = true) { onSpeak(spoken.joinToString("。")) }
+        }
+        when {
+            !viewModel.hasDictionary -> Text("This build has no dictionary, so there are no characters to hear.", color = P.Muted, style = SlothType.Small)
+            examples == null -> Text("Finding characters…", color = P.Muted, style = SlothType.Small)
+        }
+        tones.forEach { (t, example) ->
+            ToneRow(
+                marked = PinyinTable.marked(syllable, t),
+                name = PinyinTable.toneName(t),
+                character = example?.let(::shown),
+                other = example?.takeIf { script == ChineseScript.BOTH && it.traditional != it.simplified }?.traditional,
+                gloss = example?.gloss,
+                speakable = example?.speakable == true,
+                picked = t == tone,
+                onSpeak = onSpeak,
+                onCharacter = onCharacter
+            )
+        }
+        if (onCharacter != null && spoken.isNotEmpty()) {
+            Text("Tap a character for its dictionary entry.", color = P.Faint, style = SlothType.Small, modifier = Modifier.padding(top = 6.dp))
         }
     }
 }

@@ -4,6 +4,24 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 1.84.0 — 2026-12-03
+
+**Look up and Tones in the bubble**
+
+- **Two more tabs.** Every bubble now has Chat, Note, Look up and Tones. Look up is the offline
+  Dictionary (characters, pinyin or English; Mandarin or Cantonese), and the word opens right in
+  the bubble rather than as a sheet over a small window.
+- **A word into your note in one tap.** **Add to note** puts the word, its reading and meaning
+  ("饱 bǎo — full; satiated") into the Note tab's box and takes you there.
+- **Tones, one tap away.** Tap a syllable in a word's Pinyin and the Tones tab opens on it, that
+  tone picked out. Below the tones, move between initials and syllables; tap a character to look
+  it up. Same tones and same rules as the Pinyin table (only characters the voice says in the
+  tone shown are played).
+- **The selection note looks things up too.** After Note in SlothLlama, switch to Look up: a short
+  selection (a word or a few characters) is searched straight away.
+- The word and tones sheets are now built from the same pieces the bubble uses, so they read the
+  same everywhere.
+
 ## SlothLlama 1.83.0 — 2026-12-03
 
 **Note in SlothLlama, from any app**
