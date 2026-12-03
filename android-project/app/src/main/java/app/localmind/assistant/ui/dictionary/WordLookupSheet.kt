@@ -4,6 +4,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -25,10 +27,16 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -37,11 +45,16 @@ import app.localmind.assistant.data.dictionary.Pinyin
 import app.localmind.assistant.data.dictionary.WordLookup
 import app.localmind.assistant.domain.persona.ChineseScript
 import app.localmind.assistant.domain.persona.SpeechLanguage
+import app.localmind.assistant.domain.pinyin.PinyinTable
+import app.localmind.assistant.ui.pinyin.SyllableSheet
+import app.localmind.assistant.ui.theme.SlothShapes
+import app.localmind.assistant.ui.theme.SlothType
 import app.localmind.assistant.ui.theme.SlothPalette as P
 
 /**
  * A word from the dictionary: characters, Pinyin and Jyutping, meanings, and Listen / Practise /
- * Save. [language] decides which reading leads and which voice reads it.
+ * Save. [language] decides which reading leads and which voice reads it. (1.79) Each Pinyin
+ * syllable opens its tones (the shared [SyllableSheet]), wherever the word was looked up.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -55,6 +68,8 @@ fun WordLookupSheet(
     onSave: (DictionaryEntry) -> Unit,
     onDismiss: () -> Unit
 ) {
+    var tones by remember { mutableStateOf<Pair<String, Int>?>(null) }
+    val openTones: (String, Int) -> Unit = { syllable, tone -> tones = syllable to tone }
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = P.Card) {
         Column(
             Modifier
@@ -79,18 +94,20 @@ fun WordLookupSheet(
                 Text("Cantonese word · meanings of each character:", color = P.Faint, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
                 lookup.characters.forEach { entry ->
                     HorizontalDivider(color = P.Border, modifier = Modifier.padding(vertical = 12.dp))
-                    EntryBlock(entry, script, language, compact = true, onSave = onSave)
+                    EntryBlock(entry, script, language, compact = true, onSave = onSave, onSyllable = openTones)
                 }
             } else {
                 lookup.entries.take(MAX_ENTRIES).forEachIndexed { i, entry ->
                     if (i > 0) HorizontalDivider(color = P.Border, modifier = Modifier.padding(vertical = 14.dp))
-                    EntryBlock(entry, script, language, compact = i > 0, onSave = onSave)
+                    EntryBlock(entry, script, language, compact = i > 0, onSave = onSave, onSyllable = openTones)
                 }
             }
             Spacer(Modifier.height(16.dp))
             Text("CC-CEDICT · CC BY-SA 4.0", color = P.Faint, fontSize = 10.sp)
         }
     }
+    // Opened from a word, so its characters don't open another lookup.
+    tones?.let { (syllable, tone) -> SyllableSheet(syllable = syllable, tone = tone, onDismiss = { tones = null }) }
 }
 
 @Composable
@@ -99,7 +116,8 @@ private fun EntryBlock(
     script: ChineseScript,
     language: SpeechLanguage,
     compact: Boolean,
-    onSave: (DictionaryEntry) -> Unit
+    onSave: (DictionaryEntry) -> Unit,
+    onSyllable: (String, Int) -> Unit
 ) {
     Row(verticalAlignment = Alignment.Top) {
         Column(Modifier.weight(1f)) {
@@ -107,14 +125,13 @@ private fun EntryBlock(
                 entry.headword(script, language),
                 color = P.Text, fontSize = if (compact) 26.sp else 36.sp, fontWeight = FontWeight.Medium
             )
-            val pinyin = Pinyin.marked(entry.pinyin)
-            val lines = if (language == SpeechLanguage.CANTONESE) {
-                listOfNotNull(entry.jyutping.takeIf { it.isNotBlank() }?.let { "Jyutping  $it" }, "Pinyin  $pinyin")
+            val jyutping = entry.jyutping.takeIf { it.isNotBlank() }
+            if (language == SpeechLanguage.CANTONESE) {
+                jyutping?.let { Text("Jyutping  $it", color = P.Accent, style = SlothType.Heading) }
+                PinyinLine(entry.pinyin, lead = jyutping == null, onSyllable = onSyllable)
             } else {
-                listOfNotNull("Pinyin  $pinyin", entry.jyutping.takeIf { it.isNotBlank() }?.let { "Jyutping  $it" })
-            }
-            lines.forEachIndexed { i, line ->
-                Text(line, color = if (i == 0) P.Accent else P.Muted, fontSize = if (i == 0) 16.sp else 13.sp)
+                PinyinLine(entry.pinyin, lead = true, onSyllable = onSyllable)
+                jyutping?.let { Text("Jyutping  $it", color = P.Muted, style = SlothType.Small) }
             }
         }
         SheetAction(Icons.Outlined.StarOutline, "Save to flashcards", showLabel = false) { onSave(entry) }
@@ -124,6 +141,31 @@ private fun EntryBlock(
         Row(Modifier.padding(vertical = 2.dp)) {
             Text("•", color = P.Faint, fontSize = 15.sp, modifier = Modifier.width(14.dp))
             Text(d, color = P.Text, fontSize = 15.sp, lineHeight = 21.sp)
+        }
+    }
+}
+
+/** (1.79) "Pinyin  nǐ hǎo", each syllable in the table underlined: a tap opens its tones. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun PinyinLine(numbered: String, lead: Boolean, onSyllable: (String, Int) -> Unit) {
+    val color = if (lead) P.Accent else P.Muted
+    val style = if (lead) SlothType.Heading else SlothType.Small
+    FlowRow(verticalArrangement = Arrangement.Center, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text("Pinyin ", color = color, style = style, modifier = Modifier.padding(vertical = 6.dp))
+        PinyinTable.syllablesIn(numbered).forEach { (token, syllable) ->
+            val shown = Pinyin.marked(token)
+            if (syllable == null) {
+                Text(shown, color = color, style = style, modifier = Modifier.padding(horizontal = 3.dp, vertical = 6.dp))
+            } else {
+                Text(
+                    shown, color = color, style = style.copy(textDecoration = TextDecoration.Underline),
+                    modifier = Modifier
+                        .clip(SlothShapes.Tag)
+                        .clickable(role = Role.Button, onClickLabel = "Hear the tones of $shown") { onSyllable(syllable.first, syllable.second) }
+                        .padding(horizontal = 3.dp, vertical = 6.dp)
+                )
+            }
         }
     }
 }

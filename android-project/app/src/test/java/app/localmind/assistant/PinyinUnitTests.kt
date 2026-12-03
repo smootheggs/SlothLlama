@@ -120,4 +120,16 @@ class PinyinUnitTests {
         )
         assertTrue(ma.values.all { it.speakable })
     }
+
+    @Test
+    fun aWordsPinyinSplitsIntoSyllablesThatOpen() {
+        val parts = PinyinTable.syllablesIn("ni3 hao3")
+        assertEquals(listOf("ni3" to ("ni" to 3), "hao3" to ("hao" to 3)), parts)
+        assertEquals("lü" to 4, PinyinTable.syllablesIn("lu:4").single().second)
+        assertEquals("li" to 3, PinyinTable.syllablesIn("Li3").single().second)
+        // Erhua and spellings outside the table are kept, but don't open.
+        assertNull(PinyinTable.syllablesIn("wan2 r5").last().second)
+        assertNull(PinyinTable.syllablesIn("xx5").single().second)
+        assertEquals(3, PinyinTable.syllablesIn(" yi1  ge4 ren2 ").size)
+    }
 }

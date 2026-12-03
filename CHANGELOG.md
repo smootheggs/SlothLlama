@@ -4,6 +4,20 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 1.79.0 — 2026-12-03
+
+**One tones sheet, everywhere a syllable shows**
+
+- **Tap a syllable's Pinyin for its tones.** In a word's lookup (a tapped word in a chat or a
+  bubble, the Dictionary, the Reader, the Express's corners), each syllable of the Pinyin is
+  underlined: a tap opens its tones, with the tone of that word picked out. Compare nǐ with ní,
+  nī and nì, hear each, then go back to the word.
+- **From the Pinyin table to the dictionary.** In the table's tones sheet, a character opens its
+  dictionary entry, to read its meanings or save it as a flashcard (☆).
+- One sheet does both (`SyllableSheet`), so the table, the lookups and the bubble show the same
+  tones, the same characters and the same rule about which ones play. Opened from a word, its
+  characters don't open another lookup. Tests: PinyinUnitTests.
+
 ## SlothLlama 1.78.0 — 2026-12-03
 
 **Easier bubbles, and tones you can trust**

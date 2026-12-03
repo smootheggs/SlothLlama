@@ -85,6 +85,20 @@ object PinyinTable {
     fun keyOf(numbered: String): String? =
         numbered.trim().lowercase().replace("u:", "v").takeIf { NUMBERED.matches(it) }
 
+    private val ALL: Set<String> by lazy { ROWS.flatMap { it.syllables }.toSet() }
+    private val SYLLABLE = Regex("^([a-zü]+)([1-5])$")
+
+    /**
+     * (1.79) CC-CEDICT's numbered pinyin, syllable by syllable: "ni3 hao3" → (ni, 3), (hao, 3);
+     * "lu:4" → (lü, 4). Anything not in the table ("r5", "xx", a comma) comes back null, so it's
+     * shown but can't be opened.
+     */
+    fun syllablesIn(numbered: String): List<Pair<String, Pair<String, Int>?>> =
+        numbered.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }.map { token ->
+            val m = SYLLABLE.matchEntire(token.lowercase().replace("u:", "ü"))
+            token to m?.let { found -> found.groupValues[1].takeIf { it in ALL }?.let { it to found.groupValues[2].toInt() } }
+        }
+
     /** One reading of a single character, as the dictionary gives it. */
     data class CharReading(
         val simplified: String,

@@ -144,7 +144,9 @@ the pictures to `app/build/outputs/roborazzi/`.
   characters are chosen from the dictionary (`PinyinTable.examples`): the most used first,
   preferring one whose everyday reading in Core words is that tone, so the voice reads what's
   shown; surnames and variant forms only as a last resort. (1.78) A tone whose only character
-  is usually said in another tone shows it without playing it (`Example.speakable`).
+  is usually said in another tone shows it without playing it (`Example.speakable`). (1.79) The
+  tones sheet is shared (`SyllableSheet`): each Pinyin syllable in a word lookup opens it, and in
+  the table a character there opens its dictionary entry.
 - **Read a photo** (Dictionary → 📷, 1.64). Take a photo with the camera app or choose one: the
   text in it is found on the tablet (ML Kit's bundled recognizers for Chinese, Japanese and Latin
   letters; the script is guessed and can be changed). Tap a word on the photo for its dictionary
