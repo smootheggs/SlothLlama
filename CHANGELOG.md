@@ -4,6 +4,25 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 1.78.0 — 2026-12-03
+
+**Easier bubbles, and tones you can trust**
+
+- **Float any chat, a new one too.** ⋯ → Float as a bubble is there from the start, before the
+  first message. A bubble is now a tutor's rather than one chat's: it opens the chat you floated
+  or last had with that tutor in the bubble, or a new chat, and saves it once you send.
+- **Float from Learn.** Long press a tutor card for a small menu: Float as a bubble, and the
+  five-minute drill where the language has a teacher.
+- **New chat inside the bubble.** A button beside Open in SlothLlama starts a fresh chat with the
+  same tutor without leaving the bubble. Open in SlothLlama opens whichever chat is on screen.
+- Bubbles floated with 1.76 or 1.77 keep working as they were. Deleting or archiving a chat a
+  tutor's bubble opens makes that bubble open a new chat instead.
+- **The Pinyin table plays only true tones.** A voice reads a lone character in its everyday
+  tone, so where the only character for a tone is one usually said another way (啊 for á, ǎ and
+  à), playing it sounded like the same tone again. Those rows still show the character and its
+  meaning, noted "Read alone, it's said in another tone", but don't play, and Hear all plays only
+  the rows that sound as marked. Tests: PinyinUnitTests, BubbleUnitTests.
+
 ## SlothLlama 1.77.0 — 2026-12-03
 
 **The Pinyin table**

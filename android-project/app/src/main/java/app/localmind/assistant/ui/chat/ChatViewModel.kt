@@ -66,6 +66,12 @@ class ChatViewModel @Inject constructor(
      */
     private val bubbleConversationId: String? = BubbleRules.validId(savedStateHandle.get<String>(BUBBLE_CONVERSATION))
 
+    /** (1.78) The tutor whose bubble this is: it opens the chat you last had there, or a new one. */
+    private val bubbleTutorId: String? = BubbleRules.validId(savedStateHandle.get<String>(BUBBLE_TUTOR))
+
+    /** Shown in a bubble: the model rests until you send. */
+    private val inBubble: Boolean = bubbleConversationId != null || bubbleTutorId != null
+
     /** Something in the library is switched on to be searched (notes count too). */
     val hasLibrary: StateFlow<Boolean> = combine(library.items, notes.notes) { items, kept ->
         items.orEmpty().any { it.enabled } || kept.isNotEmpty()
@@ -228,7 +234,7 @@ class ChatViewModel @Inject constructor(
         // sending a message loads the right model anyway).
         viewModelScope.launch {
             _selectedPersonaId.collect { personaId ->
-                if (!_isGenerating.value && bubbleConversationId == null) repository.warmUpForPersona(personaId)
+                if (!_isGenerating.value && !inBubble) repository.warmUpForPersona(personaId)
             }
         }
         bubbleConversationId?.let { id ->
@@ -240,13 +246,41 @@ class ChatViewModel @Inject constructor(
                 else _selectedPersonaId.value = conversation.personaId
             }
         }
+        bubbleTutorId?.let { personaId ->
+            _selectedPersonaId.value = personaId
+            _activeConversationId.value = DRAFT_ID
+            viewModelScope.launch {
+                // The chat you last had in this bubble, unless it's gone, archived or someone else's.
+                val chat = bubbles.chatFor(personaId)?.let { repository.getConversation(it) }
+                    ?.takeIf { !it.isArchived && it.personaId == personaId }
+                if (chat != null && _activeConversationId.value == DRAFT_ID) _activeConversationId.value = chat.id
+            }
+        }
     }
 
-    /** (1.76) Floats the open chat over other apps as a bubble (the caller has the notification permission). */
-    fun floatAsBubble(colors: BadgeColors): BubbleOutcome? {
+    /**
+     * (1.76) Floats the open chat's tutor over other apps as a bubble, opening this chat (1.78: or
+     * a new one, when no message has been sent yet). The caller has the notification permission.
+     */
+    fun floatAsBubble(colors: BadgeColors): BubbleOutcome {
         val state = uiState.value
-        val id = state.activeConversationId ?: return null
-        return bubbles.float(id, state.activePersona, colors)
+        bubbles.remember(state.activePersona.id, state.activeConversationId)
+        return bubbles.float(state.activePersona, colors)
+    }
+
+    /** (1.78) Floats [personaId]'s bubble as it is (from Learn's tutor cards). */
+    fun floatTutor(personaId: String, colors: BadgeColors): BubbleOutcome? {
+        val persona = uiState.value.personas.firstOrNull { it.id == personaId } ?: return null
+        return bubbles.float(persona, colors)
+    }
+
+    /** (1.78) From a tutor's bubble or its shortcut: the chat you last had in its bubble, or a new one. */
+    fun openTutor(personaId: String) {
+        viewModelScope.launch {
+            val chat = bubbles.chatFor(personaId)?.let { repository.getConversation(it) }
+                ?.takeIf { !it.isArchived && it.personaId == personaId }
+            if (chat != null) selectConversation(chat.id) else startConversationWith(personaId)
+        }
     }
 
     /** The conversation on screen: the one picked, else the most recent. */
@@ -445,6 +479,8 @@ class ChatViewModel @Inject constructor(
                 val newConv = repository.createConversation("New Conversation", _selectedPersonaId.value, DEFAULT_MODEL_ID)
                 convId = newConv.id
                 _activeConversationId.value = convId
+                // (1.78) A tutor's bubble opens this chat from now on.
+                bubbleTutorId?.let { bubbles.remember(it, newConv.id) }
             }
 
             if (fromInputBox) _inputText.value = ""
@@ -760,7 +796,7 @@ class ChatViewModel @Inject constructor(
     }
 
     private fun ChatUiState.withEngineState(engine: EngineRuntimeState): ChatUiState = when (engine) {
-        is EngineRuntimeState.Idle -> if (bubbleConversationId != null) copy(
+        is EngineRuntimeState.Idle -> if (inBubble) copy(
             modelStatus = ModelRuntimeStatus.RESTING,
             activeModelName = "Resting"
         ) else copy(

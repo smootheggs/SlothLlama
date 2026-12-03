@@ -162,7 +162,9 @@ private fun ToneSheet(
         // The neutral tone only where the dictionary has one (ma, de, le…).
         if (tone == 5 && example == null) null else tone to example
     }
-    val spoken = tones.mapNotNull { it.second?.let(::shown) }
+    // (1.78) Only what the voice says in the tone shown: a character read alone takes its
+    // everyday tone, so 啊 shown for á would be heard as a.
+    val spoken = tones.mapNotNull { it.second?.takeIf { e -> e.speakable }?.let(::shown) }
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
@@ -189,6 +191,7 @@ private fun ToneSheet(
                     character = example?.let(::shown),
                     other = example?.takeIf { script == ChineseScript.BOTH && it.traditional != it.simplified }?.traditional,
                     gloss = example?.gloss,
+                    speakable = example?.speakable == true,
                     onSpeak = onSpeak
                 )
             }
@@ -197,14 +200,22 @@ private fun ToneSheet(
 }
 
 @Composable
-private fun ToneRow(marked: String, name: String, character: String?, other: String?, gloss: String?, onSpeak: (String) -> Unit) {
+private fun ToneRow(
+    marked: String,
+    name: String,
+    character: String?,
+    other: String?,
+    gloss: String?,
+    speakable: Boolean,
+    onSpeak: (String) -> Unit
+) {
     Row(
         Modifier
             .fillMaxWidth()
             .heightIn(min = 64.dp)
             .clip(SlothShapes.Row)
             .then(
-                if (character != null) Modifier.clickable(role = Role.Button, onClickLabel = "Hear it") { onSpeak(character) }
+                if (character != null && speakable) Modifier.clickable(role = Role.Button, onClickLabel = "Hear it") { onSpeak(character) }
                     .semantics { contentDescription = "$marked, $name, $character" + (gloss?.let { ", $it" } ?: "") }
                 else Modifier
             )
@@ -223,8 +234,11 @@ private fun ToneRow(marked: String, name: String, character: String?, other: Str
                 Text(character, color = P.Text, style = SlothType.Display)
                 if (other != null) Text(other, color = P.Muted, style = SlothType.Title, modifier = Modifier.padding(bottom = 3.dp))
             }
-            Text(gloss.orEmpty(), color = P.Muted, style = SlothType.Small, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-            Icon(Icons.AutoMirrored.Filled.VolumeUp, contentDescription = null, tint = P.Accent, modifier = Modifier.size(22.dp))
+            Column(Modifier.weight(1f)) {
+                Text(gloss.orEmpty(), color = P.Muted, style = SlothType.Small, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (!speakable) Text("Read alone, it's said in another tone", color = P.Faint, style = SlothType.Small, maxLines = 1)
+            }
+            if (speakable) Icon(Icons.AutoMirrored.Filled.VolumeUp, contentDescription = null, tint = P.Accent, modifier = Modifier.size(22.dp))
         }
     }
 }

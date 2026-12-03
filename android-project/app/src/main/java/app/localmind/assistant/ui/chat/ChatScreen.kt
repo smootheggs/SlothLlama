@@ -151,7 +151,7 @@ fun ChatScreen(
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
-    val floatAsBubble = rememberFloatAsBubble(viewModel, snackbarHostState)
+    val floatAsBubble = rememberFloatAsBubble(snackbarHostState) { _, colors -> viewModel.floatAsBubble(colors) }
     val speaker = rememberTutorSpeaker()
     val persona = uiState.activePersona
     val speakAction: ((String) -> Unit)? = persona.speech?.let { language ->
@@ -313,6 +313,10 @@ fun ChatScreen(
                             actions = {
                                 ModelChip(uiState, compact = !wide, onClick = onOpenModels)
                                 if (onOpenInApp != null) {
+                                    // (1.78) A fresh chat with the same tutor, still in the bubble.
+                                    IconButton(onClick = viewModel::createNewConversation, enabled = !uiState.isGenerating) {
+                                        Icon(Icons.Outlined.EditNote, contentDescription = "New chat", tint = P.Text)
+                                    }
                                     IconButton(onClick = onOpenInApp) {
                                         Icon(Icons.Outlined.OpenInFull, contentDescription = "Open in SlothLlama", tint = P.Text)
                                     }
@@ -320,7 +324,7 @@ fun ChatScreen(
                                     canChange = uiState.activeConversation != null,
                                     generating = uiState.isGenerating,
                                     onNew = viewModel::createNewConversation,
-                                    onFloat = floatAsBubble,
+                                    onFloat = { floatAsBubble(persona.id) },
                                     onRename = { uiState.activeConversation?.let(viewModel::requestRenameConversation) },
                                     onArchive = { uiState.activeConversation?.let(viewModel::archiveConversation) },
                                     onDelete = { uiState.activeConversation?.let(viewModel::requestDeleteConversation) }
@@ -587,12 +591,13 @@ private fun ChatMenu(
                 enabled = !generating,
                 onClick = { open = false; onNew() }
             )
+            // (1.78) Any chat can float, a new one too: the bubble is the tutor's.
+            DropdownMenuItem(
+                text = { Text("Float as a bubble", color = P.Text) },
+                leadingIcon = { Icon(Icons.Outlined.PictureInPictureAlt, contentDescription = null, tint = P.Muted) },
+                onClick = { open = false; onFloat() }
+            )
             if (canChange) {
-                DropdownMenuItem(
-                    text = { Text("Float as a bubble", color = P.Text) },
-                    leadingIcon = { Icon(Icons.Outlined.PictureInPictureAlt, contentDescription = null, tint = P.Muted) },
-                    onClick = { open = false; onFloat() }
-                )
                 DropdownMenuItem(
                     text = { Text("Rename", color = P.Text) },
                     leadingIcon = { Icon(Icons.Outlined.DriveFileRenameOutline, contentDescription = null, tint = P.Muted) },

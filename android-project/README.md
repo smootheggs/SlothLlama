@@ -22,7 +22,9 @@ the mark to it (`LocalRailShown`); only the app's frame pads for the navigation 
 by day); the top bar holds the chat's title, the model chip and ⋯; an empty chat shows the persona
 and things to try. (1.76) ⋯ → Float as a bubble puts a chat in an Android bubble over any app: the
 same chat screen in bubble mode (`ChatScreen(onOpenInApp = …)` in `BubbleActivity`), with the
-model resting until you send.
+model resting until you send. (1.78) A bubble is a tutor's (`BubbleTarget.Tutor`): it opens the
+chat last had in it, or a new one, so it floats from any chat's ⋯ and from a tutor card's long
+press.
 
 **Design rules.** OLED black and quiet. 🦥 is you and the app, 🦞 the Lobster, flags are for
 languages, and at most one emoji per line. Icons, not emoji, on buttons and chips. (1.69) Every
@@ -141,7 +143,8 @@ the pictures to `app/build/outputs/roborazzi/`.
   and said with an everyday character and its meaning; Hear all plays them in turn. The
   characters are chosen from the dictionary (`PinyinTable.examples`): the most used first,
   preferring one whose everyday reading in Core words is that tone, so the voice reads what's
-  shown; surnames and variant forms only as a last resort.
+  shown; surnames and variant forms only as a last resort. (1.78) A tone whose only character
+  is usually said in another tone shows it without playing it (`Example.speakable`).
 - **Read a photo** (Dictionary → 📷, 1.64). Take a photo with the camera app or choose one: the
   text in it is found on the tablet (ML Kit's bundled recognizers for Chinese, Japanese and Latin
   letters; the script is guessed and can be changed). Tap a word on the photo for its dictionary

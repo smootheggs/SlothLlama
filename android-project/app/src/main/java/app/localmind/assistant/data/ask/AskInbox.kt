@@ -29,6 +29,8 @@ sealed interface LaunchRequest {
     data object Lobster : LaunchRequest
     /** (1.76) Open this chat full size: from its bubble, notification or shortcut. */
     data class OpenChat(val conversationId: String) : LaunchRequest
+    /** (1.78) A tutor's bubble chat full size (or a new chat with it): from its notification or shortcut. */
+    data class OpenTutor(val personaId: String) : LaunchRequest
 }
 
 /** Holds the latest launch request until the main screen picks it up. */

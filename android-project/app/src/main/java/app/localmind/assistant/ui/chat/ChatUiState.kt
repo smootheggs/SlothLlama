@@ -31,6 +31,9 @@ enum class ModelRuntimeStatus {
 /** (1.76) The saved-state key a bubble puts its chat under (see BubbleActivity). */
 const val BUBBLE_CONVERSATION = "app.localmind.assistant.BUBBLE_CONVERSATION"
 
+/** (1.78) The saved-state key a tutor's bubble puts the tutor under. */
+const val BUBBLE_TUTOR = "app.localmind.assistant.BUBBLE_TUTOR"
+
 data class ChatUiState(
     val conversations: List<Conversation> = emptyList(),
     val archivedConversations: List<Conversation> = emptyList(),

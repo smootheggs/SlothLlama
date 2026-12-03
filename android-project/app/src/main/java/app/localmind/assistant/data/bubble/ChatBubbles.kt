@@ -26,6 +26,7 @@ import app.localmind.assistant.R
 import app.localmind.assistant.domain.bubble.BubbleChoice
 import app.localmind.assistant.domain.bubble.BubbleOutcome
 import app.localmind.assistant.domain.bubble.BubbleRules
+import app.localmind.assistant.domain.bubble.BubbleTarget
 import app.localmind.assistant.domain.persona.Persona
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
@@ -36,16 +37,30 @@ data class BadgeColors(val text: Int, val background: Int)
 
 /**
  * (1.76) A chat floated over other apps as an Android bubble. A bubble comes from a conversation
- * notification tied to a long-lived shortcut, so each chat gets one, labelled with the tutor's
- * name only. Nothing from the chat itself (its title, its messages) is put in the notification or
- * the shortcut, so neither the lock screen nor Android's settings ever show what was said.
+ * notification tied to a long-lived shortcut, labelled with the tutor's name only. Nothing from
+ * the chat itself (its title, its messages) is put in the notification or the shortcut, so
+ * neither the lock screen nor Android's settings ever show what was said.
+ *
+ * (1.78) A bubble is a tutor's, not one chat's: it opens the chat you last had with that tutor
+ * in the bubble, or a new one, so any tutor can float before a message is sent. Which chat that
+ * is stays in the app's private settings ("chat_bubbles").
  */
 @Singleton
 class ChatBubbles @Inject constructor(@ApplicationContext private val context: Context) {
 
     private val manager: NotificationManager get() = context.getSystemService(NotificationManager::class.java)
+    private val chats by lazy { context.getSharedPreferences(CHATS_FILE, Context.MODE_PRIVATE) }
 
-    fun float(conversationId: String, persona: Persona, colors: BadgeColors): BubbleOutcome {
+    /** The chat [personaId]'s bubble opens, if one was floated or started there. */
+    fun chatFor(personaId: String): String? = chats.getString(personaId, null)?.let(BubbleRules::validId)
+
+    /** [conversationId] is the chat [personaId]'s bubble opens from now on; null: a new chat. */
+    fun remember(personaId: String, conversationId: String?) {
+        chats.edit().apply { if (conversationId == null) remove(personaId) else putString(personaId, conversationId) }.apply()
+    }
+
+    /** Floats [persona]'s bubble. Which chat it opens is [remember]ed by the caller. */
+    fun float(persona: Persona, colors: BadgeColors): BubbleOutcome {
         if (context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED ||
             !NotificationManagerCompat.from(context).areNotificationsEnabled()
         ) return BubbleOutcome.NOTIFICATIONS_OFF
@@ -57,7 +72,7 @@ class ChatBubbles @Inject constructor(@ApplicationContext private val context: C
                 else -> BubbleChoice.NONE
             }
         }
-        val shortcutId = BubbleRules.shortcutIdFor(conversationId)
+        val shortcutId = BubbleRules.tutorShortcutIdFor(persona.id)
         // A chat you already let bubble (from its notification) floats straight away.
         val chosenBefore = manager.getNotificationChannel(CHANNEL_ID, shortcutId)?.canBubble() == true
         val outcome = BubbleRules.outcomeFor(choice, chosenBefore)
@@ -66,7 +81,7 @@ class ChatBubbles @Inject constructor(@ApplicationContext private val context: C
         ensureChannel()
         val icon = badgeIcon(persona.badge, colors)
         val tutor = Person.Builder().setName(persona.name).setKey(persona.id).setIcon(icon).setImportant(true).build()
-        val openInApp = openInAppIntent(context, conversationId)
+        val openInApp = openTutorIntent(context, persona.id)
         ShortcutManagerCompat.pushDynamicShortcut(
             context,
             ShortcutInfoCompat.Builder(context, shortcutId)
@@ -86,7 +101,7 @@ class ChatBubbles @Inject constructor(@ApplicationContext private val context: C
         // the chat in its data, which a fill-in can't change; the activity checks the id too.
         val bubbleIntent = PendingIntent.getActivity(
             context, code,
-            Intent(context, BubbleActivity::class.java).setAction(Intent.ACTION_VIEW).setData(bubbleUri(conversationId)),
+            Intent(context, BubbleActivity::class.java).setAction(Intent.ACTION_VIEW).setData(tutorUri(persona.id)),
             PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
         val floating = outcome == BubbleOutcome.FLOATING
@@ -129,9 +144,14 @@ class ChatBubbles @Inject constructor(@ApplicationContext private val context: C
         }.getOrDefault(BubbleOutcome.NOTIFICATIONS_OFF)
     }
 
-    /** Takes the bubbles of chats that were deleted or archived off the screen, with their shortcuts. */
+    /**
+     * A chat was deleted or archived: a 1.76 bubble of it goes, with its shortcut, and a tutor's
+     * bubble that opened it opens a new chat instead.
+     */
     fun remove(conversationIds: Collection<String>) {
         if (conversationIds.isEmpty()) return
+        val stale = chats.all.filter { (_, value) -> conversationIds.any { it == value } }.keys
+        if (stale.isNotEmpty()) chats.edit().apply { stale.forEach { remove(it) } }.apply()
         val ids = conversationIds.map(BubbleRules::shortcutIdFor)
         runCatching {
             ids.forEach { manager.cancel(it, NOTIFICATION_ID) }
@@ -139,8 +159,9 @@ class ChatBubbles @Inject constructor(@ApplicationContext private val context: C
         }
     }
 
-    /** Every chat bubble and its shortcut (all chats were deleted). */
+    /** Every chat was deleted: 1.76 chat bubbles go; tutors' bubbles stay and open new chats. */
     fun removeAll() {
+        chats.edit().clear().apply()
         runCatching {
             manager.activeNotifications.filter { it.tag?.startsWith(BubbleRules.SHORTCUT_PREFIX) == true }
                 .forEach { manager.cancel(it.tag, it.id) }
@@ -191,19 +212,25 @@ class ChatBubbles @Inject constructor(@ApplicationContext private val context: C
         private const val READY_LINE = "Ready in a bubble."
         private const val SCHEME = "slothllama"
         private const val HOST = "bubble"
+        private const val CHATS_FILE = "chat_bubbles"
 
-        private fun bubbleUri(conversationId: String): Uri =
-            Uri.Builder().scheme(SCHEME).authority(HOST).appendPath(conversationId).build()
+        private fun tutorUri(personaId: String): Uri =
+            Uri.Builder().scheme(SCHEME).authority(HOST).appendPath("tutor").appendPath(personaId).build()
 
-        /** The chat a bubble was opened for, read from the intent's data (never its extras). */
-        fun conversationIdOf(intent: Intent?): String? =
-            intent?.data?.takeIf { it.scheme == SCHEME && it.host == HOST }?.lastPathSegment.let(BubbleRules::validId)
+        /** What a bubble was opened for, read from the intent's data (never its extras). */
+        fun targetOf(intent: Intent?): BubbleTarget? =
+            intent?.data?.takeIf { it.scheme == SCHEME && it.host == HOST }?.pathSegments?.let(BubbleRules::targetOf)
 
-        /** Opens the chat full size in SlothLlama: from a bubble, its notification or its shortcut. */
-        fun openInAppIntent(context: Context, conversationId: String): Intent =
+        /** Opens a chat full size in SlothLlama: from a bubble or a 1.76 bubble's notification or shortcut. */
+        fun openChatIntent(context: Context, conversationId: String): Intent = mainIntent(context, BubbleRules.shortcutIdFor(conversationId))
+
+        /** Opens a tutor's bubble chat full size (or a new chat with it): from its notification or shortcut. */
+        fun openTutorIntent(context: Context, personaId: String): Intent = mainIntent(context, BubbleRules.tutorShortcutIdFor(personaId))
+
+        private fun mainIntent(context: Context, target: String): Intent =
             Intent(context, MainActivity::class.java)
                 .setAction(MainActivity.ACTION_SHORTCUT)
-                .putExtra(MainActivity.EXTRA_TARGET, BubbleRules.shortcutIdFor(conversationId))
+                .putExtra(MainActivity.EXTRA_TARGET, target)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
     }
 }

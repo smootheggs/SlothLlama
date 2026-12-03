@@ -142,6 +142,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         // (1.76) Only a bubble opens a chat this way; the app is never told to act as one.
         intent?.removeExtra(app.localmind.assistant.ui.chat.BUBBLE_CONVERSATION)
+        intent?.removeExtra(app.localmind.assistant.ui.chat.BUBBLE_TUTOR)
         if (savedInstanceState == null) handleAsk(intent)
         enableEdgeToEdge()
         setContent {
@@ -223,6 +224,9 @@ class MainActivity : ComponentActivity() {
                     target == AppShortcuts.TARGET_LOBSTER -> askInbox.post(LaunchRequest.Lobster)
                     target.startsWith(AppShortcuts.TARGET_PERSONA_PREFIX) ->
                         askInbox.post(LaunchRequest.StartChat(target.removePrefix(AppShortcuts.TARGET_PERSONA_PREFIX)))
+                    target.startsWith(BubbleRules.TUTOR_PREFIX) ->
+                        BubbleRules.validId(target.removePrefix(BubbleRules.TUTOR_PREFIX))
+                            ?.let { askInbox.post(LaunchRequest.OpenTutor(it)) }
                     target.startsWith(BubbleRules.SHORTCUT_PREFIX) ->
                         BubbleRules.validId(target.removePrefix(BubbleRules.SHORTCUT_PREFIX))
                             ?.let { askInbox.post(LaunchRequest.OpenChat(it)) }
@@ -337,6 +341,10 @@ private fun SlothRoot(
             is LaunchRequest.OpenChat -> {
                 navigate(Destination.CHAT)
                 chatViewModel.selectConversation(request.conversationId)
+            }
+            is LaunchRequest.OpenTutor -> {
+                navigate(Destination.CHAT)
+                chatViewModel.openTutor(request.personaId)
             }
             null -> Unit
         }

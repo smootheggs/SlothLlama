@@ -24,8 +24,14 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -60,7 +66,9 @@ data class PlacePerson(
     val active: Boolean,
     val onClick: () -> Unit,
     /** A long press: a five-minute drill with this language's teacher. */
-    val onLongClick: (() -> Unit)? = null
+    val onLongClick: (() -> Unit)? = null,
+    /** (1.78) Float this tutor over other apps as a bubble, from the long-press menu. */
+    val onFloat: (() -> Unit)? = null
 )
 
 /**
@@ -134,7 +142,8 @@ private fun TileGrid(tiles: List<HomeTile>) {
 /**
  * (1.75) Tutors as small cards, four across on a tablet upright and two on a phone, rather than
  * pills stretched across half the page: the badge, the name over two lines if it needs them, and
- * when you last wrote. Practised today, the badge is moss. A long press is a five-minute drill.
+ * when you last wrote. Practised today, the badge is moss. (1.78) A long press opens a small menu:
+ * a five-minute drill, where the language has a teacher, and Float as a bubble.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -145,33 +154,44 @@ private fun PeopleGrid(people: List<PlacePerson>) {
             people.chunked(perRow).forEach { row ->
                 Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     row.forEach { p ->
-                        Column(
-                            Modifier
-                                .weight(1f)
-                                .fillMaxHeight()
-                                .heightIn(min = 120.dp)
-                                .clip(SlothShapes.Card)
-                                .border(1.dp, P.Border, SlothShapes.Card)
-                                .combinedClickable(
-                                    role = Role.Button,
-                                    onClickLabel = "Chat with ${p.name}",
-                                    onLongClickLabel = if (p.onLongClick != null) "Five-minute drill" else null,
-                                    onLongClick = p.onLongClick,
-                                    onClick = p.onClick
-                                )
-                                .padding(14.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Box(
-                                Modifier.size(40.dp).clip(CircleShape).background(if (p.active) P.AccentSoft else P.Elevated),
-                                contentAlignment = Alignment.Center
+                        var menu by remember(p.name) { mutableStateOf(false) }
+                        val hasMenu = p.onLongClick != null || p.onFloat != null
+                        Box(Modifier.weight(1f).fillMaxHeight()) {
+                            Column(
+                                Modifier
+                                    .fillMaxSize()
+                                    .heightIn(min = 120.dp)
+                                    .clip(SlothShapes.Card)
+                                    .border(1.dp, P.Border, SlothShapes.Card)
+                                    .combinedClickable(
+                                        role = Role.Button,
+                                        onClickLabel = "Chat with ${p.name}",
+                                        onLongClickLabel = if (hasMenu) "More for ${p.name}" else null,
+                                        onLongClick = if (hasMenu) ({ menu = true }) else null,
+                                        onClick = p.onClick
+                                    )
+                                    .padding(14.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Text(p.badge, color = P.Accent, style = SlothType.Small.copy(fontWeight = FontWeight.Medium), maxLines = 1)
+                                Box(
+                                    Modifier.size(40.dp).clip(CircleShape).background(if (p.active) P.AccentSoft else P.Elevated),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(p.badge, color = P.Accent, style = SlothType.Small.copy(fontWeight = FontWeight.Medium), maxLines = 1)
+                                }
+                                Column {
+                                    Text(p.name, color = P.Text, style = SlothType.Body, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                    p.note?.takeIf { it.isNotBlank() }?.let {
+                                        Text(it, color = P.Faint, style = SlothType.Small, maxLines = 1)
+                                    }
+                                }
                             }
-                            Column {
-                                Text(p.name, color = P.Text, style = SlothType.Body, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                p.note?.takeIf { it.isNotBlank() }?.let {
-                                    Text(it, color = P.Faint, style = SlothType.Small, maxLines = 1)
+                            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, modifier = Modifier.background(P.Elevated)) {
+                                p.onLongClick?.let { drill ->
+                                    DropdownMenuItem(text = { Text("Five-minute drill", color = P.Text) }, onClick = { menu = false; drill() })
+                                }
+                                p.onFloat?.let { float ->
+                                    DropdownMenuItem(text = { Text("Float as a bubble", color = P.Text) }, onClick = { menu = false; float() })
                                 }
                             }
                         }

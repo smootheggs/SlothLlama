@@ -3,6 +3,7 @@ package app.localmind.assistant
 import app.localmind.assistant.domain.pinyin.PinyinTable
 import app.localmind.assistant.domain.pinyin.PinyinTable.CharReading
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -96,5 +97,27 @@ class PinyinUnitTests {
         val examples = PinyinTable.examples(listOf(CharReading("吃", "吃", "chi1", listOf("$long; to eat"))), emptyMap())
         val gloss = examples.getValue("chi1").gloss
         assertTrue(gloss.length <= 36 && gloss.endsWith("…"))
+    }
+
+    @Test
+    fun onlyCharactersTheVoiceReadsInThatToneArePlayed() {
+        // 啊 is the only character for á, ǎ, à and a: read alone it's always said one way (a).
+        val readings = listOf(
+            CharReading("吖", "吖", "a1", listOf("(used in transliterating chemical names)")),
+            CharReading("啊", "啊", "a5", listOf("modal particle")),
+            CharReading("啊", "啊", "a2", listOf("interjection expressing doubt")),
+            CharReading("啊", "啊", "a3", listOf("interjection of surprise")),
+            CharReading("啊", "啊", "a4", listOf("interjection of agreement"))
+        )
+        val examples = PinyinTable.examples(readings, usual = mapOf("啊" to "a5"))
+        assertTrue(examples.getValue("a1").speakable)
+        assertTrue(examples.getValue("a5").speakable)
+        listOf("a2", "a3", "a4").forEach { assertFalse(it, examples.getValue(it).speakable) }
+        // A character with one reading is played; so is a polyphone in its everyday reading.
+        val ma = PinyinTable.examples(
+            listOf(CharReading("妈", "媽", "ma1", listOf("mum")), CharReading("马", "馬", "ma3", listOf("horse"))),
+            usual = emptyMap()
+        )
+        assertTrue(ma.values.all { it.speakable })
     }
 }

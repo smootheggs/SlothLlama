@@ -94,8 +94,13 @@ object PinyinTable {
         val definitions: List<String>
     )
 
-    /** The character shown for a syllable and tone, with a short meaning. */
-    data class Example(val simplified: String, val traditional: String, val gloss: String)
+    /**
+     * The character shown for a syllable and tone, with a short meaning. (1.78) [speakable]: the
+     * voice reads it in this tone. A voice reads a lone character in its everyday tone, so one
+     * with several readings, shown for a tone that isn't its everyday one (啊 for á), is shown
+     * but not played: played, it would sound like another tone.
+     */
+    data class Example(val simplified: String, val traditional: String, val gloss: String, val speakable: Boolean = true)
 
     /**
      * An everyday character for each syllable and tone, keyed by [key]. [readings] come most
@@ -122,7 +127,7 @@ object PinyinTable {
             }
             val score = tier * 1_000_000L + order
             if (score < (best[key]?.first ?: Long.MAX_VALUE)) {
-                best[key] = score to Example(r.simplified, r.traditional, gloss(meanings.ifEmpty { r.definitions }))
+                best[key] = score to Example(r.simplified, r.traditional, gloss(meanings.ifEmpty { r.definitions }), speakable = tier <= 1)
             }
         }
         return best.mapValues { it.value.second }

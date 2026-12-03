@@ -8,11 +8,14 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.activity.viewModels
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.localmind.assistant.data.bubble.ChatBubbles
 import app.localmind.assistant.data.persona.ChineseStyleStore
+import app.localmind.assistant.domain.bubble.BubbleTarget
 import app.localmind.assistant.ui.chat.BUBBLE_CONVERSATION
+import app.localmind.assistant.ui.chat.BUBBLE_TUTOR
+import app.localmind.assistant.ui.chat.ChatViewModel
 import app.localmind.assistant.ui.chat.ChatScreen
 import app.localmind.assistant.ui.chat.components.LocalChineseScale
 import app.localmind.assistant.ui.theme.AppearanceStore
@@ -22,9 +25,10 @@ import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 
 /**
- * (1.76) One chat, floating over other apps in an Android bubble. Not exported: only the bubble's
- * own notification can open it. The chat is the app's, so it shares the model and the history;
- * the model rests until you send, so the app behind isn't pushed out of memory just by opening it.
+ * (1.76) A chat floating over other apps in an Android bubble. Not exported: only the bubble's own
+ * notification can open it. The chat is the app's, so it shares the model and the history; the
+ * model rests until you send, so the app behind isn't pushed out of memory just by opening it.
+ * (1.78) A tutor's bubble opens the chat you last had with it there, or a new one.
  */
 @AndroidEntryPoint
 class BubbleActivity : ComponentActivity() {
@@ -34,17 +38,31 @@ class BubbleActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val conversationId = ChatBubbles.conversationIdOf(intent)
-        if (conversationId == null) {
+        val target = ChatBubbles.targetOf(intent)
+        if (target == null) {
             finish()
             return
         }
-        // The chat view model reads which chat from its saved state, which starts from these
+        // The chat view model reads what to open from its saved state, which starts from these
         // extras: set here from the checked id, over anything else that came in.
-        intent.putExtra(BUBBLE_CONVERSATION, conversationId)
+        intent.removeExtra(BUBBLE_CONVERSATION)
+        intent.removeExtra(BUBBLE_TUTOR)
+        when (target) {
+            is BubbleTarget.Chat -> intent.putExtra(BUBBLE_CONVERSATION, target.conversationId)
+            is BubbleTarget.Tutor -> intent.putExtra(BUBBLE_TUTOR, target.personaId)
+        }
         enableEdgeToEdge()
+        // Open in SlothLlama: the chat on screen, or a new chat with the tutor if none's started.
+        val chat: ChatViewModel by viewModels()
         val openInApp = {
-            startActivity(ChatBubbles.openInAppIntent(this, conversationId))
+            val open = chat.uiState.value.activeConversationId
+            startActivity(
+                when {
+                    open != null -> ChatBubbles.openChatIntent(this, open)
+                    target is BubbleTarget.Tutor -> ChatBubbles.openTutorIntent(this, target.personaId)
+                    else -> ChatBubbles.openChatIntent(this, (target as BubbleTarget.Chat).conversationId)
+                }
+            )
         }
         setContent {
             val mode by appearance.mode.collectAsStateWithLifecycle()
@@ -59,7 +77,7 @@ class BubbleActivity : ComponentActivity() {
             SlothTheme(resolveColors(mode)) {
                 CompositionLocalProvider(LocalChineseScale provides chineseStyle.charScale) {
                     ChatScreen(
-                        viewModel = hiltViewModel(),
+                        viewModel = chat,
                         onOpenPersonas = openInApp,
                         onOpenModels = openInApp,
                         onOpenSettings = openInApp,

@@ -3,6 +3,7 @@ package app.localmind.assistant
 import app.localmind.assistant.domain.bubble.BubbleChoice
 import app.localmind.assistant.domain.bubble.BubbleOutcome
 import app.localmind.assistant.domain.bubble.BubbleRules
+import app.localmind.assistant.domain.bubble.BubbleTarget
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -41,5 +42,16 @@ class BubbleUnitTests {
     fun shortcutsAreNamedForTheirChat() {
         assertEquals("chat:abc", BubbleRules.shortcutIdFor("abc"))
         assertEquals(true, BubbleRules.shortcutIdFor("abc").startsWith(BubbleRules.SHORTCUT_PREFIX))
+    }
+
+    @Test
+    fun aBubbleOpensATutorOrAnOlderChat() {
+        assertEquals(BubbleTarget.Tutor("persona-cantonese-partner"), BubbleRules.targetOf(listOf("tutor", "persona-cantonese-partner")))
+        assertEquals(BubbleTarget.Chat("abc-123"), BubbleRules.targetOf(listOf("abc-123")))
+        assertNull(BubbleRules.targetOf(emptyList()))
+        assertNull(BubbleRules.targetOf(listOf("tutor", "..")))
+        assertNull(BubbleRules.targetOf(listOf("other", "x")))
+        assertNull(BubbleRules.targetOf(listOf("a", "b", "c")))
+        assertEquals("tutor:persona-trader", BubbleRules.tutorShortcutIdFor("persona-trader"))
     }
 }

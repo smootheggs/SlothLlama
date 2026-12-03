@@ -1,5 +1,6 @@
 package app.localmind.assistant.ui.home
 
+import app.localmind.assistant.ui.chat.components.rememberFloatAsBubble
 import app.localmind.assistant.ui.common.Place
 import androidx.compose.material.icons.outlined.Checklist
 import app.localmind.assistant.data.home.HomeSettings
@@ -392,6 +393,8 @@ fun HomeRoute(
     when (page) {
         Place.LEARN -> {
             val groups = tutorGroups(ui.personas)
+            // (1.78) A tutor can float from its card: long press, Float as a bubble.
+            val floatTutor = rememberFloatAsBubble(null) { id, colors -> chatViewModel.floatTutor(id, colors) }
             PlaceScreen(
                 Place.LEARN,
                 listOf(
@@ -404,7 +407,8 @@ fun HomeRoute(
                                 note = language?.let { lastPractised[it] },
                                 active = language != null && language in todayLanguages,
                                 onClick = { chatViewModel.startConversationWith(t.id); onOpenChat() },
-                                onLongClick = language?.let { l -> teacherFor(l)?.let { teacher -> { startAndSend(teacher, DRILL) } } }
+                                onLongClick = language?.let { l -> teacherFor(l)?.let { teacher -> { startAndSend(teacher, DRILL) } } },
+                                onFloat = { floatTutor(t.id) }
                             )
                         }
                     ),
