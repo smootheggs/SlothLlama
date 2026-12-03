@@ -1,7 +1,7 @@
 package app.localmind.assistant.ui.notes
 
 import androidx.lifecycle.ViewModel
-import app.localmind.assistant.data.tools.Note
+import app.localmind.assistant.domain.notes.Note
 import app.localmind.assistant.data.tools.NotesStore
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.StateFlow

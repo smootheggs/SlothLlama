@@ -69,7 +69,9 @@ data class BackupContents(
     /** World: the markets you follow, the crowd's history and the news watches (world/world.json); prices are read again. */
     val world: String? = null,
     /** Flashcard review: settings and each card's meaning→word schedule (study/study.json); the cards are in [flashcards]. */
-    val study: String? = null
+    val study: String? = null,
+    /** (1.80) Notes (notes/notes.json). Older backups carry them in [settings] instead. */
+    val notes: String? = null
 )
 
 /** Names of the models and Library files, which are too large to go into a backup. */
@@ -149,7 +151,8 @@ class BackupManager @Inject constructor(
             study = runCatching { study.backupText() }.getOrNull(),
             sports = runCatching { sports.backupText() }.getOrNull(),
             briefings = runCatching { briefings.backupText() }.getOrNull(),
-            world = runCatching { world.backupText() }.getOrNull()
+            world = runCatching { world.backupText() }.getOrNull(),
+            notes = runCatching { notes.backupText() }.getOrNull()
         )
         val payload = gzip(json.encodeToString(BackupContents.serializer(), contents).toByteArray())
         val bytes = if (password.isNullOrEmpty()) header(encrypted = false) + payload else seal(payload, password)
@@ -191,6 +194,7 @@ class BackupManager @Inject constructor(
         }
         writeSettings(contents.settings)
         notes.reload()
+        contents.notes?.let { runCatching { notes.mergeBackup(it) } }
         home.reload()
         highlights.reload()
         contents.desk?.let { runCatching { desk.mergeBackup(it) } }

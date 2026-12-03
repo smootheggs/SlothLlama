@@ -87,7 +87,11 @@ class LobsterViewModel @Inject constructor(
     }
 
     fun toNotes(item: CaughtItem) = file(item) { c ->
-        notes.add("${c.title}\n\n${withSources(c)}".take(MAX_NOTE_CHARS))
+        val link = c.sources.firstOrNull { it.url.isNotBlank() }?.url.orEmpty()
+        notes.add(
+            withSources(c).take(MAX_NOTE_CHARS),
+            source = app.localmind.assistant.domain.notes.NoteSource(app.localmind.assistant.domain.notes.SourceKind.WEB, c.title, url = link)
+        )
         "Saved to Notes 📝"
     }
 

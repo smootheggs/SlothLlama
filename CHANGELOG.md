@@ -4,6 +4,26 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 1.80.0 — 2026-12-03
+
+**Notes remember where the words came from**
+
+- **Quotes and sources.** A note now keeps your own words apart from the words you're quoting,
+  and where those came from: the book and page, the web page and its link, the tutor whose reply
+  you saved, or a photo. Saving a passage in the Reader, a photo's text, a shared page or link, a
+  catch from the Lobster or a chat reply fills these in for you. Everything that searches notes
+  (the assistant's "what did I note about…", the Library's answers, the Reader) reads the whole
+  note, quote and all.
+- **Your old notes come along.** Notes move from app settings into their own file on the tablet
+  the first time 1.80 opens. The Reader's old "“…” — Title" notes and "From a photo" notes become
+  quotes with their source; everything else stays exactly as written, at any length.
+- **Safer saving.** The notes file is written whole on a background thread, so a crash mid-save
+  keeps the last good copy, and an unreadable file is set aside rather than written over. Only
+  web (http/https) links are kept with a note.
+- **Backups merge instead of replace.** Restoring a backup used to replace all your notes with the
+  backup's. Now it adds the backup's notes and, for a note in both, keeps the copy changed last.
+  Older backups merge the same way. Tests: NotesUnitTests.
+
 ## SlothLlama 1.79.1 — 2026-12-03
 
 **Ourjong leaves Home**

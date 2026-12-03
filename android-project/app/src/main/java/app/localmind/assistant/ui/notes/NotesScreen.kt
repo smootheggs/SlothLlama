@@ -46,7 +46,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import app.localmind.assistant.data.tools.Note
+import app.localmind.assistant.domain.notes.Note
 import app.localmind.assistant.ui.common.SlothTopBar
 import app.localmind.assistant.ui.theme.SlothFonts
 import app.localmind.assistant.ui.theme.SlothPalette as P
@@ -159,7 +159,7 @@ private fun NoteCard(note: Note, onEdit: () -> Unit, onDelete: () -> Unit, onRea
             .padding(start = 14.dp, top = 12.dp, bottom = 4.dp, end = 4.dp)
     ) {
         Text(
-            note.text, color = P.Text, fontSize = 15.sp, lineHeight = 21.sp,
+            note.plain, color = P.Text, fontSize = 15.sp, lineHeight = 21.sp,
             maxLines = 10, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(end = 10.dp)
         )
         Row(verticalAlignment = Alignment.CenterVertically) {

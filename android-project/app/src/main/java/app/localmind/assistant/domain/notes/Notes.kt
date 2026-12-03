@@ -1,0 +1,199 @@
+package app.localmind.assistant.domain.notes
+
+import kotlinx.serialization.Serializable
+import java.text.Normalizer
+
+/** Where a note's words came from. */
+@Serializable
+enum class SourceKind {
+    /** A book, paper or document you're reading: its notes are kept together by title. */
+    BOOK,
+    /** A web page. */
+    WEB,
+    /** A reply in a chat. */
+    CHAT,
+    /** Text read from a photo. */
+    PHOTO,
+    /** Anything else with a name (shared from another app): kept together by title. */
+    OTHER
+}
+
+@Serializable
+data class NoteSource(
+    val kind: SourceKind = SourceKind.BOOK,
+    val title: String = "",
+    /** As you wrote it: "p. 27", "ch. 3", "12:40". */
+    val page: String = "",
+    /** A web page's address (https only). */
+    val url: String = ""
+) {
+    /** "The Wealth of Nations · p. 27". */
+    val label: String get() = listOf(title, page).filter { it.isNotBlank() }.joinToString(" · ")
+}
+
+@Serializable
+data class CheckItem(val text: String, val done: Boolean = false)
+
+/**
+ * A note: your words ([text]), and optionally words from somewhere else ([quote]) with where they
+ * came from ([source]), a checklist and a pin. Older notes had text only; they read the same.
+ */
+@Serializable
+data class Note(
+    val id: String,
+    val text: String,
+    val createdAt: Long,
+    val updatedAt: Long = createdAt,
+    val quote: String = "",
+    val source: NoteSource? = null,
+    val pinned: Boolean = false,
+    val checklist: List<CheckItem> = emptyList()
+) {
+    /** Nothing written: no words, no quote, no list, no link. */
+    val isEmpty: Boolean
+        get() = text.isBlank() && quote.isBlank() && checklist.none { it.text.isNotBlank() } && source?.url.isNullOrBlank()
+
+    /** The whole note as plain text: for search, chats, sharing and the reader. */
+    val plain: String get() = NoteRules.plain(this)
+}
+
+/** A group of notes on the Notes page: one per book (by title), then the web, chats, photos and the rest. */
+data class Notebook(val key: String, val label: String, val count: Int)
+
+enum class NoteFilter(val label: String) { ALL("All"), PINNED("Pinned"), QUOTES("Quotes"), LISTS("Lists") }
+
+/** The rules for notes, kept apart from storage so they can be tested. */
+object NoteRules {
+    const val MAX_TEXT = 100_000
+    const val MAX_QUOTE = 10_000
+    const val MAX_ITEMS = 100
+    const val MAX_ITEM = 300
+    const val MAX_TITLE = 200
+    const val MAX_PAGE = 40
+    const val MAX_URL = 2_000
+
+    const val ALL = "all"
+    private const val WEB = "web"
+    private const val CHATS = "chat"
+    private const val PHOTOS = "photo"
+    private const val LOOSE = "loose"
+
+    /** Trims and caps every field; a link that isn't http(s) is dropped. */
+    fun clean(n: Note): Note = n.copy(
+        text = n.text.trim().take(MAX_TEXT),
+        quote = n.quote.trim().removeSurrounding("“", "”").removeSurrounding("\"").trim().take(MAX_QUOTE),
+        source = n.source?.let(::cleanSource),
+        checklist = n.checklist.map { it.copy(text = it.text.replace('\n', ' ').trim().take(MAX_ITEM)) }
+            .filter { it.text.isNotEmpty() }.take(MAX_ITEMS)
+    )
+
+    fun cleanSource(s: NoteSource): NoteSource? {
+        val url = s.url.trim().takeIf { safeUrl(it) }?.take(MAX_URL).orEmpty()
+        val c = s.copy(title = s.title.replace('\n', ' ').trim().take(MAX_TITLE), page = s.page.replace('\n', ' ').trim().take(MAX_PAGE), url = url)
+        return c.takeIf { it.title.isNotEmpty() || it.url.isNotEmpty() }
+    }
+
+    /** Only web addresses are kept as links: no file:, content:, intent: or javascript:. */
+    fun safeUrl(url: String): Boolean =
+        Regex("""^https?://[^\s<>"]+$""", RegexOption.IGNORE_CASE).matches(url) && url.length <= MAX_URL
+
+    /**
+     * Notes from before 1.80 were plain text. The two shapes the app itself wrote become a quote
+     * with its source; everything else stays as it was.
+     */
+    fun fromLegacy(n: Note): Note {
+        if (n.quote.isNotEmpty() || n.source != null) return n
+        val t = n.text.trim()
+        READER_QUOTE.matchEntire(t)?.let { m ->
+            val title = m.groupValues[2].trim()
+            return n.copy(text = "", quote = m.groupValues[1].trim(), source = if (title == "Reader") null else NoteSource(SourceKind.BOOK, title))
+        }
+        if (t.startsWith(PHOTO_PREFIX)) {
+            return n.copy(text = "", quote = t.removePrefix(PHOTO_PREFIX).trim(), source = NoteSource(SourceKind.PHOTO, "A photo"))
+        }
+        return n
+    }
+
+    private val READER_QUOTE = Regex("""^“(.+)”\n\n— (.+)$""", RegexOption.DOT_MATCHES_ALL)
+    private const val PHOTO_PREFIX = "From a photo:"
+
+    fun plain(n: Note, withSource: Boolean = true): String = buildList {
+        if (n.quote.isNotBlank()) add("“${n.quote.trim()}”")
+        if (n.text.isNotBlank()) add(n.text.trim())
+        if (n.checklist.isNotEmpty()) add(n.checklist.joinToString("\n") { (if (it.done) "[x] " else "[ ] ") + it.text })
+        if (withSource) n.source?.let { s ->
+            val line = listOf(s.label, s.url).filter { it.isNotBlank() }.joinToString(" · ")
+            if (line.isNotEmpty()) add("— $line")
+        }
+    }.joinToString("\n\n")
+
+    /** Which notebook a note belongs in. */
+    fun notebookOf(n: Note): String {
+        val s = n.source ?: return LOOSE
+        return when (s.kind) {
+            SourceKind.WEB -> WEB
+            SourceKind.CHAT -> CHATS
+            SourceKind.PHOTO -> PHOTOS
+            SourceKind.BOOK, SourceKind.OTHER -> if (s.title.isBlank()) LOOSE else "book:" + fold(s.title).trim()
+        }
+    }
+
+    /**
+     * The notebooks that have notes: All first, then books (the one written in most recently
+     * first), then Web, Chats, Photos and Loose.
+     */
+    fun notebooks(notes: List<Note>): List<Notebook> {
+        val groups = notes.groupBy(::notebookOf)
+        val books = groups.filterKeys { it.startsWith("book:") }.entries
+            .sortedByDescending { (_, ns) -> ns.maxOf { it.updatedAt } }
+            .map { (key, ns) -> Notebook(key, ns.maxBy { it.updatedAt }.source!!.title, ns.size) }
+        val fixed = listOf(WEB to "Web", CHATS to "Chats", PHOTOS to "Photos", LOOSE to "Loose")
+            .mapNotNull { (key, label) -> groups[key]?.let { Notebook(key, label, it.size) } }
+        return listOf(Notebook(ALL, "All", notes.size)) + books + fixed
+    }
+
+    /** What the Notes page shows: the notebook, the filter and the search, pinned first, newest first. */
+    fun view(notes: List<Note>, notebook: String = ALL, filter: NoteFilter = NoteFilter.ALL, query: String = ""): List<Note> {
+        val words = fold(query).split(Regex("\\s+")).filter { it.isNotEmpty() }
+        return notes.asSequence()
+            .filter { notebook == ALL || notebookOf(it) == notebook }
+            .filter {
+                when (filter) {
+                    NoteFilter.ALL -> true
+                    NoteFilter.PINNED -> it.pinned
+                    NoteFilter.QUOTES -> it.quote.isNotBlank()
+                    NoteFilter.LISTS -> it.checklist.isNotEmpty()
+                }
+            }
+            .filter { n -> words.isEmpty() || fold(n.plain).let { t -> words.all { it in t } } }
+            .sortedWith(compareByDescending<Note> { it.pinned }.thenByDescending { it.createdAt })
+            .toList()
+    }
+
+    /**
+     * A backup's notes merged into these: the same note keeps whichever copy was changed last;
+     * nothing is deleted. Newest first.
+     */
+    fun merge(mine: List<Note>, theirs: List<Note>): List<Note> {
+        val byId = LinkedHashMap<String, Note>()
+        mine.forEach { byId[it.id] = it }
+        theirs.forEach { t -> val m = byId[t.id]; if (m == null || t.updatedAt > m.updatedAt) byId[t.id] = t }
+        return byId.values.sortedByDescending { it.createdAt }
+    }
+
+    /** The title and text the reader shows for a note. */
+    fun forReader(n: Note): Pair<String, String> {
+        if (n.quote.isBlank() && n.source == null && n.checklist.isEmpty()) {
+            val t = n.text.trim()
+            val first = t.substringBefore('\n').trim()
+            val rest = t.substringAfter('\n', "").trim()
+            return if (first.length in 1..120 && rest.isNotEmpty()) first.removePrefix("#").trim() to rest else "Note" to t
+        }
+        val title = n.source?.label?.takeIf { it.isNotBlank() } ?: "Note"
+        return title to plain(n, withSource = n.source?.url?.isNotBlank() == true)
+    }
+
+    /** Lower case, without accents: "Été" and "ete" match; Chinese is untouched. */
+    fun fold(s: String): String =
+        Normalizer.normalize(s.lowercase(), Normalizer.Form.NFD).replace(Regex("\\p{Mn}+"), "")
+}

@@ -17,8 +17,11 @@ import app.localmind.assistant.data.lobster.LobsterMailbox
 import app.localmind.assistant.data.lobster.LobsterSource
 import app.localmind.assistant.data.lobster.MailboxState
 import app.localmind.assistant.data.lobster.OrderKind
-import app.localmind.assistant.data.tools.Note
 import app.localmind.assistant.data.tools.NotesStore
+import app.localmind.assistant.domain.notes.Note
+import app.localmind.assistant.domain.notes.NoteRules
+import app.localmind.assistant.domain.notes.NoteSource
+import app.localmind.assistant.domain.notes.SourceKind
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
@@ -231,7 +234,7 @@ class ReaderViewModel @Inject constructor(
             }
         }
         ReaderSource.NOTE -> notes.notes.value.firstOrNull { it.id == ref }?.let { n ->
-            val (title, body) = splitNote(n.text)
+            val (title, body) = NoteRules.forReader(n)
             ReaderDoc(key = "note:${n.id}", source = source, ref = ref, title = title, meta = "Note", text = body)
         }
     }
@@ -354,7 +357,15 @@ class ReaderViewModel @Inject constructor(
 
     fun highlightToNotes(passage: String) = act {
         val d = _doc.value
-        notes.add("“${passage.trim().take(MAX_NOTE_CHARS)}”\n\n— ${d?.title ?: "Reader"}")
+        val link = d?.url?.ifBlank { null } ?: d?.sources?.firstOrNull { it.url.isNotBlank() }?.url.orEmpty()
+        val source = d?.let { doc ->
+            when (doc.source) {
+                ReaderSource.NOTE -> null
+                ReaderSource.LIBRARY -> NoteSource(SourceKind.BOOK, doc.title)
+                ReaderSource.LATER, ReaderSource.EXPRESS, ReaderSource.CATCH -> NoteSource(SourceKind.WEB, doc.title, url = link)
+            }
+        }
+        notes.add(text = "", quote = passage, source = source)
         "Saved to Notes 📝"
     }
 
@@ -424,16 +435,9 @@ class ReaderViewModel @Inject constructor(
         const val MIN_SCALE = 0.8f
         const val MAX_SCALE = 1.8f
         private const val MAX_POSITIONS = 200
-        private const val MAX_NOTE_CHARS = 2_000
         private const val MAX_PASSAGE_CHARS = 4_000
 
-        /** A note's first line is its title when it's short; otherwise "Note". */
-        fun splitNote(text: String): Pair<String, String> {
-            val t = text.trim()
-            val first = t.substringBefore('\n').trim()
-            val rest = t.substringAfter('\n', "").trim()
-            return if (first.length in 1..120 && rest.isNotEmpty()) first.removePrefix("#").trim() to rest
-            else "Note" to t
-        }
+        /** A plain note's first line is its title when it's short; otherwise "Note". */
+        fun splitNote(text: String): Pair<String, String> = NoteRules.forReader(Note("", text, 0))
     }
 }

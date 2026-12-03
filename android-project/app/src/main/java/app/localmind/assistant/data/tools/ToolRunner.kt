@@ -12,6 +12,7 @@ import app.localmind.assistant.data.lobster.OrderKind
 import app.localmind.assistant.data.settings.AssistantSettingsStore
 import app.localmind.assistant.domain.attachments.LibraryPassage
 import app.localmind.assistant.domain.attachments.ToolResult
+import app.localmind.assistant.domain.notes.Note
 import app.localmind.assistant.domain.persona.Persona
 import app.localmind.assistant.domain.tools.ToolNames
 import app.localmind.assistant.domain.tools.ToolRequest
@@ -236,7 +237,7 @@ class ToolRunner @Inject constructor(
     }
 
     private fun dated(n: Note): String =
-        "${DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(n.createdAt))}: ${n.text.take(400)}"
+        "${DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(n.createdAt))}: ${n.plain.take(400)}"
 
     private suspend fun agenda(c: ToolRequest.Calendar): ToolResult {
         if (!settings.calendarOn.value || !calendar.hasPermission) {

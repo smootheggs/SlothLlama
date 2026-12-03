@@ -1,79 +1,153 @@
 package app.localmind.assistant.data.tools
 
 import android.content.Context
+import android.util.AtomicFile
+import android.util.Log
+import app.localmind.assistant.domain.notes.Note
+import app.localmind.assistant.domain.notes.NoteRules
+import app.localmind.assistant.domain.notes.NoteSource
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.update
-import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
+import java.io.File
 import java.util.UUID
+import java.util.concurrent.Executors
 import javax.inject.Inject
 import javax.inject.Singleton
 
-@Serializable
-data class Note(val id: String, val text: String, val createdAt: Long)
-
 /**
- * Quick notes ("take a note: …" in a chat, or the Notes page). Kept in app preferences rather
- * than the chat database, so they need no schema change and go into backups with the settings.
+ * Notes, kept in one file on the tablet (files/notes/notes.json) and in backups. Until 1.80 they
+ * were a list in app preferences; that list is moved into the file the first time the store opens
+ * (and again after an older backup is restored), then cleared.
+ *
+ * Changes show at once; the file is written on a background thread, whole and atomically, so a
+ * crash mid-write leaves the last good copy.
  */
 @Singleton
 class NotesStore @Inject constructor(@ApplicationContext context: Context) {
     private val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-    private val json = Json { ignoreUnknownKeys = true }
+    private val file = AtomicFile(File(File(context.filesDir, "notes").apply { mkdirs() }, "notes.json"))
+    private val json = Json { ignoreUnknownKeys = true; encodeDefaults = false }
+    private val lock = Any()
+    private val writer = Executors.newSingleThreadExecutor { r -> Thread(r, "notes-writer").apply { isDaemon = true } }
 
-    private val _notes = MutableStateFlow(read())
+    private val _notes = MutableStateFlow(withLegacy(read()))
     /** Newest first. */
     val notes: StateFlow<List<Note>> = _notes.asStateFlow()
 
-    fun add(text: String): Note {
-        val note = Note(UUID.randomUUID().toString(), text.trim(), System.currentTimeMillis())
-        _notes.update { listOf(note) + it }
-        save()
+    /** A new note. Blank parts are dropped; an empty note isn't kept. */
+    fun add(text: String, quote: String = "", source: NoteSource? = null): Note {
+        val now = System.currentTimeMillis()
+        val note = NoteRules.clean(Note(UUID.randomUUID().toString(), text, now, now, quote = quote, source = source))
+        if (!note.isEmpty) change { listOf(note) + it }
         return note
     }
 
+    /** Saves an edited note (or a new one made elsewhere), marking when it changed. */
+    fun save(note: Note) {
+        val cleaned = NoteRules.clean(note.copy(updatedAt = System.currentTimeMillis()))
+        change { list ->
+            if (list.any { it.id == cleaned.id }) list.map { if (it.id == cleaned.id) cleaned else it }
+            else (listOf(cleaned) + list).sortedByDescending { it.createdAt }
+        }
+    }
+
     fun update(id: String, text: String) {
-        _notes.update { list -> list.map { if (it.id == id) it.copy(text = text.trim()) else it } }
-        save()
+        get(id)?.let { save(it.copy(text = text)) }
     }
 
-    fun remove(id: String) {
-        _notes.update { list -> list.filterNot { it.id == id } }
-        save()
+    fun setPinned(id: String, on: Boolean) {
+        get(id)?.let { save(it.copy(pinned = on)) }
     }
 
-    /** Notes with every word of [query] in them (case and accents ignored), newest first. */
+    fun get(id: String): Note? = _notes.value.firstOrNull { it.id == id }
+
+    /** Removes a note and hands it back, so Undo can put it back with [restore]. */
+    fun remove(id: String): Note? {
+        val gone = get(id) ?: return null
+        change { list -> list.filterNot { it.id == id } }
+        return gone
+    }
+
+    /** Puts a removed note back where it was. */
+    fun restore(note: Note) {
+        change { list -> (list.filterNot { it.id == note.id } + note).sortedByDescending { it.createdAt } }
+    }
+
+    /** Notes with every word of [query] in them (case and accents ignored), newest first; failing that, any word. */
     fun search(query: String): List<Note> {
-        val words = fold(query).split(Regex("\\W+")).filter { it.length >= 2 && it !in STOP }
+        val words = NoteRules.fold(query).split(Regex("\\W+")).filter { it.length >= 2 && it !in STOP }
         if (words.isEmpty()) return emptyList()
         val all = _notes.value
-        val strict = all.filter { n -> val t = fold(n.text); words.all { it in t } }
-        return strict.ifEmpty { all.filter { n -> val t = fold(n.text); words.any { it in t } } }
+        val strict = all.filter { n -> val t = NoteRules.fold(n.plain); words.all { it in t } }
+        return strict.ifEmpty { all.filter { n -> val t = NoteRules.fold(n.plain); words.any { it in t } } }
     }
 
-    /** Re-reads the notes (after a backup is restored). */
+    /** After a backup is restored: an older backup brings its notes as a list in preferences. */
     fun reload() {
-        _notes.value = read()
+        synchronized(lock) { _notes.value = withLegacy(_notes.value) }
     }
 
-    private fun read(): List<Note> =
-        prefs.getString(KEY, null)?.let { runCatching { json.decodeFromString(LIST, it) }.getOrNull() }.orEmpty()
+    /** The notes for a backup. */
+    fun backupText(): String = json.encodeToString(LIST, _notes.value)
 
-    private fun save() {
-        prefs.edit().putString(KEY, json.encodeToString(LIST, _notes.value)).apply()
+    /** Adds a backup's notes; the same note keeps whichever copy was changed last. */
+    fun mergeBackup(text: String) {
+        val theirs = json.decodeFromString(LIST, text).map(NoteRules::clean)
+        change { NoteRules.merge(it, theirs) }
     }
 
-    private fun fold(s: String) =
-        java.text.Normalizer.normalize(s.lowercase(), java.text.Normalizer.Form.NFD).replace(Regex("\\p{Mn}+"), "")
+    /** Writes are queued in the order the changes were made, so the file always ends with the latest. */
+    private fun change(edit: (List<Note>) -> List<Note>) = synchronized(lock) {
+        val snapshot = edit(_notes.value)
+        _notes.value = snapshot
+        writer.execute { write(snapshot) }
+    }
+
+    /** [stored] with any list still in preferences moved in; the old list is cleared once the file has it. */
+    private fun withLegacy(stored: List<Note>): List<Note> {
+        val legacy = prefs.getString(LEGACY_KEY, null) ?: return stored
+        val old = runCatching { json.decodeFromString(LIST, legacy) }.getOrNull()
+        if (old == null) {
+            Log.w(TAG, "Couldn't read the old notes list; left in place")
+            return stored
+        }
+        val merged = NoteRules.merge(stored, old.map(NoteRules::fromLegacy))
+        writer.execute { if (write(merged)) prefs.edit().remove(LEGACY_KEY).apply() }
+        return merged
+    }
+
+    private fun read(): List<Note> = runCatching {
+        if (!file.baseFile.exists()) emptyList() else json.decodeFromString(LIST, String(file.readFully(), Charsets.UTF_8))
+    }.getOrElse {
+        // Kept aside rather than overwritten by the next save, so nothing is lost for good.
+        Log.e(TAG, "Couldn't read notes; keeping the file as notes.unreadable.json", it)
+        runCatching { file.baseFile.copyTo(File(file.baseFile.parentFile, "notes.unreadable.json"), overwrite = true) }
+        emptyList()
+    }
+
+    @Synchronized
+    private fun write(list: List<Note>): Boolean {
+        val out = runCatching { file.startWrite() }.getOrElse { Log.e(TAG, "Couldn't save notes", it); return false }
+        return try {
+            out.write(json.encodeToString(LIST, list).toByteArray(Charsets.UTF_8))
+            file.finishWrite(out)
+            true
+        } catch (e: Exception) {
+            file.failWrite(out)
+            Log.e(TAG, "Couldn't save notes", e)
+            false
+        }
+    }
 
     companion object {
-        /** Also listed in BackupManager's settings files. */
+        /** Also listed in BackupManager's settings files, so older backups still bring their notes. */
         const val PREFS = "notes"
-        private const val KEY = "items"
+        private const val LEGACY_KEY = "items"
+        private const val TAG = "NotesStore"
         private val LIST = ListSerializer(Note.serializer())
         private val STOP = setOf("the", "a", "an", "my", "about", "for", "of", "to", "in", "on", "and", "or", "what", "did", "i")
     }

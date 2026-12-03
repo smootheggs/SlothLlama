@@ -318,7 +318,7 @@ private fun Shelf(viewModel: ReaderViewModel, selectedKey: String?, onOpen: (Rea
             ShelfRow(ReaderSource.LIBRARY, it.id.toString(), "lib:${it.id}", it.name, it.detail)
         }
         ShelfTab.NOTES -> notes.map { n ->
-            val (title, body) = ReaderViewModel.splitNote(n.text)
+            val (title, body) = app.localmind.assistant.domain.notes.NoteRules.forReader(n)
             ShelfRow(ReaderSource.NOTE, n.id, "note:${n.id}", title, body.replace('\n', ' ').take(90))
         }
     }.filter { filter.isBlank() || it.title.contains(filter.trim(), true) || it.detail.contains(filter.trim(), true) }

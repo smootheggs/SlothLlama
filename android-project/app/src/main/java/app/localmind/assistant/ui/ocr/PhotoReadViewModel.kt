@@ -196,7 +196,11 @@ class PhotoReadViewModel @Inject constructor(
 
     fun saveToNotes() {
         val text = _page.value?.text?.takeIf { it.isNotBlank() } ?: return
-        notes.add("From a photo:\n\n${text.take(MAX_NOTE_CHARS)}")
+        notes.add(
+            text = "",
+            quote = text.take(MAX_NOTE_CHARS),
+            source = app.localmind.assistant.domain.notes.NoteSource(app.localmind.assistant.domain.notes.SourceKind.PHOTO, "A photo")
+        )
         _message.value = "Saved to Notes 📝"
     }
 

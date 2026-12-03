@@ -57,11 +57,15 @@ import androidx.lifecycle.lifecycleScope
 import app.localmind.assistant.data.ask.AskInbox
 import app.localmind.assistant.data.ask.LaunchRequest
 import app.localmind.assistant.data.attachments.AttachmentStore
+import app.localmind.assistant.data.later.ReadingList
 import app.localmind.assistant.data.library.LibraryStore
 import app.localmind.assistant.data.lobster.LobsterMailbox
 import app.localmind.assistant.data.lobster.OrderKind
 import app.localmind.assistant.data.tools.NotesStore
 import app.localmind.assistant.domain.attachments.DocumentText
+import app.localmind.assistant.domain.notes.NoteRules
+import app.localmind.assistant.domain.notes.NoteSource
+import app.localmind.assistant.domain.notes.SourceKind
 import app.localmind.assistant.ui.theme.AppearanceStore
 import app.localmind.assistant.ui.theme.SlothPalette as P
 import app.localmind.assistant.ui.theme.SlothTheme
@@ -310,7 +314,7 @@ class ShareActivity : ComponentActivity() {
                     })
                 }
                 add(Choice(Icons.Outlined.StickyNote2, "Save the link to Notes", link) {
-                    notes.add(listOfNotNull(t.subject, link).joinToString("\n"))
+                    notes.add(text = "", source = NoteSource(SourceKind.WEB, t.subject.orEmpty().ifBlank { ReadingList.siteOf(link) }, url = link))
                     "Saved to Notes 📝"
                 })
             }
@@ -328,7 +332,7 @@ class ShareActivity : ComponentActivity() {
                     textChat(t, if (long) "Translate this into English." else "Translate this into English:\n\n${t.text}")
                 })
                 add(Choice(Icons.Outlined.StickyNote2, "Save to Notes", "Kept on this tablet") {
-                    notes.add(listOfNotNull(t.subject, t.text).joinToString("\n\n"))
+                    notes.add(text = if (t.text.length > NoteRules.MAX_QUOTE) t.text else "", quote = if (t.text.length > NoteRules.MAX_QUOTE) "" else t.text, source = t.subject?.takeIf { it.isNotBlank() }?.let { NoteSource(SourceKind.OTHER, it) })
                     "Saved to Notes 📝"
                 })
                 if (long) {

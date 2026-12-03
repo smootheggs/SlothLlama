@@ -8,7 +8,7 @@ import android.provider.OpenableColumns
 import android.util.Log
 import app.localmind.assistant.data.attachments.AttachmentStore
 import app.localmind.assistant.data.dictionary.ChineseDictionary
-import app.localmind.assistant.data.tools.Note
+import app.localmind.assistant.domain.notes.Note
 import app.localmind.assistant.data.tools.NotesStore
 import app.localmind.assistant.domain.attachments.Attachments
 import app.localmind.assistant.domain.attachments.LibraryPassage
@@ -423,13 +423,13 @@ class LibraryStore @Inject constructor(
         val dates = java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM)
         return withContext(Dispatchers.Default) {
             all.mapNotNull { n ->
-                val words = SearchTokens.forIndex(dictionary.toSimplified(n.text)).toSet()
+                val words = SearchTokens.forIndex(dictionary.toSimplified(n.plain)).toSet()
                 val hits = terms.count { it in words }
                 if (hits >= needed) n to hits else null
             }
                 .sortedWith(compareByDescending<Pair<Note, Int>> { it.second }.thenByDescending { it.first.createdAt })
                 .take(2)
-                .map { (n, _) -> LibraryPassage(title = "Your note", where = dates.format(java.util.Date(n.createdAt)), text = n.text.take(1_500)) }
+                .map { (n, _) -> LibraryPassage(title = "Your note", where = dates.format(java.util.Date(n.createdAt)), text = n.plain.take(1_500)) }
         }
     }
 
