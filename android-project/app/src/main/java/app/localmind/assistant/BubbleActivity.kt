@@ -116,7 +116,7 @@ class BubbleActivity : ComponentActivity() {
                                     onOpenNotes = { openNotes(null) },
                                     onOpenInApp = openInApp
                                 )
-                                BubbleTab.NOTE -> QuickNotePane(notes, onOpenNotes = openNotes)
+                                BubbleTab.NOTE -> QuickNotePane(notes, onOpenNotes = openNotes, modifier = Modifier.fillMaxSize())
                             }
                         }
                     }

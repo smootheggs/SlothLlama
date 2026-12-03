@@ -75,7 +75,15 @@ import app.localmind.assistant.ui.theme.SlothPalette as P
  * Used by the bubble's Note tab.
  */
 @Composable
-fun QuickNotePane(viewModel: QuickNoteViewModel, onOpenNotes: (noteId: String?) -> Unit, modifier: Modifier = Modifier) {
+fun QuickNotePane(
+    viewModel: QuickNoteViewModel,
+    onOpenNotes: (noteId: String?) -> Unit,
+    modifier: Modifier = Modifier,
+    /** The newest notes from what you're reading, under the box (the bubble shows them). */
+    showLatest: Boolean = true,
+    /** After a save that wasn't undone (the selection's quick note closes then). */
+    onSaved: (() -> Unit)? = null
+) {
     val context = LocalContext.current
     val reading by viewModel.reading.collectAsStateWithLifecycle()
     val draft by viewModel.draft.collectAsStateWithLifecycle()
@@ -84,6 +92,7 @@ fun QuickNotePane(viewModel: QuickNoteViewModel, onOpenNotes: (noteId: String?) 
     val dictation by viewModel.dictation.collectAsStateWithLifecycle()
     val message by viewModel.message.collectAsStateWithLifecycle()
     val saved by viewModel.saved.collectAsStateWithLifecycle()
+    val replaced by viewModel.replaced.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     val focus = remember { FocusRequester() }
     var picking by remember { mutableStateOf(false) }
@@ -119,12 +128,20 @@ fun QuickNotePane(viewModel: QuickNoteViewModel, onOpenNotes: (noteId: String?) 
         val n = saved ?: return@LaunchedEffect
         val where = n.source?.title?.takeIf { it.isNotBlank() } ?: "Notes"
         val result = snackbar.showSnackbar("Saved to $where", actionLabel = "Undo", duration = SnackbarDuration.Short)
-        if (result == SnackbarResult.ActionPerformed) viewModel.undoSave() else viewModel.clearSaved()
+        if (result == SnackbarResult.ActionPerformed) viewModel.undoSave() else {
+            viewModel.clearSaved()
+            onSaved?.invoke()
+        }
+    }
+    LaunchedEffect(replaced) {
+        if (replaced == null) return@LaunchedEffect
+        val result = snackbar.showSnackbar("The quote you hadn't saved was replaced", actionLabel = "Undo", duration = SnackbarDuration.Long)
+        if (result == SnackbarResult.ActionPerformed) viewModel.undoReplace() else viewModel.clearReplaced()
     }
 
-    Box(modifier.fillMaxSize().background(P.Canvas).imePadding()) {
+    Box(modifier.background(P.Canvas).imePadding()) {
         Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             ReadingChip(reading) { picking = true }
@@ -165,15 +182,15 @@ fun QuickNotePane(viewModel: QuickNoteViewModel, onOpenNotes: (noteId: String?) 
                     SlothButton("Save", primary = true, enabled = !draft.isEmpty) { viewModel.save() }
                 }
             }
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            if (showLatest) Row(verticalAlignment = Alignment.CenterVertically) {
                 SectionLabel(
                     reading?.title?.takeIf { it.isNotBlank() }?.let { "In $it · $count" } ?: "Latest notes",
                     modifier = Modifier.weight(1f)
                 )
                 SlothLink("All notes") { onOpenNotes(null) }
             }
-            latest.forEach { n -> NoteCard(n, isSelected = false) { onOpenNotes(n.id) } }
-            if (latest.isEmpty()) {
+            if (showLatest) latest.forEach { n -> NoteCard(n, isSelected = false) { onOpenNotes(n.id) } }
+            if (showLatest && latest.isEmpty()) {
                 Text(
                     if (reading != null) "Nothing from here yet: your first note will show here." else "Your notes will show here.",
                     color = P.Faint, style = SlothType.Small

@@ -95,6 +95,25 @@
             </intent-filter>
         </activity>
 
+        <!-- (1.83) "Note in SlothLlama" in other apps' text-selection menu: a quick note over the
+             page with the selection as its quote. It only fills the note in; nothing is kept
+             until you tap Save. Its own task, so the reading app stays behind it. -->
+        <activity
+            android:name=".NoteActivity"
+            android:exported="true"
+            android:label="@string/note_in_slothllama"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:windowSoftInputMode="adjustResize"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="android.intent.action.PROCESS_TEXT" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity>
+
         <!-- "Share to SlothLlama" from any app: text, links, photos, PDFs, books. A small sheet
              offers what fits; chat options wait in the message box until you tap send. -->
         <activity

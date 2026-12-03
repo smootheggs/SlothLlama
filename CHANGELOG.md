@@ -4,6 +4,23 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 1.83.0 — 2026-12-03
+
+**Note in SlothLlama, from any app**
+
+- **Select, then note.** Select a passage in any app and choose **Note in SlothLlama** from the
+  menu. A note slides up over the page with your selection as the quote and what you're reading
+  as the source; add a thought (typed or spoken) and tap Save. It closes once saved, after a few
+  seconds to Undo. Nothing is kept until you tap Save.
+- **Nothing lost.** Close it without saving and your words wait in the bubble's Note tab as a
+  draft. If a selection replaces a quote you hadn't saved yet, Undo brings that one back.
+- **Works without bubbles.** It's its own small window, so it works even with bubbles turned off,
+  and your reading app stays right behind it.
+- **"I'm reading this."** Share a web page to SlothLlama and choose I'm reading this: notes from
+  the bubble and from selections then go with that page and its link.
+- "Ask SlothLlama" stays in the menu as before, so SlothLlama now has two lines there: one to ask,
+  one to note.
+
 ## SlothLlama 1.82.0 — 2026-12-03
 
 **Notes in a bubble, while you read**

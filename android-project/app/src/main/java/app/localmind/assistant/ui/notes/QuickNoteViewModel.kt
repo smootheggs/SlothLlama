@@ -85,10 +85,30 @@ class QuickNoteViewModel @Inject constructor(
 
     fun setQuote(quote: String) = change { it.copy(quote = quote.take(NoteRules.MAX_QUOTE)) }
 
-    /** Text pasted as the quote: it replaces any quote already there. */
+    /** The draft before a pasted or selected quote replaced one you hadn't saved, for Undo. */
+    private val _replaced = MutableStateFlow<NoteDraft?>(null)
+    val replaced: StateFlow<NoteDraft?> = _replaced.asStateFlow()
+
+    /**
+     * Text pasted, or selected in another app, becomes the quote. A different quote you hadn't
+     * saved isn't lost: Undo brings it back.
+     */
     fun pasteQuote(text: String) {
-        val t = text.trim()
-        if (t.isNotEmpty()) setQuote(t)
+        val t = text.trim().take(NoteRules.MAX_QUOTE)
+        if (t.isEmpty()) return
+        val before = _draft.value
+        if (before.quote.isNotBlank() && before.quote.trim() != t) _replaced.value = before
+        setQuote(t)
+    }
+
+    fun undoReplace() {
+        val before = _replaced.value ?: return
+        _replaced.value = null
+        change { before }
+    }
+
+    fun clearReplaced() {
+        _replaced.value = null
     }
 
     private fun change(edit: (NoteDraft) -> NoteDraft) {

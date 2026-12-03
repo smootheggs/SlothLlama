@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AddPhotoAlternate
+import androidx.compose.material.icons.outlined.AutoStories
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.Compress
 import androidx.compose.material.icons.outlined.DocumentScanner
@@ -317,6 +318,13 @@ class ShareActivity : ComponentActivity() {
                     notes.add(text = "", source = NoteSource(SourceKind.WEB, t.subject.orEmpty().ifBlank { ReadingList.siteOf(link) }, url = link))
                     "Saved to Notes 📝"
                 })
+                // (1.83) Notes written in the bubble, or from a selection, then go with this page.
+                if (NoteRules.safeUrl(link)) {
+                    add(Choice(Icons.Outlined.AutoStories, "I'm reading this", "Notes in the bubble go with this page") {
+                        notes.setReading(NoteSource(SourceKind.WEB, t.subject.orEmpty().ifBlank { ReadingList.siteOf(link) }, url = link))
+                        "Your notes will go with this page"
+                    })
+                }
             }
             if (link == null || t.text.length > link.length + 40) {
                 add(Choice(Icons.Outlined.Lightbulb, "Explain", "In a new chat") {

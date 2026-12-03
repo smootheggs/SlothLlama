@@ -555,6 +555,12 @@ the pictures to `app/build/outputs/roborazzi/`.
   until you tap it), dictation on the tablet (SenseVoice or Whisper, whichever is imported), and
   **Save**, which keeps the box open and offers Undo. Unsaved words stay as a draft. Below, the
   newest notes from what you're reading; a tap opens it on the Notes page.
+  (1.83) **Note in SlothLlama** in any app's text-selection menu (`NoteActivity`, its own task, so
+  the reading app stays behind): a quick note over the page with the selection as its quote and
+  what you're reading as its source. It only fills the note in; nothing is kept until Save, after
+  which it closes (Undo first). Closed unsaved, the words wait as the bubble's draft; a selection
+  that replaces a quote you hadn't saved offers Undo. Works with bubbles off. Sharing a link offers
+  **I'm reading this**, which makes that page the source for notes from the bubble and selections.
 - **Highlights that come back** (1.66). Press and hold a passage in the Reader (a Library
   document, Later, an Express story, a catch) and choose **Highlight**. Three days later it comes
   back in the morning paper under **From your reading** (at most three a morning), with
