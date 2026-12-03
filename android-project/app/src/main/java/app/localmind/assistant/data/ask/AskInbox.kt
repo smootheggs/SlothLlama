@@ -31,6 +31,8 @@ sealed interface LaunchRequest {
     data class OpenChat(val conversationId: String) : LaunchRequest
     /** (1.78) A tutor's bubble chat full size (or a new chat with it): from its notification or shortcut. */
     data class OpenTutor(val personaId: String) : LaunchRequest
+    /** (1.82) The Notes page, at one note when [noteId] is given: from a bubble or its shortcut. */
+    data class OpenNotes(val noteId: String?) : LaunchRequest
 }
 
 /** Holds the latest launch request until the main screen picks it up. */

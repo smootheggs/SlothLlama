@@ -1,0 +1,190 @@
+package app.localmind.assistant.ui.notes
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import app.localmind.assistant.data.books.BookShelf
+import app.localmind.assistant.data.tools.NotesStore
+import app.localmind.assistant.data.voice.VoiceRecorder
+import app.localmind.assistant.data.voice.VoiceTranscriber
+import app.localmind.assistant.domain.books.Status
+import app.localmind.assistant.domain.notes.Note
+import app.localmind.assistant.domain.notes.NoteDraft
+import app.localmind.assistant.domain.notes.NoteRules
+import app.localmind.assistant.domain.notes.NoteSource
+import app.localmind.assistant.domain.notes.SourceKind
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import javax.inject.Inject
+
+enum class DictationState { IDLE, LISTENING, WRITING }
+
+/**
+ * (1.82) The bubble's Note tab: a note written while you read, with what you're reading as its
+ * source. What you type is kept as a draft until you save it; saving keeps the box open for the
+ * next one, with Undo.
+ */
+@HiltViewModel
+class QuickNoteViewModel @Inject constructor(
+    private val store: NotesStore,
+    private val shelf: BookShelf,
+    private val recorder: VoiceRecorder,
+    private val transcriber: VoiceTranscriber
+) : ViewModel() {
+    val reading: StateFlow<NoteSource?> = store.reading
+
+    /** Sources you've noted lately, then books you're reading in SlothBooks that aren't among them. */
+    val choices: StateFlow<List<NoteSource>> = combine(store.notes, shelf.books) { notes, books ->
+        val recent = NoteRules.recentSources(notes)
+        val have = recent.map { NoteRules.fold(it.title).trim() }.toSet()
+        recent + books.filter { it.status == Status.READING && NoteRules.fold(it.title).trim() !in have }
+            .map { NoteSource(SourceKind.BOOK, it.title) }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** The newest notes from what you're reading. */
+    val latest: StateFlow<List<Note>> = combine(store.notes, store.reading) { notes, r -> NoteRules.latestFrom(notes, r) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** How many notes there are from what you're reading. */
+    val count: StateFlow<Int> = combine(store.notes, store.reading) { notes, r -> NoteRules.latestFrom(notes, r, Int.MAX_VALUE).size }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
+
+    private val _draft = MutableStateFlow(store.draft())
+    val draft: StateFlow<NoteDraft> = _draft.asStateFlow()
+
+    private val _dictation = MutableStateFlow(DictationState.IDLE)
+    val dictation: StateFlow<DictationState> = _dictation.asStateFlow()
+    /** Loudness while listening, 0..1. */
+    val level: StateFlow<Float> = recorder.level
+
+    private val _message = MutableStateFlow<String?>(null)
+    val message: StateFlow<String?> = _message.asStateFlow()
+
+    /** The note just saved, for Undo. */
+    private val _saved = MutableStateFlow<Note?>(null)
+    val saved: StateFlow<Note?> = _saved.asStateFlow()
+
+    private var keepDraft: Job? = null
+    private var voice: Job? = null
+
+    init {
+        // SlothBooks' shelf is read from its file the first time it's wanted.
+        viewModelScope.launch { runCatching { shelf.load() } }
+    }
+
+    fun setText(text: String) = change { it.copy(text = text.take(NoteRules.MAX_TEXT)) }
+
+    fun setQuote(quote: String) = change { it.copy(quote = quote.take(NoteRules.MAX_QUOTE)) }
+
+    /** Text pasted as the quote: it replaces any quote already there. */
+    fun pasteQuote(text: String) {
+        val t = text.trim()
+        if (t.isNotEmpty()) setQuote(t)
+    }
+
+    private fun change(edit: (NoteDraft) -> NoteDraft) {
+        _draft.value = edit(_draft.value)
+        keepDraft?.cancel()
+        keepDraft = viewModelScope.launch {
+            delay(DRAFT_AFTER_MS)
+            store.saveDraft(_draft.value)
+        }
+    }
+
+    fun setReading(source: NoteSource?) = store.setReading(source)
+
+    fun setPage(page: String) {
+        reading.value?.let { store.setReading(it.copy(page = page.take(NoteRules.MAX_PAGE))) }
+    }
+
+    /** Saves the note with what you're reading as its source; the box empties for the next one. */
+    fun save() {
+        val d = _draft.value
+        if (d.isEmpty) return
+        stopDictation()
+        val note = store.add(text = d.text, quote = d.quote, source = reading.value)
+        if (note.isEmpty) return
+        keepDraft?.cancel()
+        _draft.value = NoteDraft()
+        store.saveDraft(NoteDraft())
+        _saved.value = note
+    }
+
+    /** Takes the note back and puts its words in the box again. */
+    fun undoSave() {
+        val n = _saved.value ?: return
+        _saved.value = null
+        store.remove(n.id)
+        val back = NoteDraft(n.text, n.quote)
+        _draft.value = back
+        store.saveDraft(back)
+    }
+
+    fun clearSaved() {
+        _saved.value = null
+    }
+
+    /** Listens (the caller has the microphone permission) and adds what was said to the note. */
+    fun startDictation() {
+        if (_dictation.value != DictationState.IDLE) return
+        if (!transcriber.isReadyFor(LANGUAGE)) {
+            _message.value = "Dictation needs a voice model: Models → Voice input → Import."
+            return
+        }
+        voice = viewModelScope.launch {
+            try {
+                _dictation.value = DictationState.LISTENING
+                val samples = recorder.record()
+                if (samples.size < VoiceTranscriber.SAMPLE_RATE / 3) {
+                    _message.value = "That was too short to hear anything."
+                    return@launch
+                }
+                _dictation.value = DictationState.WRITING
+                val heard = transcriber.transcribe(samples, LANGUAGE).trim()
+                if (heard.isEmpty()) _message.value = "Didn't catch any words. Try again a little closer."
+                else setText(_draft.value.text.trimEnd().let { if (it.isEmpty()) heard else "$it $heard" })
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                _message.value = "Dictation stopped: ${e.message ?: e.javaClass.simpleName}"
+            } finally {
+                _dictation.value = DictationState.IDLE
+            }
+        }
+    }
+
+    /** Stops listening; what was said is still written down. */
+    fun finishDictation() = recorder.stop()
+
+    private fun stopDictation() {
+        if (_dictation.value == DictationState.IDLE) return
+        recorder.stop()
+        voice?.cancel()
+        voice = null
+    }
+
+    fun clearMessage() {
+        _message.value = null
+    }
+
+    override fun onCleared() {
+        stopDictation()
+        keepDraft?.cancel()
+        store.saveDraft(_draft.value)
+    }
+
+    companion object {
+        private const val DRAFT_AFTER_MS = 400L
+        /** Dictation guesses the language (SenseVoice or Whisper, whichever is imported). */
+        private const val LANGUAGE = "auto"
+    }
+}

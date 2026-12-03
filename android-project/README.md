@@ -546,6 +546,15 @@ the pictures to `app/build/outputs/roborazzi/`.
   kept. Pin, share as text, read in the Reader, delete with Undo, and **Ask about this note** or
   **Make flashcards**, which open a new chat with the note attached. A link is shown to copy,
   never opened.
+  (1.82) **Notes in a bubble.** The Notes page's float button puts SlothLlama's own bubble (the
+  sloth on its face, `BubbleTarget.Toolkit`) over any app. Every bubble now has tabs, Chat and
+  Note; SlothLlama's opens on Note and chats with the general assistant, a tutor's opens on Chat.
+  The Note tab: **Reading** (what you're reading, kept until you change it: recent sources, books
+  marked Reading in SlothBooks, or something new, with the page), the box ready to type in,
+  **Paste quote** (shown only while the clipboard holds text; only the clip's type is checked
+  until you tap it), dictation on the tablet (SenseVoice or Whisper, whichever is imported), and
+  **Save**, which keeps the box open and offers Undo. Unsaved words stay as a draft. Below, the
+  newest notes from what you're reading; a tap opens it on the Notes page.
 - **Highlights that come back** (1.66). Press and hold a passage in the Reader (a Library
   document, Later, an Express story, a catch) and choose **Highlight**. Three days later it comes
   back in the morning paper under **From your reading** (at most three a morning), with

@@ -4,6 +4,29 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 1.82.0 — 2026-12-03
+
+**Notes in a bubble, while you read**
+
+- **SlothLlama's own bubble.** On the Notes page, the float button puts a sloth bubble over any
+  app. Tap it while you read and it opens on a note, with the box ready to type in.
+- **Tabs in every bubble.** Each bubble now has Chat and Note along the top. SlothLlama's opens on
+  Note and chats with the general assistant; a tutor's opens on Chat as before, with Note a tap
+  away. The chat isn't woken just to write a note.
+- **It knows what you're reading.** The Reading line at the top keeps the book (and page) or web
+  page until you change it, and every note you save takes it as its source. Pick from what you've
+  noted lately, the books marked Reading in SlothBooks, or something new.
+- **Quotes without retyping.** Copy a passage in your reading app, then tap **Paste quote**. The
+  button only shows while there's text to paste, and the clipboard's words are read only when you
+  tap it.
+- **Speak it.** The microphone writes down what you say, on the tablet (SenseVoice or Whisper,
+  whichever you've imported).
+- **Save and keep going.** Save keeps the box open for the next note and offers Undo, which puts
+  the words back. What you haven't saved stays as a draft, even if the bubble closes. Below, the
+  newest notes from what you're reading; tap one to open it in SlothLlama.
+- Fixed: the app's shortcut list could drop the shortcuts tutors' bubbles stand on when it was
+  refreshed; it now keeps every bubble's. Tests: BubbleUnitTests, NotesUnitTests.
+
 ## SlothLlama 1.81.0 — 2026-12-03
 
 **A Notes page that grows with you**

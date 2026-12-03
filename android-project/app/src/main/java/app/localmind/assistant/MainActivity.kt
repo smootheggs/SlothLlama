@@ -227,6 +227,10 @@ class MainActivity : ComponentActivity() {
                     target.startsWith(BubbleRules.TUTOR_PREFIX) ->
                         BubbleRules.validId(target.removePrefix(BubbleRules.TUTOR_PREFIX))
                             ?.let { askInbox.post(LaunchRequest.OpenTutor(it)) }
+                    target == BubbleRules.NOTES_TARGET -> askInbox.post(LaunchRequest.OpenNotes(null))
+                    target.startsWith(BubbleRules.NOTE_PREFIX) ->
+                        BubbleRules.validId(target.removePrefix(BubbleRules.NOTE_PREFIX))
+                            ?.let { askInbox.post(LaunchRequest.OpenNotes(it)) }
                     target.startsWith(BubbleRules.SHORTCUT_PREFIX) ->
                         BubbleRules.validId(target.removePrefix(BubbleRules.SHORTCUT_PREFIX))
                             ?.let { askInbox.post(LaunchRequest.OpenChat(it)) }
@@ -302,6 +306,8 @@ private fun SlothRoot(
     }
     val destination = Destination.valueOf(stack.last())
     val chatViewModel: ChatViewModel = hiltViewModel()
+    // (1.82) The same one the Notes page uses, so a note can be opened from a bubble.
+    val notesViewModel: NotesViewModel = hiltViewModel()
     fun navigate(to: Destination) {
         if (to == destination) return
         // Opening something already in the stack returns to it rather than piling up copies.
@@ -345,6 +351,10 @@ private fun SlothRoot(
             is LaunchRequest.OpenTutor -> {
                 navigate(Destination.CHAT)
                 chatViewModel.openTutor(request.personaId)
+            }
+            is LaunchRequest.OpenNotes -> {
+                navigate(Destination.NOTES)
+                request.noteId?.let(notesViewModel::open)
             }
             null -> Unit
         }
@@ -615,7 +625,7 @@ private fun SlothRoot(
                                 )
                             }
                             Destination.NOTES -> NotesScreen(
-                                viewModel = hiltViewModel<NotesViewModel>(),
+                                viewModel = notesViewModel,
                                 onBack = goHome,
                                 onRead = { id -> read(ReaderSource.NOTE, id) }
                             )

@@ -5,20 +5,36 @@ import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.activity.viewModels
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.localmind.assistant.data.bubble.ChatBubbles
 import app.localmind.assistant.data.persona.ChineseStyleStore
+import app.localmind.assistant.domain.bubble.BubbleRules
+import app.localmind.assistant.domain.bubble.BubbleTab
 import app.localmind.assistant.domain.bubble.BubbleTarget
+import app.localmind.assistant.domain.persona.BuiltInPersonas
 import app.localmind.assistant.ui.chat.BUBBLE_CONVERSATION
 import app.localmind.assistant.ui.chat.BUBBLE_TUTOR
 import app.localmind.assistant.ui.chat.ChatViewModel
 import app.localmind.assistant.ui.chat.ChatScreen
+import app.localmind.assistant.ui.chat.components.BubbleTabs
 import app.localmind.assistant.ui.chat.components.LocalChineseScale
+import app.localmind.assistant.ui.notes.QuickNotePane
+import app.localmind.assistant.ui.notes.QuickNoteViewModel
 import app.localmind.assistant.ui.theme.AppearanceStore
+import app.localmind.assistant.ui.theme.SlothPalette
 import app.localmind.assistant.ui.theme.SlothTheme
 import app.localmind.assistant.ui.theme.resolveColors
 import dagger.hilt.android.AndroidEntryPoint
@@ -29,6 +45,7 @@ import javax.inject.Inject
  * notification can open it. The chat is the app's, so it shares the model and the history; the
  * model rests until you send, so the app behind isn't pushed out of memory just by opening it.
  * (1.78) A tutor's bubble opens the chat you last had with it there, or a new one.
+ * (1.82) Every bubble has tabs: Chat and Note. SlothLlama's own bubble opens on Note.
  */
 @AndroidEntryPoint
 class BubbleActivity : ComponentActivity() {
@@ -47,23 +64,32 @@ class BubbleActivity : ComponentActivity() {
         // extras: set here from the checked id, over anything else that came in.
         intent.removeExtra(BUBBLE_CONVERSATION)
         intent.removeExtra(BUBBLE_TUTOR)
-        when (target) {
-            is BubbleTarget.Chat -> intent.putExtra(BUBBLE_CONVERSATION, target.conversationId)
-            is BubbleTarget.Tutor -> intent.putExtra(BUBBLE_TUTOR, target.personaId)
+        // SlothLlama's own bubble chats with the general assistant.
+        val tutorId = when (target) {
+            is BubbleTarget.Chat -> null
+            is BubbleTarget.Tutor -> target.personaId
+            BubbleTarget.Toolkit -> BuiltInPersonas.default.id
+        }
+        when {
+            target is BubbleTarget.Chat -> intent.putExtra(BUBBLE_CONVERSATION, target.conversationId)
+            tutorId != null -> intent.putExtra(BUBBLE_TUTOR, tutorId)
         }
         enableEdgeToEdge()
-        // Open in SlothLlama: the chat on screen, or a new chat with the tutor if none's started.
+        // Made only when the Chat tab is first shown, so a quick note doesn't wake the chat.
         val chat: ChatViewModel by viewModels()
+        val notes: QuickNoteViewModel by viewModels()
+        // Open in SlothLlama: the chat on screen, or a new chat with the tutor if none's started.
         val openInApp = {
             val open = chat.uiState.value.activeConversationId
             startActivity(
                 when {
                     open != null -> ChatBubbles.openChatIntent(this, open)
-                    target is BubbleTarget.Tutor -> ChatBubbles.openTutorIntent(this, target.personaId)
+                    tutorId != null -> ChatBubbles.openTutorIntent(this, tutorId)
                     else -> ChatBubbles.openChatIntent(this, (target as BubbleTarget.Chat).conversationId)
                 }
             )
         }
+        val openNotes: (String?) -> Unit = { noteId -> startActivity(ChatBubbles.openNotesIntent(this, noteId)) }
         setContent {
             val mode by appearance.mode.collectAsStateWithLifecycle()
             val privacyScreen by appearance.privacyScreen.collectAsStateWithLifecycle()
@@ -74,16 +100,26 @@ class BubbleActivity : ComponentActivity() {
                 else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
                 onDispose { }
             }
+            var tab by rememberSaveable { mutableStateOf(BubbleRules.startTab(target)) }
             SlothTheme(resolveColors(mode)) {
                 CompositionLocalProvider(LocalChineseScale provides chineseStyle.charScale) {
-                    ChatScreen(
-                        viewModel = chat,
-                        onOpenPersonas = openInApp,
-                        onOpenModels = openInApp,
-                        onOpenSettings = openInApp,
-                        onOpenFlashcards = openInApp,
-                        onOpenInApp = openInApp
-                    )
+                    Column(Modifier.fillMaxSize().background(SlothPalette.Canvas)) {
+                        BubbleTabs(tab) { tab = it }
+                        Box(Modifier.weight(1f).fillMaxWidth()) {
+                            when (tab) {
+                                BubbleTab.CHAT -> ChatScreen(
+                                    viewModel = chat,
+                                    onOpenPersonas = openInApp,
+                                    onOpenModels = openInApp,
+                                    onOpenSettings = openInApp,
+                                    onOpenFlashcards = openInApp,
+                                    onOpenNotes = { openNotes(null) },
+                                    onOpenInApp = openInApp
+                                )
+                                BubbleTab.NOTE -> QuickNotePane(notes, onOpenNotes = openNotes)
+                            }
+                        }
+                    }
                 }
             }
         }

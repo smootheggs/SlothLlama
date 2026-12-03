@@ -1,0 +1,70 @@
+package app.localmind.assistant.ui.chat.components
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.background
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ChatBubbleOutline
+import androidx.compose.material.icons.outlined.EditNote
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import app.localmind.assistant.domain.bubble.BubbleTab
+import app.localmind.assistant.ui.theme.SlothShapes
+import app.localmind.assistant.ui.theme.SlothType
+import app.localmind.assistant.ui.theme.SlothPalette as P
+
+/** (1.82) The tabs along the top of a bubble: the chosen one in moss, underlined. */
+@Composable
+fun BubbleTabs(chosen: BubbleTab, onPick: (BubbleTab) -> Unit) {
+    Column(Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth()) {
+            BubbleTab.entries.forEach { t ->
+                val on = t == chosen
+                Column(
+                    Modifier.weight(1f).heightIn(min = 48.dp).clickable { onPick(t) }
+                        .semantics { role = Role.Tab; selected = on },
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Bottom
+                ) {
+                    Row(
+                        Modifier.heightIn(min = 45.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(iconOf(t), contentDescription = null, tint = if (on) P.Accent else P.Muted, modifier = Modifier.size(18.dp))
+                        Text(
+                            t.label, color = if (on) P.Accent else P.Muted, maxLines = 1,
+                            style = SlothType.Small.copy(fontWeight = if (on) FontWeight.Medium else FontWeight.Normal)
+                        )
+                    }
+                    Box(Modifier.width(48.dp).height(3.dp).background(if (on) P.Accent else P.Canvas, SlothShapes.Tag))
+                }
+            }
+        }
+        HorizontalDivider(color = P.Border)
+    }
+}
+
+private fun iconOf(t: BubbleTab): ImageVector = when (t) {
+    BubbleTab.CHAT -> Icons.Outlined.ChatBubbleOutline
+    BubbleTab.NOTE -> Icons.Outlined.EditNote
+}

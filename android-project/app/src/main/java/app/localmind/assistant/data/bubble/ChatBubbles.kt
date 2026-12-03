@@ -16,6 +16,7 @@ import android.net.Uri
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.Person
+import androidx.core.content.ContextCompat
 import androidx.core.content.LocusIdCompat
 import androidx.core.content.pm.ShortcutInfoCompat
 import androidx.core.content.pm.ShortcutManagerCompat
@@ -61,6 +62,23 @@ class ChatBubbles @Inject constructor(@ApplicationContext private val context: C
 
     /** Floats [persona]'s bubble. Which chat it opens is [remember]ed by the caller. */
     fun float(persona: Persona, colors: BadgeColors): BubbleOutcome {
+        val icon = badgeIcon(persona.badge, colors)
+        val tutor = Person.Builder().setName(persona.name).setKey(persona.id).setIcon(icon).setImportant(true).build()
+        return post(BubbleRules.tutorShortcutIdFor(persona.id), tutor, icon, tutorUri(persona.id), openTutorIntent(context, persona.id))
+    }
+
+    /**
+     * (1.82) Floats SlothLlama's own bubble: the sloth on its face, opening on a quick note, with
+     * the general assistant in its Chat tab.
+     */
+    fun floatToolkit(colors: BadgeColors): BubbleOutcome {
+        val icon = mascotIcon(colors)
+        val sloth = Person.Builder().setName(TOOLKIT_NAME).setKey(BubbleRules.TOOLKIT_ID).setIcon(icon).setImportant(true).build()
+        return post(BubbleRules.TOOLKIT_ID, sloth, icon, toolkitUri(), openNotesIntent(context))
+    }
+
+    /** Posts the conversation notification that carries a bubble, and says what became of it. */
+    private fun post(shortcutId: String, who: Person, icon: IconCompat, address: Uri, openInApp: Intent): BubbleOutcome {
         if (context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED ||
             !NotificationManagerCompat.from(context).areNotificationsEnabled()
         ) return BubbleOutcome.NOTIFICATIONS_OFF
@@ -72,22 +90,18 @@ class ChatBubbles @Inject constructor(@ApplicationContext private val context: C
                 else -> BubbleChoice.NONE
             }
         }
-        val shortcutId = BubbleRules.tutorShortcutIdFor(persona.id)
         // A chat you already let bubble (from its notification) floats straight away.
         val chosenBefore = manager.getNotificationChannel(CHANNEL_ID, shortcutId)?.canBubble() == true
         val outcome = BubbleRules.outcomeFor(choice, chosenBefore)
         if (outcome == BubbleOutcome.BUBBLES_OFF) return outcome
 
         ensureChannel()
-        val icon = badgeIcon(persona.badge, colors)
-        val tutor = Person.Builder().setName(persona.name).setKey(persona.id).setIcon(icon).setImportant(true).build()
-        val openInApp = openTutorIntent(context, persona.id)
         ShortcutManagerCompat.pushDynamicShortcut(
             context,
             ShortcutInfoCompat.Builder(context, shortcutId)
-                .setShortLabel(persona.name)
+                .setShortLabel(who.name ?: TOOLKIT_NAME)
                 .setLongLived(true)
-                .setPerson(tutor)
+                .setPerson(who)
                 .setIcon(icon)
                 .setCategories(setOf(CATEGORY))
                 .setLocusId(LocusIdCompat(shortcutId))
@@ -101,7 +115,7 @@ class ChatBubbles @Inject constructor(@ApplicationContext private val context: C
         // the chat in its data, which a fill-in can't change; the activity checks the id too.
         val bubbleIntent = PendingIntent.getActivity(
             context, code,
-            Intent(context, BubbleActivity::class.java).setAction(Intent.ACTION_VIEW).setData(tutorUri(persona.id)),
+            Intent(context, BubbleActivity::class.java).setAction(Intent.ACTION_VIEW).setData(address),
             PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
         val floating = outcome == BubbleOutcome.FLOATING
@@ -121,11 +135,11 @@ class ChatBubbles @Inject constructor(@ApplicationContext private val context: C
             .setSmallIcon(R.drawable.ic_stat_chat)
             .setStyle(
                 NotificationCompat.MessagingStyle(you)
-                    .addMessage(NotificationCompat.MessagingStyle.Message(READY_LINE, System.currentTimeMillis(), tutor))
+                    .addMessage(NotificationCompat.MessagingStyle.Message(READY_LINE, System.currentTimeMillis(), who))
             )
             .setShortcutId(shortcutId)
             .setLocusId(LocusIdCompat(shortcutId))
-            .addPerson(tutor)
+            .addPerson(who)
             .setCategory(NotificationCompat.CATEGORY_MESSAGE)
             .setContentIntent(
                 PendingIntent.getActivity(context, code, openInApp, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
@@ -201,8 +215,25 @@ class ChatBubbles @Inject constructor(@ApplicationContext private val context: C
         return IconCompat.createWithAdaptiveBitmap(bitmap)
     }
 
+    /** The sloth on the app's moss, inside the adaptive icon's safe circle. */
+    private fun mascotIcon(colors: BadgeColors): IconCompat {
+        val bitmap = Bitmap.createBitmap(ICON_PX, ICON_PX, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        canvas.drawColor(colors.background)
+        ContextCompat.getDrawable(context, R.drawable.sloth_llama)?.let { d ->
+            val w = (ICON_PX * 0.5f).toInt()
+            val h = if (d.intrinsicWidth > 0) w * d.intrinsicHeight / d.intrinsicWidth else w
+            val left = (ICON_PX - w) / 2
+            val top = (ICON_PX - h) / 2
+            d.setBounds(left, top, left + w, top + h)
+            d.draw(canvas)
+        }
+        return IconCompat.createWithAdaptiveBitmap(bitmap)
+    }
+
     companion object {
         const val CHANNEL_ID = "chat_bubbles"
+        private const val TOOLKIT_NAME = "SlothLlama"
         private const val CATEGORY = "app.localmind.assistant.category.CHAT"
         private const val NOTIFICATION_ID = 76
         /** After the app's own shortcuts (Mandarin, Cantonese, Flashcards) on a long press. */
@@ -217,6 +248,9 @@ class ChatBubbles @Inject constructor(@ApplicationContext private val context: C
         private fun tutorUri(personaId: String): Uri =
             Uri.Builder().scheme(SCHEME).authority(HOST).appendPath("tutor").appendPath(personaId).build()
 
+        private fun toolkitUri(): Uri =
+            Uri.Builder().scheme(SCHEME).authority(HOST).apply { BubbleRules.TOOLKIT_SEGMENTS.forEach { appendPath(it) } }.build()
+
         /** What a bubble was opened for, read from the intent's data (never its extras). */
         fun targetOf(intent: Intent?): BubbleTarget? =
             intent?.data?.takeIf { it.scheme == SCHEME && it.host == HOST }?.pathSegments?.let(BubbleRules::targetOf)
@@ -226,6 +260,10 @@ class ChatBubbles @Inject constructor(@ApplicationContext private val context: C
 
         /** Opens a tutor's bubble chat full size (or a new chat with it): from its notification or shortcut. */
         fun openTutorIntent(context: Context, personaId: String): Intent = mainIntent(context, BubbleRules.tutorShortcutIdFor(personaId))
+
+        /** (1.82) Opens the Notes page, at [noteId] when given. */
+        fun openNotesIntent(context: Context, noteId: String? = null): Intent =
+            mainIntent(context, noteId?.let { BubbleRules.NOTE_PREFIX + it } ?: BubbleRules.NOTES_TARGET)
 
         private fun mainIntent(context: Context, target: String): Intent =
             Intent(context, MainActivity::class.java)

@@ -3,9 +3,12 @@ package app.localmind.assistant
 import app.localmind.assistant.domain.bubble.BubbleChoice
 import app.localmind.assistant.domain.bubble.BubbleOutcome
 import app.localmind.assistant.domain.bubble.BubbleRules
+import app.localmind.assistant.domain.bubble.BubbleTab
 import app.localmind.assistant.domain.bubble.BubbleTarget
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** (1.76) Chat bubbles: when a chat floats, and which ids a bubble will open. */
@@ -53,5 +56,25 @@ class BubbleUnitTests {
         assertNull(BubbleRules.targetOf(listOf("other", "x")))
         assertNull(BubbleRules.targetOf(listOf("a", "b", "c")))
         assertEquals("tutor:persona-trader", BubbleRules.tutorShortcutIdFor("persona-trader"))
+    }
+
+    @Test
+    fun slothLlamasOwnBubbleOpensOnANote() {
+        assertEquals(BubbleTarget.Toolkit, BubbleRules.targetOf(listOf("sloth", "notes")))
+        assertNull(BubbleRules.targetOf(listOf("sloth", "chat")))
+        // "notes" alone is still read as a 1.76 chat id, never as the toolkit.
+        assertEquals(BubbleTarget.Chat("notes"), BubbleRules.targetOf(listOf("notes")))
+        assertEquals(BubbleTab.NOTE, BubbleRules.startTab(BubbleTarget.Toolkit))
+        assertEquals(BubbleTab.CHAT, BubbleRules.startTab(BubbleTarget.Tutor("persona-trader")))
+        assertEquals(BubbleTab.CHAT, BubbleRules.startTab(BubbleTarget.Chat("abc")))
+    }
+
+    @Test
+    fun theAppsShortcutListKeepsEveryBubblesShortcut() {
+        assertTrue(BubbleRules.isBubbleShortcut("chat:abc"))
+        assertTrue(BubbleRules.isBubbleShortcut("tutor:persona-trader"))
+        assertTrue(BubbleRules.isBubbleShortcut(BubbleRules.TOOLKIT_ID))
+        assertFalse(BubbleRules.isBubbleShortcut("mandarin"))
+        assertFalse(BubbleRules.isBubbleShortcut("flashcards"))
     }
 }

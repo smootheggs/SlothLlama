@@ -57,6 +57,12 @@ data class Note(
     val plain: String get() = NoteRules.plain(this)
 }
 
+/** (1.82) What you were writing in the bubble's Note tab, kept until you save it. */
+@Serializable
+data class NoteDraft(val text: String = "", val quote: String = "") {
+    val isEmpty: Boolean get() = text.isBlank() && quote.isBlank()
+}
+
 /** A group of notes on the Notes page: one per book (by title), then the web, chats, photos and the rest. */
 data class Notebook(val key: String, val label: String, val count: Int)
 
@@ -179,6 +185,33 @@ object NoteRules {
         mine.forEach { byId[it.id] = it }
         theirs.forEach { t -> val m = byId[t.id]; if (m == null || t.updatedAt > m.updatedAt) byId[t.id] = t }
         return byId.values.sortedByDescending { it.createdAt }
+    }
+
+    /**
+     * (1.82) The sources you've written notes from lately, newest first, one per book or page:
+     * what the bubble offers when you change what you're reading. Chats and photos aren't offered.
+     */
+    fun recentSources(notes: List<Note>, limit: Int = 8): List<NoteSource> {
+        val seen = HashSet<String>()
+        return notes.asSequence()
+            .mapNotNull { n -> n.source?.takeIf { it.kind != SourceKind.CHAT && it.kind != SourceKind.PHOTO }?.let { it to n.updatedAt } }
+            .sortedByDescending { it.second }
+            .map { it.first }
+            .filter { s -> seen.add(if (s.kind == SourceKind.WEB && s.url.isNotBlank()) s.url else fold(s.title).trim()) }
+            .map { it.copy(page = "") }
+            .take(limit)
+            .toList()
+    }
+
+    /** The newest notes from the same book or page as [source] (all notes when there's none). */
+    fun latestFrom(notes: List<Note>, source: NoteSource?, limit: Int = 5): List<Note> {
+        val key = source?.let { notebookOf(Note("", "", 0, source = it)) }
+        val page = source?.url?.takeIf { source.kind == SourceKind.WEB && it.isNotBlank() }
+        return notes.asSequence()
+            .filter { key == null || (notebookOf(it) == key && (page == null || it.source?.url == page)) }
+            .sortedByDescending { it.createdAt }
+            .take(limit)
+            .toList()
     }
 
     /** The title and text the reader shows for a note. */

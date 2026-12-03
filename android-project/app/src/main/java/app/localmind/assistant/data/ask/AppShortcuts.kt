@@ -27,8 +27,9 @@ object AppShortcuts {
         )
         runCatching {
             // (1.76) Chats floated as bubbles keep their shortcuts: a bubble needs its own.
+            // (1.82) So do tutors' bubbles (1.78) and SlothLlama's own.
             val floated = ShortcutManagerCompat.getDynamicShortcuts(context)
-                .filter { it.id.startsWith(BubbleRules.SHORTCUT_PREFIX) }
+                .filter { BubbleRules.isBubbleShortcut(it.id) }
             val room = ShortcutManagerCompat.getMaxShortcutCountPerActivity(context) - shortcuts.size
             ShortcutManagerCompat.setDynamicShortcuts(context, shortcuts + floated.take(room.coerceAtLeast(0)))
         }

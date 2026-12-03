@@ -1,0 +1,286 @@
+package app.localmind.assistant.ui.notes
+
+import android.Manifest
+import android.content.ClipDescription
+import android.content.ClipboardManager
+import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AutoStories
+import androidx.compose.material.icons.outlined.ContentPaste
+import androidx.compose.material.icons.outlined.ExpandMore
+import androidx.compose.material.icons.outlined.Mic
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.localmind.assistant.domain.notes.NoteSource
+import app.localmind.assistant.domain.notes.SourceKind
+import app.localmind.assistant.ui.common.FormField
+import app.localmind.assistant.ui.common.SectionLabel
+import app.localmind.assistant.ui.common.SlothButton
+import app.localmind.assistant.ui.common.SlothLink
+import app.localmind.assistant.ui.theme.SlothShapes
+import app.localmind.assistant.ui.theme.SlothType
+import app.localmind.assistant.ui.theme.SlothPalette as P
+
+/**
+ * (1.82) A note while you read: what you're reading (kept until you change it), a quote pasted
+ * from the clipboard when there's text on it, your words (typed or dictated on the tablet), and
+ * Save, which keeps the box open for the next one. Below, the newest notes from the same source.
+ * Used by the bubble's Note tab.
+ */
+@Composable
+fun QuickNotePane(viewModel: QuickNoteViewModel, onOpenNotes: (noteId: String?) -> Unit, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val reading by viewModel.reading.collectAsStateWithLifecycle()
+    val draft by viewModel.draft.collectAsStateWithLifecycle()
+    val latest by viewModel.latest.collectAsStateWithLifecycle()
+    val count by viewModel.count.collectAsStateWithLifecycle()
+    val dictation by viewModel.dictation.collectAsStateWithLifecycle()
+    val message by viewModel.message.collectAsStateWithLifecycle()
+    val saved by viewModel.saved.collectAsStateWithLifecycle()
+    val snackbar = remember { SnackbarHostState() }
+    val focus = remember { FocusRequester() }
+    var picking by remember { mutableStateOf(false) }
+
+    // Paste quote shows only when there's text to paste. Only the clip's type is looked at
+    // here; its words are read when you tap Paste quote.
+    val clipboard = remember { context.getSystemService(ClipboardManager::class.java) }
+    var clipHasText by remember { mutableStateOf(false) }
+    fun checkClip() {
+        clipHasText = runCatching {
+            clipboard?.primaryClipDescription?.let { it.hasMimeType(ClipDescription.MIMETYPE_TEXT_PLAIN) || it.hasMimeType("text/*") } == true
+        }.getOrDefault(false)
+    }
+    DisposableEffect(clipboard) {
+        val listener = ClipboardManager.OnPrimaryClipChangedListener { checkClip() }
+        clipboard?.addPrimaryClipChangedListener(listener)
+        onDispose { clipboard?.removePrimaryClipChangedListener(listener) }
+    }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { checkClip() }
+
+    val mic = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) viewModel.startDictation()
+    }
+
+    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+    LaunchedEffect(message) {
+        message?.let {
+            snackbar.showSnackbar(it)
+            viewModel.clearMessage()
+        }
+    }
+    LaunchedEffect(saved) {
+        val n = saved ?: return@LaunchedEffect
+        val where = n.source?.title?.takeIf { it.isNotBlank() } ?: "Notes"
+        val result = snackbar.showSnackbar("Saved to $where", actionLabel = "Undo", duration = SnackbarDuration.Short)
+        if (result == SnackbarResult.ActionPerformed) viewModel.undoSave() else viewModel.clearSaved()
+    }
+
+    Box(modifier.fillMaxSize().background(P.Canvas).imePadding()) {
+        Column(
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            ReadingChip(reading) { picking = true }
+            Column(
+                Modifier.fillMaxWidth().clip(SlothShapes.Card).background(P.Card).border(1.dp, P.Border, SlothShapes.Card).padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                if (draft.quote.isNotEmpty()) QuoteField(draft.quote, onChange = viewModel::setQuote) { viewModel.setQuote("") }
+                NoteField(
+                    value = draft.text,
+                    onChange = viewModel::setText,
+                    placeholder = if (draft.quote.isNotEmpty()) "Your thoughts on it" else "Write a note",
+                    modifier = Modifier.focusRequester(focus)
+                )
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    if (clipHasText) {
+                        SmallAction(Icons.Outlined.ContentPaste, "Paste quote") {
+                            val text = runCatching { clipboard?.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.toString() }
+                                .getOrNull().orEmpty()
+                            viewModel.pasteQuote(text)
+                        }
+                    }
+                    MicButton(dictation) {
+                        when {
+                            dictation == DictationState.LISTENING -> viewModel.finishDictation()
+                            dictation != DictationState.IDLE -> Unit
+                            context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED -> viewModel.startDictation()
+                            else -> mic.launch(Manifest.permission.RECORD_AUDIO)
+                        }
+                    }
+                    if (dictation != DictationState.IDLE) {
+                        Text(
+                            if (dictation == DictationState.LISTENING) "Listening · tap to stop" else "Writing it down…",
+                            color = P.Muted, style = SlothType.Small, maxLines = 1
+                        )
+                    }
+                    Box(Modifier.weight(1f))
+                    SlothButton("Save", primary = true, enabled = !draft.isEmpty) { viewModel.save() }
+                }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                SectionLabel(
+                    reading?.title?.takeIf { it.isNotBlank() }?.let { "In $it · $count" } ?: "Latest notes",
+                    modifier = Modifier.weight(1f)
+                )
+                SlothLink("All notes") { onOpenNotes(null) }
+            }
+            latest.forEach { n -> NoteCard(n, isSelected = false) { onOpenNotes(n.id) } }
+            if (latest.isEmpty()) {
+                Text(
+                    if (reading != null) "Nothing from here yet: your first note will show here." else "Your notes will show here.",
+                    color = P.Faint, style = SlothType.Small
+                )
+            }
+        }
+        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
+    }
+
+    if (picking) {
+        ReadingPicker(
+            reading = reading,
+            choices = viewModel.choices.collectAsStateWithLifecycle().value,
+            onPick = { viewModel.setReading(it); picking = false },
+            onPage = viewModel::setPage,
+            onDismiss = { picking = false }
+        )
+    }
+}
+
+@Composable
+private fun ReadingChip(reading: NoteSource?, onClick: () -> Unit) {
+    val label = reading?.label?.takeIf { it.isNotBlank() } ?: reading?.url
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 44.dp).clip(SlothShapes.Round)
+            .background(if (reading != null) P.AccentSoft else P.Card)
+            .border(1.dp, if (reading != null) P.Accent else P.Control, SlothShapes.Round)
+            .clickable(role = Role.Button, onClickLabel = "Change what you're reading", onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Icon(reading?.kind?.let(::kindIcon) ?: Icons.Outlined.AutoStories, contentDescription = null, tint = P.Accent, modifier = Modifier.size(18.dp))
+        if (label != null) {
+            Text("Reading", color = P.Muted, style = SlothType.Small)
+            Text(label, color = P.Text, style = SlothType.Body, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        } else {
+            Text("What are you reading?", color = P.Muted, style = SlothType.Body, modifier = Modifier.weight(1f))
+        }
+        Icon(Icons.Outlined.ExpandMore, contentDescription = null, tint = P.Muted, modifier = Modifier.size(18.dp))
+    }
+}
+
+@Composable
+private fun MicButton(state: DictationState, onClick: () -> Unit) {
+    val on = state != DictationState.IDLE
+    Box(
+        Modifier.size(44.dp).clip(SlothShapes.Round).background(if (on) P.AccentSoft else P.Card)
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics {
+                contentDescription = when (state) {
+                    DictationState.IDLE -> "Dictate, on this tablet"
+                    DictationState.LISTENING -> "Stop and write it down"
+                    DictationState.WRITING -> "Writing it down"
+                }
+            },
+        contentAlignment = Alignment.Center
+    ) {
+        if (state == DictationState.WRITING) CircularProgressIndicator(color = P.Accent, strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
+        else Icon(Icons.Outlined.Mic, contentDescription = null, tint = if (on) P.Accent else P.Muted, modifier = Modifier.size(20.dp))
+    }
+}
+
+/** What you're reading: the page for the current one, then recent sources and SlothBooks, or something new. */
+@Composable
+private fun ReadingPicker(
+    reading: NoteSource?,
+    choices: List<NoteSource>,
+    onPick: (NoteSource?) -> Unit,
+    onPage: (String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var adding by remember { mutableStateOf(false) }
+    var page by remember { mutableStateOf(reading?.page.orEmpty()) }
+    if (adding) {
+        SourceDialog(initial = null, onDismiss = { adding = false }, onSave = { s -> adding = false; if (s != null) onPick(s) })
+        return
+    }
+    AlertDialog(
+        onDismissRequest = { onPage(page); onDismiss() },
+        containerColor = P.Card,
+        title = { Text("What are you reading?", color = P.Text, style = SlothType.Title) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (reading != null && reading.kind == SourceKind.BOOK) {
+                    FormField("Page or chapter in ${reading.title}", page, { page = it.take(40) }, hint = "p. 27")
+                }
+                val others = choices.filter { it.title != reading?.title || it.url != reading?.url }
+                if (others.isNotEmpty()) {
+                    SectionLabel("Recent and in SlothBooks", modifier = Modifier.padding(top = 8.dp))
+                    others.forEach { s ->
+                        Row(
+                            Modifier.fillMaxWidth().heightIn(min = 44.dp).clip(SlothShapes.Row)
+                                .clickable(role = Role.Button) { onPick(s) }.padding(horizontal = 4.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Icon(kindIcon(s.kind), contentDescription = null, tint = P.Muted, modifier = Modifier.size(18.dp))
+                            Text(s.title.ifBlank { s.url }, color = P.Text, style = SlothType.Body, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                }
+                HorizontalDivider(color = P.Border, modifier = Modifier.padding(vertical = 4.dp))
+                SlothLink("Something else…") { adding = true }
+                if (reading != null) SlothLink("Not reading anything") { onPick(null) }
+            }
+        },
+        confirmButton = { TextButton(onClick = { onPage(page); onDismiss() }) { Text("Done", color = P.Accent) } }
+    )
+}

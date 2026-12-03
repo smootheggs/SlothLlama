@@ -21,21 +21,39 @@ sealed interface BubbleTarget {
     data class Chat(val conversationId: String) : BubbleTarget
     /** (1.78) A tutor: the chat you last had with it in the bubble, or a new one. */
     data class Tutor(val personaId: String) : BubbleTarget
+    /** (1.82) SlothLlama's own bubble: it opens on a quick note; its Chat is the general assistant's. */
+    data object Toolkit : BubbleTarget
 }
+
+/** (1.82) The tabs along the top of every bubble. */
+enum class BubbleTab(val label: String) { CHAT("Chat"), NOTE("Note") }
 
 /** (1.76) The plain rules behind chat bubbles, kept apart from Android so they can be tested. */
 object BubbleRules {
     const val SHORTCUT_PREFIX = "chat:"
     /** (1.78) A tutor's bubble and shortcut. */
     const val TUTOR_PREFIX = "tutor:"
+    /** (1.82) SlothLlama's own bubble and shortcut. */
+    const val TOOLKIT_ID = "sloth:notes"
+    /** (1.82) Opens the Notes page; "note:<id>" opens one note on it. */
+    const val NOTES_TARGET = "notes"
+    const val NOTE_PREFIX = "note:"
     private val ID_FORM = Regex("^[A-Za-z0-9_-]{1,64}$")
+    val TOOLKIT_SEGMENTS = listOf("sloth", "notes")
+
+    /** The tab a bubble opens on: a quick note in SlothLlama's own, the chat in a tutor's. */
+    fun startTab(target: BubbleTarget): BubbleTab = if (target == BubbleTarget.Toolkit) BubbleTab.NOTE else BubbleTab.CHAT
 
     fun shortcutIdFor(conversationId: String) = SHORTCUT_PREFIX + conversationId
 
+    /** A shortcut some bubble stands on, which the app's own shortcut list must keep. */
+    fun isBubbleShortcut(id: String): Boolean = id.startsWith(SHORTCUT_PREFIX) || id.startsWith(TUTOR_PREFIX) || id == TOOLKIT_ID
+
     fun tutorShortcutIdFor(personaId: String) = TUTOR_PREFIX + personaId
 
-    /** A bubble's address, as path segments: `tutor/<persona>` (1.78) or `<chat>` (1.76). */
+    /** A bubble's address, as path segments: `sloth/notes` (1.82), `tutor/<persona>` (1.78) or `<chat>` (1.76). */
     fun targetOf(segments: List<String>): BubbleTarget? = when {
+        segments == TOOLKIT_SEGMENTS -> BubbleTarget.Toolkit
         segments.size == 2 && segments.first() == "tutor" -> validId(segments.last())?.let { BubbleTarget.Tutor(it) }
         segments.size == 1 -> validId(segments.first())?.let { BubbleTarget.Chat(it) }
         else -> null

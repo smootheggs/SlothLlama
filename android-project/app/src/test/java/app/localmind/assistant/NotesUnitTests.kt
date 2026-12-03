@@ -2,6 +2,7 @@ package app.localmind.assistant
 
 import app.localmind.assistant.domain.notes.CheckItem
 import app.localmind.assistant.domain.notes.Note
+import app.localmind.assistant.domain.notes.NoteDraft
 import app.localmind.assistant.domain.notes.NoteFilter
 import app.localmind.assistant.domain.notes.NoteRules
 import app.localmind.assistant.domain.notes.NoteSource
@@ -131,5 +132,40 @@ class NotesUnitTests {
         val (title, body) = NoteRules.forReader(note("a", "chiefly", quote = "the butcher", source = smith))
         assertEquals("The Wealth of Nations · p. 27", title)
         assertEquals("“the butcher”\n\nchiefly", body)
+    }
+
+    @Test
+    fun theBubbleOffersRecentSourcesOncePerBookOrPage() {
+        val notes = listOf(
+            note("1", "a", at = 5, source = smith),
+            note("2", "b", at = 4, source = NoteSource(SourceKind.BOOK, "THE WEALTH OF NATIONS", "p. 3")),
+            note("3", "c", at = 3, source = NoteSource(SourceKind.WEB, "Page A", url = "https://a.org")),
+            note("4", "d", at = 2, source = NoteSource(SourceKind.WEB, "Page A again", url = "https://a.org")),
+            note("5", "e", at = 1, source = NoteSource(SourceKind.CHAT, "Trader"))
+        )
+        val recent = NoteRules.recentSources(notes)
+        assertEquals(listOf("The Wealth of Nations", "Page A"), recent.map { it.title })
+        assertEquals("", recent.first().page)
+    }
+
+    @Test
+    fun theBubbleListsTheNewestNotesFromWhatYoureReading() {
+        val notes = listOf(
+            note("1", "a", at = 1, source = smith),
+            note("2", "b", at = 3, source = smith.copy(page = "p. 40")),
+            note("3", "c", at = 2, source = NoteSource(SourceKind.BOOK, "Meditations")),
+            note("4", "d", at = 4, source = NoteSource(SourceKind.WEB, "A", url = "https://a.org")),
+            note("5", "e", at = 5, source = NoteSource(SourceKind.WEB, "B", url = "https://b.org"))
+        )
+        assertEquals(listOf("2", "1"), NoteRules.latestFrom(notes, smith).map { it.id })
+        assertEquals(listOf("4"), NoteRules.latestFrom(notes, NoteSource(SourceKind.WEB, "A", url = "https://a.org")).map { it.id })
+        assertEquals(listOf("5", "4"), NoteRules.latestFrom(notes, null, limit = 2).map { it.id })
+    }
+
+    @Test
+    fun aDraftIsEmptyUntilItHasWords() {
+        assertTrue(NoteDraft().isEmpty)
+        assertTrue(NoteDraft(" ", "\n").isEmpty)
+        assertFalse(NoteDraft(quote = "q").isEmpty)
     }
 }

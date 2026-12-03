@@ -4,6 +4,7 @@ import android.content.Context
 import android.util.AtomicFile
 import android.util.Log
 import app.localmind.assistant.domain.notes.Note
+import app.localmind.assistant.domain.notes.NoteDraft
 import app.localmind.assistant.domain.notes.NoteRules
 import app.localmind.assistant.domain.notes.NoteSource
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -37,6 +38,27 @@ class NotesStore @Inject constructor(@ApplicationContext context: Context) {
     private val _notes = MutableStateFlow(withLegacy(read()))
     /** Newest first. */
     val notes: StateFlow<List<Note>> = _notes.asStateFlow()
+
+    private val _reading = MutableStateFlow(readPref(READING, NoteSource.serializer())?.let(NoteRules::cleanSource))
+    /** (1.82) What you're reading: new notes in the bubble take it as their source until you change it. */
+    val reading: StateFlow<NoteSource?> = _reading.asStateFlow()
+
+    fun setReading(source: NoteSource?) {
+        val s = source?.let(NoteRules::cleanSource)
+        _reading.value = s
+        prefs.edit().apply { if (s == null) remove(READING) else putString(READING, json.encodeToString(NoteSource.serializer(), s)) }.apply()
+    }
+
+    /** (1.82) The bubble's unsaved note, kept until it's saved or cleared. */
+    fun draft(): NoteDraft = readPref(DRAFT, NoteDraft.serializer()) ?: NoteDraft()
+
+    fun saveDraft(draft: NoteDraft) {
+        val d = draft.copy(text = draft.text.take(NoteRules.MAX_TEXT), quote = draft.quote.take(NoteRules.MAX_QUOTE))
+        prefs.edit().apply { if (d.isEmpty) remove(DRAFT) else putString(DRAFT, json.encodeToString(NoteDraft.serializer(), d)) }.apply()
+    }
+
+    private fun <T> readPref(key: String, serializer: kotlinx.serialization.KSerializer<T>): T? =
+        prefs.getString(key, null)?.let { runCatching { json.decodeFromString(serializer, it) }.getOrNull() }
 
     /** A new note. Blank parts are dropped; an empty note isn't kept. */
     fun add(text: String, quote: String = "", source: NoteSource? = null): Note {
@@ -147,6 +169,8 @@ class NotesStore @Inject constructor(@ApplicationContext context: Context) {
         /** Also listed in BackupManager's settings files, so older backups still bring their notes. */
         const val PREFS = "notes"
         private const val LEGACY_KEY = "items"
+        private const val READING = "reading"
+        private const val DRAFT = "draft"
         private const val TAG = "NotesStore"
         private val LIST = ListSerializer(Note.serializer())
         private val STOP = setOf("the", "a", "an", "my", "about", "for", "of", "to", "in", "on", "and", "or", "what", "did", "i")

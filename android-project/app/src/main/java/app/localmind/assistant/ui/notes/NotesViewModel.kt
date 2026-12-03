@@ -6,7 +6,10 @@ import androidx.lifecycle.viewModelScope
 import app.localmind.assistant.data.ask.AskInbox
 import app.localmind.assistant.data.ask.LaunchRequest
 import app.localmind.assistant.data.attachments.AttachmentStore
+import app.localmind.assistant.data.bubble.BadgeColors
+import app.localmind.assistant.data.bubble.ChatBubbles
 import app.localmind.assistant.data.tools.NotesStore
+import app.localmind.assistant.domain.bubble.BubbleOutcome
 import app.localmind.assistant.domain.notes.Note
 import app.localmind.assistant.domain.notes.NoteFilter
 import app.localmind.assistant.domain.notes.NoteRules
@@ -35,6 +38,7 @@ class NotesViewModel @Inject constructor(
     private val store: NotesStore,
     private val attachments: AttachmentStore,
     private val askInbox: AskInbox,
+    private val bubbles: ChatBubbles,
     private val saved: SavedStateHandle
 ) : ViewModel() {
     val notes: StateFlow<List<Note>> = store.notes
@@ -160,6 +164,12 @@ class NotesViewModel @Inject constructor(
         if (n.isEmpty) return
         val title = n.source?.label?.takeIf { it.isNotBlank() } ?: "Note"
         askInbox.post(LaunchRequest.Shared(prompt = prompt, document = attachments.textDocument("Note: $title", n.plain)))
+    }
+
+    /** (1.82) SlothLlama's own bubble, opening on a quick note. */
+    fun floatNotes(colors: BadgeColors): BubbleOutcome {
+        flush()
+        return bubbles.floatToolkit(colors)
     }
 
     override fun onCleared() {

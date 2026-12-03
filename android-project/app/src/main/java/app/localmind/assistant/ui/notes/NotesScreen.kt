@@ -46,6 +46,7 @@ import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.FormatQuote
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.PhotoCamera
+import androidx.compose.material.icons.outlined.PictureInPictureAlt
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material.icons.outlined.Search
@@ -96,12 +97,14 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.localmind.assistant.domain.bubble.BubbleRules
 import app.localmind.assistant.domain.notes.CheckItem
 import app.localmind.assistant.domain.notes.Note
 import app.localmind.assistant.domain.notes.NoteFilter
 import app.localmind.assistant.domain.notes.NoteRules
 import app.localmind.assistant.domain.notes.NoteSource
 import app.localmind.assistant.domain.notes.SourceKind
+import app.localmind.assistant.ui.chat.components.rememberFloatAsBubble
 import app.localmind.assistant.ui.common.EditDialog
 import app.localmind.assistant.ui.common.FormField
 import app.localmind.assistant.ui.common.Segments
@@ -131,6 +134,8 @@ fun NotesScreen(viewModel: NotesViewModel, onBack: () -> Unit, onRead: (String) 
         val result = snackbar.showSnackbar("Note deleted", actionLabel = "Undo", duration = SnackbarDuration.Short)
         if (result == SnackbarResult.ActionPerformed) viewModel.undoDelete() else viewModel.clearDeleted()
     }
+    val float = rememberFloatAsBubble(snackbar) { _, colors -> viewModel.floatNotes(colors) }
+    val floatNotes: () -> Unit = { float(BubbleRules.TOOLKIT_ID) }
     // Leaving the app saves the open note at once, not a moment later.
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { viewModel.flush() }
 
@@ -142,7 +147,7 @@ fun NotesScreen(viewModel: NotesViewModel, onBack: () -> Unit, onRead: (String) 
         when {
             wide -> Row(Modifier.fillMaxSize()) {
                 Column(Modifier.width(LIST_PANE).fillMaxHeight()) {
-                    NotesBar(viewModel, onBack = leave)
+                    NotesBar(viewModel, onBack = leave, onFloat = floatNotes)
                     NoteList(viewModel, selectedId = open?.id)
                 }
                 VerticalDivider(color = P.Border)
@@ -159,7 +164,7 @@ fun NotesScreen(viewModel: NotesViewModel, onBack: () -> Unit, onRead: (String) 
                 key(open.id) { NoteEditor(open, wide = false, viewModel = viewModel, onRead = read) }
             }
             else -> Column(Modifier.fillMaxSize()) {
-                NotesBar(viewModel, onBack = leave)
+                NotesBar(viewModel, onBack = leave, onFloat = floatNotes)
                 NoteList(viewModel, selectedId = null)
             }
         }
@@ -170,13 +175,18 @@ fun NotesScreen(viewModel: NotesViewModel, onBack: () -> Unit, onRead: (String) 
 private val LIST_PANE = 400.dp
 
 @Composable
-private fun NotesBar(viewModel: NotesViewModel, onBack: () -> Unit) {
+private fun NotesBar(viewModel: NotesViewModel, onBack: () -> Unit, onFloat: () -> Unit) {
     val notes by viewModel.notes.collectAsStateWithLifecycle()
     SlothTopBar(
         title = "Notes",
         subtitle = "${notes.size} ${if (notes.size == 1) "note" else "notes"} · on this tablet",
         onBack = onBack,
-        actions = { SlothButton("New note", primary = true, modifier = Modifier.padding(end = 8.dp)) { viewModel.new() } }
+        actions = {
+            IconButton(onClick = onFloat) {
+                Icon(Icons.Outlined.PictureInPictureAlt, contentDescription = "Notes in a bubble, over any app", tint = P.Muted)
+            }
+            SlothButton("New note", primary = true, modifier = Modifier.padding(end = 8.dp)) { viewModel.new() }
+        }
     )
 }
 
@@ -263,7 +273,7 @@ private fun SearchField(query: String, onChange: (String) -> Unit, modifier: Mod
 }
 
 @Composable
-private fun NoteCard(n: Note, isSelected: Boolean, onClick: () -> Unit) {
+internal fun NoteCard(n: Note, isSelected: Boolean, onClick: () -> Unit) {
     Column(
         Modifier.fillMaxWidth().clip(SlothShapes.Card).background(if (isSelected) P.AccentSoft else P.Card)
             .border(1.dp, if (isSelected) P.Accent else P.Border, SlothShapes.Card)
@@ -295,7 +305,7 @@ private fun NoteCard(n: Note, isSelected: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-private fun QuoteText(quote: String, maxLines: Int = Int.MAX_VALUE) {
+internal fun QuoteText(quote: String, maxLines: Int = Int.MAX_VALUE) {
     Row(Modifier.height(IntrinsicSize.Min)) {
         Box(Modifier.width(3.dp).fillMaxHeight().clip(SlothShapes.Tag).background(P.AccentSoft))
         Text(
@@ -392,7 +402,7 @@ private fun NoteEditor(note: Note, wide: Boolean, viewModel: NotesViewModel, onR
                         quoteOpen = false
                     }
                 }
-                Field(
+                NoteField(
                     value = note.text,
                     onChange = { t -> viewModel.edit { it.copy(text = t.take(NoteRules.MAX_TEXT)) } },
                     placeholder = if (note.quote.isNotBlank()) "Your thoughts on it" else "Write a note",
@@ -455,7 +465,7 @@ private fun SourceChip(source: NoteSource?, onClick: () -> Unit) {
     }
 }
 
-private fun kindIcon(kind: SourceKind): ImageVector = when (kind) {
+internal fun kindIcon(kind: SourceKind): ImageVector = when (kind) {
     SourceKind.BOOK -> Icons.Outlined.AutoStories
     SourceKind.WEB -> Icons.Outlined.Public
     SourceKind.CHAT -> Icons.Outlined.ChatBubbleOutline
@@ -464,10 +474,10 @@ private fun kindIcon(kind: SourceKind): ImageVector = when (kind) {
 }
 
 @Composable
-private fun QuoteField(quote: String, onChange: (String) -> Unit, onRemove: () -> Unit) {
+internal fun QuoteField(quote: String, onChange: (String) -> Unit, onRemove: () -> Unit) {
     Row(Modifier.height(IntrinsicSize.Min).fillMaxWidth()) {
         Box(Modifier.width(3.dp).fillMaxHeight().clip(SlothShapes.Tag).background(P.AccentSoft))
-        Field(
+        NoteField(
             value = quote, onChange = onChange, placeholder = "The words you're quoting",
             style = SlothType.Body.copy(fontStyle = FontStyle.Italic), color = P.Muted,
             modifier = Modifier.weight(1f).padding(start = 12.dp, top = 4.dp, bottom = 4.dp)
@@ -477,7 +487,7 @@ private fun QuoteField(quote: String, onChange: (String) -> Unit, onRemove: () -
 }
 
 @Composable
-private fun Field(
+internal fun NoteField(
     value: String,
     onChange: (String) -> Unit,
     placeholder: String,
@@ -561,7 +571,7 @@ private fun Checklist(items: List<CheckItem>, onChange: (List<CheckItem>) -> Uni
 }
 
 @Composable
-private fun SmallAction(icon: ImageVector, label: String, onClick: () -> Unit) {
+internal fun SmallAction(icon: ImageVector, label: String, onClick: () -> Unit) {
     Row(
         Modifier.heightIn(min = 44.dp).clip(SlothShapes.Round).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -574,7 +584,7 @@ private fun SmallAction(icon: ImageVector, label: String, onClick: () -> Unit) {
 
 /** Where a note's words came from: a book (and page), a web page (and link) or anything else with a name. */
 @Composable
-private fun SourceDialog(initial: NoteSource?, onDismiss: () -> Unit, onSave: (NoteSource?) -> Unit) {
+internal fun SourceDialog(initial: NoteSource?, onDismiss: () -> Unit, onSave: (NoteSource?) -> Unit) {
     val kinds = buildList {
         add(SourceKind.BOOK); add(SourceKind.WEB); add(SourceKind.OTHER)
         initial?.kind?.takeIf { it !in this }?.let(::add)
@@ -610,5 +620,5 @@ private fun kindName(kind: SourceKind) = when (kind) {
     SourceKind.OTHER -> "Other"
 }
 
-private fun ago(time: Long): String =
+internal fun ago(time: Long): String =
     DateUtils.getRelativeTimeSpanString(time, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS, DateUtils.FORMAT_ABBREV_RELATIVE).toString()
