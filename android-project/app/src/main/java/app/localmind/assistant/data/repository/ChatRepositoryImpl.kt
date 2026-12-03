@@ -45,7 +45,9 @@ class ChatRepositoryImpl @Inject constructor(
     private val personaModels: PersonaModelStore,
     private val tutorLevels: TutorLevelStore,
     private val memory: app.localmind.assistant.data.memory.MemoryStore,
-    private val toolRunner: app.localmind.assistant.data.tools.ToolRunner
+    private val toolRunner: app.localmind.assistant.data.tools.ToolRunner,
+    /** (1.76) A floated chat's bubble goes when the chat is deleted or archived. */
+    private val bubbles: app.localmind.assistant.data.bubble.ChatBubbles
 ) : ChatRepository {
 
     override val engineState: StateFlow<EngineRuntimeState>
@@ -118,15 +120,18 @@ class ChatRepositoryImpl @Inject constructor(
     override suspend fun archiveConversation(conversationId: String, isArchived: Boolean) =
         withContext(Dispatchers.IO) {
             dao.setConversationArchived(conversationId, isArchived, System.currentTimeMillis())
+            if (isArchived) bubbles.remove(listOf(conversationId))
         }
 
     override suspend fun deleteConversation(conversationId: String) =
         withContext(Dispatchers.IO) {
             dao.deleteConversation(conversationId)
+            bubbles.remove(listOf(conversationId))
         }
 
     override suspend fun deleteAllConversations() = withContext(Dispatchers.IO) {
         dao.deleteAllConversations()
+        bubbles.removeAll()
     }
 
     override suspend fun deleteMessage(messageId: String) = withContext(Dispatchers.IO) {

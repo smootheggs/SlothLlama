@@ -4,6 +4,31 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 1.76.0 — 2026-12-03
+
+**Chats in bubbles, over any app**
+
+- **Float a chat.** ⋯ → **Float as a bubble** puts the open chat in an Android bubble that sits
+  over whatever app you're in. Tap it to open the chat in a small window; tap again to tuck it
+  away. Each chat gets its own bubble, showing its tutor's badge (粵, 普, Au…), so a tutor can
+  stay one tap away while you read or browse.
+- **The bubble is the chat, smaller.** The same messages, voice input, read-aloud and tap-to-look-up
+  as in the app, with the tutor's name at the top, the model chip, and a button that opens the
+  chat full size in SlothLlama. A bubble stays with its one tutor; another tutor is another chat.
+- **The model rests until you send.** Opening a bubble doesn't load the model, so the app you're
+  in isn't pushed out of memory; the chip says "Resting" until your first message wakes it.
+- **One reply at a time.** A bubble and the app share the model, which can't write two replies
+  at once or switch models in the middle of one. A second reply, a model switch or an unload now
+  waits for the one being written (before, two at once could crash).
+- **What Android asks.** Bubbles come through a notification, so the first float asks to allow
+  notifications. If Android is set to bubble only chosen chats, the chat waits in your
+  notifications for you to tap its bubble button; if bubbles are off, a message offers Android's
+  setting. Deleting or archiving a chat takes its bubble away.
+- **Private by design.** The bubble's notification and shortcut carry only the tutor's name,
+  never the chat's title or anything said; on the lock screen it reads "SlothLlama · A chat". The
+  bubble window isn't exported (only its own notification can open it), it checks the chat id it
+  was given, and the privacy screen covers it too. Nothing goes online.
+
 ## SlothLlama 1.75.0 — 2026-11-29
 
 **Chats, without the clutter; tutors as cards**

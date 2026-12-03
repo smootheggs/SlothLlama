@@ -12,7 +12,8 @@
     <!-- Voice input: recorded and transcribed on the device, asked for the first time you tap the mic. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
 
-    <!-- Only for the optional daily flashcard reminder; asked when you switch it on. -->
+    <!-- Only for the optional daily flashcard reminder and (1.76) chat bubbles, which come
+         through a notification; asked the first time you switch either on. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
@@ -69,6 +70,17 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- (1.76) A chat floated over other apps as an Android bubble. Not exported: only the
+             bubble's own notification opens it. Resizeable and embeddable, as bubbles require. -->
+        <activity
+            android:name=".BubbleActivity"
+            android:exported="false"
+            android:allowEmbedded="true"
+            android:resizeableActivity="true"
+            android:windowSoftInputMode="adjustResize"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
+            android:theme="@android:style/Theme.DeviceDefault.NoActionBar" />
 
         <!-- "Ask SlothLlama" in other apps' text-selection menu. Only forwards the selected text to
              the chat box; nothing is sent until you tap send. -->

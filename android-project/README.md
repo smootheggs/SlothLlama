@@ -19,7 +19,9 @@ start). Learn and Know each have a page with everything in them; Know's includes
 pinned, with Edit beside what it changes. Pages sit in a clipped area beside the rail and leave
 the mark to it (`LocalRailShown`); only the app's frame pads for the navigation bar. A layout's size is read in its own scope, never from a box nested inside it (1.74.1). (1.75) The chat list holds only chats (New chat, search, conversations
 by day); the top bar holds the chat's title, the model chip and ⋯; an empty chat shows the persona
-and things to try.
+and things to try. (1.76) ⋯ → Float as a bubble puts a chat in an Android bubble over any app: the
+same chat screen in bubble mode (`ChatScreen(onOpenInApp = …)` in `BubbleActivity`), with the
+model resting until you send.
 
 **Design rules.** OLED black and quiet. 🦥 is you and the app, 🦞 the Lobster, flags are for
 languages, and at most one emoji per line. Icons, not emoji, on buttons and chips. (1.69) Every
@@ -560,6 +562,10 @@ the pictures to `app/build/outputs/roborazzi/`.
   mailbox can only fill the message box, attach something or offer a catch to file: none of
   them can send a message or act. The mailbox is AES-256-GCM encrypted; its key is wrapped by the
   Android Keystore and kept out of backups.
+- **Chat bubbles show no chat** (1.76). A bubble's notification and shortcut carry only the
+  tutor's name; the lock screen shows "SlothLlama · A chat". The bubble's window isn't exported,
+  reads its chat from the intent's data and checks it, and goes when the chat is deleted or
+  archived.
 - **Nothing leaves in logs or backups.** Chat text isn't logged, and app data is excluded from
   cloud backup and device transfer. Settings → Privacy screen blocks screenshots and Recents.
 - **The hand-off with the Lobster** (1.43). The one door besides the mailbox, on this tablet
@@ -606,7 +612,10 @@ the pictures to `app/build/outputs/roborazzi/`.
    for lookups that only read (dictionary, sums, units, the date, your library and notes) and
    they run; anything that saves, changes or sends waits for your tap, and Lobster orders and
    timers never come from a model.
-5. Intents to the other app name it exactly; PendingIntents are immutable.
+5. Intents to the other app name it exactly; PendingIntents are immutable. (1.76) The one
+   exception is a chat bubble's, which Android requires to be mutable: it names its activity,
+   carries the chat in its data (which a fill-in can't change), and the activity, not exported,
+   checks the id.
 6. New secrets go in the Keystore, never in logs, backups, links or the repo.
 
 ## Getting models

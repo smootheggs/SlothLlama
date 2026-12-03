@@ -7,6 +7,7 @@ import androidx.core.content.pm.ShortcutManagerCompat
 import androidx.core.graphics.drawable.IconCompat
 import app.localmind.assistant.MainActivity
 import app.localmind.assistant.R
+import app.localmind.assistant.domain.bubble.BubbleRules
 import app.localmind.assistant.domain.persona.BuiltInPersonas
 
 /**
@@ -24,7 +25,13 @@ object AppShortcuts {
             shortcut(context, "cantonese", "Cantonese tutor", "Practise Cantonese", TARGET_PERSONA_PREFIX + BuiltInPersonas.CANTONESE_PARTNER.id),
             shortcut(context, "flashcards", "Flashcards", "Review flashcards", TARGET_FLASHCARDS)
         )
-        runCatching { ShortcutManagerCompat.setDynamicShortcuts(context, shortcuts) }
+        runCatching {
+            // (1.76) Chats floated as bubbles keep their shortcuts: a bubble needs its own.
+            val floated = ShortcutManagerCompat.getDynamicShortcuts(context)
+                .filter { it.id.startsWith(BubbleRules.SHORTCUT_PREFIX) }
+            val room = ShortcutManagerCompat.getMaxShortcutCountPerActivity(context) - shortcuts.size
+            ShortcutManagerCompat.setDynamicShortcuts(context, shortcuts + floated.take(room.coerceAtLeast(0)))
+        }
     }
 
     private fun shortcut(context: Context, id: String, short: String, long: String, target: String) =

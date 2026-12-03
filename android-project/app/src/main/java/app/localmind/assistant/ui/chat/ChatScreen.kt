@@ -16,6 +16,8 @@ import androidx.compose.material.icons.outlined.Archive
 import androidx.compose.material.icons.outlined.DriveFileRenameOutline
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.MoreHoriz
+import androidx.compose.material.icons.outlined.OpenInFull
+import androidx.compose.material.icons.outlined.PictureInPictureAlt
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -79,6 +81,7 @@ import app.localmind.assistant.ui.study.LocalSaveWordAction
 import app.localmind.assistant.ui.chat.components.ChatActions
 import app.localmind.assistant.ui.chat.components.LocalChatActions
 import app.localmind.assistant.ui.chat.components.StartPage
+import app.localmind.assistant.ui.chat.components.rememberFloatAsBubble
 import app.localmind.assistant.ui.chat.components.QuickActions
 import app.localmind.assistant.domain.model.MessageStatus
 import app.localmind.assistant.domain.model.MessageRole
@@ -129,10 +132,16 @@ fun ChatScreen(
     /** Who a project asked (the Scribe or the Grill) and the project's name, while that ask is open. */
     projectAsk: Pair<String, String>? = null,
     onKeepInProject: ((String) -> Unit)? = null,
+    /**
+     * (1.76) Set when the chat is shown in a bubble over another app: just this chat, its tutor's
+     * name, the model and a way into the app, with no chat list.
+     */
+    onOpenInApp: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
+    val inBubble = onOpenInApp != null
     // Landscape on a tablet: the chat list stays open on the left instead of sliding over.
-    val wide = windowRoom().wide
+    val wide = !inBubble && windowRoom().wide
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val voiceState by viewModel.voiceState.collectAsStateWithLifecycle()
     val voiceLevel by viewModel.voiceLevel.collectAsStateWithLifecycle()
@@ -142,6 +151,7 @@ fun ChatScreen(
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
+    val floatAsBubble = rememberFloatAsBubble(viewModel, snackbarHostState)
     val speaker = rememberTutorSpeaker()
     val persona = uiState.activePersona
     val speakAction: ((String) -> Unit)? = persona.speech?.let { language ->
@@ -284,8 +294,10 @@ fun ChatScreen(
                         // list on a wide screen there's nothing to open; otherwise ☰ opens it. The
                         // model is a chip that opens Models; ⋯ holds what you can do with this chat.
                         TopAppBar(
+                            // A bubble has no status bar to clear.
+                            windowInsets = if (inBubble) WindowInsets(0, 0, 0, 0) else TopAppBarDefaults.windowInsets,
                             navigationIcon = {
-                                if (!wide) {
+                                if (!wide && !inBubble) {
                                     IconButton(onClick = { scope.launch { drawerState.open() } }) {
                                         Icon(Icons.Default.Menu, contentDescription = "Chats", tint = P.Text)
                                     }
@@ -293,17 +305,22 @@ fun ChatScreen(
                             },
                             title = {
                                 Text(
-                                    uiState.activeConversation?.title ?: "New chat",
+                                    if (inBubble) persona.name else uiState.activeConversation?.title ?: "New chat",
                                     color = P.Text, style = SlothType.Title.copy(fontWeight = FontWeight.Medium),
                                     maxLines = 1, overflow = TextOverflow.Ellipsis
                                 )
                             },
                             actions = {
                                 ModelChip(uiState, compact = !wide, onClick = onOpenModels)
-                                ChatMenu(
+                                if (onOpenInApp != null) {
+                                    IconButton(onClick = onOpenInApp) {
+                                        Icon(Icons.Outlined.OpenInFull, contentDescription = "Open in SlothLlama", tint = P.Text)
+                                    }
+                                } else ChatMenu(
                                     canChange = uiState.activeConversation != null,
                                     generating = uiState.isGenerating,
                                     onNew = viewModel::createNewConversation,
+                                    onFloat = floatAsBubble,
                                     onRename = { uiState.activeConversation?.let(viewModel::requestRenameConversation) },
                                     onArchive = { uiState.activeConversation?.let(viewModel::archiveConversation) },
                                     onDelete = { uiState.activeConversation?.let(viewModel::requestDeleteConversation) }
@@ -325,10 +342,13 @@ fun ChatScreen(
                         onCancelEdit = viewModel::cancelEditingMessage,
                         onSubmitEdit = viewModel::submitEditedMessage,
                         activePersona = persona,
-                        personas = uiState.personas,
+                        // A bubble is one chat with one tutor; another tutor means another chat.
+                        personas = if (inBubble) listOf(persona) else uiState.personas,
                         onSelectPersona = { selected ->
-                            speaker.stop()
-                            viewModel.startConversationWith(selected.id)
+                            if (!inBubble) {
+                                speaker.stop()
+                                viewModel.startConversationWith(selected.id)
+                            }
                         },
                         voiceState = voiceState,
                         voiceLevel = voiceLevel,
@@ -412,7 +432,9 @@ fun ChatScreen(
         }
     }
 
-    if (wide) {
+    if (inBubble) {
+        chatContent()
+    } else if (wide) {
         Row(Modifier.fillMaxSize().background(P.Canvas)) {
             // (1.75) The list as a page of its own beside the chat, on the canvas like the rail.
             Box(
@@ -507,6 +529,7 @@ private fun ModelChip(uiState: ChatUiState, compact: Boolean, onClick: () -> Uni
         ModelRuntimeStatus.GENERATING -> P.Accent
         ModelRuntimeStatus.READY -> P.Success
         ModelRuntimeStatus.NO_MODEL_LOADED -> P.Warning
+        ModelRuntimeStatus.RESTING -> P.Faint
         ModelRuntimeStatus.ERROR -> P.Danger
     }
     val name = when {
@@ -538,12 +561,16 @@ private fun ModelChip(uiState: ChatUiState, compact: Boolean, onClick: () -> Uni
     }
 }
 
-/** (1.75) What you can do with this chat: start another, rename it, archive it, delete it. */
+/**
+ * (1.75) What you can do with this chat: start another, rename it, archive it, delete it, and
+ * (1.76) float it over other apps as a bubble.
+ */
 @Composable
 private fun ChatMenu(
     canChange: Boolean,
     generating: Boolean,
     onNew: () -> Unit,
+    onFloat: () -> Unit,
     onRename: () -> Unit,
     onArchive: () -> Unit,
     onDelete: () -> Unit
@@ -561,6 +588,11 @@ private fun ChatMenu(
                 onClick = { open = false; onNew() }
             )
             if (canChange) {
+                DropdownMenuItem(
+                    text = { Text("Float as a bubble", color = P.Text) },
+                    leadingIcon = { Icon(Icons.Outlined.PictureInPictureAlt, contentDescription = null, tint = P.Muted) },
+                    onClick = { open = false; onFloat() }
+                )
                 DropdownMenuItem(
                     text = { Text("Rename", color = P.Text) },
                     leadingIcon = { Icon(Icons.Outlined.DriveFileRenameOutline, contentDescription = null, tint = P.Muted) },

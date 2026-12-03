@@ -1,0 +1,209 @@
+package app.localmind.assistant.data.bubble
+
+import android.Manifest
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Typeface
+import android.net.Uri
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.app.Person
+import androidx.core.content.LocusIdCompat
+import androidx.core.content.pm.ShortcutInfoCompat
+import androidx.core.content.pm.ShortcutManagerCompat
+import androidx.core.graphics.drawable.IconCompat
+import app.localmind.assistant.BubbleActivity
+import app.localmind.assistant.MainActivity
+import app.localmind.assistant.R
+import app.localmind.assistant.domain.bubble.BubbleChoice
+import app.localmind.assistant.domain.bubble.BubbleOutcome
+import app.localmind.assistant.domain.bubble.BubbleRules
+import app.localmind.assistant.domain.persona.Persona
+import dagger.hilt.android.qualifiers.ApplicationContext
+import javax.inject.Inject
+import javax.inject.Singleton
+
+/** The badge's colours, from the theme, so the bubble matches the app. */
+data class BadgeColors(val text: Int, val background: Int)
+
+/**
+ * (1.76) A chat floated over other apps as an Android bubble. A bubble comes from a conversation
+ * notification tied to a long-lived shortcut, so each chat gets one, labelled with the tutor's
+ * name only. Nothing from the chat itself (its title, its messages) is put in the notification or
+ * the shortcut, so neither the lock screen nor Android's settings ever show what was said.
+ */
+@Singleton
+class ChatBubbles @Inject constructor(@ApplicationContext private val context: Context) {
+
+    private val manager: NotificationManager get() = context.getSystemService(NotificationManager::class.java)
+
+    fun float(conversationId: String, persona: Persona, colors: BadgeColors): BubbleOutcome {
+        if (context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED ||
+            !NotificationManagerCompat.from(context).areNotificationsEnabled()
+        ) return BubbleOutcome.NOTIFICATIONS_OFF
+        val choice = when {
+            !manager.areBubblesEnabled() -> BubbleChoice.NONE
+            else -> when (manager.bubblePreference) {
+                NotificationManager.BUBBLE_PREFERENCE_ALL -> BubbleChoice.ALL
+                NotificationManager.BUBBLE_PREFERENCE_SELECTED -> BubbleChoice.SELECTED
+                else -> BubbleChoice.NONE
+            }
+        }
+        val shortcutId = BubbleRules.shortcutIdFor(conversationId)
+        // A chat you already let bubble (from its notification) floats straight away.
+        val chosenBefore = manager.getNotificationChannel(CHANNEL_ID, shortcutId)?.canBubble() == true
+        val outcome = BubbleRules.outcomeFor(choice, chosenBefore)
+        if (outcome == BubbleOutcome.BUBBLES_OFF) return outcome
+
+        ensureChannel()
+        val icon = badgeIcon(persona.badge, colors)
+        val tutor = Person.Builder().setName(persona.name).setKey(persona.id).setIcon(icon).setImportant(true).build()
+        val openInApp = openInAppIntent(context, conversationId)
+        ShortcutManagerCompat.pushDynamicShortcut(
+            context,
+            ShortcutInfoCompat.Builder(context, shortcutId)
+                .setShortLabel(persona.name)
+                .setLongLived(true)
+                .setPerson(tutor)
+                .setIcon(icon)
+                .setCategories(setOf(CATEGORY))
+                .setLocusId(LocusIdCompat(shortcutId))
+                .setRank(SHORTCUT_RANK)
+                .setIntent(openInApp)
+                .build()
+        )
+
+        val code = shortcutId.hashCode()
+        // Bubbles need a mutable intent (Android adds to it). It names its activity and carries
+        // the chat in its data, which a fill-in can't change; the activity checks the id too.
+        val bubbleIntent = PendingIntent.getActivity(
+            context, code,
+            Intent(context, BubbleActivity::class.java).setAction(Intent.ACTION_VIEW).setData(bubbleUri(conversationId)),
+            PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+        val floating = outcome == BubbleOutcome.FLOATING
+        val bubble = NotificationCompat.BubbleMetadata.Builder(bubbleIntent, icon)
+            .setDesiredHeight(BUBBLE_HEIGHT_DP)
+            // You asked for it, so it opens at once and skips the notification.
+            .setAutoExpandBubble(floating)
+            .setSuppressNotification(floating)
+            .build()
+        val you = Person.Builder().setName("You").build()
+        val hidden = NotificationCompat.Builder(context, CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_stat_chat)
+            .setContentTitle("SlothLlama")
+            .setContentText("A chat")
+            .build()
+        val notification = NotificationCompat.Builder(context, CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_stat_chat)
+            .setStyle(
+                NotificationCompat.MessagingStyle(you)
+                    .addMessage(NotificationCompat.MessagingStyle.Message(READY_LINE, System.currentTimeMillis(), tutor))
+            )
+            .setShortcutId(shortcutId)
+            .setLocusId(LocusIdCompat(shortcutId))
+            .addPerson(tutor)
+            .setCategory(NotificationCompat.CATEGORY_MESSAGE)
+            .setContentIntent(
+                PendingIntent.getActivity(context, code, openInApp, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+            )
+            .setBubbleMetadata(bubble)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setPublicVersion(hidden)
+            // Quiet by its channel (no sound, no buzz), but not "silent": a silent notification
+            // leaves the conversations section, and with it the bubble button.
+            .setOnlyAlertOnce(true)
+            .setShowWhen(false)
+            .build()
+        return runCatching {
+            NotificationManagerCompat.from(context).notify(shortcutId, NOTIFICATION_ID, notification)
+            outcome
+        }.getOrDefault(BubbleOutcome.NOTIFICATIONS_OFF)
+    }
+
+    /** Takes the bubbles of chats that were deleted or archived off the screen, with their shortcuts. */
+    fun remove(conversationIds: Collection<String>) {
+        if (conversationIds.isEmpty()) return
+        val ids = conversationIds.map(BubbleRules::shortcutIdFor)
+        runCatching {
+            ids.forEach { manager.cancel(it, NOTIFICATION_ID) }
+            ShortcutManagerCompat.removeLongLivedShortcuts(context, ids)
+        }
+    }
+
+    /** Every chat bubble and its shortcut (all chats were deleted). */
+    fun removeAll() {
+        runCatching {
+            manager.activeNotifications.filter { it.tag?.startsWith(BubbleRules.SHORTCUT_PREFIX) == true }
+                .forEach { manager.cancel(it.tag, it.id) }
+            val ids = ShortcutManagerCompat.getShortcuts(
+                context, ShortcutManagerCompat.FLAG_MATCH_DYNAMIC or ShortcutManagerCompat.FLAG_MATCH_CACHED
+            ).map { it.id }.filter { it.startsWith(BubbleRules.SHORTCUT_PREFIX) }
+            if (ids.isNotEmpty()) ShortcutManagerCompat.removeLongLivedShortcuts(context, ids)
+        }
+    }
+
+    private fun ensureChannel() {
+        if (manager.getNotificationChannel(CHANNEL_ID) != null) return
+        manager.createNotificationChannel(
+            NotificationChannel(CHANNEL_ID, "Chat bubbles", NotificationManager.IMPORTANCE_DEFAULT).apply {
+                description = "Chats you float over other apps. Only the tutor's name shows; never what was said."
+                setAllowBubbles(true)
+                setSound(null, null)
+                enableVibration(false)
+                lockscreenVisibility = Notification.VISIBILITY_PRIVATE
+            }
+        )
+    }
+
+    /** The tutor's badge (普, 粵, Au, ✦…) on its colour, as the bubble's face. */
+    private fun badgeIcon(badge: String, colors: BadgeColors): IconCompat {
+        val bitmap = Bitmap.createBitmap(ICON_PX, ICON_PX, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        canvas.drawColor(colors.background)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = colors.text
+            textAlign = Paint.Align.CENTER
+            typeface = Typeface.DEFAULT
+            // Inside the adaptive icon's safe circle, whatever the mask.
+            textSize = ICON_PX * if (badge.codePointCount(0, badge.length) > 1) 0.22f else 0.30f
+        }
+        canvas.drawText(badge, ICON_PX / 2f, ICON_PX / 2f - (paint.descent() + paint.ascent()) / 2f, paint)
+        return IconCompat.createWithAdaptiveBitmap(bitmap)
+    }
+
+    companion object {
+        const val CHANNEL_ID = "chat_bubbles"
+        private const val CATEGORY = "app.localmind.assistant.category.CHAT"
+        private const val NOTIFICATION_ID = 76
+        /** After the app's own shortcuts (Mandarin, Cantonese, Flashcards) on a long press. */
+        private const val SHORTCUT_RANK = 10
+        private const val BUBBLE_HEIGHT_DP = 640
+        private const val ICON_PX = 216
+        private const val READY_LINE = "Ready in a bubble."
+        private const val SCHEME = "slothllama"
+        private const val HOST = "bubble"
+
+        private fun bubbleUri(conversationId: String): Uri =
+            Uri.Builder().scheme(SCHEME).authority(HOST).appendPath(conversationId).build()
+
+        /** The chat a bubble was opened for, read from the intent's data (never its extras). */
+        fun conversationIdOf(intent: Intent?): String? =
+            intent?.data?.takeIf { it.scheme == SCHEME && it.host == HOST }?.lastPathSegment.let(BubbleRules::validId)
+
+        /** Opens the chat full size in SlothLlama: from a bubble, its notification or its shortcut. */
+        fun openInAppIntent(context: Context, conversationId: String): Intent =
+            Intent(context, MainActivity::class.java)
+                .setAction(MainActivity.ACTION_SHORTCUT)
+                .putExtra(MainActivity.EXTRA_TARGET, BubbleRules.shortcutIdFor(conversationId))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+    }
+}

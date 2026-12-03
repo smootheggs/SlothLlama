@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Notification icon (white on transparent): a speech bubble, for chat bubbles (1.76). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M5,4h14a2,2 0,0 1,2 2v9a2,2 0,0 1,-2 2H10l-4.4,3.5A0.6,0.6 0,0 1,4.6 20V17H5a2,2 0,0 1,-2 -2V6a2,2 0,0 1,2 -2z" />
+</vector>

@@ -1,9 +1,14 @@
 package app.localmind.assistant.ui.chat
 
 import android.net.Uri
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.localmind.assistant.data.attachments.AttachmentStore
+import app.localmind.assistant.data.bubble.BadgeColors
+import app.localmind.assistant.domain.bubble.BubbleOutcome
+import app.localmind.assistant.domain.bubble.BubbleRules
+import app.localmind.assistant.data.bubble.ChatBubbles
 import app.localmind.assistant.data.repository.DEFAULT_MODEL_ID
 import app.localmind.assistant.domain.attachments.Attachments
 import app.localmind.assistant.domain.attachments.DocumentText
@@ -50,8 +55,16 @@ class ChatViewModel @Inject constructor(
     private val library: LibraryStore,
     private val tools: ToolRunner,
     private val notes: NotesStore,
-    private val replyTools: app.localmind.assistant.data.tools.ReplyToolExecutor
+    private val replyTools: app.localmind.assistant.data.tools.ReplyToolExecutor,
+    private val bubbles: ChatBubbles,
+    savedStateHandle: SavedStateHandle
 ) : ViewModel() {
+
+    /**
+     * (1.76) The chat a bubble shows (see BubbleActivity), or null in the app. A bubble opens on
+     * its chat and leaves the model resting until you send, so the app you're in keeps its memory.
+     */
+    private val bubbleConversationId: String? = BubbleRules.validId(savedStateHandle.get<String>(BUBBLE_CONVERSATION))
 
     /** Something in the library is switched on to be searched (notes count too). */
     val hasLibrary: StateFlow<Boolean> = combine(library.items, notes.notes) { items, kept ->
@@ -215,9 +228,25 @@ class ChatViewModel @Inject constructor(
         // sending a message loads the right model anyway).
         viewModelScope.launch {
             _selectedPersonaId.collect { personaId ->
-                if (!_isGenerating.value) repository.warmUpForPersona(personaId)
+                if (!_isGenerating.value && bubbleConversationId == null) repository.warmUpForPersona(personaId)
             }
         }
+        bubbleConversationId?.let { id ->
+            _activeConversationId.value = id
+            viewModelScope.launch {
+                // A chat deleted since it was floated opens as a new chat instead.
+                val conversation = repository.getConversation(id)
+                if (conversation == null) _activeConversationId.value = DRAFT_ID
+                else _selectedPersonaId.value = conversation.personaId
+            }
+        }
+    }
+
+    /** (1.76) Floats the open chat over other apps as a bubble (the caller has the notification permission). */
+    fun floatAsBubble(colors: BadgeColors): BubbleOutcome? {
+        val state = uiState.value
+        val id = state.activeConversationId ?: return null
+        return bubbles.float(id, state.activePersona, colors)
     }
 
     /** The conversation on screen: the one picked, else the most recent. */
@@ -731,7 +760,10 @@ class ChatViewModel @Inject constructor(
     }
 
     private fun ChatUiState.withEngineState(engine: EngineRuntimeState): ChatUiState = when (engine) {
-        is EngineRuntimeState.Idle -> copy(
+        is EngineRuntimeState.Idle -> if (bubbleConversationId != null) copy(
+            modelStatus = ModelRuntimeStatus.RESTING,
+            activeModelName = "Resting"
+        ) else copy(
             modelStatus = ModelRuntimeStatus.NO_MODEL_LOADED,
             activeModelName = "Starting…"
         )

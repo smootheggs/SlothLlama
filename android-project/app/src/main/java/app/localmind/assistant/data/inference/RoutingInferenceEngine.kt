@@ -35,6 +35,11 @@ class RoutingInferenceEngine @Inject constructor(
     private val status: EngineStatus
 ) : LocalInferenceEngine {
 
+    /**
+     * Held while a model loads or unloads and, (1.76) for the whole of a reply. A chat bubble and
+     * the app (or Ask beside) share one model, and the native runtime can't write two replies at
+     * once or swap models under one: a second reply, a switch or an unload waits its turn.
+     */
     private val switchMutex = Mutex()
 
     override val runtimeState: StateFlow<EngineRuntimeState> get() = status.state
@@ -46,25 +51,26 @@ class RoutingInferenceEngine @Inject constructor(
      * [modelId] is a model file name when a persona has its own model; anything else (or a file
      * that's gone) falls back to the default model chosen on the Models screen.
      */
-    override suspend fun loadModel(modelId: String): Result<Unit> {
-        return switchMutex.withLock {
-            val file = library.fileNamed(modelId) ?: library.activeFile()
-            if (file == null) {
+    override suspend fun loadModel(modelId: String): Result<Unit> = switchMutex.withLock { loadLocked(modelId) }
+
+    /** [loadModel]'s work; the caller holds [switchMutex]. */
+    private suspend fun loadLocked(modelId: String): Result<Unit> {
+        val file = library.fileNamed(modelId) ?: library.activeFile()
+        return if (file == null) {
+            if (mediaPipe.isLoaded) mediaPipe.unloadModel()
+            if (llama.isLoaded) llama.unload()
+            status.set(EngineRuntimeState.NoModelFound(locator.sideloadDir.absolutePath))
+            Result.failure<Unit>(IllegalStateException("No model yet. Open the Models tab to import one."))
+        } else when (ModelFormat.of(file)) {
+            ModelFormat.GGUF -> {
                 if (mediaPipe.isLoaded) mediaPipe.unloadModel()
-                if (llama.isLoaded) llama.unload()
-                status.set(EngineRuntimeState.NoModelFound(locator.sideloadDir.absolutePath))
-                Result.failure<Unit>(IllegalStateException("No model yet. Open the Models tab to import one."))
-            } else when (ModelFormat.of(file)) {
-                ModelFormat.GGUF -> {
-                    if (mediaPipe.isLoaded) mediaPipe.unloadModel()
-                    llama.loadFile(file)
-                }
-                ModelFormat.LITERT -> {
-                    if (llama.isLoaded) llama.unload()
-                    mediaPipe.loadFile(file)
-                }
-                null -> Result.failure<Unit>(IllegalStateException("Unsupported model file: ${file.name}"))
+                llama.loadFile(file)
             }
+            ModelFormat.LITERT -> {
+                if (llama.isLoaded) llama.unload()
+                mediaPipe.loadFile(file)
+            }
+            null -> Result.failure<Unit>(IllegalStateException("Unsupported model file: ${file.name}"))
         }
     }
 
@@ -74,34 +80,36 @@ class RoutingInferenceEngine @Inject constructor(
      */
     suspend fun benchmark(file: java.io.File, onGpu: Boolean, threads: Int, onStage: (String) -> Unit): app.localmind.assistant.domain.bench.BenchTiming =
         switchMutex.withLock {
-            if (mediaPipe.isLoaded) mediaPipe.unloadModel()
-            llama.benchmark(file, onGpu, threads, onStage)
+        if (mediaPipe.isLoaded) mediaPipe.unloadModel()
+        llama.benchmark(file, onGpu, threads, onStage)
         }
 
     fun stopBenchmark() = llama.stopBenchmark()
 
     override suspend fun unloadModel() {
         switchMutex.withLock {
-            if (mediaPipe.isLoaded) mediaPipe.unloadModel()
-            if (llama.isLoaded) llama.unload()
-            status.set(EngineRuntimeState.Idle)
+        if (mediaPipe.isLoaded) mediaPipe.unloadModel()
+        if (llama.isLoaded) llama.unload()
+        status.set(EngineRuntimeState.Idle)
         }
     }
 
     override fun generate(request: GenerationRequest): Flow<GenerationEvent> = flow {
-        val loaded = loadModel(request.modelId)
-        if (loaded.isFailure) {
-            emit(
-                GenerationEvent.Error(
-                    code = "NO_MODEL",
-                    userMessage = loaded.exceptionOrNull()?.message ?: "No model is loaded.",
-                    recommendedAction = "Open the Models tab and pick or import a model.",
-                    technicalDetails = loaded.exceptionOrNull()?.toString() ?: "load failed"
+        switchMutex.withLock {
+            val loaded = loadLocked(request.modelId)
+            if (loaded.isFailure) {
+                emit(
+                    GenerationEvent.Error(
+                        code = "NO_MODEL",
+                        userMessage = loaded.exceptionOrNull()?.message ?: "No model is loaded.",
+                        recommendedAction = "Open the Models tab and pick or import a model.",
+                        technicalDetails = loaded.exceptionOrNull()?.toString() ?: "load failed"
+                    )
                 )
-            )
-            return@flow
+            } else {
+                emitAll(if (llama.isLoaded) llama.generate(request) else mediaPipe.generate(request))
+            }
         }
-        emitAll(if (llama.isLoaded) llama.generate(request) else mediaPipe.generate(request))
     }
 
     override suspend fun cancelGeneration() {

@@ -55,6 +55,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
 import app.localmind.assistant.data.ask.AppShortcuts
+import app.localmind.assistant.domain.bubble.BubbleRules
 import app.localmind.assistant.data.study.ReviewReminder
 import app.localmind.assistant.data.ask.AskInbox
 import app.localmind.assistant.data.ask.LaunchRequest
@@ -139,6 +140,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // (1.76) Only a bubble opens a chat this way; the app is never told to act as one.
+        intent?.removeExtra(app.localmind.assistant.ui.chat.BUBBLE_CONVERSATION)
         if (savedInstanceState == null) handleAsk(intent)
         enableEdgeToEdge()
         setContent {
@@ -220,6 +223,9 @@ class MainActivity : ComponentActivity() {
                     target == AppShortcuts.TARGET_LOBSTER -> askInbox.post(LaunchRequest.Lobster)
                     target.startsWith(AppShortcuts.TARGET_PERSONA_PREFIX) ->
                         askInbox.post(LaunchRequest.StartChat(target.removePrefix(AppShortcuts.TARGET_PERSONA_PREFIX)))
+                    target.startsWith(BubbleRules.SHORTCUT_PREFIX) ->
+                        BubbleRules.validId(target.removePrefix(BubbleRules.SHORTCUT_PREFIX))
+                            ?.let { askInbox.post(LaunchRequest.OpenChat(it)) }
                 }
             }
         }
@@ -327,6 +333,10 @@ private fun SlothRoot(
                 chatViewModel.receiveShare(request.prompt, request.photo, request.document, request.personaId)
             }
             LaunchRequest.Lobster -> navigate(Destination.LOBSTER)
+            is LaunchRequest.OpenChat -> {
+                navigate(Destination.CHAT)
+                chatViewModel.selectConversation(request.conversationId)
+            }
             null -> Unit
         }
     }

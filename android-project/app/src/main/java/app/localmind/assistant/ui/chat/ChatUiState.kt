@@ -23,8 +23,13 @@ enum class ModelRuntimeStatus {
     READY,
     GENERATING,
     NO_MODEL_LOADED,
+    /** (1.76) In a bubble, nothing loaded yet on purpose: the model wakes when you send. */
+    RESTING,
     ERROR
 }
+
+/** (1.76) The saved-state key a bubble puts its chat under (see BubbleActivity). */
+const val BUBBLE_CONVERSATION = "app.localmind.assistant.BUBBLE_CONVERSATION"
 
 data class ChatUiState(
     val conversations: List<Conversation> = emptyList(),
