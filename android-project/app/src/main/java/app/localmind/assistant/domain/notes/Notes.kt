@@ -214,6 +214,39 @@ object NoteRules {
             .toList()
     }
 
+    /**
+     * (1.85) Notes as a Markdown file: a heading per notebook (in the Notes page's order), then
+     * each note newest first, with its page and [date], the quote as a block quote, your words,
+     * the list as tasks and the link. Read back in any notes app, or by a person.
+     */
+    fun markdown(notes: List<Note>, title: String, exportedOn: String, date: (Long) -> String): String {
+        // Paragraphs, joined by one blank line.
+        val out = mutableListOf("# $title", "Exported from SlothLlama on $exportedOn · ${notes.size} ${if (notes.size == 1) "note" else "notes"}")
+        val groups = notes.groupBy(::notebookOf)
+        notebooks(notes).drop(1).forEach { book ->
+            val inBook = groups[book.key].orEmpty().sortedByDescending { it.createdAt }
+            if (inBook.isEmpty()) return@forEach
+            out += "## ${book.label.trim()}"
+            val named = !book.key.startsWith("book:")
+            inBook.forEach { n ->
+                out += "### " + listOfNotNull(
+                    n.source?.page?.takeIf { it.isNotBlank() },
+                    n.source?.title?.takeIf { named && it.isNotBlank() },
+                    date(n.createdAt),
+                    if (n.pinned) "pinned" else null
+                ).joinToString(" · ")
+                if (n.quote.isNotBlank()) out += n.quote.trim().lines().joinToString("\n") { "> $it".trimEnd() }
+                if (n.text.isNotBlank()) out += n.text.trim()
+                if (n.checklist.isNotEmpty()) out += n.checklist.joinToString("\n") { (if (it.done) "- [x] " else "- [ ] ") + it.text }
+                n.source?.url?.takeIf { it.isNotBlank() }?.let { out += "<$it>" }
+            }
+        }
+        return out.joinToString("\n\n") + "\n"
+    }
+
+    /** (1.85) The notebook a book's notes are kept in, by its title. */
+    fun notebookForBook(title: String): String = notebookOf(Note("", "", 0, source = NoteSource(SourceKind.BOOK, title)))
+
     /** The title and text the reader shows for a note. */
     fun forReader(n: Note): Pair<String, String> {
         if (n.quote.isBlank() && n.source == null && n.checklist.isEmpty()) {

@@ -92,6 +92,9 @@ import app.localmind.assistant.domain.books.ShelfStats
 import app.localmind.assistant.domain.books.Status
 import app.localmind.assistant.domain.books.UserShelf
 import app.localmind.assistant.domain.books.Works
+import app.localmind.assistant.domain.notes.NoteRules
+import app.localmind.assistant.domain.notes.NoteSource
+import app.localmind.assistant.domain.notes.SourceKind
 import app.localmind.assistant.ui.common.SlothTopBar
 import app.localmind.assistant.ui.common.room
 import app.localmind.assistant.ui.home.WIDE
@@ -100,6 +103,7 @@ import app.localmind.assistant.ui.theme.SlothPalette as P
 import app.localmind.assistant.ui.trading.Field
 import app.localmind.assistant.ui.trading.FilledButton
 import app.localmind.assistant.ui.trading.Pill
+import app.localmind.assistant.ui.theme.SlothType
 import app.localmind.assistant.ui.trading.QuietButton
 
 /** SlothBooks' three tabs. */
@@ -437,6 +441,7 @@ private fun BookCard(
             NoteField("Your verdict", book.verdict, "One line: what you'd tell a friend", book.id) { v -> vm.edit(book) { it.copy(verdict = v) } }
         }
         Quotes(book) { quotes -> vm.edit(book) { it.copy(quotes = quotes) } }
+        BookNotes(book, vm)
 
         // Gist
         Label("Gist", book.gist?.let { GistSource.label(it.source) })
@@ -619,6 +624,43 @@ private fun Quotes(book: Book, onChange: (List<String>) -> Unit) {
     Row(verticalAlignment = Alignment.Bottom) {
         Box(Modifier.weight(1f)) { Field("", draft, "A passage, with its chapter or page", lines = 2) { draft = it } }
         if (draft.isNotBlank()) QuietButton("Keep") { onChange(book.quotes + draft.trim()); draft = "" }
+    }
+}
+
+/**
+ * (1.85) The notes you've written from this book (in the bubble, from a selection or on the
+ * Notes page), and a way to make it the book the bubble's notes go with.
+ */
+@Composable
+private fun BookNotes(book: Book, vm: BooksViewModel) {
+    val notes by vm.notes.collectAsStateWithLifecycle()
+    val reading by vm.reading.collectAsStateWithLifecycle()
+    val mine = remember(notes, book.title) { NoteRules.latestFrom(notes, NoteSource(SourceKind.BOOK, book.title), Int.MAX_VALUE) }
+    val r = reading
+    val isReading = r != null && r.kind == SourceKind.BOOK && NoteRules.fold(r.title).trim() == NoteRules.fold(book.title).trim()
+    Text(
+        if (mine.isEmpty()) "Your notes" else "Your notes · ${mine.size}",
+        color = P.Faint, style = SlothType.Small, modifier = Modifier.padding(top = 14.dp, bottom = 6.dp)
+    )
+    mine.take(3).forEach { n ->
+        Column(
+            Modifier.fillMaxWidth().padding(bottom = 6.dp).clip(RoundedCornerShape(16.dp)).border(1.dp, P.Border, RoundedCornerShape(16.dp))
+                .padding(horizontal = 14.dp, vertical = 10.dp)
+        ) {
+            if (n.quote.isNotBlank()) Text(n.quote, color = P.Muted, style = SlothType.Body.copy(fontFamily = SERIF), maxLines = 3, overflow = TextOverflow.Ellipsis)
+            if (n.text.isNotBlank()) Text(n.text, color = P.Text, style = SlothType.Body, maxLines = 3, overflow = TextOverflow.Ellipsis)
+            n.source?.page?.takeIf { it.isNotBlank() }?.let { Text(it, color = P.Faint, style = SlothType.Small) }
+        }
+    }
+    if (mine.isEmpty()) {
+        Text(
+            "Notes from the bubble or a selection in your reading app land here when this is the book you're reading.",
+            color = P.Muted, style = SlothType.Small
+        )
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (mine.isNotEmpty()) QuietButton("Open in Notes") { vm.openNotes(book) }
+        QuietButton(if (isReading) "Notes go with this book ✓" else "Note while reading this", muted = isReading) { vm.readThis(book) }
     }
 }
 

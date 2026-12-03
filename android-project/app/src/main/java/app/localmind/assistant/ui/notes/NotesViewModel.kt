@@ -1,5 +1,7 @@
 package app.localmind.assistant.ui.notes
 
+import android.content.Context
+import android.net.Uri
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -15,6 +17,8 @@ import app.localmind.assistant.domain.notes.NoteFilter
 import app.localmind.assistant.domain.notes.NoteRules
 import app.localmind.assistant.domain.notes.Notebook
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -25,6 +29,11 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.text.DateFormat
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import java.util.UUID
 import javax.inject.Inject
 
@@ -35,6 +44,7 @@ import javax.inject.Inject
  */
 @HiltViewModel
 class NotesViewModel @Inject constructor(
+    @ApplicationContext private val context: Context,
     private val store: NotesStore,
     private val attachments: AttachmentStore,
     private val askInbox: AskInbox,
@@ -68,6 +78,14 @@ class NotesViewModel @Inject constructor(
     val deleted: StateFlow<Note?> = _deleted.asStateFlow()
 
     private var pendingSave: Job? = null
+
+    /** A line to show once (an export's result). */
+    private val _message = MutableStateFlow<String?>(null)
+    val message: StateFlow<String?> = _message.asStateFlow()
+
+    fun clearMessage() {
+        _message.value = null
+    }
 
     fun pickNotebook(key: String) {
         _notebook.value = key
@@ -170,6 +188,36 @@ class NotesViewModel @Inject constructor(
     fun floatNotes(colors: BadgeColors): BubbleOutcome {
         flush()
         return bubbles.floatToolkit(colors)
+    }
+
+    /** (1.85) What an export is called: the notebook you're looking at, or all notes, and today. */
+    fun exportName(): String {
+        val label = notebooks.value.firstOrNull { it.key == _notebook.value && it.key != NoteRules.ALL }?.label
+        val safe = label?.replace(Regex("[^\\p{L}\\p{N} ._-]"), "")?.trim()?.take(60)?.ifBlank { null }
+        return "${safe ?: "SlothLlama notes"} ${SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())}.md"
+    }
+
+    /**
+     * (1.85) Writes the notebook you're looking at (every note in it, whatever the filter or
+     * search) to the file you picked, as Markdown. Only to that file: nothing else leaves.
+     */
+    fun export(to: Uri) {
+        flush()
+        val key = _notebook.value
+        val chosen = notes.value.filter { key == NoteRules.ALL || NoteRules.notebookOf(it) == key }
+        val label = notebooks.value.firstOrNull { it.key == key }?.label
+        val title = if (key == NoteRules.ALL || label == null) "SlothLlama notes" else "Notes: $label"
+        val day = DateFormat.getDateInstance(DateFormat.MEDIUM)
+        viewModelScope.launch {
+            _message.value = runCatching {
+                val text = NoteRules.markdown(chosen, title, day.format(Date())) { day.format(Date(it)) }
+                withContext(Dispatchers.IO) {
+                    context.contentResolver.openOutputStream(to, "w")?.use { it.write(text.toByteArray(Charsets.UTF_8)) }
+                        ?: error("couldn't open the file")
+                }
+                "Exported ${chosen.size} ${if (chosen.size == 1) "note" else "notes"}"
+            }.getOrElse { "Couldn't export: ${it.message ?: it.javaClass.simpleName}" }
+        }
     }
 
     override fun onCleared() {

@@ -168,4 +168,48 @@ class NotesUnitTests {
         assertTrue(NoteDraft(" ", "\n").isEmpty)
         assertFalse(NoteDraft(quote = "q").isEmpty)
     }
+
+    @Test
+    fun notesExportAsMarkdownByNotebook() {
+        val notes = listOf(
+            note("1", "chiefly, not only", at = 3, quote = "line one\nline two", source = smith, pinned = true),
+            note("2", "", at = 2, list = listOf(CheckItem("milk"), CheckItem("eggs", true))),
+            note("3", "", at = 1, source = NoteSource(SourceKind.WEB, "A page", url = "https://a.org"))
+        )
+        val md = NoteRules.markdown(notes, "Notes", "today") { "d$it" }
+        assertEquals(
+            """# Notes
+
+Exported from SlothLlama on today · 3 notes
+
+## The Wealth of Nations
+
+### p. 27 · d3 · pinned
+
+> line one
+> line two
+
+chiefly, not only
+
+## Web
+
+### A page · d1
+
+<https://a.org>
+
+## Loose
+
+### d2
+
+- [ ] milk
+- [x] eggs
+""",
+            md
+        )
+    }
+
+    @Test
+    fun aBooksNotebookIsFoundByItsTitle() {
+        assertEquals(NoteRules.notebookOf(note("1", "x", source = smith)), NoteRules.notebookForBook("the wealth of nations"))
+    }
 }

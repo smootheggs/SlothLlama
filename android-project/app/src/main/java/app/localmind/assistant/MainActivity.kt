@@ -354,6 +354,7 @@ private fun SlothRoot(
             }
             is LaunchRequest.OpenNotes -> {
                 navigate(Destination.NOTES)
+                request.notebook?.let(notesViewModel::pickNotebook)
                 request.noteId?.let(notesViewModel::open)
             }
             null -> Unit

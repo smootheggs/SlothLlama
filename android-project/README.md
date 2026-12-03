@@ -567,6 +567,11 @@ the pictures to `app/build/outputs/roborazzi/`.
   Tones tab (`SyllableTones`, then the initial's syllables to browse), and a character there opens
   it in Look up. The selection note has Note and Look up too; Look up starts with the selection
   when it's short.
+  (1.85) **Export as Markdown** (Notes ⋯): the notebook you're looking at, or all notes, to a file
+  you pick (`CreateDocument`), a heading per notebook, the quote as a block quote, lists as tasks.
+  Nothing else is written or sent. On a book's SlothBooks page, **Your notes** shows the notes
+  from that book, **Open in Notes** opens its notebook, and **Note while reading this** makes it
+  the book (at the page you're up to) that the bubble's and selections' notes go with.
 - **Highlights that come back** (1.66). Press and hold a passage in the Reader (a Library
   document, Later, an Express story, a catch) and choose **Highlight**. Three days later it comes
   back in the morning paper under **From your reading** (at most three a morning), with

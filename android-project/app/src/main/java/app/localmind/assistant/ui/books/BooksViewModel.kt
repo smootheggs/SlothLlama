@@ -27,6 +27,10 @@ import app.localmind.assistant.domain.books.ShelfImport
 import app.localmind.assistant.domain.books.ShelfStats
 import app.localmind.assistant.domain.books.Status
 import app.localmind.assistant.domain.books.withStatus
+import app.localmind.assistant.data.tools.NotesStore
+import app.localmind.assistant.domain.notes.NoteRules
+import app.localmind.assistant.domain.notes.NoteSource
+import app.localmind.assistant.domain.notes.SourceKind
 import app.localmind.assistant.domain.persona.BuiltInPersonas
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -56,8 +60,25 @@ class BooksViewModel @Inject constructor(
     private val library: LibraryStore,
     private val askInbox: AskInbox,
     private val attachments: AttachmentStore,
-    private val mailbox: app.localmind.assistant.data.lobster.LobsterMailbox
+    private val mailbox: app.localmind.assistant.data.lobster.LobsterMailbox,
+    private val notesStore: NotesStore
 ) : ViewModel() {
+
+    /** (1.85) Notes, for a book's own on its page. */
+    val notes = notesStore.notes
+    /** (1.85) What you're reading, as far as the bubble's notes go. */
+    val reading = notesStore.reading
+
+    /** (1.85) Notes from the bubble and selections now go with this book, at the page you're up to. */
+    fun readThis(book: Book) {
+        val page = book.upTo.trim().takeIf { it.length <= NoteRules.MAX_PAGE }.orEmpty()
+        notesStore.setReading(NoteSource(SourceKind.BOOK, book.title, page))
+    }
+
+    /** (1.85) The Notes page, showing this book's notebook. */
+    fun openNotes(book: Book) {
+        askInbox.post(LaunchRequest.OpenNotes(noteId = null, notebook = NoteRules.notebookForBook(book.title)))
+    }
 
     val books: StateFlow<List<Book>> = shelf.books
 

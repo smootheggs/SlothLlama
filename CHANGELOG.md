@@ -4,6 +4,19 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 1.85.0 — 2026-12-03
+
+**Notes go with your books, and out as Markdown**
+
+- **Your notes on the book's page.** In SlothBooks, a book's page now shows the notes you've
+  written from it, under the quotes you kept. **Open in Notes** shows that book's notebook.
+- **Note while reading this.** One tap on a book's page makes it what you're reading, at the page
+  you're up to, so notes from the bubble and from selections go with it.
+- **Export as Markdown.** On the Notes page, ⋯ → Export as Markdown writes the notebook you're
+  looking at (or all your notes) to a file you choose: a heading per book, each note with its
+  page and date, the quote as a block quote, your words, and lists as tick boxes. It opens in any
+  notes app. Only that file is written; nothing leaves otherwise. Tests: NotesUnitTests.
+
 ## SlothLlama 1.84.0 — 2026-12-03
 
 **Look up and Tones in the bubble**

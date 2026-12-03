@@ -4,6 +4,8 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.text.format.DateUtils
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -134,6 +136,24 @@ fun NotesScreen(viewModel: NotesViewModel, onBack: () -> Unit, onRead: (String) 
         val result = snackbar.showSnackbar("Note deleted", actionLabel = "Undo", duration = SnackbarDuration.Short)
         if (result == SnackbarResult.ActionPerformed) viewModel.undoDelete() else viewModel.clearDeleted()
     }
+    val message by viewModel.message.collectAsStateWithLifecycle()
+    LaunchedEffect(message) {
+        message?.let {
+            snackbar.showSnackbar(it)
+            viewModel.clearMessage()
+        }
+    }
+    // (1.85) Export: you pick where the file goes; only that file is written.
+    val exportTo = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/markdown")) { uri ->
+        uri?.let(viewModel::export)
+    }
+    val export: () -> Unit = {
+        try {
+            exportTo.launch(viewModel.exportName())
+        } catch (e: ActivityNotFoundException) {
+            // No file picker on the device: nothing to do.
+        }
+    }
     val float = rememberFloatAsBubble(snackbar) { _, colors -> viewModel.floatNotes(colors) }
     val floatNotes: () -> Unit = { float(BubbleRules.TOOLKIT_ID) }
     // Leaving the app saves the open note at once, not a moment later.
@@ -147,7 +167,7 @@ fun NotesScreen(viewModel: NotesViewModel, onBack: () -> Unit, onRead: (String) 
         when {
             wide -> Row(Modifier.fillMaxSize()) {
                 Column(Modifier.width(LIST_PANE).fillMaxHeight()) {
-                    NotesBar(viewModel, onBack = leave, onFloat = floatNotes)
+                    NotesBar(viewModel, onBack = leave, onFloat = floatNotes, onExport = export)
                     NoteList(viewModel, selectedId = open?.id)
                 }
                 VerticalDivider(color = P.Border)
@@ -164,7 +184,7 @@ fun NotesScreen(viewModel: NotesViewModel, onBack: () -> Unit, onRead: (String) 
                 key(open.id) { NoteEditor(open, wide = false, viewModel = viewModel, onRead = read) }
             }
             else -> Column(Modifier.fillMaxSize()) {
-                NotesBar(viewModel, onBack = leave, onFloat = floatNotes)
+                NotesBar(viewModel, onBack = leave, onFloat = floatNotes, onExport = export)
                 NoteList(viewModel, selectedId = null)
             }
         }
@@ -175,7 +195,8 @@ fun NotesScreen(viewModel: NotesViewModel, onBack: () -> Unit, onRead: (String) 
 private val LIST_PANE = 400.dp
 
 @Composable
-private fun NotesBar(viewModel: NotesViewModel, onBack: () -> Unit, onFloat: () -> Unit) {
+private fun NotesBar(viewModel: NotesViewModel, onBack: () -> Unit, onFloat: () -> Unit, onExport: () -> Unit) {
+    var menu by remember { mutableStateOf(false) }
     val notes by viewModel.notes.collectAsStateWithLifecycle()
     SlothTopBar(
         title = "Notes",
@@ -185,7 +206,18 @@ private fun NotesBar(viewModel: NotesViewModel, onBack: () -> Unit, onFloat: () 
             IconButton(onClick = onFloat) {
                 Icon(Icons.Outlined.PictureInPictureAlt, contentDescription = "Notes in a bubble, over any app", tint = P.Muted)
             }
-            SlothButton("New note", primary = true, modifier = Modifier.padding(end = 8.dp)) { viewModel.new() }
+            SlothButton("New note", primary = true) { viewModel.new() }
+            Box {
+                IconButton(onClick = { menu = true }) { Icon(Icons.Outlined.MoreVert, contentDescription = "More", tint = P.Muted) }
+                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, modifier = Modifier.background(P.Elevated)) {
+                    DropdownMenuItem(
+                        text = { Text(if (notes.isEmpty()) "Export (no notes yet)" else "Export as Markdown", color = P.Text) },
+                        enabled = notes.isNotEmpty(),
+                        leadingIcon = { Icon(Icons.Outlined.Share, contentDescription = null, tint = P.Muted) },
+                        onClick = { menu = false; onExport() }
+                    )
+                }
+            }
         }
     )
 }
