@@ -4,6 +4,26 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 1.81.0 — 2026-12-03
+
+**A Notes page that grows with you**
+
+- **Notebooks.** Notes from the same book sit together, by its title; then Web, Chats, Photos
+  and Loose. Tap one to see only those notes. Filters for Pinned, Quotes and Lists, and a search
+  that reads quotes and lists too (accents ignored, so "cafe" finds "Café").
+- **A real editor.** Tap a note to open it: on the Y700 held sideways it opens beside the list,
+  otherwise over it. Set where it's from (a book and page, a web page and its link, anything
+  else), keep a quote apart from your own words, and add a checklist (Next on the keyboard starts
+  the next item). It saves as you type, and at once when you close it or leave the app; a new
+  note that stays empty isn't kept.
+- **Pin, share, delete with Undo.** Pinned notes stay at the top. ⋯ shares a note as text, opens
+  it in the Reader, or deletes it, with Undo for a few seconds.
+- **Put a note to work.** **Ask about this note** and **Make flashcards** open a new chat with the
+  note attached, so the tutor reads it as reference rather than as your message; flashcards
+  still wait for you to tap before they're kept.
+- New note starts in the book you're looking at. A note's link is shown to copy, never opened.
+- The design ratchet goes down: text sizes 1,426 → 1,419.
+
 ## SlothLlama 1.80.0 — 2026-12-03
 
 **Notes remember where the words came from**

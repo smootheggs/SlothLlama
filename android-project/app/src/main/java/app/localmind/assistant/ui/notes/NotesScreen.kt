@@ -1,179 +1,614 @@
 package app.localmind.assistant.ui.notes
 
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.text.format.DateUtils
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material3.AlertDialog
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.PushPin
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.AutoStories
+import androidx.compose.material.icons.outlined.ChatBubbleOutline
+import androidx.compose.material.icons.outlined.Checklist
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.FormatQuote
+import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.PhotoCamera
+import androidx.compose.material.icons.outlined.PushPin
+import androidx.compose.material.icons.outlined.Public
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.outlined.StickyNote2
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.localmind.assistant.domain.notes.CheckItem
 import app.localmind.assistant.domain.notes.Note
+import app.localmind.assistant.domain.notes.NoteFilter
+import app.localmind.assistant.domain.notes.NoteRules
+import app.localmind.assistant.domain.notes.NoteSource
+import app.localmind.assistant.domain.notes.SourceKind
+import app.localmind.assistant.ui.common.EditDialog
+import app.localmind.assistant.ui.common.FormField
+import app.localmind.assistant.ui.common.Segments
+import app.localmind.assistant.ui.common.SlothButton
+import app.localmind.assistant.ui.common.SlothChip
 import app.localmind.assistant.ui.common.SlothTopBar
-import app.localmind.assistant.ui.theme.SlothFonts
+import app.localmind.assistant.ui.common.Underlines
+import app.localmind.assistant.ui.common.room
+import app.localmind.assistant.ui.theme.SlothShapes
+import app.localmind.assistant.ui.theme.SlothType
 import app.localmind.assistant.ui.theme.SlothPalette as P
-import java.text.DateFormat
-import java.util.Date
 
-/** Quick notes: written here, or by saying "take a note: …" to an assistant in a chat. */
+/**
+ * (1.81) Notes: notebooks (one per book, then Web, Chats, Photos and Loose), filters and search
+ * over a list, and the note open beside it on a wide screen or over it on a narrow one. The
+ * editor keeps the quote apart from your words, where it came from, and a checklist; it saves
+ * as you type.
+ */
 @Composable
 fun NotesScreen(viewModel: NotesViewModel, onBack: () -> Unit, onRead: (String) -> Unit = {}) {
-    val notes by viewModel.notes.collectAsStateWithLifecycle()
-    var draft by rememberSaveable { mutableStateOf("") }
-    var editing by remember { mutableStateOf<Note?>(null) }
+    val editing by viewModel.editing.collectAsStateWithLifecycle()
+    val deleted by viewModel.deleted.collectAsStateWithLifecycle()
+    val snackbar = remember { SnackbarHostState() }
 
-    Box(Modifier.fillMaxSize().background(P.Canvas)) {
-        Column(Modifier.fillMaxSize()) {
-            SlothTopBar(title = "Notes", subtitle = "On this tablet · in backups", onBack = onBack)
-            BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-                Column(Modifier.widthIn(max = 1280.dp).fillMaxSize().padding(horizontal = 16.dp)) {
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(top = 12.dp)
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(P.Elevated)
-                            .padding(horizontal = 14.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        BasicTextField(
-                            value = draft,
-                            onValueChange = { draft = it },
-                            textStyle = TextStyle(fontFamily = SlothFonts.Sans, color = P.Text, fontSize = 16.sp, lineHeight = 22.sp),
-                            cursorBrush = SolidColor(P.Accent),
-                            maxLines = 6,
-                            modifier = Modifier.weight(1f),
-                            decorationBox = { inner ->
-                                Box {
-                                    if (draft.isEmpty()) Text("Write a note…", color = P.Faint, fontSize = 16.sp)
-                                    inner()
-                                }
-                            }
-                        )
-                        if (draft.isNotBlank()) {
-                            Text(
-                                "Save", color = P.Accent, fontSize = 14.sp, fontWeight = FontWeight.Medium,
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .clickable { viewModel.add(draft); draft = "" }
-                                    .padding(horizontal = 8.dp, vertical = 4.dp)
-                            )
-                        }
+    LaunchedEffect(deleted) {
+        if (deleted == null) return@LaunchedEffect
+        val result = snackbar.showSnackbar("Note deleted", actionLabel = "Undo", duration = SnackbarDuration.Short)
+        if (result == SnackbarResult.ActionPerformed) viewModel.undoDelete() else viewModel.clearDeleted()
+    }
+    // Leaving the app saves the open note at once, not a moment later.
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { viewModel.flush() }
+
+    BoxWithConstraints(Modifier.fillMaxSize().background(P.Canvas)) {
+        val wide = room().wide
+        val open = editing
+        val leave: () -> Unit = { viewModel.close(); onBack() }
+        val read: (String) -> Unit = { id -> viewModel.flush(); onRead(id) }
+        when {
+            wide -> Row(Modifier.fillMaxSize()) {
+                Column(Modifier.width(LIST_PANE).fillMaxHeight()) {
+                    NotesBar(viewModel, onBack = leave)
+                    NoteList(viewModel, selectedId = open?.id)
+                }
+                VerticalDivider(color = P.Border)
+                Box(Modifier.weight(1f).fillMaxHeight()) {
+                    if (open != null) {
+                        key(open.id) { NoteEditor(open, wide = true, viewModel = viewModel, onRead = read) }
+                    } else {
+                        NothingOpen(Modifier.align(Alignment.Center))
                     }
-                    if (notes.isEmpty()) {
-                        Text(
-                            "No notes yet. Write one above, or tell an assistant in a chat: \"take a note: the wifi code is on " +
-                                "the fridge\". Then ask \"what did I note about wifi?\" or \"show my notes\".",
-                            color = P.Muted, fontSize = 14.sp, lineHeight = 21.sp, modifier = Modifier.padding(top = 18.dp)
-                        )
-                    }
-                    // One column in portrait, two or three side by side in landscape.
-                    LazyVerticalGrid(
-                        columns = GridCells.Adaptive(360.dp),
-                        contentPadding = PaddingValues(top = 12.dp, bottom = 32.dp),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        items(notes, key = { it.id }) { note ->
-                            NoteCard(note, onEdit = { editing = note }, onDelete = { viewModel.remove(note) }, onRead = { onRead(note.id) })
-                        }
+                }
+            }
+            open != null -> {
+                BackHandler { viewModel.close() }
+                key(open.id) { NoteEditor(open, wide = false, viewModel = viewModel, onRead = read) }
+            }
+            else -> Column(Modifier.fillMaxSize()) {
+                NotesBar(viewModel, onBack = leave)
+                NoteList(viewModel, selectedId = null)
+            }
+        }
+        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).imePadding())
+    }
+}
+
+private val LIST_PANE = 400.dp
+
+@Composable
+private fun NotesBar(viewModel: NotesViewModel, onBack: () -> Unit) {
+    val notes by viewModel.notes.collectAsStateWithLifecycle()
+    SlothTopBar(
+        title = "Notes",
+        subtitle = "${notes.size} ${if (notes.size == 1) "note" else "notes"} · on this tablet",
+        onBack = onBack,
+        actions = { SlothButton("New note", primary = true, modifier = Modifier.padding(end = 8.dp)) { viewModel.new() } }
+    )
+}
+
+@Composable
+private fun NoteList(viewModel: NotesViewModel, selectedId: String?) {
+    val all by viewModel.notes.collectAsStateWithLifecycle()
+    val shown by viewModel.shown.collectAsStateWithLifecycle()
+    val notebooks by viewModel.notebooks.collectAsStateWithLifecycle()
+    val notebook by viewModel.notebook.collectAsStateWithLifecycle()
+    val filter by viewModel.filter.collectAsStateWithLifecycle()
+    val query by viewModel.query.collectAsStateWithLifecycle()
+
+    Column(Modifier.fillMaxSize()) {
+        SearchField(query, viewModel::search, Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp))
+        // Notebooks only when there's more than one to choose between.
+        if (notebooks.size > 2) {
+            LazyRow(
+                contentPadding = PaddingValues(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.padding(top = 8.dp)
+            ) {
+                items(notebooks, key = { it.key }) { b ->
+                    val label = if (b.label.length > 28) b.label.take(27).trimEnd() + "…" else b.label
+                    SlothChip("$label  ${b.count}", on = b.key == notebook, spoken = "${b.label}, ${b.count} notes") {
+                        viewModel.pickNotebook(b.key)
                     }
                 }
             }
         }
+        Underlines(
+            NoteFilter.entries.map { it.label }, filter.ordinal,
+            modifier = Modifier.padding(horizontal = 16.dp)
+        ) { viewModel.pickFilter(NoteFilter.entries[it]) }
+        when {
+            all.isEmpty() -> Text(
+                "No notes yet. Tap New note, or save a passage from the Reader, a photo's text, a shared page " +
+                    "or a chat reply. In a chat you can also say \"take a note: the wifi code is on the fridge\".",
+                color = P.Muted, style = SlothType.Body, modifier = Modifier.padding(16.dp)
+            )
+            shown.isEmpty() -> Text(
+                if (query.isNotBlank()) "No notes with \"${query.trim()}\" here." else "No notes here yet.",
+                color = P.Muted, style = SlothType.Body, modifier = Modifier.padding(16.dp)
+            )
+        }
+        LazyColumn(
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.fillMaxSize()
+        ) {
+            items(shown, key = { it.id }) { n -> NoteCard(n, isSelected = n.id == selectedId) { viewModel.open(n.id) } }
+        }
     }
+}
 
-    editing?.let { note ->
-        var text by remember(note.id) { mutableStateOf(note.text) }
-        AlertDialog(
-            onDismissRequest = { editing = null },
-            containerColor = P.Elevated,
-            title = { Text("Edit note", color = P.Text) },
-            text = {
-                OutlinedTextField(
-                    value = text,
-                    onValueChange = { text = it },
-                    minLines = 3,
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedTextColor = P.Text, unfocusedTextColor = P.Text,
-                        focusedBorderColor = P.Accent, unfocusedBorderColor = P.Control, cursorColor = P.Accent
-                    )
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = { viewModel.update(note, text); editing = null }) { Text("Save", color = P.Accent) }
-            },
-            dismissButton = { TextButton(onClick = { editing = null }) { Text("Cancel", color = P.Muted) } }
+@Composable
+private fun SearchField(query: String, onChange: (String) -> Unit, modifier: Modifier = Modifier) {
+    Row(
+        modifier.fillMaxWidth().heightIn(min = 48.dp).clip(SlothShapes.Round).background(P.Card)
+            .border(1.dp, P.Border, SlothShapes.Round).padding(start = 16.dp, end = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(Icons.Outlined.Search, contentDescription = null, tint = P.Faint, modifier = Modifier.size(18.dp))
+        BasicTextField(
+            value = query,
+            onValueChange = onChange,
+            singleLine = true,
+            textStyle = SlothType.Body.copy(color = P.Text),
+            cursorBrush = SolidColor(P.Accent),
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+            modifier = Modifier.weight(1f).padding(horizontal = 10.dp).semantics { contentDescription = "Search notes and quotes" },
+            decorationBox = { inner ->
+                Box {
+                    if (query.isEmpty()) Text("Search notes and quotes", color = P.Faint, style = SlothType.Body)
+                    inner()
+                }
+            }
+        )
+        if (query.isNotEmpty()) {
+            IconButton(onClick = { onChange("") }) {
+                Icon(Icons.Outlined.Close, contentDescription = "Clear the search", tint = P.Muted, modifier = Modifier.size(18.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun NoteCard(n: Note, isSelected: Boolean, onClick: () -> Unit) {
+    Column(
+        Modifier.fillMaxWidth().clip(SlothShapes.Card).background(if (isSelected) P.AccentSoft else P.Card)
+            .border(1.dp, if (isSelected) P.Accent else P.Border, SlothShapes.Card)
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics { selected = isSelected }
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        if (n.quote.isNotBlank()) QuoteText(n.quote, maxLines = 2)
+        if (n.text.isNotBlank()) {
+            Text(n.text, color = P.Text, style = SlothType.Body, maxLines = 3, overflow = TextOverflow.Ellipsis)
+        }
+        if (n.checklist.isNotEmpty()) {
+            val done = n.checklist.count { it.done }
+            val next = n.checklist.firstOrNull { !it.done }?.text
+            Text(
+                listOfNotNull("$done of ${n.checklist.size} done", next).joinToString(" · "),
+                color = P.Muted, style = SlothType.Small, maxLines = 1, overflow = TextOverflow.Ellipsis
+            )
+        }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (n.pinned) Icon(Icons.Filled.PushPin, contentDescription = "Pinned", tint = P.Accent, modifier = Modifier.size(14.dp))
+            Text(
+                listOfNotNull(n.source?.label?.takeIf { it.isNotBlank() }, ago(n.createdAt)).joinToString(" · "),
+                color = P.Faint, style = SlothType.Small, maxLines = 1, overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+@Composable
+private fun QuoteText(quote: String, maxLines: Int = Int.MAX_VALUE) {
+    Row(Modifier.height(IntrinsicSize.Min)) {
+        Box(Modifier.width(3.dp).fillMaxHeight().clip(SlothShapes.Tag).background(P.AccentSoft))
+        Text(
+            quote, color = P.Muted, style = SlothType.Body.copy(fontStyle = FontStyle.Italic),
+            maxLines = maxLines, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 10.dp)
         )
     }
 }
 
 @Composable
-private fun NoteCard(note: Note, onEdit: () -> Unit, onDelete: () -> Unit, onRead: () -> Unit) {
-    val shape = RoundedCornerShape(16.dp)
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .background(P.Card)
-            .border(1.dp, P.Border, shape)
-            .clickable(onClick = onEdit)
-            .padding(start = 14.dp, top = 12.dp, bottom = 4.dp, end = 4.dp)
-    ) {
-        Text(
-            note.plain, color = P.Text, fontSize = 15.sp, lineHeight = 21.sp,
-            maxLines = 10, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(end = 10.dp)
-        )
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(note.createdAt)),
-                color = P.Faint, fontSize = 11.sp, modifier = Modifier.weight(1f)
-            )
-            Text(
-                "Read", color = P.Accent, fontSize = 13.sp, fontWeight = FontWeight.Medium,
-                modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onRead).padding(horizontal = 10.dp, vertical = 8.dp)
-            )
-            IconButton(onClick = onDelete) {
-                Icon(Icons.Outlined.Delete, contentDescription = "Delete note", tint = P.Muted, modifier = Modifier.size(18.dp))
+private fun NothingOpen(modifier: Modifier) {
+    Column(modifier.padding(32.dp).widthIn(max = 360.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Icon(Icons.Outlined.StickyNote2, contentDescription = null, tint = P.Faint, modifier = Modifier.size(32.dp))
+        Text("Pick a note to read or change it, or start a new one.", color = P.Muted, style = SlothType.Body)
+    }
+}
+
+/** The open note: where it's from, the quote, your words, a checklist, and what to do with it. */
+@Composable
+private fun NoteEditor(note: Note, wide: Boolean, viewModel: NotesViewModel, onRead: (String) -> Unit) {
+    val context = LocalContext.current
+    val stored by viewModel.notes.collectAsStateWithLifecycle()
+    val saved = stored.any { it.id == note.id }
+    var menu by remember { mutableStateOf(false) }
+    var editSource by remember { mutableStateOf(false) }
+    var quoteOpen by remember { mutableStateOf(note.quote.isNotEmpty()) }
+    val thoughtFocus = remember { FocusRequester() }
+
+    // A brand-new note opens ready to type.
+    LaunchedEffect(Unit) { if (note.isEmpty && !saved) runCatching { thoughtFocus.requestFocus() } }
+
+    Column(Modifier.fillMaxSize().imePadding()) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = { viewModel.close() }) {
+                if (wide) Icon(Icons.Outlined.Close, contentDescription = "Close the note", tint = P.Text)
+                else Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back to notes", tint = P.Text)
             }
+            Text(
+                note.source?.label?.takeIf { it.isNotBlank() } ?: "Note",
+                color = P.Muted, style = SlothType.Body, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f).semantics { heading() }
+            )
+            IconButton(onClick = viewModel::togglePin) {
+                Icon(
+                    if (note.pinned) Icons.Filled.PushPin else Icons.Outlined.PushPin,
+                    contentDescription = if (note.pinned) "Unpin" else "Pin to the top",
+                    tint = if (note.pinned) P.Accent else P.Muted
+                )
+            }
+            Box {
+                IconButton(onClick = { menu = true }) { Icon(Icons.Outlined.MoreVert, contentDescription = "More", tint = P.Muted) }
+                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, modifier = Modifier.background(P.Elevated)) {
+                    if (saved) {
+                        DropdownMenuItem(
+                            text = { Text("Read in the Reader", color = P.Text) },
+                            leadingIcon = { Icon(Icons.Outlined.AutoStories, contentDescription = null, tint = P.Muted) },
+                            onClick = { menu = false; onRead(note.id) }
+                        )
+                    }
+                    DropdownMenuItem(
+                        text = { Text("Share as text", color = P.Text) },
+                        enabled = !note.isEmpty,
+                        leadingIcon = { Icon(Icons.Outlined.Share, contentDescription = null, tint = P.Muted) },
+                        onClick = {
+                            menu = false
+                            val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, note.plain)
+                            try {
+                                context.startActivity(Intent.createChooser(send, "Share note"))
+                            } catch (e: ActivityNotFoundException) {
+                                // Nothing on the tablet takes text: nothing to do.
+                            }
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text(if (saved) "Delete" else "Discard", color = P.Danger) },
+                        leadingIcon = { Icon(Icons.Outlined.DeleteOutline, contentDescription = null, tint = P.Danger) },
+                        onClick = { menu = false; viewModel.delete() }
+                    )
+                }
+            }
+        }
+        HorizontalDivider(color = P.Border)
+
+        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+            Column(
+                Modifier.widthIn(max = 720.dp).fillMaxWidth().verticalScroll(rememberScrollState())
+                    .padding(horizontal = 20.dp, vertical = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(18.dp)
+            ) {
+                SourceChip(note.source) { editSource = true }
+                if (quoteOpen || note.quote.isNotEmpty()) {
+                    QuoteField(note.quote, onChange = { q -> viewModel.edit { it.copy(quote = q.take(NoteRules.MAX_QUOTE)) } }) {
+                        viewModel.edit { it.copy(quote = "") }
+                        quoteOpen = false
+                    }
+                }
+                Field(
+                    value = note.text,
+                    onChange = { t -> viewModel.edit { it.copy(text = t.take(NoteRules.MAX_TEXT)) } },
+                    placeholder = if (note.quote.isNotBlank()) "Your thoughts on it" else "Write a note",
+                    style = SlothType.Body.copy(lineHeight = SlothType.Heading.lineHeight),
+                    modifier = Modifier.focusRequester(thoughtFocus)
+                )
+                Checklist(note.checklist) { items -> viewModel.edit { it.copy(checklist = items) } }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (!quoteOpen && note.quote.isEmpty()) SmallAction(Icons.Outlined.FormatQuote, "Add a quote") { quoteOpen = true }
+                    if (note.checklist.isEmpty()) {
+                        SmallAction(Icons.Outlined.Checklist, "Add a list") { viewModel.edit { it.copy(checklist = listOf(CheckItem(""))) } }
+                    }
+                }
+                note.source?.url?.takeIf { it.isNotBlank() }?.let { url ->
+                    // Shown to copy, never opened: SlothLlama doesn't go online.
+                    SelectionContainer { Text(url, color = P.Faint, style = SlothType.Small) }
+                }
+                Text(
+                    if (saved) "Saved as you type · ${ago(note.updatedAt)}" else if (note.isEmpty) "Kept once you write something" else "Saving…",
+                    color = P.Faint, style = SlothType.Small
+                )
+            }
+        }
+        HorizontalDivider(color = P.Border)
+        Row(
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            SlothButton("Ask about this note", enabled = !note.isEmpty) { viewModel.ask("") }
+            SlothButton("Make flashcards", enabled = !note.isEmpty) { viewModel.ask(NotesViewModel.FLASHCARDS) }
+        }
+    }
+
+    if (editSource) {
+        SourceDialog(
+            initial = note.source,
+            onDismiss = { editSource = false },
+            onSave = { s -> viewModel.edit { it.copy(source = s) }; editSource = false }
+        )
+    }
+}
+
+@Composable
+private fun SourceChip(source: NoteSource?, onClick: () -> Unit) {
+    Row(
+        Modifier.heightIn(min = 44.dp).clip(SlothShapes.Round).clickable(role = Role.Button, onClickLabel = "Change where it's from", onClick = onClick),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Row(
+            Modifier.heightIn(min = 36.dp).clip(SlothShapes.Round).border(1.dp, P.Control, SlothShapes.Round).padding(horizontal = 12.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Icon(source?.kind?.let(::kindIcon) ?: Icons.Outlined.Add, contentDescription = null, tint = P.Muted, modifier = Modifier.size(16.dp))
+            Text(
+                source?.label?.takeIf { it.isNotBlank() } ?: source?.url?.takeIf { it.isNotBlank() } ?: "Where it's from",
+                color = P.Muted, style = SlothType.Small, maxLines = 1, overflow = TextOverflow.Ellipsis
+            )
         }
     }
 }
+
+private fun kindIcon(kind: SourceKind): ImageVector = when (kind) {
+    SourceKind.BOOK -> Icons.Outlined.AutoStories
+    SourceKind.WEB -> Icons.Outlined.Public
+    SourceKind.CHAT -> Icons.Outlined.ChatBubbleOutline
+    SourceKind.PHOTO -> Icons.Outlined.PhotoCamera
+    SourceKind.OTHER -> Icons.Outlined.StickyNote2
+}
+
+@Composable
+private fun QuoteField(quote: String, onChange: (String) -> Unit, onRemove: () -> Unit) {
+    Row(Modifier.height(IntrinsicSize.Min).fillMaxWidth()) {
+        Box(Modifier.width(3.dp).fillMaxHeight().clip(SlothShapes.Tag).background(P.AccentSoft))
+        Field(
+            value = quote, onChange = onChange, placeholder = "The words you're quoting",
+            style = SlothType.Body.copy(fontStyle = FontStyle.Italic), color = P.Muted,
+            modifier = Modifier.weight(1f).padding(start = 12.dp, top = 4.dp, bottom = 4.dp)
+        )
+        IconButton(onClick = onRemove) { Icon(Icons.Outlined.Close, contentDescription = "Remove the quote", tint = P.Faint, modifier = Modifier.size(18.dp)) }
+    }
+}
+
+@Composable
+private fun Field(
+    value: String,
+    onChange: (String) -> Unit,
+    placeholder: String,
+    modifier: Modifier = Modifier,
+    style: TextStyle = SlothType.Body,
+    color: androidx.compose.ui.graphics.Color = P.Text
+) {
+    BasicTextField(
+        value = value,
+        onValueChange = onChange,
+        textStyle = style.copy(color = color),
+        cursorBrush = SolidColor(P.Accent),
+        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+        modifier = modifier.fillMaxWidth().heightIn(min = 44.dp).semantics { contentDescription = placeholder },
+        decorationBox = { inner ->
+            Box {
+                if (value.isEmpty()) Text(placeholder, color = P.Faint, style = style)
+                inner()
+            }
+        }
+    )
+}
+
+/** Tick, write and remove items; Next on the keyboard starts the next item. */
+@Composable
+private fun Checklist(items: List<CheckItem>, onChange: (List<CheckItem>) -> Unit) {
+    if (items.isEmpty()) return
+    var focusAt by remember { mutableIntStateOf(-1) }
+    val requesters = remember { mutableMapOf<Int, FocusRequester>() }
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        items.forEachIndexed { i, item ->
+            val requester = requesters.getOrPut(i) { FocusRequester() }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Checkbox(
+                    checked = item.done,
+                    onCheckedChange = { on -> onChange(items.toMutableList().also { it[i] = item.copy(done = on) }) },
+                    colors = CheckboxDefaults.colors(checkedColor = P.Accent, uncheckedColor = P.Control, checkmarkColor = P.OnAccent)
+                )
+                BasicTextField(
+                    value = item.text,
+                    onValueChange = { t -> onChange(items.toMutableList().also { it[i] = item.copy(text = t.replace('\n', ' ').take(NoteRules.MAX_ITEM)) }) },
+                    singleLine = true,
+                    textStyle = SlothType.Body.copy(
+                        color = if (item.done) P.Muted else P.Text,
+                        textDecoration = if (item.done) TextDecoration.LineThrough else TextDecoration.None
+                    ),
+                    cursorBrush = SolidColor(P.Accent),
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Next, keyboardType = KeyboardType.Text),
+                    keyboardActions = KeyboardActions(onNext = {
+                        if (items.size < NoteRules.MAX_ITEMS) {
+                            onChange(items.toMutableList().also { it.add(i + 1, CheckItem("")) })
+                            focusAt = i + 1
+                        }
+                    }),
+                    modifier = Modifier.weight(1f).focusRequester(requester).semantics { contentDescription = "List item ${i + 1}" },
+                    decorationBox = { inner ->
+                        Box {
+                            if (item.text.isEmpty()) Text("List item", color = P.Faint, style = SlothType.Body)
+                            inner()
+                        }
+                    }
+                )
+                IconButton(onClick = { onChange(items.toMutableList().also { it.removeAt(i) }) }) {
+                    Icon(Icons.Outlined.Close, contentDescription = "Remove item ${i + 1}", tint = P.Faint, modifier = Modifier.size(18.dp))
+                }
+            }
+        }
+        if (items.size < NoteRules.MAX_ITEMS) {
+            SmallAction(Icons.Outlined.Add, "List item") {
+                onChange(items + CheckItem(""))
+                focusAt = items.size
+            }
+        }
+    }
+    LaunchedEffect(focusAt, items.size) {
+        if (focusAt in items.indices) {
+            runCatching { requesters[focusAt]?.requestFocus() }
+            focusAt = -1
+        }
+    }
+}
+
+@Composable
+private fun SmallAction(icon: ImageVector, label: String, onClick: () -> Unit) {
+    Row(
+        Modifier.heightIn(min = 44.dp).clip(SlothShapes.Round).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Icon(icon, contentDescription = null, tint = P.Accent, modifier = Modifier.size(18.dp))
+        Text(label, color = P.Accent, style = SlothType.Small)
+    }
+}
+
+/** Where a note's words came from: a book (and page), a web page (and link) or anything else with a name. */
+@Composable
+private fun SourceDialog(initial: NoteSource?, onDismiss: () -> Unit, onSave: (NoteSource?) -> Unit) {
+    val kinds = buildList {
+        add(SourceKind.BOOK); add(SourceKind.WEB); add(SourceKind.OTHER)
+        initial?.kind?.takeIf { it !in this }?.let(::add)
+    }
+    var kind by remember { mutableStateOf(initial?.kind ?: SourceKind.BOOK) }
+    var title by remember { mutableStateOf(initial?.title.orEmpty()) }
+    var page by remember { mutableStateOf(initial?.page.orEmpty()) }
+    var url by remember { mutableStateOf(initial?.url.orEmpty()) }
+    val linkOk = url.isBlank() || NoteRules.safeUrl(url.trim())
+    val filled = title.isNotBlank() || (kind == SourceKind.WEB && url.isNotBlank())
+    EditDialog(
+        title = "Where it's from",
+        onDismiss = onDismiss,
+        onSave = { onSave(NoteRules.cleanSource(NoteSource(kind, title, if (kind == SourceKind.BOOK) page else "", if (kind == SourceKind.WEB) url else ""))) },
+        canSave = linkOk && filled,
+        onDelete = if (initial != null) ({ onSave(null) }) else null
+    ) {
+        Segments(kinds.map(::kindName), kinds.indexOf(kind)) { kind = kinds[it] }
+        FormField(if (kind == SourceKind.BOOK) "Book or document" else "Title", title, { title = it.take(NoteRules.MAX_TITLE) })
+        if (kind == SourceKind.BOOK) FormField("Page or chapter", page, { page = it.take(NoteRules.MAX_PAGE) }, hint = "p. 27")
+        if (kind == SourceKind.WEB) {
+            FormField("Link", url, { url = it.take(NoteRules.MAX_URL) }, hint = "https://…")
+            if (!linkOk) Text("Only web links (https://…) are kept with a note.", color = P.Warning, style = SlothType.Small)
+        }
+    }
+}
+
+private fun kindName(kind: SourceKind) = when (kind) {
+    SourceKind.BOOK -> "Book"
+    SourceKind.WEB -> "Web"
+    SourceKind.CHAT -> "Chat"
+    SourceKind.PHOTO -> "Photo"
+    SourceKind.OTHER -> "Other"
+}
+
+private fun ago(time: Long): String =
+    DateUtils.getRelativeTimeSpanString(time, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS, DateUtils.FORMAT_ABBREV_RELATIVE).toString()

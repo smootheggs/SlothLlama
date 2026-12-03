@@ -1,23 +1,175 @@
 package app.localmind.assistant.ui.notes
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
-import app.localmind.assistant.domain.notes.Note
+import androidx.lifecycle.viewModelScope
+import app.localmind.assistant.data.ask.AskInbox
+import app.localmind.assistant.data.ask.LaunchRequest
+import app.localmind.assistant.data.attachments.AttachmentStore
 import app.localmind.assistant.data.tools.NotesStore
+import app.localmind.assistant.domain.notes.Note
+import app.localmind.assistant.domain.notes.NoteFilter
+import app.localmind.assistant.domain.notes.NoteRules
+import app.localmind.assistant.domain.notes.Notebook
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import java.util.UUID
 import javax.inject.Inject
 
+/**
+ * The Notes page: notebooks, filters and search over the notes, and the one note open in the
+ * editor. The editor's changes show at once and are saved a moment after you stop typing, and
+ * at once when you close the note or leave the page. A new note isn't kept until it has words.
+ */
 @HiltViewModel
-class NotesViewModel @Inject constructor(private val store: NotesStore) : ViewModel() {
+class NotesViewModel @Inject constructor(
+    private val store: NotesStore,
+    private val attachments: AttachmentStore,
+    private val askInbox: AskInbox,
+    private val saved: SavedStateHandle
+) : ViewModel() {
     val notes: StateFlow<List<Note>> = store.notes
 
+    private val _notebook = MutableStateFlow(saved.get<String>(NOTEBOOK) ?: NoteRules.ALL)
+    val notebook: StateFlow<String> = _notebook.asStateFlow()
+    private val _filter = MutableStateFlow(NoteFilter.ALL)
+    val filter: StateFlow<NoteFilter> = _filter.asStateFlow()
+    private val _query = MutableStateFlow("")
+    val query: StateFlow<String> = _query.asStateFlow()
+
+    val notebooks: StateFlow<List<Notebook>> = notes.map(NoteRules::notebooks)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), NoteRules.notebooks(notes.value))
+
+    val shown: StateFlow<List<Note>> = combine(notes, _notebook, _filter, _query) { all, book, f, q ->
+        // A notebook emptied by a delete falls back to All rather than showing nothing.
+        val b = if (book == NoteRules.ALL || all.any { NoteRules.notebookOf(it) == book }) book else NoteRules.ALL
+        NoteRules.view(all, b, f, q)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), NoteRules.view(notes.value))
+
+    /** The note open in the editor (a new one isn't in [notes] until it has words). */
+    private val _editing = MutableStateFlow<Note?>(saved.get<String>(OPEN)?.let(store::get))
+    val editing: StateFlow<Note?> = _editing.asStateFlow()
+
+    /** The note just deleted, for Undo. */
+    private val _deleted = MutableStateFlow<Note?>(null)
+    val deleted: StateFlow<Note?> = _deleted.asStateFlow()
+
+    private var pendingSave: Job? = null
+
+    fun pickNotebook(key: String) {
+        _notebook.value = key
+        saved[NOTEBOOK] = key
+    }
+
+    fun pickFilter(f: NoteFilter) {
+        _filter.value = f
+    }
+
+    fun search(q: String) {
+        _query.value = q.take(200)
+    }
+
+    /** For Home's quick note. */
     fun add(text: String) {
         if (text.isNotBlank()) store.add(text)
     }
 
-    fun update(note: Note, text: String) {
-        if (text.isBlank()) store.remove(note.id) else store.update(note.id, text)
+    fun open(id: String) {
+        if (_editing.value?.id == id) return
+        close()
+        _editing.value = store.get(id)
+        saved[OPEN] = id
     }
 
-    fun remove(note: Note) = store.remove(note.id)
+    /** A blank note in the editor, in the notebook you're looking at when it's a book's. */
+    fun new() {
+        close()
+        val now = System.currentTimeMillis()
+        val book = _notebook.value.takeIf { it.startsWith("book:") }
+            ?.let { key -> notes.value.firstOrNull { NoteRules.notebookOf(it) == key }?.source?.copy(page = "") }
+        _editing.value = Note(UUID.randomUUID().toString(), "", now, now, source = book)
+        saved[OPEN] = _editing.value?.id
+    }
+
+    /** Changes the open note; it's saved shortly after the last change. */
+    fun edit(change: (Note) -> Note) {
+        val n = _editing.value ?: return
+        _editing.value = change(n)
+        pendingSave?.cancel()
+        pendingSave = viewModelScope.launch {
+            delay(SAVE_AFTER_MS)
+            flush()
+        }
+    }
+
+    /** Saves the open note now: an empty one is dropped (and, if it was saved before, removed). */
+    fun flush() {
+        pendingSave?.cancel()
+        pendingSave = null
+        val n = _editing.value ?: return
+        val stored = store.get(n.id)
+        when {
+            n.isEmpty -> if (stored != null) store.remove(n.id)
+            stored == null || stored.copy(updatedAt = 0) != NoteRules.clean(n).copy(updatedAt = 0) -> {
+                store.save(n)
+                // The editor keeps what you typed (a trailing space, an empty list item); only the time moves.
+                _editing.value = n.copy(updatedAt = store.get(n.id)?.updatedAt ?: n.updatedAt)
+            }
+        }
+    }
+
+    fun close() {
+        flush()
+        _editing.value = null
+        saved[OPEN] = null
+    }
+
+    fun togglePin() = edit { it.copy(pinned = !it.pinned) }
+
+    fun delete() {
+        val n = _editing.value ?: return
+        pendingSave?.cancel()
+        _editing.value = null
+        saved[OPEN] = null
+        // Deleting what was never saved needs no Undo.
+        store.remove(n.id)?.let { _deleted.value = it }
+    }
+
+    fun undoDelete() {
+        _deleted.value?.let(store::restore)
+        _deleted.value = null
+    }
+
+    fun clearDeleted() {
+        _deleted.value = null
+    }
+
+    /** A new chat with the note attached (as a document, so it's reference, not your message). */
+    fun ask(prompt: String) {
+        flush()
+        val n = _editing.value ?: return
+        if (n.isEmpty) return
+        val title = n.source?.label?.takeIf { it.isNotBlank() } ?: "Note"
+        askInbox.post(LaunchRequest.Shared(prompt = prompt, document = attachments.textDocument("Note: $title", n.plain)))
+    }
+
+    override fun onCleared() {
+        flush()
+    }
+
+    companion object {
+        const val SAVE_AFTER_MS = 600L
+        private const val NOTEBOOK = "notebook"
+        private const val OPEN = "open_note"
+        const val FLASHCARDS = "Suggest flashcards from the attached note: the words and ideas in it worth remembering."
+    }
 }

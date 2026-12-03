@@ -537,6 +537,15 @@ the pictures to `app/build/outputs/roborazzi/`.
   notes from before 1.80 move in on first open, and the Reader's old "“…” — Title" notes become
   quotes with their book. Only http(s) links are kept. In backups since 1.80; restoring merges
   (the copy changed last wins) and never deletes, and an older backup's notes merge the same way.
+  (1.81) The Notes page: search (quotes and lists too, accents ignored), notebooks (one per book
+  by title, then Web, Chats, Photos and Loose; shown once there's more than one), filters (All,
+  Pinned, Quotes, Lists), pinned notes first. A note opens in an editor (beside the list when
+  the screen is wide, over it otherwise): where it's from (book and page, web page and link,
+  other), the quote, your words and a checklist (Next starts the next item), saved a moment
+  after you stop typing and at once when you close it or leave the app. An empty new note isn't
+  kept. Pin, share as text, read in the Reader, delete with Undo, and **Ask about this note** or
+  **Make flashcards**, which open a new chat with the note attached. A link is shown to copy,
+  never opened.
 - **Highlights that come back** (1.66). Press and hold a passage in the Reader (a Library
   document, Later, an Express story, a catch) and choose **Highlight**. Three days later it comes
   back in the morning paper under **From your reading** (at most three a morning), with
