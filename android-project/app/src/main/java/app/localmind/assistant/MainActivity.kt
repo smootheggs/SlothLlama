@@ -239,7 +239,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private enum class Destination { HOME, LEARN, KNOW, CHAT, PERSONAS, MODELS, BENCHMARK, SETTINGS, FLASHCARDS, DICTIONARY, LIBRARY, NOTES, LOBSTER, READER, DESK, CORE, BOOKS, EDITION, ATLAS, PROJECTS, FORECASTS, MUSIC, SPORTS, WORLD, CALC, ECON, PHOTO }
+private enum class Destination { HOME, LEARN, KNOW, CHAT, PERSONAS, MODELS, BENCHMARK, SETTINGS, FLASHCARDS, DICTIONARY, LIBRARY, NOTES, LOBSTER, READER, DESK, CORE, BOOKS, EDITION, ATLAS, PROJECTS, FORECASTS, MUSIC, SPORTS, WORLD, CALC, ECON, PHOTO, PINYIN }
 
 /**
  * (1.73) Which place a screen belongs to, for the rail and the bar. Models, Personas, the benchmark
@@ -249,7 +249,8 @@ private enum class Destination { HOME, LEARN, KNOW, CHAT, PERSONAS, MODELS, BENC
 private fun placeOf(d: Destination): Place? = when (d) {
     Destination.HOME, Destination.LOBSTER, Destination.CALC -> Place.HOME
     Destination.CHAT -> Place.CHATS
-    Destination.LEARN, Destination.FLASHCARDS, Destination.DICTIONARY, Destination.CORE, Destination.MUSIC, Destination.PHOTO -> Place.LEARN
+    Destination.LEARN, Destination.FLASHCARDS, Destination.DICTIONARY, Destination.CORE, Destination.MUSIC, Destination.PHOTO,
+    Destination.PINYIN -> Place.LEARN
     Destination.KNOW, Destination.LIBRARY, Destination.BOOKS, Destination.NOTES, Destination.EDITION, Destination.ATLAS,
     Destination.READER, Destination.PROJECTS, Destination.DESK, Destination.SPORTS, Destination.WORLD, Destination.FORECASTS,
     Destination.ECON -> Place.KNOW
@@ -494,6 +495,7 @@ private fun SlothRoot(
                                 onFlashcards = { navigate(Destination.FLASHCARDS) },
                                 onDictionary = { navigate(Destination.DICTIONARY) },
                                 onCoreWords = { navigate(Destination.CORE) },
+                                onPinyin = { navigate(Destination.PINYIN) },
                                 onPersonas = { navigate(Destination.PERSONAS) },
                                 onModels = { navigate(Destination.MODELS) },
                                 onSettings = { navigate(Destination.SETTINGS) },
@@ -568,7 +570,11 @@ private fun SlothRoot(
                             Destination.FLASHCARDS -> FlashcardsScreen(viewModel = hiltViewModel<FlashcardsViewModel>(), onBack = goHome)
                             Destination.DICTIONARY -> DictionaryScreen(
                                 viewModel = hiltViewModel<DictionaryViewModel>(), onBack = goHome,
-                                onReadPhoto = { navigate(Destination.PHOTO) }
+                                onReadPhoto = { navigate(Destination.PHOTO) },
+                                onPinyinTable = { navigate(Destination.PINYIN) }
+                            )
+                            Destination.PINYIN -> app.localmind.assistant.ui.pinyin.PinyinTableScreen(
+                                viewModel = hiltViewModel(), onBack = goBack
                             )
                             Destination.PHOTO -> app.localmind.assistant.ui.ocr.PhotoReadScreen(viewModel = hiltViewModel(), onBack = goBack)
                             Destination.CORE -> CoreWordsScreen(

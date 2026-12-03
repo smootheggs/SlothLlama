@@ -22,6 +22,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material3.IconButton
 import androidx.compose.material.icons.outlined.PhotoCamera
+import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Icon
@@ -57,7 +58,13 @@ import app.localmind.assistant.ui.theme.SlothPalette as P
 
 /** Offline dictionary: search by characters, pinyin (with or without tones) or English. */
 @Composable
-fun DictionaryScreen(viewModel: DictionaryViewModel, onBack: () -> Unit, onReadPhoto: (() -> Unit)? = null) {
+fun DictionaryScreen(
+    viewModel: DictionaryViewModel,
+    onBack: () -> Unit,
+    onReadPhoto: (() -> Unit)? = null,
+    /** (1.77) The Pinyin table, from the top bar. */
+    onPinyinTable: (() -> Unit)? = null
+) {
     val query by viewModel.query.collectAsStateWithLifecycle()
     val results by viewModel.results.collectAsStateWithLifecycle()
     val lookup by viewModel.lookup.collectAsStateWithLifecycle()
@@ -83,6 +90,9 @@ fun DictionaryScreen(viewModel: DictionaryViewModel, onBack: () -> Unit, onReadP
         Column(Modifier.fillMaxSize()) {
             SlothTopBar(title = "Dictionary", subtitle = "CC-CEDICT · offline", onBack = onBack) {
                 // (1.64) Look up the words in a photo: a menu, a sign, a page.
+                if (onPinyinTable != null) IconButton(onClick = onPinyinTable) {
+                    Icon(Icons.Outlined.GridView, contentDescription = "Pinyin table", tint = P.Text)
+                }
                 if (onReadPhoto != null) IconButton(onClick = onReadPhoto) {
                     Icon(Icons.Outlined.PhotoCamera, contentDescription = "Read a photo", tint = P.Text)
                 }

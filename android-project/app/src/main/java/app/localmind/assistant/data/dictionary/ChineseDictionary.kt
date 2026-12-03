@@ -322,6 +322,15 @@ class ChineseDictionary @Inject constructor(@ApplicationContext private val cont
         return buildString(text.length) { text.forEach { append(map[it] ?: it) } }
     }
 
+    /**
+     * (1.77) Every one-character entry, everyday ones first and then by how many words use the
+     * character, for the Pinyin table's examples. Read once when the table first opens.
+     */
+    suspend fun characterReadings(): List<DictionaryEntry> {
+        val db = database() ?: return emptyList()
+        return withContext(Dispatchers.IO) { query(db, "length(simp) = 1 ORDER BY $COMMON_FIRST, rank DESC, id") }
+    }
+
     private fun entriesFor(db: SQLiteDatabase, word: String): List<DictionaryEntry> =
         query(db, "(trad = ? OR simp = ?) ORDER BY $COMMON_FIRST, id", word, word)
 

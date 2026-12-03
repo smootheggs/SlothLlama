@@ -4,6 +4,26 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 1.77.0 — 2026-12-03
+
+**The Pinyin table**
+
+- **Every Mandarin syllable on one page** (Learn → Pinyin table, or the grid button in the
+  Dictionary), about 400 of them, grouped by initial as on a classroom chart: a e o (no initial),
+  b, p, m, f… to zh, ch, sh, r, z, c, s. Tabs along the top jump to an initial; each one has a
+  line on how it sounds to an English speaker (q is like the ch in cheap, x like sh said with a
+  smile, zh with the tongue curled back).
+- **Tap a syllable to hear its tones.** A sheet shows each tone marked (mā, má, mǎ, mà, and the
+  neutral ma where there is one) with how it moves, an everyday character for it and its meaning.
+  Tap a tone to hear it; **Hear all** plays them in turn. Characters follow Settings → Chinese
+  (简, 繁 or both).
+- **Characters chosen so the voice reads them right.** They come from the offline dictionary,
+  the most used first, preferring a character whose everyday reading (from Core words) is that
+  tone, so 的 stands for de and not dí, and leaving out surnames and variant forms. A syllable
+  with no everyday character in any tone shows dimmed.
+- Offline, as ever: the examples are worked out once from the dictionary already in the app,
+  and the sound is your tablet's text-to-speech voice. Tests: PinyinUnitTests.
+
 ## SlothLlama 1.76.0 — 2026-12-03
 
 **Chats in bubbles, over any app**

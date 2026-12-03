@@ -7,7 +7,8 @@ mailbox folder with SlothLlama and never anything more.
 
 **Three pillars.** Everything in the app belongs to one of them.
 - **Learn:** tutors for Mandarin, Cantonese, Japanese, French, German, Spanish and Italian, and
-  for maths and physics; flashcards, speaking practice, the dictionary, Core words.
+  for maths and physics; flashcards, speaking practice, the dictionary, Core words, and (1.77)
+  the Pinyin table: every syllable by initial, each tone heard with an everyday character.
 - **Know:** the Library (your books and documents, offline Wikipedia), Notes.
 - **Do:** offline tools (sums, units, time zones, dates, timers, calendar), the Lobster.
 
@@ -135,6 +136,12 @@ the pictures to `app/build/outputs/roborazzi/`.
   save it as a flashcard. Drawer → Dictionary searches by characters, pinyin (`nihao`,
   `ni3 hao3`) or English. Built from CC-CEDICT (CC BY-SA 4.0) with Jyutping from ToJyutping;
   CI fetches both at pinned checksums (`scripts/fetch-dictionary.sh`).
+- **Pinyin table** (Learn, or the grid button in the Dictionary, 1.77). Every Mandarin syllable
+  by initial, with a line on how each initial sounds. Tap one for its tones, each marked, named
+  and said with an everyday character and its meaning; Hear all plays them in turn. The
+  characters are chosen from the dictionary (`PinyinTable.examples`): the most used first,
+  preferring one whose everyday reading in Core words is that tone, so the voice reads what's
+  shown; surnames and variant forms only as a last resort.
 - **Read a photo** (Dictionary → 📷, 1.64). Take a photo with the camera app or choose one: the
   text in it is found on the tablet (ML Kit's bundled recognizers for Chinese, Japanese and Latin
   letters; the script is guessed and can be changed). Tap a word on the photo for its dictionary

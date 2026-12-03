@@ -9,6 +9,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.outlined.MusicNote
+import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.Newspaper
 import androidx.compose.material.icons.outlined.Balance
 import androidx.compose.material.icons.outlined.Calculate
@@ -83,6 +84,8 @@ fun HomeRoute(
     onForecasts: () -> Unit = {},
     /** Music: tuner, metronome, chords, scales, songbook, ear training. */
     onMusic: () -> Unit = {},
+    /** (1.77) The Pinyin table. */
+    onPinyin: () -> Unit = {},
     /** Sports: results from the Lobster, the models, and picks. */
     onSports: () -> Unit = {},
     /** World: events you follow, the crowd's prices, and your calls against them (1.42). */
@@ -174,6 +177,7 @@ fun HomeRoute(
             if (cards.dueCount > 0) Tone.ACCENT else Tone.QUIET
         ),
         HomeTile(Icons.Outlined.Translate, "Dictionary", "", onDictionary),
+        HomeTile(Icons.Outlined.GridView, "Pinyin table", "", onPinyin, key = "pinyin"),
         HomeTile(Icons.Outlined.MusicNote, "Music", "", onMusic)
     )
 
