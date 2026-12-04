@@ -6,6 +6,9 @@ import kotlinx.coroutines.flow.Flow
 /** A persona and a time, from a query (not a table). */
 data class PersonaTime(val personaId: String, val at: Long)
 
+/** (1.86) A chat message (or a chat's title, with no content) that a search found. */
+data class MessageMatch(val conversationId: String, val title: String, val content: String, val createdAt: Long)
+
 @Dao
 interface LocalMindDao {
     // Installed Models & Downloads
@@ -105,6 +108,25 @@ interface LocalMindDao {
             "UNION SELECT DISTINCT conversationId FROM messages WHERE content LIKE '%' || :pattern || '%' ESCAPE '\\'"
     )
     suspend fun conversationIdsMatching(pattern: String): List<String>
+
+    /**
+     * (1.86) Messages in listed chats containing [pattern] (escaped for LIKE with '\\'),
+     * newest first: search everything.
+     */
+    @Query(
+        "SELECT m.conversationId AS conversationId, c.title AS title, m.content AS content, m.createdAt AS createdAt " +
+            "FROM messages m JOIN conversations c ON c.id = m.conversationId " +
+            "WHERE c.isArchived = 0 AND m.role IN ('USER', 'ASSISTANT') AND m.content LIKE '%' || :pattern || '%' ESCAPE '\\' " +
+            "ORDER BY m.createdAt DESC LIMIT :limit"
+    )
+    suspend fun messagesMatching(pattern: String, limit: Int): List<MessageMatch>
+
+    /** (1.86) Listed chats whose title contains [pattern], most recently changed first. */
+    @Query(
+        "SELECT id AS conversationId, title, '' AS content, updatedAt AS createdAt FROM conversations " +
+            "WHERE isArchived = 0 AND title LIKE '%' || :pattern || '%' ESCAPE '\\' ORDER BY updatedAt DESC LIMIT :limit"
+    )
+    suspend fun conversationsTitled(pattern: String, limit: Int): List<MessageMatch>
 
     @Query("DELETE FROM messages WHERE conversationId = :conversationId AND createdAt >= :timestamp")
     suspend fun deleteMessagesFromTimestamp(conversationId: String, timestamp: Long)

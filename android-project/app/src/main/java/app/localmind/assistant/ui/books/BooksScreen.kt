@@ -158,6 +158,15 @@ fun BooksScreen(
             viewModel.clearMessage()
         }
     }
+    // (1.86) A book asked for from search everything: its tab, then the book.
+    val show by viewModel.show.collectAsStateWithLifecycle()
+    LaunchedEffect(show, books) {
+        val id = show ?: return@LaunchedEffect
+        val book = books.firstOrNull { it.id == id } ?: return@LaunchedEffect
+        tab = if (book.isPaper) BooksTab.PAPERS else BooksTab.SHELF
+        selectedId = id
+        viewModel.shown()
+    }
 
     reading?.let { book ->
         PdfViewer(book, onClose = viewModel::closeViewer, onAsk = { viewModel.closeViewer(); viewModel.talk(book) })

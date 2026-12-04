@@ -532,6 +532,13 @@ the pictures to `app/build/outputs/roborazzi/`.
   opens a link. Press and hold a paragraph to save it to Notes or ask a new chat to explain,
   simplify, translate or sum it up (the passage goes along as an attachment). Share sends the
   text as Markdown. On a tablet held sideways the catch, the Library and Notes sit beside it.
+- **Search everything** (1.86). The rail's Search (and the phone bar's, when chosen) opens one box
+  for notes, chats, SlothBooks, Library documents, dictionary words, flashcards and Atlas places
+  (`EverythingSearch`): each searched at once and on its own (one that fails or takes over 4 s is
+  left out), case and accents ignored, a few of each or one kind in full, best first. A result
+  opens where it lives, over Search, so Back returns to the results; notes, words and places can
+  be opened on their own page with the same words. Recent searches are kept on the tablet only
+  (Clear removes them). The chat list keeps its own search.
 - **Notes** (1.80). A note keeps your words apart from the words you're quoting, and where they
   came from: a book and page, a web page and its link, a chat's tutor, a photo. Saving a passage
   from the Reader, a photo's text, a shared page or a chat reply fills these in. Notes live in one

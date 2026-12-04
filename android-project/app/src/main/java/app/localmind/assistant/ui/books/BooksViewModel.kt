@@ -78,6 +78,18 @@ class BooksViewModel @Inject constructor(
         notesStore.setReading(NoteSource(SourceKind.BOOK, book.title, page))
     }
 
+    /** (1.86) A book to open on the shelf (from search everything), until the screen shows it. */
+    private val _show = MutableStateFlow<String?>(null)
+    val show: StateFlow<String?> = _show.asStateFlow()
+
+    fun showBook(id: String) {
+        _show.value = id
+    }
+
+    fun shown() {
+        _show.value = null
+    }
+
     /** (1.85) The Notes page, showing this book's notebook. */
     fun openNotes(book: Book) {
         askInbox.post(LaunchRequest.OpenNotes(noteId = null, notebook = NoteRules.notebookForBook(book.title)))

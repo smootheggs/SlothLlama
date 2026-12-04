@@ -4,6 +4,23 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 1.86.0 — 2026-12-03
+
+**Search everything**
+
+- **One search for the whole app.** Search on the rail now looks through your notes, chats,
+  SlothBooks (titles, authors, the quotes you kept), Library documents, dictionary words,
+  flashcards and Atlas places, all at once. Case and accents don't matter ("cafe" finds "Café").
+- **A few of each, or all of one.** Results come in groups with a line from where each match is.
+  Tap a chip (Notes 12, Chats 3…) to see one kind in full; notes, words and places can open on
+  their own page with the same words.
+- **Opens where it lives.** A note opens in its editor, a chat at its messages, a book on its
+  shelf, a document in the Reader, a word in the Dictionary, a place on the map. Back returns to
+  your results.
+- **Recent searches**, kept on the tablet only, with Clear. The chat list keeps its own search.
+- **Safer builds.** A new check stops regular expressions that Android rejects (the kind that
+  crashed pasting a song in 1.85.3) before they reach the tablet. Tests: SearchUnitTests.
+
 ## SlothLlama 1.85.3 — 2026-12-03
 
 **Pasting a song no longer crashes**

@@ -247,7 +247,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private enum class Destination { HOME, LEARN, KNOW, CHAT, PERSONAS, MODELS, BENCHMARK, SETTINGS, FLASHCARDS, DICTIONARY, LIBRARY, NOTES, LOBSTER, READER, DESK, CORE, BOOKS, EDITION, ATLAS, PROJECTS, FORECASTS, MUSIC, SPORTS, WORLD, CALC, ECON, PHOTO, PINYIN }
+private enum class Destination { HOME, LEARN, KNOW, CHAT, PERSONAS, MODELS, BENCHMARK, SETTINGS, FLASHCARDS, DICTIONARY, LIBRARY, NOTES, LOBSTER, READER, DESK, CORE, BOOKS, EDITION, ATLAS, PROJECTS, FORECASTS, MUSIC, SPORTS, WORLD, CALC, ECON, PHOTO, PINYIN, SEARCH }
 
 /**
  * (1.73) Which place a screen belongs to, for the rail and the bar. Models, Personas, the benchmark
@@ -262,7 +262,7 @@ private fun placeOf(d: Destination): Place? = when (d) {
     Destination.KNOW, Destination.LIBRARY, Destination.BOOKS, Destination.NOTES, Destination.EDITION, Destination.ATLAS,
     Destination.READER, Destination.PROJECTS, Destination.DESK, Destination.SPORTS, Destination.WORLD, Destination.FORECASTS,
     Destination.ECON -> Place.KNOW
-    Destination.PERSONAS, Destination.MODELS, Destination.BENCHMARK, Destination.SETTINGS -> null
+    Destination.PERSONAS, Destination.MODELS, Destination.BENCHMARK, Destination.SETTINGS, Destination.SEARCH -> null
 }
 
 /** Screens under Settings: the rail marks Settings while one is open. */
@@ -439,9 +439,55 @@ private fun SlothRoot(
             setStack(listOfNotNull(Destination.HOME.name, to?.name))
         }
     }
-    val openSearch: () -> Unit = {
-        chatViewModel.setDrawerOpen(true)
-        setStack(listOf(Destination.HOME.name, Destination.CHAT.name))
+    // (1.86) Search everything, over Home: Back returns there.
+    val openSearch: () -> Unit = { setStack(listOf(Destination.HOME.name, Destination.SEARCH.name)) }
+    val searchVm: app.localmind.assistant.ui.search.SearchViewModel = hiltViewModel()
+    val dictionaryVm: DictionaryViewModel = hiltViewModel()
+    // A result opens where it lives, over Search, so Back returns to the results.
+    val openHit: (app.localmind.assistant.domain.search.SearchHit) -> Unit = { hit ->
+        when (hit.kind) {
+            app.localmind.assistant.domain.search.SearchKind.NOTE -> {
+                notesViewModel.open(hit.id)
+                navigate(Destination.NOTES)
+            }
+            app.localmind.assistant.domain.search.SearchKind.CHAT -> {
+                chatViewModel.selectConversation(hit.id)
+                navigate(Destination.CHAT)
+            }
+            app.localmind.assistant.domain.search.SearchKind.BOOK -> {
+                books.showBook(hit.id)
+                navigate(Destination.BOOKS)
+            }
+            app.localmind.assistant.domain.search.SearchKind.DOCUMENT -> read(ReaderSource.LIBRARY, hit.id)
+            app.localmind.assistant.domain.search.SearchKind.WORD -> {
+                dictionaryVm.lookUpAt(hit.id, 0)
+                navigate(Destination.DICTIONARY)
+            }
+            app.localmind.assistant.domain.search.SearchKind.CARD -> navigate(Destination.FLASHCARDS)
+            app.localmind.assistant.domain.search.SearchKind.PLACE -> {
+                atlas.focus(hit.id)
+                navigate(Destination.ATLAS)
+            }
+        }
+    }
+    // "Open in Notes" and the like: the kind's own page, searching the same words.
+    val seeAll: (app.localmind.assistant.domain.search.SearchKind, String) -> Unit = { kind, q ->
+        when (kind) {
+            app.localmind.assistant.domain.search.SearchKind.NOTE -> {
+                notesViewModel.pickNotebook(app.localmind.assistant.domain.notes.NoteRules.ALL)
+                notesViewModel.search(q)
+                navigate(Destination.NOTES)
+            }
+            app.localmind.assistant.domain.search.SearchKind.WORD -> {
+                dictionaryVm.onQueryChange(q)
+                navigate(Destination.DICTIONARY)
+            }
+            app.localmind.assistant.domain.search.SearchKind.PLACE -> {
+                atlas.search(q)
+                navigate(Destination.ATLAS)
+            }
+            else -> Unit
+        }
     }
     val openSettings: () -> Unit = { setStack(listOf(Destination.HOME.name, Destination.SETTINGS.name)) }
     // (1.74) The fifth place, chosen in Settings → Home: Settings to start. The Lobster's slot
@@ -454,7 +500,7 @@ private fun SlothRoot(
         chosen.label, slotIcon(chosen),
         selected = when (chosen) {
             BarSlot.SETTINGS -> underSettings(destination)
-            BarSlot.SEARCH -> false
+            BarSlot.SEARCH -> destination == Destination.SEARCH
             BarSlot.CALCULATOR -> destination == Destination.CALC
             BarSlot.NOTES -> destination == Destination.NOTES
             BarSlot.MARKETS -> destination == Destination.DESK
@@ -486,7 +532,8 @@ private fun SlothRoot(
                     compact = room == Room.PHONE_SIDEWAYS,
                     slot = slot.takeIf { chosen != BarSlot.SETTINGS && chosen != BarSlot.SEARCH },
                     onPlace = openPlace, onSearch = openSearch, onSettings = openSettings,
-                    modifier = Modifier.statusBarsPadding()
+                    modifier = Modifier.statusBarsPadding(),
+                    searchOpen = destination == Destination.SEARCH
                 )
                 Box(Modifier.width(1.dp).fillMaxHeight().background(P.Border))
             }
@@ -588,7 +635,7 @@ private fun SlothRoot(
                             )
                             Destination.FLASHCARDS -> FlashcardsScreen(viewModel = hiltViewModel<FlashcardsViewModel>(), onBack = goHome)
                             Destination.DICTIONARY -> DictionaryScreen(
-                                viewModel = hiltViewModel<DictionaryViewModel>(), onBack = goHome,
+                                viewModel = dictionaryVm, onBack = goHome,
                                 onReadPhoto = { navigate(Destination.PHOTO) },
                                 onPinyinTable = { navigate(Destination.PINYIN) }
                             )
@@ -625,6 +672,9 @@ private fun SlothRoot(
                                     }
                                 )
                             }
+                            Destination.SEARCH -> app.localmind.assistant.ui.search.SearchScreen(
+                                viewModel = searchVm, onBack = goBack, onOpen = openHit, onSeeAll = seeAll
+                            )
                             Destination.NOTES -> NotesScreen(
                                 viewModel = notesViewModel,
                                 onBack = goHome,

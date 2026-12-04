@@ -53,6 +53,9 @@ enum class LibraryKind { DOCUMENT, WIKI }
 /** Search by meaning's reading of the library: [done] of [total] passages have a vector. */
 data class MeaningIndex(val done: Int = 0, val total: Int = 0, val running: Boolean = false)
 
+/** (1.86) A Library document a search found: its number, name, and the passage that matched. */
+data class DocumentMatch(val docId: Long, val name: String, val heading: String, val text: String)
+
 /**
  * The private library: documents (PDF, EPUB, HTML, text) indexed on the tablet, and Kiwix files
  * (Wikipedia and others) read in place. [search] finds the passages that best match a question;
@@ -469,7 +472,25 @@ class LibraryStore @Inject constructor(
     }
 
     /** Passages with enough of the question's words, best first: (chunk id, document id). */
-    private suspend fun searchByWords(question: String): List<Pair<Long, Long>> {
+    /**
+     * (1.86) Documents with a passage that answers [query], best first, one passage each, for
+     * search everything. Every document counts, whether or not chats may look in it.
+     */
+    suspend fun findDocuments(query: String, limit: Int = 20): List<DocumentMatch> {
+        val q = query.trim()
+        if (q.isEmpty()) return emptyList()
+        val ranked = searchByWords(q, onlyEnabled = false)
+        return withContext(Dispatchers.IO) {
+            ranked.distinctBy { it.second }.take(limit).mapNotNull { (chunk, doc) ->
+                db.readableDatabase.rawQuery(
+                    "SELECT d.name, c.heading, c.text FROM chunks c JOIN documents d ON d.id = c.doc_id WHERE c.id = ?",
+                    arrayOf(chunk.toString())
+                ).use { c -> if (c.moveToFirst()) DocumentMatch(doc, c.getString(0), c.getString(1).orEmpty(), c.getString(2).orEmpty()) else null }
+            }
+        }
+    }
+
+    private suspend fun searchByWords(question: String, onlyEnabled: Boolean = true): List<Pair<Long, Long>> {
         val terms = SearchTokens.forQuery(dictionary.toSimplified(question)).take(MAX_QUERY_TERMS)
         if (terms.isEmpty()) return emptyList()
         return withContext(Dispatchers.IO) {
@@ -479,7 +500,7 @@ class LibraryStore @Inject constructor(
             db.readableDatabase.rawQuery(
                 "SELECT chunks_fts.docid, matchinfo(chunks_fts, 'pcnalx'), c.doc_id FROM chunks_fts " +
                     "JOIN chunks c ON c.id = chunks_fts.docid JOIN documents d ON d.id = c.doc_id " +
-                    "WHERE chunks_fts MATCH ? AND d.enabled = 1 LIMIT $MAX_CANDIDATES",
+                    "WHERE chunks_fts MATCH ?" + (if (onlyEnabled) " AND d.enabled = 1" else "") + " LIMIT $MAX_CANDIDATES",
                 arrayOf(match)
             ).use { c ->
                 while (c.moveToNext()) {

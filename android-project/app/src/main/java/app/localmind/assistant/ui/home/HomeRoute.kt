@@ -96,7 +96,7 @@ fun HomeRoute(
     onLobster: (() -> Unit)? = null,
     /** The Lobster's mailbox, when the Lobster is switched on. */
     lobster: MailboxState? = null,
-    /** Search: the chat list with its search, opened. */
+    /** Search: (1.86) search everything; the chat list with its search when not given. */
     onSearch: () -> Unit = onOpenChats
 ) {
     val ui by chatViewModel.uiState.collectAsStateWithLifecycle()

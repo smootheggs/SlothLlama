@@ -7,6 +7,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.localmind.assistant.data.ask.AskInbox
 import app.localmind.assistant.data.ask.LaunchRequest
+import app.localmind.assistant.data.atlas.AtlasHit
 import app.localmind.assistant.data.atlas.AtlasPrefs
 import app.localmind.assistant.data.atlas.AtlasStyle
 import app.localmind.assistant.data.atlas.AtlasRegions
@@ -91,9 +92,6 @@ data class CountryInfo(
     val stories: List<String>,
     val books: List<String>
 )
-
-/** A search result: a country, or a place or subdivision in one. */
-data class AtlasHit(val a3: String, val title: String, val detail: String, val subIndex: Int = -1)
 
 data class QuizState(
     val kind: String,
@@ -456,20 +454,8 @@ class AtlasViewModel @Inject constructor(
             _results.value = emptyList()
             return@launch
         }
-        val w = repo.world()
-        val subs = repo.subdivisionNames()
-        _results.value = withContext(Dispatchers.Default) {
-            val f = PlaceFinderKeys.fold(q)
-            fun hits(names: List<String>) = names.any { PlaceFinderKeys.fold(it).contains(f) }
-            val countries = w.countries.filter { hits(listOf(it.name, it.english) + it.names.all()) }
-                .sortedBy { if (PlaceFinderKeys.fold(it.english).startsWith(f)) 0 else 1 }
-                .map { AtlasHit(it.a3, it.english, listOf(it.capital?.name, it.subregion).filter { s -> !s.isNullOrBlank() }.joinToString(" · ")) }
-            val cities = w.places.filter { hits(listOf(it.name) + it.names.all()) }.sortedBy { it.rank }.take(12)
-                .map { AtlasHit(it.a3, it.name, (w.byA3[it.a3]?.english ?: it.a3) + if (it.kind == "capital") " · capital" else "") }
-            val regions = subs.withIndex().filter { (_, s) -> hits(listOf(s.name, s.english) + s.names.all()) }.take(20)
-                .map { (_, s) -> AtlasHit(s.a3, s.english, listOfNotNull(s.type.ifBlank { null }, w.byA3[s.a3]?.english).joinToString(" · ")) }
-            (countries + cities + regions).distinctBy { it.a3 + it.title }.take(40)
-        }
+        // (1.86) The finding itself lives in the repository, shared with search everything.
+        _results.value = repo.find(q)
     }
 
     // --- quiz ---
@@ -562,7 +548,3 @@ class AtlasViewModel @Inject constructor(
     }
 }
 
-/** Folding for search: case and accents ignored. */
-object PlaceFinderKeys {
-    fun fold(s: String): String = app.localmind.assistant.domain.atlas.PlaceFinder.fold(s)
-}

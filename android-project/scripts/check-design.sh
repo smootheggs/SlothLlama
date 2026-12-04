@@ -23,4 +23,6 @@ check() {
 check text_sizes "$sizes"
 check hex_colours "$hexes"
 check toasts "$toasts"
+# (1.86) Not a ratchet: none allowed. Android rejects these patterns at run time.
+perl scripts/check-regex.pl $(grep -rlE "Regex\(" --include=*.kt "$SRC") || fail=1
 exit $fail

@@ -106,7 +106,9 @@ fun SlothRail(
     onPlace: (Place) -> Unit,
     onSearch: () -> Unit,
     onSettings: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /** (1.86) Search everything is open. */
+    searchOpen: Boolean = false
 ) {
     val item = if (compact) 48.dp else 64.dp
     val mark = if (compact) 36.dp else 56.dp
@@ -134,7 +136,7 @@ fun SlothRail(
             }
             slot?.let { RailItem(it.icon, it.label, selected = it.selected, count = null, height = item, onClick = it.onClick) }
             if (fits) Spacer(Modifier.weight(1f))
-            RailItem(Icons.Outlined.Search, "Search", selected = false, count = null, height = item, onClick = onSearch)
+            RailItem(Icons.Outlined.Search, "Search", selected = searchOpen, count = null, height = item, onClick = onSearch)
             RailItem(Icons.Outlined.Settings, "Settings", selected = settingsOpen, count = null, height = item, onClick = onSettings)
         }
     }

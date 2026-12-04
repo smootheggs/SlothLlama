@@ -67,6 +67,9 @@ data class AtlasPrefs(
  * The Atlas's data, from the app's own assets (nothing is downloaded): Natural Earth's countries,
  * subdivisions and places, and flag-icons' flags. Read once, off the main thread, when first asked.
  */
+/** A search result: a country, or a place or subdivision in one. */
+data class AtlasHit(val a3: String, val title: String, val detail: String, val subIndex: Int = -1)
+
 @Singleton
 class AtlasRepository @Inject constructor(@ApplicationContext private val context: Context) {
 
@@ -183,6 +186,30 @@ class AtlasRepository @Inject constructor(@ApplicationContext private val contex
     suspend fun subdivisionNames(): List<AtlasSubdivision> = lock.withLock { allSubdivisions().first }
 
     /** Finds the places a text names (for the edition, the Reader and SlothBooks). */
+    /**
+     * (1.86) Countries, then cities, then provinces and states whose names (in any language the
+     * atlas has) contain [query], case and accents ignored: the Atlas's search and search
+     * everything's. At most [limit].
+     */
+    suspend fun find(query: String, limit: Int = 40): List<AtlasHit> {
+        val q = query.trim()
+        if (q.length < 2) return emptyList()
+        val w = world()
+        val subs = subdivisionNames()
+        return withContext(Dispatchers.Default) {
+            val f = PlaceFinder.fold(q)
+            fun hits(names: List<String>) = names.any { PlaceFinder.fold(it).contains(f) }
+            val countries = w.countries.filter { hits(listOf(it.name, it.english) + it.names.all()) }
+                .sortedBy { if (PlaceFinder.fold(it.english).startsWith(f)) 0 else 1 }
+                .map { AtlasHit(it.a3, it.english, listOf(it.capital?.name, it.subregion).filter { s -> !s.isNullOrBlank() }.joinToString(" · ")) }
+            val cities = w.places.filter { hits(listOf(it.name) + it.names.all()) }.sortedBy { it.rank }.take(12)
+                .map { AtlasHit(it.a3, it.name, (w.byA3[it.a3]?.english ?: it.a3) + if (it.kind == "capital") " · capital" else "") }
+            val regions = subs.withIndex().filter { (_, s) -> hits(listOf(s.name, s.english) + s.names.all()) }.take(20)
+                .map { (_, s) -> AtlasHit(s.a3, s.english, listOfNotNull(s.type.ifBlank { null }, w.byA3[s.a3]?.english).joinToString(" · ")) }
+            (countries + cities + regions).distinctBy { it.a3 + it.title }.take(limit)
+        }
+    }
+
     suspend fun finder(): PlaceFinder {
         finder?.let { return it }
         val w = world()
