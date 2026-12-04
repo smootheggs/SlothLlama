@@ -960,7 +960,8 @@ class Engine(private val lobster: Lobster) {
     }
 
     private fun planLine(plan: EditionPlan): String = if (!plan.on) "The edition is off" else
-        plan.times.joinToString(", ") { "${it.name} %02d:%02d".format(it.h, it.m) } +
+        (if (plan.quiet) "Another device prints the paper · " else "") +
+            plan.times.joinToString(", ") { "${it.name} %02d:%02d".format(it.h, it.m) } +
             " · ${plan.sections.size} sections · ${plan.corners.size} language corners" + if (plan.weekends) "" else " · weekdays"
 
     private fun editionLine(catch: LobsterCatch) = "${catch.sources.size} stories"

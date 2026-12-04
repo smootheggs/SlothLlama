@@ -26,7 +26,6 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
-import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
@@ -160,11 +159,13 @@ class Carrier(private val context: Context, private val mailbox: Mailbox) {
         val route = route()
         if (route == Route.OFF || !mailbox.isReady()) return
         try {
-            val outgoing = mailbox.syncOut()
+            // (1.18) Names and versions only: a file is read when it's new or changed, not every pass.
+            val outgoing = mailbox.syncOutListing()
             // The awake service passes every half minute: Drive is asked at most every few minutes,
             // sooner when this device has something new to send.
             val now = System.currentTimeMillis()
-            val fresh = outgoing.any { (name, bytes) -> sentHashes()[name] != sha(bytes) }
+            val sent = sentHashes()
+            val fresh = outgoing.any { (name, version) -> sent[name] != version }
             if (!fresh && now - lastTry < MIN_GAP_MS) return
             lastTry = now
             val mine = outgoing.map { it.first }.toSet()
@@ -183,8 +184,8 @@ class Carrier(private val context: Context, private val mailbox: Mailbox) {
         }
     }
 
-    /** Returns how many other devices' snapshots are there. */
-    private suspend fun drive(outgoing: List<Pair<String, ByteArray>>, mine: Set<String>): Int {
+    /** Returns how many other devices have files there. */
+    private suspend fun drive(outgoing: List<Pair<String, String>>, mine: Set<String>): Int {
         var token = token() ?: error("Google needs you to allow the Drive folder again: Lobster → Settings → Devices in step.")
         return try {
             driveRound(token, outgoing, mine)
@@ -196,23 +197,23 @@ class Carrier(private val context: Context, private val mailbox: Mailbox) {
         }
     }
 
-    private fun driveRound(token: String, outgoing: List<Pair<String, ByteArray>>, mine: Set<String>): Int {
+    private fun driveRound(token: String, outgoing: List<Pair<String, String>>, mine: Set<String>): Int {
         val files = list(token)
         val sent = sentHashes().toMutableMap()
-        for ((name, bytes) in outgoing) {
-            val hash = sha(bytes)
-            if (sent[name] == hash) continue
+        for ((name, version) in outgoing) {
+            if (sent[name] == version) continue
+            val bytes = mailbox.readSyncOut(name) ?: continue
             val existing = files.firstOrNull { it.name == name }
             upload(token, existing?.id, name, bytes)
-            sent[name] = hash
+            sent[name] = version
         }
         prefs.edit().putString(KEY_SENT, json.encodeToString(MAP, sent)).apply()
 
         val got = gotVersions().toMutableMap()
-        var others = 0
+        val others = HashSet<String>()
         for (f in files) {
             if (!Mailbox.isSyncName(f.name) || f.name in mine) continue
-            others++
+            others += Mailbox.deviceOf(f.name)
             val version = f.modifiedTime + ":" + f.size
             if (got[f.name] == version) continue
             if ((f.size.toLongOrNull() ?: 0) > Mailbox.MAX_SYNC_BYTES) continue
@@ -220,7 +221,7 @@ class Carrier(private val context: Context, private val mailbox: Mailbox) {
             got[f.name] = version
         }
         prefs.edit().putString(KEY_GOT, json.encodeToString(MAP, got)).apply()
-        return others
+        return others.size
     }
 
     @Serializable
@@ -279,26 +280,26 @@ class Carrier(private val context: Context, private val mailbox: Mailbox) {
         return runCatching { DocumentFile.fromTreeUri(context, uri) }.getOrNull()?.takeIf { it.exists() && it.canWrite() }
     }
 
-    private fun viaFolder(outgoing: List<Pair<String, ByteArray>>, mine: Set<String>): Int {
+    private fun viaFolder(outgoing: List<Pair<String, String>>, mine: Set<String>): Int {
         val root = folder() ?: error("The folder for devices in step can't be opened: choose it again.")
         val sent = sentHashes().toMutableMap()
-        for ((name, bytes) in outgoing) {
-            val hash = sha(bytes)
-            if (sent[name] == hash) continue
+        for ((name, version) in outgoing) {
+            if (sent[name] == version) continue
+            val bytes = mailbox.readSyncOut(name) ?: continue
             root.findFile("$name.tmp")?.delete()
             val tmp = root.createFile("application/octet-stream", "$name.tmp") ?: error("Can't write to that folder.")
             context.contentResolver.openOutputStream(tmp.uri, "w")?.use { it.write(bytes) } ?: error("Can't write to that folder.")
             root.findFile(name)?.delete()
             if (!tmp.renameTo(name)) error("Can't write to that folder.")
-            sent[name] = hash
+            sent[name] = version
         }
         prefs.edit().putString(KEY_SENT, json.encodeToString(MAP, sent)).apply()
         val got = gotVersions().toMutableMap()
-        var others = 0
+        val others = HashSet<String>()
         for (f in root.listFiles().take(MAX_FILES)) {
             val name = f.name.orEmpty()
             if (!f.isFile || !Mailbox.isSyncName(name) || name in mine) continue
-            others++
+            others += Mailbox.deviceOf(name)
             val version = "${f.lastModified()}:${f.length()}"
             if (got[name] == version || f.length() > Mailbox.MAX_SYNC_BYTES) continue
             val bytes = context.contentResolver.openInputStream(f.uri)?.use { it.readNBytesCapped(Mailbox.MAX_SYNC_BYTES) } ?: continue
@@ -306,13 +307,12 @@ class Carrier(private val context: Context, private val mailbox: Mailbox) {
             got[name] = version
         }
         prefs.edit().putString(KEY_GOT, json.encodeToString(MAP, got)).apply()
-        return others
+        return others.size
     }
 
+    /** What was last sent of each file: (1.18) its version, "time:size" (before, a hash of its bytes). */
     private fun sentHashes(): Map<String, String> = runCatching { json.decodeFromString(MAP, prefs.getString(KEY_SENT, "{}")!!) }.getOrDefault(emptyMap())
     private fun gotVersions(): Map<String, String> = runCatching { json.decodeFromString(MAP, prefs.getString(KEY_GOT, "{}")!!) }.getOrDefault(emptyMap())
-
-    private fun sha(bytes: ByteArray): String = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
 
     private companion object {
         const val DRIVE_APPDATA = "https://www.googleapis.com/auth/drive.appdata"

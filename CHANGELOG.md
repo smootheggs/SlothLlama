@@ -4,6 +4,20 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLobster 1.18.0 — 2026-12-04
+
+**One paper for all your devices**
+
+- SlothLlama 1.96 can have one device print the Sloth Express for all your devices in step. That
+  device's papers go to the others in a sealed file of their own (`<device>.press.sync`), which
+  the Lobster now carries with the snapshots, through Drive or a folder; it still can't open it.
+- A plan can be **quiet**: another device prints the paper, so this Lobster keeps the plan but
+  makes no edition at its times, sets no alarm for them and makes no daily brief. One asked for
+  (Make one here, in SlothLlama) is still made.
+- Carrying reads a file only when it changed (by its time and size), not on every pass: the
+  press's papers can be megabytes. The count of other devices counts devices, not files.
+- Tests: QuietTests, SyncNameTests.
+
 ## SlothLlama 1.95.0 — 2026-12-04
 
 **Sections from anything**

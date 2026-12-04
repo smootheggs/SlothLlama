@@ -187,12 +187,23 @@ class Mailbox(private val context: Context, private val prefs: SharedPreferences
 
     // --- (1.16) SlothLlama's devices in step: sealed snapshots the Lobster carries but can't open ---
 
-    /** This device's SlothLlama snapshots waiting to go out (sync/out), by name. */
-    fun syncOut(): List<Pair<String, ByteArray>> {
+    /**
+     * (1.18) This device's SlothLlama files waiting to go out (sync/out): each name with its version
+     * ("time:size"), so the carrier reads a file (the press's papers can be megabytes) only when it changed.
+     */
+    fun syncOutListing(): List<Pair<String, String>> {
         val root = folder() ?: return emptyList()
         val out = root.findFile(SYNC)?.findFile(SYNC_OUT)?.takeIf { it.isDirectory } ?: return emptyList()
-        return out.listFiles().filter { it.isFile && isSyncName(it.name.orEmpty()) }.take(MAX_SYNC_FILES)
-            .mapNotNull { f -> read(f, MAX_SYNC_BYTES)?.let { f.name.orEmpty() to it } }
+        return out.listFiles().filter { it.isFile && isSyncName(it.name.orEmpty()) && it.length() <= MAX_SYNC_BYTES }.take(MAX_SYNC_FILES)
+            .map { f -> f.name.orEmpty() to "${f.lastModified()}:${f.length()}" }
+    }
+
+    /** One of this device's files in sync/out, read whole; null if it's gone or too big. */
+    fun readSyncOut(name: String): ByteArray? {
+        if (!isSyncName(name)) return null
+        val root = folder() ?: return null
+        val f = root.findFile(SYNC)?.findFile(SYNC_OUT)?.findFile(name)?.takeIf { it.isFile } ?: return null
+        return read(f, MAX_SYNC_BYTES)
     }
 
     /** Leaves another device's snapshot for SlothLlama (sync/in/[name]). */
@@ -246,10 +257,16 @@ class Mailbox(private val context: Context, private val prefs: SharedPreferences
         const val SYNC_IN = "in"
         const val SYNC_OUT = "out"
         const val MAX_SYNC_BYTES = 16L * 1024 * 1024
-        private const val MAX_SYNC_FILES = 12
-        private val SYNC_NAME = Regex("^[a-f0-9]{16}\\.sync$")
+        private const val MAX_SYNC_FILES = 24
+        private val SYNC_NAME = Regex("^[a-f0-9]{16}(\\.press)?\\.sync$")
 
-        /** A snapshot's name: a device id (16 hex characters) and ".sync", nothing else. */
+        /**
+         * A snapshot's name: a device id (16 hex characters) and ".sync"; or (1.18) the device's
+         * papers, when it prints the Express for the others: ".press.sync". Nothing else.
+         */
         fun isSyncName(name: String): Boolean = SYNC_NAME.matches(name)
+
+        /** The device a sync file belongs to: its first 16 characters. */
+        fun deviceOf(name: String): String = name.take(16)
     }
 }

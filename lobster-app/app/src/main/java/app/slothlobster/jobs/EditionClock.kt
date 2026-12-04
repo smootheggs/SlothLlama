@@ -54,9 +54,9 @@ object EditionClock {
         return d != Calendar.SATURDAY && d != Calendar.SUNDAY
     }
 
-    /** The plan's next time after [now] (today or a later day), or null when the edition is off. */
+    /** The plan's next time after [now] (today or a later day), or null when the edition is off (or quiet: 1.18). */
     fun nextAt(plan: EditionPlan, now: Calendar): Long? {
-        if (!plan.on || plan.times.isEmpty()) return null
+        if (!plan.on || plan.quiet || plan.times.isEmpty()) return null
         val nowMs = now.timeInMillis
         val day = (now.clone() as Calendar)
         // A week and a day covers weekdays-only plans from any day.

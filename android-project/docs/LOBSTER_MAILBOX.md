@@ -216,6 +216,10 @@ characters; only fields that differ from their defaults are sent, `format` and `
 - `to` (`paper`, `both`, `later`) is where SlothLlama puts the section's stories; `until` ends a
   followed story's section. An older Lobster ignores all of this and reads `sources` as before.
 
+**Quiet (SlothLlama 1.96, SlothLobster 1.18).** A plan with `"quiet": true` is kept, but the
+Lobster makes no edition at its times, sets no alarm for them and makes no daily brief: another
+of your devices prints the paper. An edition asked for (`now`) is still made.
+
 **Try it.** An `edition-try` order (never offered in the order box) carries one section to make
 now: `{ "format": "slothexpress-try", "v": 1, "ref": "s-…", "section": { … }, "lift": [],
 "mute": [], "muteOutlets": [] }`. The Lobster reads its sources without leaving out stories already

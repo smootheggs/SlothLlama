@@ -155,6 +155,12 @@ In the Lobster: **Settings → Devices in step**, then one of:
 If the mailbox folder itself is already shared between your devices with Syncthing, SlothLlama
 1.89.1 finds the other devices' files there with no carrying at all.
 
+(1.18) With one Sloth Express on every device (SlothLlama 1.96), the device that prints the paper
+also leaves its papers, sealed, as `<device>.press.sync`; the Lobster carries that file like the
+others, and only when it changed (files are listed by time and size, and read only then). The
+other devices' Lobsters are sent their plans "quiet": they keep them, make no paper at its times
+and no daily brief, set no alarm, and still make one when SlothLlama asks (Make one here).
+
 ## Safety
 
 - Every mailbox file is sealed with AES-256-GCM using the pairing key, which is kept wrapped by

@@ -89,6 +89,11 @@ data class EditionPlan(
     val mute: List<String> = emptyList(),
     /** (1.17) Outlets left out of every section. */
     val muteOutlets: List<String> = emptyList(),
+    /**
+     * (1.18) Another of your devices prints the paper: keep the plan, but make no edition at its
+     * times (and no daily brief). One asked for ([now], or Make one from the Lobster) is still made.
+     */
+    val quiet: Boolean = false,
     /** Make an edition as soon as the plan arrives. */
     val now: Boolean = false,
     val sentAt: Long = 0
@@ -325,7 +330,7 @@ object Editions {
      * (1.14) Only an edition that came out is in [made]: one that failed is tried again (see [EditionClock]).
      */
     fun due(plan: EditionPlan, now: Calendar, made: Collection<String>): EditionTime? {
-        if (!plan.on) return null
+        if (!plan.on || plan.quiet) return null
         val weekday = now.get(Calendar.DAY_OF_WEEK)
         if (!plan.weekends && (weekday == Calendar.SATURDAY || weekday == Calendar.SUNDAY)) return null
         val minutes = now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE)
