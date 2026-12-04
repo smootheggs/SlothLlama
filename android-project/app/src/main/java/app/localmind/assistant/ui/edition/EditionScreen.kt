@@ -80,6 +80,7 @@ import app.localmind.assistant.domain.edition.CornerLanguage
 import app.localmind.assistant.domain.edition.EdCorner
 import app.localmind.assistant.domain.edition.EditionSetup
 import app.localmind.assistant.domain.edition.Editions
+import app.localmind.assistant.domain.edition.StoryRules
 import app.localmind.assistant.domain.edition.MarketTile
 import app.localmind.assistant.domain.edition.SavedEdition
 import app.localmind.assistant.domain.persona.Persona
@@ -466,12 +467,21 @@ private fun Paper(
         }
     }
     fun unread(list: List<EdStory>) = list.count { Editions.storyKey(it) !in read }
+    // (1.97) Your rules as they are now: a story a rule made since the paper was printed folds away.
+    val plan = setup.plan
+    val byName = remember(plan) { plan.sections.associateBy { it.name } }
+    val view = remember(e.id, plan) { foldAway(e, plan) }
+    val top = view.top
     // (1.95) A section that found nothing still shows, when it can say why.
-    val sections = e.sections.filter { it.stories.isNotEmpty() || it.left.isNotEmpty() || (it.wanted > 0 && it.looked == 0) }
+    val sections = view.sections.filter { it.stories.isNotEmpty() || it.left.isNotEmpty() || (it.wanted > 0 && it.looked == 0) || (view.folded[it.name] ?: 0) > 0 }
+    fun laterOnly(name: String) = byName[name]?.to == StoryRules.TO_LATER
+    // The section each story came in, for its menu ("Not for Markets…").
+    val sectionOf = remember(e.id) { e.sections.flatMap { sec -> sec.stories.map { Editions.storyKey(it) to sec.name } }.toMap() }
+    var notFor by remember(e.id) { mutableStateOf<Pair<String, String?>?>(null) }
     val hasCorners = e.corners.any { it.stories.isNotEmpty() }
     val parts = buildList {
-        if (e.top.isNotEmpty()) add(PaperPart("top", "Top stories", unread(e.top)))
-        sections.forEach { add(PaperPart("s:" + it.name, it.name, unread(it.stories))) }
+        if (top.isNotEmpty()) add(PaperPart("top", "Top stories", unread(top)))
+        sections.forEach { add(PaperPart("s:" + it.name, it.name, if (laterOnly(it.name)) 0 else unread(it.stories))) }
         add(PaperPart("briefing", "Briefing", 0))
         add(PaperPart("desk", "The desk", 0))
         if (hasCorners) add(PaperPart("corners", "Corners", 0))
@@ -514,7 +524,10 @@ private fun Paper(
                 popoverOpen = sideMenu && menuKey == k,
                 onPopoverDismiss = { menuKey = null }
             ) {
-                StoryMenu(st, isRead, onShelf, setup, at?.named, now, actions, onDismiss = { menuKey = null })
+                StoryMenu(
+                    st, isRead, onShelf, setup, at?.named, now, actions, onDismiss = { menuKey = null },
+                    section = sectionOf[k], onFollow = { vm.follow(st, sectionOf[k]) }, onNotFor = { notFor = k to sectionOf[k] }
+                )
             }
         }
     }
@@ -552,10 +565,15 @@ private fun Paper(
                 Spacer(Modifier.height(14.dp))
                 MarketStrip(tiles)
                 val news: @Composable () -> Unit = {
-                    if (e.top.isNotEmpty()) block("top", "Top stories", e.top, true)
+                    if (top.isNotEmpty()) block("top", "Top stories", top, true)
                     sections.forEach { sec ->
-                        block("s:" + sec.name, sec.name, sec.stories, false)
-                        SectionFoot(sec, onLookBack = { vm.lookBack(sec.name) })
+                        if (laterOnly(sec.name)) {
+                            // (1.97) Its stories went to Later: one line here, the stories a tap away.
+                            LaterOnlyPart(sec, shelved, anchor("s:" + sec.name)) { block("s:" + sec.name, sec.name, sec.stories, false) }
+                        } else {
+                            block("s:" + sec.name, sec.name, sec.stories, false)
+                        }
+                        SectionFoot(sec, view.folded[sec.name] ?: 0, onLookBack = { vm.lookBack(sec.name) })
                     }
                     BriefingPart(anchor("briefing"), onPlace)
                     if (e.notes.isNotEmpty()) Notes(e.notes)
@@ -596,12 +614,73 @@ private fun Paper(
         val key = menuKey
         val st = key?.let { k -> Editions.news(e).firstOrNull { Editions.storyKey(it) == k } }
         if (st != null) {
+            val k = Editions.storyKey(st)
             StorySheet(
-                st, read = Editions.storyKey(st) in read, shelved = st.url in shelved, setup = setup,
-                place = places[Editions.storyKey(st)]?.named, now = now,
-                actions = actions, onDismiss = { menuKey = null }
+                st, read = k in read, shelved = st.url in shelved, setup = setup,
+                place = places[k]?.named, now = now,
+                actions = actions, onDismiss = { menuKey = null },
+                section = sectionOf[k], onFollow = { vm.follow(st, sectionOf[k]) }, onNotFor = { notFor = k to sectionOf[k] }
             )
         }
+    }
+    val asked = notFor
+    val askedStory = asked?.let { a -> Editions.news(e).firstOrNull { Editions.storyKey(it) == a.first } }
+    if (asked != null && askedStory != null) {
+        val name = asked.second
+        val st = askedStory
+        val press = vm.pressName(setup)
+        NotForSheet(
+            st, name, vm.sectionNamed(name),
+            pressNote = if (press == null || press == "this device") "your Lobster" else "the $press\u2019s Lobster",
+            onDismiss = { notFor = null },
+            onLeave = { words, outlet, everywhere -> vm.leaveOut(name, words, outlet, everywhere) }
+        )
+    }
+}
+
+/** (1.97) The paper as your rules have it now: what each section still shows, and how many folded away. */
+private class PaperView(val top: List<EdStory>, val sections: List<app.localmind.assistant.domain.edition.EdSection>, val folded: Map<String, Int>)
+
+private fun foldAway(e: app.localmind.assistant.domain.edition.EditionOut, plan: app.localmind.assistant.domain.edition.EditionPlan): PaperView {
+    val byName = plan.sections.associateBy { it.name }
+    val folded = HashMap<String, Int>()
+    val sections = e.sections.map { sec ->
+        val keep = sec.stories.filter { StoryRules.leftOut(it, byName[sec.name], plan) == null }
+        if (keep.size < sec.stories.size) folded[sec.name] = sec.stories.size - keep.size
+        sec.copy(stories = keep)
+    }
+    return PaperView(e.top.filter { StoryRules.leftOut(it, null, plan) == null }, sections, folded)
+}
+
+/**
+ * (1.97) A section whose stories go to Later only: its head, how many are on the shelf (and how
+ * many stayed in the paper because they couldn't be read), and the stories themselves on asking.
+ */
+@Composable
+private fun LaterOnlyPart(
+    sec: app.localmind.assistant.domain.edition.EdSection,
+    shelved: Set<String>,
+    modifier: Modifier,
+    stories: @Composable () -> Unit
+) {
+    var showing by rememberSaveable(sec.name) { mutableStateOf(false) }
+    if (showing) {
+        stories()
+    } else {
+        SectionHead(sec.name, modifier = modifier) { Text("Later only", color = P.Faint, style = SlothType.Small) }
+    }
+    if (sec.stories.isEmpty()) return
+    val on = sec.stories.count { it.url in shelved }
+    val rest = sec.stories.size - on
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            buildString {
+                append(if (on == 1) "1 story on your Later shelf" else "$on stories on your Later shelf")
+                if (rest > 0) append(" \u00b7 $rest on the way or in the paper only")
+            },
+            color = P.Muted, style = SlothType.Small, modifier = Modifier.weight(1f)
+        )
+        QuietButton(if (showing) "Hide them" else "Show them", muted = showing) { showing = !showing }
     }
 }
 
@@ -611,15 +690,17 @@ private fun Paper(
  * back a week.
  */
 @Composable
-private fun SectionFoot(sec: app.localmind.assistant.domain.edition.EdSection, onLookBack: () -> Unit) {
+private fun SectionFoot(sec: app.localmind.assistant.domain.edition.EdSection, folded: Int, onLookBack: () -> Unit) {
     val tally = app.localmind.assistant.domain.edition.Sections.tally(sec)
     val health = app.localmind.assistant.domain.edition.Sections.health(sec)
-    if (tally == null && health == null) return
+    // (1.97) Stories a rule made since the paper came: gone from here, and from the next paper.
+    val gone = if (folded > 0) "$folded folded away by your rules" else null
+    if (tally == null && health == null && gone == null) return
     var listed by rememberSaveable(sec.name) { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth().padding(top = 4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                listOfNotNull(health?.text, tally).joinToString(" · "),
+                listOfNotNull(health?.text, tally, gone).joinToString(" · "),
                 color = P.Faint, style = SlothType.Small, modifier = Modifier.weight(1f)
             )
             if (health?.lookBack == true) QuietButton("Look back a week", onClick = onLookBack)

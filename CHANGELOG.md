@@ -4,6 +4,30 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 1.97.0 — 2026-12-04
+
+**Sections that send to Later, leave things out, and follow a story**
+
+- **Its stories go to**, on a section's page: the paper, the paper and Later, or Later only. The
+  device whose own Lobster made the paper puts them on Later as it comes: read clean, at once;
+  not read yet, fetched by the Lobster, four a paper at most; a page it couldn't read, or a
+  Google News link, stays in the paper. A link already on Later, even archived, isn't added
+  again, and Later reaches your other devices with devices in step.
+- A story on your Later shelf shows a filled bookmark in the paper, whichever device saved it.
+- A Later-only section is one line in the paper, how many are on the shelf, with its stories a
+  tap away. With SlothLobster 1.19 its stories stay its own instead of going up to the top
+  stories, and a section going to both sends the ones that went up to Later too.
+- **Not for Markets…** in a story's long-press menu: pick the headline's words or its outlet to
+  leave out, in that section or everywhere. A name beside the section's own word comes as one
+  and is picked for you ("Gold Coast" in a gold section), so gold itself never goes. The story
+  folds away at once, and the rule reaches whichever Lobster prints.
+- **Follow this story**: a section of its own for a week, from the headline's rarer words (those
+  the rest of the paper's headlines don't carry), two of them to a headline, in the editions its
+  section searched. It folds away when the week is over; the settings say when.
+- Your rules are worked out on the tablet the way the Lobster judges stories, so a story a new
+  rule leaves out folds away in papers you already have, and its section says how many.
+  Tests: StoryRulesUnitTests.
+
 ## SlothLobster 1.19.0 — 2026-12-04
 
 **Later-only sections keep their stories**

@@ -135,7 +135,9 @@ data class EdSection(
     val wanted: Int = 0,
     val folded: Int = 0,
     val days: Int = 0,
-    val left: List<EdLeft> = emptyList()
+    val left: List<EdLeft> = emptyList(),
+    /** (1.97, Lobster 1.19) Links (or titles) of its stories that went up to the top stories. */
+    val inTop: List<String> = emptyList()
 )
 
 /** (1.95) "Try it": one section the Lobster made just now (an "edition-try" catch's file). */
@@ -368,7 +370,8 @@ object Editions {
                 EdSection(
                     sec.name.take(40), sec.stories.take(15).map(::newsStory),
                     looked = sec.looked.coerceIn(0, 10_000), wanted = sec.wanted.coerceIn(0, 12), folded = sec.folded.coerceIn(0, 10_000),
-                    days = sec.days.coerceIn(0, 7), left = sec.left.take(30).map(::left)
+                    days = sec.days.coerceIn(0, 7), left = sec.left.take(30).map(::left),
+                    inTop = sec.inTop.take(8).map { it.replace(Regex("[\\p{Cntrl}]+"), "").trim().take(300) }.filter { it.isNotEmpty() }
                 )
             },
             corners = e.corners.take(10).map { c -> EdCorner(c.lang.take(4), c.name.take(40), c.source.take(60), c.stories.take(5).map(::s)) },

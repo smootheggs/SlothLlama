@@ -24,6 +24,8 @@ import androidx.compose.material.icons.outlined.Lightbulb
 import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material.icons.outlined.RadioButtonUnchecked
+import androidx.compose.material.icons.outlined.TrackChanges
+import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -42,6 +44,7 @@ import androidx.compose.ui.unit.sp
 import app.localmind.assistant.domain.edition.EdStory
 import app.localmind.assistant.domain.edition.EditionSetup
 import app.localmind.assistant.domain.edition.Editions
+import app.localmind.assistant.domain.edition.StoryRules
 import app.localmind.assistant.ui.reader.readingMinutes
 import app.localmind.assistant.ui.theme.SlothPalette as P
 import app.localmind.assistant.ui.theme.SlothType
@@ -72,13 +75,16 @@ internal fun StorySheet(
     place: String?,
     now: Long,
     actions: StoryActions,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    section: String? = null,
+    onFollow: (() -> Unit)? = null,
+    onNotFor: (() -> Unit)? = null
 ) {
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = P.Card) {
         Column(
             Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 20.dp).navigationBarsPadding()
         ) {
-            StoryMenu(story, read, shelved, setup, place, now, actions, onDismiss)
+            StoryMenu(story, read, shelved, setup, place, now, actions, onDismiss, section, onFollow, onNotFor)
         }
     }
 }
@@ -86,7 +92,8 @@ internal fun StorySheet(
 /**
  * The menu itself: the story's head, then open the page, read it clean (or why it's page only),
  * save for later, ask about it, start an idea from it, its place on the Atlas, read or unread,
- * and what a tap on this outlet does.
+ * (1.97) follow it, leave its kind out of its [section] (or the paper), and what a tap on this
+ * outlet does.
  */
 @Composable
 internal fun StoryMenu(
@@ -97,7 +104,11 @@ internal fun StoryMenu(
     place: String?,
     now: Long,
     actions: StoryActions,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    /** The section it came in, by the paper's name; null for a top story. */
+    section: String? = null,
+    onFollow: (() -> Unit)? = null,
+    onNotFor: (() -> Unit)? = null
 ) {
     val clean = Editions.hasClean(story)
     val minutes = if (clean) readingMinutes(Editions.cleanText(story, asides = false)) else 0
@@ -108,7 +119,7 @@ internal fun StoryMenu(
         val small = listOf(Editions.smallPrint(story, now), if (clean) "$minutes min read" else "").filter { it.isNotBlank() }.joinToString(" · ")
         if (small.isNotBlank()) Text(small, color = P.Faint, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         // (1.95) What brought it into its section.
-        if (story.why.isNotBlank()) Text("Why it's here: ${story.why}", color = P.Muted, style = SlothType.Small)
+        if (story.why.isNotBlank()) Text("Why it's in ${section ?: "the paper"}: ${story.why}", color = P.Muted, style = SlothType.Small)
     }
     HorizontalDivider(color = P.Border)
     if (story.url.isNotBlank()) {
@@ -142,6 +153,21 @@ internal fun StoryMenu(
         if (read) "Mark as unread" else "Mark as read", null,
         onClick = { onDismiss(); actions.setRead(story, !read) }
     )
+    if (onFollow != null) {
+        val following = StoryRules.following(setup.plan, story)
+        MenuRow(
+            Icons.Outlined.TrackChanges, if (following) "Following this story" else "Follow this story",
+            if (following) "Its section is in the settings" else "A section of its own for a week, from its rarer words",
+            enabled = !following, onClick = { onDismiss(); onFollow() }
+        )
+    }
+    if (onNotFor != null) {
+        MenuRow(
+            Icons.Outlined.VisibilityOff, if (section != null) "Not for $section\u2026" else "Not for the paper\u2026",
+            "Pick its words or its outlet to leave out from the next paper",
+            onClick = { onDismiss(); onNotFor() }
+        )
+    }
     if (clean && story.outlet.isNotBlank()) {
         HorizontalDivider(color = P.Border, modifier = Modifier.padding(vertical = 6.dp))
         val tapsClean = Editions.tapsClean(setup, story)

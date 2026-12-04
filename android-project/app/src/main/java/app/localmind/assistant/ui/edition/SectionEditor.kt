@@ -55,6 +55,7 @@ import app.localmind.assistant.domain.edition.Editions
 import app.localmind.assistant.domain.edition.PlaceFacts
 import app.localmind.assistant.domain.edition.Region
 import app.localmind.assistant.domain.edition.SectionAbout
+import app.localmind.assistant.domain.edition.StoryRules
 import app.localmind.assistant.domain.edition.Sections
 import app.localmind.assistant.domain.edition.TryOut
 import app.localmind.assistant.ui.trading.Field
@@ -120,7 +121,7 @@ private fun PickRow(icon: ImageVector, title: String, kind: String, detail: Stri
 }
 
 @Composable
-private fun Caption(text: String, modifier: Modifier = Modifier) {
+internal fun Caption(text: String, modifier: Modifier = Modifier) {
     Text(text.uppercase(), color = P.Faint, style = SlothType.Label, modifier = modifier.padding(top = 14.dp, bottom = 4.dp))
 }
 
@@ -290,6 +291,19 @@ internal fun SectionEditor(
             if (compiled.match.isNotEmpty()) {
                 Choices("Look for the words in", listOf(false to "The headline", true to "Headline and summary"), draft.inSummary) { onChange(draft.copy(inSummary = it)) }
             }
+            // (1.97) Where its stories go.
+            Choices(
+                "Its stories go to",
+                listOf(StoryRules.TO_PAPER to "The paper", StoryRules.TO_BOTH to "Paper and Later", StoryRules.TO_LATER to "Later only"),
+                draft.to.takeIf { it == StoryRules.TO_BOTH || it == StoryRules.TO_LATER } ?: StoryRules.TO_PAPER
+            ) { onChange(draft.copy(to = it)) }
+            if (draft.to == StoryRules.TO_BOTH || draft.to == StoryRules.TO_LATER) {
+                Text(
+                    "Stories read clean go on Later as the paper comes; the Lobster fetches others, ${StoryRules.MAX_FETCH} a paper at most. " +
+                        "Done by the device that prints the paper; Later reaches the others with devices in step.",
+                    color = P.Faint, style = SlothType.Small, modifier = Modifier.padding(top = 6.dp)
+                )
+            }
 
             Row(
                 Modifier.fillMaxWidth().padding(top = 14.dp).heightIn(min = 52.dp).clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button) { fine = !fine },
@@ -326,7 +340,7 @@ private fun suggestedNews(s: EditionSection, book: app.localmind.assistant.domai
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun <T> Choices(label: String, options: List<Pair<T, String>>, value: T, onPick: (T) -> Unit) {
+internal fun <T> Choices(label: String, options: List<Pair<T, String>>, value: T, onPick: (T) -> Unit) {
     Column(Modifier.padding(top = 10.dp)) {
         Text(label, color = P.Muted, style = SlothType.Body)
         FlowRow(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

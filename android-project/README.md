@@ -241,6 +241,22 @@ the pictures to `app/build/outputs/roborazzi/`.
   are brought over once: the old Markets and Asia sections become their better-judged versions and
   any other news search becomes the words its section is about. What each country's people are
   called comes from mledoze/countries (ODbL; see assets/atlas/NOTICE.txt).
+  (1.97) **Where a section's stories go**: the paper, the paper and Later, or Later only. The
+  device whose own Lobster made the paper puts them on Later as it comes: a story read clean at
+  once, one not read yet fetched by the Lobster (four a paper at most); a page it couldn't read,
+  or a Google News link, stays in the paper; a link already on Later, even archived, is never
+  added twice. Later reaches your other devices with devices in step, and a story on the shelf
+  shows a filled bookmark in the paper wherever it was saved. A Later-only section is one line in
+  the paper (how many are on the shelf) with its stories a tap away; with SlothLobster 1.19 its
+  stories no longer go up to the top stories, and a section going to both sends the ones that did
+  to Later too. A long press has two more: **Not for Markets…** offers the headline's words (a
+  name beside the section's own word comes as one, "Gold Coast", so gold itself never goes) and
+  its outlet, left out of the section or everywhere; the story folds away at once and the rule
+  travels to whichever Lobster prints. **Follow this story** makes a section of its own for a
+  week from the headline's rarer words (rarer than the rest of that paper's headlines), two of
+  them to a headline, in the editions its section searched; it folds away when the week is over.
+  Rules are worked out on the tablet the same way the Lobster judges (`StoryRules`), so a story a
+  new rule leaves out folds away in papers you already have, and the section says how many.
 - **Atlas** (1.33). Home → Atlas: a world map kept on the tablet (Natural Earth, public domain;
   flags from flag-icons, MIT). Pinch and drag; tap a country for its card: flag, its English name
   always and its names in the tutors' languages, capital, subdivisions (provinces, states,

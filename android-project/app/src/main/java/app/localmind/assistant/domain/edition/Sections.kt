@@ -384,13 +384,19 @@ object Sections {
     }
 
     /** A plain summary of a section's words for its row in the settings. */
-    fun summary(s: EditionSection): String {
+    fun summary(s: EditionSection, zone: java.time.ZoneId = java.time.ZoneId.systemDefault()): String {
         val about = s.about.joinToString(", ") { it.label }.ifBlank { null }
         val feeds = if (s.about.isEmpty()) s.sources.joinToString(", ", transform = Editions::sourceLabel).ifBlank { null }
         else s.sources.size.takeIf { it > 0 }?.let { if (it == 1) "1 feed" else "$it feeds" }
         val news = s.news.takeIf { it.isNotEmpty() && s.search.isNotEmpty() }?.joinToString(", ") { editionLabel(it).substringBefore(" ·") }
         val never = s.never.size.takeIf { it > 0 }?.let { "never $it" }
         val to = when (s.to) { "later" -> "Later only"; "both" -> "and Later"; else -> null }
+        // (1.97) A followed story's section says when it folds away.
+        if (s.until > 0) {
+            val day = java.time.Instant.ofEpochMilli(s.until).atZone(zone).toLocalDate()
+            val ends = "folds away on ${day.dayOfMonth} ${day.month.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.ENGLISH)}"
+            return listOfNotNull("Story", news, to, ends).joinToString(" · ")
+        }
         return listOfNotNull(about, news, feeds, never, to).joinToString(" · ")
     }
 }

@@ -220,10 +220,17 @@ class LobsterMailbox @Inject constructor(
         // (1.95) SlothLobster 1.17 takes the edition's settings and a section to try up to 16,000 characters.
         val limit = if (kind == OrderKind.EDITION || kind == OrderKind.EDITION_TRY) MAX_PLAN_ORDER_CHARS else MAX_ORDER_CHARS
         if (kind == OrderKind.EDITION || kind == OrderKind.EDITION_TRY) check(text.length <= limit) { "The edition's settings are too long for one order: fewer sources or words." }
+        val order = orderLocked(root, kind, text.trim().take(limit), deep, deliver)
+        refreshLocked()
+        order
+    }
+
+    /** Writes an order into the mailbox, sealed, and notes it as sent. Called on [io]. */
+    private fun orderLocked(root: DocumentFile, kind: OrderKind, text: String, deep: Boolean, deliver: String): LobsterOrder {
         val order = LobsterOrder(
             id = UUID.randomUUID().toString(),
             kind = kind.id,
-            text = text.trim().take(limit),
+            text = text,
             depth = if (deep) "deep" else "quick",
             deliver = deliver,
             createdAt = System.currentTimeMillis()
@@ -233,8 +240,7 @@ class LobsterMailbox @Inject constructor(
         write(dir(root, ORDERS), name, bytes)
         val sent = (listOf(SentOrder(order, name)) + sentOrders()).take(MAX_KEPT_ORDERS)
         prefs.edit().putString(KEY_SENT, json.encodeToString(SENT_LIST, sent)).apply()
-        refreshLocked()
-        order
+        return order
     }
 
     /** Takes an order back if the Lobster hasn't picked it up yet. */
@@ -423,7 +429,8 @@ class LobsterMailbox @Inject constructor(
         return runCatching {
             if (c.kind == EDITION) {
                 val raw = c.fileBase64?.let { android.util.Base64.decode(it, android.util.Base64.DEFAULT) } ?: error("No paper attached")
-                check(editions.keepBlocking(String(raw, Charsets.UTF_8))) { "Not an edition" }
+                // (1.97) Made by this device's own Lobster: its sections' stories for Later go there from here.
+                check(editions.keepBlocking(String(raw, Charsets.UTF_8)) { e, setup -> toLaterLocked(root, e, setup) }) { "Not an edition" }
             }
             // (1.95) A section tried: shown in its settings, not kept.
             if (c.kind == EDITION_TRY) {
@@ -438,6 +445,22 @@ class LobsterMailbox @Inject constructor(
             Log.w(TAG, "Couldn't keep an edition", e)
             false
         }
+    }
+
+    /**
+     * (1.97) A new paper's stories for Later (sections set to go there): read clean, shelved at
+     * once; not read yet, fetched to Later by the Lobster, a few a paper; a page it couldn't read
+     * stays in the paper. Only the device whose own Lobster made the paper does this: Later then
+     * travels to your other devices with devices in step.
+     */
+    private fun toLaterLocked(root: DocumentFile, e: app.localmind.assistant.domain.edition.EditionOut, setup: app.localmind.assistant.domain.edition.EditionSetup) {
+        val R = app.localmind.assistant.domain.edition.StoryRules
+        val stories = R.forLater(e, setup.plan)
+        if (stories.isEmpty()) return
+        val plan = R.laterPlan(stories, known = later::knows)
+        plan.keep.forEach { st -> later.keepText(st.title, st.url, app.localmind.assistant.domain.edition.Editions.cleanText(st)) }
+        plan.fetch.forEach { st -> orderLocked(root, OrderKind.FETCH, st.url, deep = false, deliver = "later") }
+        Log.i(TAG, "Paper to Later: ${plan.keep.size} kept, ${plan.fetch.size} to fetch, ${plan.skip.size} left in the paper")
     }
 
     // --- models (1.67) ---

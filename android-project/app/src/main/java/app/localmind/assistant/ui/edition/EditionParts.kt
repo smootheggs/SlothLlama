@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material3.HorizontalDivider
@@ -160,7 +161,8 @@ internal fun StoryRow(
                         .semantics { contentDescription = if (shelved) "On your Later shelf" else "Save for later" },
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(Icons.Outlined.BookmarkBorder, contentDescription = null, tint = if (shelved) P.Accent else P.Faint, modifier = Modifier.size(20.dp))
+                    // (1.97) On the shelf shows filled, whichever device put it there.
+                    Icon(if (shelved) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder, contentDescription = null, tint = if (shelved) P.Accent else P.Faint, modifier = Modifier.size(20.dp))
                 }
             }
         }

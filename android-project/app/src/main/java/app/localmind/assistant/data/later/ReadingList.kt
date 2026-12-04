@@ -112,6 +112,9 @@ class ReadingList @Inject constructor(@ApplicationContext context: Context) {
         item
     }
 
+    /** (1.97) Whether a link has ever been shelved, archived or not: the paper never adds it again. */
+    fun knows(url: String): Boolean = url.isNotBlank() && _items.value.any { it.url == url }
+
     /** Whether a link is on the shelf (and not archived). */
     fun has(url: String): Boolean = url.isNotBlank() && _items.value.any { it.url == url && !it.archived }
 

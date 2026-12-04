@@ -192,7 +192,7 @@ class EditionStore @Inject constructor(@ApplicationContext context: Context) {
      * prints the paper, named in [from]. False if it isn't one. What you'd already read in it on
      * another device, and its desk notes, are put in place. Blocking.
      */
-    fun keepBlocking(text: String, from: String = ""): Boolean {
+    fun keepBlocking(text: String, from: String = "", onNew: ((EditionOut, EditionSetup) -> Unit)? = null): Boolean {
         loadBlocking()
         val edition = runCatching { Editions.parse(text) }.getOrElse {
             Log.w(TAG, "Not an edition", it)
@@ -209,6 +209,8 @@ class EditionStore @Inject constructor(@ApplicationContext context: Context) {
             prune()
             refresh()
         }
+        // (1.97) A paper kept for the first time: its stories for Later, with the settings as they are now.
+        onNew?.let { f -> runCatching { f(edition, _setup.value) }.onFailure { Log.w(TAG, "Couldn't hand on the paper", it) } }
         return true
     }
 

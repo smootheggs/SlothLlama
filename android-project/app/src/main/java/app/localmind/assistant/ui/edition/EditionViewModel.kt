@@ -168,6 +168,10 @@ class EditionViewModel @Inject constructor(
             if (store.setup.value.plan.sections.any { it.id.isBlank() }) {
                 store.saveSetup { app.localmind.assistant.domain.edition.Sections.withIds(it, ::newSectionId) }
             }
+            // (1.97) A followed story's section folds away when its week is over.
+            if (app.localmind.assistant.domain.edition.StoryRules.expire(store.setup.value, System.currentTimeMillis()) != null) {
+                store.saveSetup { st -> app.localmind.assistant.domain.edition.StoryRules.expire(st, System.currentTimeMillis()) ?: st }
+            }
             // Older settings are brought up to date once, with the Atlas's words for their sections;
             // they're then changed since they were sent, so the settings say to send them.
             val b = runCatching { atlas.placeBook() }.getOrNull() ?: return@launch
@@ -593,6 +597,52 @@ class EditionViewModel @Inject constructor(
 
     /** Outlets left out of every section. */
     fun setMuteOutlets(list: List<String>) = edit { st -> st.copy(plan = st.plan.copy(muteOutlets = list.distinctBy { it.lowercase() }.take(30))) }
+
+    // --- Not for this section, Follow this story (1.97) ---
+
+    /** The section a story came in, as the settings have it now (by the paper's name for it). */
+    fun sectionNamed(name: String?): app.localmind.assistant.domain.edition.EditionSection? =
+        name?.let { n -> setup.value.plan.sections.firstOrNull { it.name == n } }
+
+    /**
+     * Leaves words and an outlet out: of the section ([everywhere] false) or of the whole paper.
+     * The settings change here and travel; the story folds away in this paper at once.
+     */
+    fun leaveOut(sectionName: String?, words: List<String>, outlet: String?, everywhere: Boolean) {
+        val clean = words.map { it.trim().take(40) }.filter { it.isNotEmpty() }
+        val o = outlet?.trim()?.take(60)?.takeIf { it.isNotEmpty() }
+        if (clean.isEmpty() && o == null) return
+        val R = app.localmind.assistant.domain.edition.StoryRules
+        val target = sectionNamed(sectionName)
+        edit { st ->
+            if (everywhere || target == null) st.copy(plan = R.leaveOut(st.plan, clean, o))
+            else st.copy(plan = st.plan.copy(sections = st.plan.sections.map { if (it.id == target.id) R.leaveOut(it, clean, o) else it }))
+        }
+        val what = (clean.map { "\u201c$it\u201d" } + listOfNotNull(o)).joinToString(", ")
+        _message.value = if (everywhere || target == null) "Left out of the paper: $what" else "Left out of ${target.name}: $what"
+    }
+
+    /**
+     * A section of its own for a story, for a week, from its rarer words (rarer than the rest of
+     * this paper's headlines), searched in the editions its own section searched.
+     */
+    fun follow(story: EdStory, sectionName: String?) {
+        val R = app.localmind.assistant.domain.edition.StoryRules
+        val st = setup.value
+        val paper = shown.value?.edition
+        when {
+            R.following(st.plan, story) -> { _message.value = "Already following this story"; return }
+            st.plan.sections.size >= MAX_SECTIONS -> { _message.value = "Twelve sections is the most: remove one to follow this story"; return }
+        }
+        val others = paper?.let { Editions.news(it) }.orEmpty().filterNot { it.title == story.title }.map { it.title }
+        val section = R.follow(story, others, sectionNamed(sectionName)?.news.orEmpty(), newSectionId(), System.currentTimeMillis())
+        if (section == null) {
+            _message.value = "Its headline hasn't enough words of its own to follow it by"
+            return
+        }
+        edit { s -> s.copy(plan = s.plan.copy(sections = (s.plan.sections + section).take(MAX_SECTIONS))) }
+        _message.value = "Following it for a week: ${section.match.joinToString(", ")}"
+    }
 
     /** "Look back a week" under a section that came up short: changed and sent, for the next paper. */
     fun lookBack(sectionName: String) = viewModelScope.launch {
