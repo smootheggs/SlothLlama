@@ -4,6 +4,22 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 1.90.0 — 2026-12-04
+
+**Flashcards, books and the reading list in step**
+
+- **More travels.** Settings → Devices in step now has a switch each for Notes, Flashcards,
+  SlothBooks and the Reading list.
+- **Flashcards:** a card reviewed on your phone is due at the same time on your tablet; the later
+  review wins, so your schedule is always the latest. The same word added on two devices is one
+  card.
+- **SlothBooks:** your shelf, progress, quotes and verdicts. A book's file and cover, your own
+  shelves and the papers the Lobster brought stay on the device they're on.
+- **Reading list:** saved pages and how far you got, with the text of pages still to read, so you
+  can pick one up on the other device.
+- **Less to carry.** When nothing has changed, the sealed file isn't written again, so the Lobster
+  doesn't resend it. Sync now always sends.
+
 ## SlothLlama 1.89.1 · SlothLobster 1.16.0 — 2026-12-04
 
 **The Lobster carries your devices in step**

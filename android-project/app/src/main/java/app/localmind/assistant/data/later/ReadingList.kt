@@ -130,6 +130,20 @@ class ReadingList @Inject constructor(@ApplicationContext context: Context) {
         save(_items.value.filterNot { it.id == id })
     }
 
+    /**
+     * (1.90) A page from another device: put in place (keeping this device's id for it), with its
+     * text when it came along and there's no readable copy here yet. Blocking.
+     */
+    fun putFromSync(item: LaterItem, body: String?) = synchronized(lock) {
+        val have = _items.value.firstOrNull { it.id == item.id }
+        if (body != null && (have == null || !have.readable || text(item.id) == null)) {
+            File(dir, "${item.id}.md").writeText(body)
+        }
+        val readable = item.readable && (body != null || text(item.id) != null)
+        val next = item.copy(readable = readable, minutes = if (body != null) readingMinutes(body) else item.minutes.coerceIn(1, 600))
+        save((listOf(next) + _items.value.filterNot { it.id == item.id }).sortedByDescending { it.savedAt })
+    }
+
     /** The shelf for a backup: newest first, up to about [maxChars] of text. */
     fun backupText(maxChars: Int = 15_000_000): String = synchronized(lock) {
         var total = 0

@@ -1,0 +1,184 @@
+package app.localmind.assistant.data.sync
+
+import app.localmind.assistant.data.books.BookShelf
+import app.localmind.assistant.data.later.LaterItem
+import app.localmind.assistant.data.later.ReadingList
+import app.localmind.assistant.data.local.LocalMindDao
+import app.localmind.assistant.data.local.VocabularyItemEntity
+import app.localmind.assistant.data.study.CardMemory
+import app.localmind.assistant.data.study.StudyLanguage
+import app.localmind.assistant.domain.books.Book
+import app.localmind.assistant.domain.books.Kinds
+import app.localmind.assistant.domain.sync.SyncRec
+import app.localmind.assistant.domain.sync.SyncRules
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import java.util.UUID
+
+/**
+ * (1.90) One kind of thing kept in step: how this device's copy becomes [SyncRec]s, and how a
+ * merge's result is put back. Each kind keys its items by something two devices agree on
+ * without having talked (a card by its language and word, a book by title, author and edition,
+ * a saved page by its link), so the same thing added on two devices is one thing, not two.
+ * Anything that only makes sense on one device (a file's address there, its cover file, its
+ * own shelves) stays out and is kept as it is. What comes in is capped and checked.
+ */
+internal interface SyncKind {
+    val name: String
+    val keepCopies: Boolean get() = false
+    suspend fun records(): List<SyncRec>
+    /** Puts [upserts] in place and removes [removals] (ids as in [records]). */
+    suspend fun apply(upserts: List<SyncRec>, removals: Set<String>)
+    /** The losing version of an item changed on two devices, kept under [id] (kinds that keep copies). */
+    fun copy(id: String, loser: SyncRec): SyncRec? = null
+}
+
+private val json = Json { ignoreUnknownKeys = true; encodeDefaults = false }
+
+/** An id from a natural key: the key itself when short, else a hash of it. */
+private fun keyId(prefix: String, key: String): String =
+    "$prefix:$key".takeIf { it.length <= 100 } ?: "$prefix#${SyncRules.hash(key)}"
+
+// --- flashcards ---
+
+@Serializable
+private data class CardOut(
+    val lang: String,
+    val term: String,
+    val pron: String = "",
+    val meaning: String = "",
+    val example: String = "",
+    val ease: Float = 2.5f,
+    val interval: Int = 0,
+    val due: Long = 0,
+    val memory: String = ""
+)
+
+/** Flashcards, by language and word; the later review wins, so where you are is the latest. */
+internal class CardsKind(private val dao: LocalMindDao) : SyncKind {
+    override val name = "cards"
+
+    override suspend fun records(): List<SyncRec> = dao.getAllVocabulary().map { e ->
+        val out = CardOut(e.targetLanguage, e.term, e.transliteration.orEmpty(), e.translation, e.exampleSentence, e.easeFactor, e.intervalDays, e.nextReviewAt, e.cefrLevel)
+        SyncRec(keyId(e.targetLanguage, e.term.trim()), CardMemory.decode(e.cefrLevel)?.lastReview ?: 0, json.encodeToString(CardOut.serializer(), out))
+    }
+
+    override suspend fun apply(upserts: List<SyncRec>, removals: Set<String>) {
+        val mine = dao.getAllVocabulary().associateBy { keyId(it.targetLanguage, it.term.trim()) }
+        for (r in upserts) {
+            val c = runCatching { json.decodeFromString(CardOut.serializer(), r.body) }.getOrNull() ?: continue
+            if (StudyLanguage.entries.none { it.code == c.lang }) continue
+            val term = c.term.trim().take(200)
+            if (term.isEmpty() || keyId(c.lang, term) != r.id) continue
+            val memory = c.memory.takeIf { it.isEmpty() || CardMemory.decode(it) != null }.orEmpty()
+            val existing = mine[r.id]
+            dao.upsertVocabularyItem(
+                VocabularyItemEntity(
+                    id = existing?.id ?: UUID.randomUUID().toString(),
+                    targetLanguage = c.lang,
+                    term = term,
+                    transliteration = c.pron.trim().take(200).ifEmpty { null },
+                    translation = c.meaning.trim().take(2_000),
+                    exampleSentence = c.example.trim().take(1_000),
+                    cefrLevel = memory,
+                    easeFactor = c.ease.takeIf { it.isFinite() }?.coerceIn(1.3f, 5f) ?: 2.5f,
+                    intervalDays = c.interval.coerceIn(0, 36_500),
+                    nextReviewAt = c.due.coerceAtLeast(0)
+                )
+            )
+        }
+        removals.forEach { id -> mine[id]?.let { dao.deleteVocabularyItem(it.id) } }
+    }
+}
+
+// --- SlothBooks ---
+
+/** SlothBooks, by title, author and edition; papers and each device's files stay put. */
+internal class BooksKind(private val shelf: BookShelf) : SyncKind {
+    override val name = "books"
+
+    private fun shared(b: Book) = b.copy(
+        id = "", file = "", fileName = "", libraryId = null, cover = "", coverSource = "", coverChoices = 0,
+        fresh = false, shelves = emptyList(), upNext = null
+    )
+
+    private fun keyOf(b: Book): String? = b.key.takeIf { it.replace("|", "").isNotBlank() }?.let { keyId("book", it) }
+
+    override suspend fun records(): List<SyncRec> = shelf.snapshotBlocking().filter { !it.isPaper }.mapNotNull { b ->
+        keyOf(b)?.let { SyncRec(it, b.updatedAt, json.encodeToString(Book.serializer(), shared(b))) }
+    }
+
+    override suspend fun apply(upserts: List<SyncRec>, removals: Set<String>) {
+        val incoming = upserts.mapNotNull { r ->
+            runCatching { json.decodeFromString(Book.serializer(), r.body) }.getOrNull()
+                ?.takeIf { it.kind == Kinds.BOOK && it.title.isNotBlank() && keyOf(it) == r.id }
+                ?.let { r.id to capped(it) }
+        }.toMap()
+        if (incoming.isEmpty() && removals.isEmpty()) return
+        shelf.changeBlocking { list ->
+            val byKey = list.filter { !it.isPaper }.associateBy { keyOf(it) }
+            val kept = list.filter { it.isPaper || keyOf(it) !in removals }.map { b ->
+                val k = keyOf(b)
+                val t = if (b.isPaper) null else incoming[k]
+                // Their reading, your file, cover and shelves.
+                t?.copy(id = b.id, file = b.file, fileName = b.fileName, libraryId = b.libraryId, cover = b.cover,
+                    coverSource = b.coverSource, coverChoices = b.coverChoices, fresh = b.fresh, shelves = b.shelves, upNext = b.upNext) ?: b
+            }
+            kept + incoming.filterKeys { it !in byKey }.values.map { it.copy(id = shelf.newId()) }
+        }
+    }
+
+    /** A book from another device, its text fields kept to sane sizes. */
+    private fun capped(b: Book): Book = b.copy(
+        title = b.title.take(300), author = b.author.take(200), about = b.about.take(2_000), notes = b.notes.take(2_000),
+        why = b.why.take(4_000), verdict = b.verdict.take(8_000), upTo = b.upTo.take(200),
+        quotes = b.quotes.take(500).map { it.take(4_000) }, recall = b.recall.take(50).map { it.take(500) },
+        tags = b.tags.take(30).map { it.take(60) }, progress = b.progress.coerceIn(0, 100), rating = b.rating.coerceIn(0, 5)
+    )
+}
+
+// --- the reading list ---
+
+@Serializable
+private data class LaterOut(val item: LaterItem, val text: String? = null)
+
+/**
+ * Pages saved for later, by link, with how far you got. The text travels for pages still to read
+ * (up to [TEXT_BUDGET] in all, newest first), so they can be read on the other device too.
+ */
+internal class LaterKind(private val list: ReadingList) : SyncKind {
+    override val name = "later"
+
+    private fun keyOf(i: LaterItem): String =
+        if (i.url.isNotBlank()) "url#${SyncRules.hash(i.url)}" else "id:${i.id.take(80)}"
+
+    override suspend fun records(): List<SyncRec> {
+        var budget = TEXT_BUDGET
+        return list.items.value.map { i ->
+            val text = if (i.archived) null else list.text(i.id)?.takeIf { it.length <= MAX_TEXT && it.length <= budget }?.also { budget -= it.length }
+            val at = maxOf(i.savedAt, i.openedAt, i.archivedAt)
+            SyncRec(keyOf(i), at, json.encodeToString(LaterOut.serializer(), LaterOut(i.copy(id = ""), text)))
+        }
+    }
+
+    override suspend fun apply(upserts: List<SyncRec>, removals: Set<String>) {
+        val mine = list.items.value.associateBy { keyOf(it) }
+        for (r in upserts) {
+            val o = runCatching { json.decodeFromString(LaterOut.serializer(), r.body) }.getOrNull() ?: continue
+            val url = o.item.url.trim().takeIf { it.isEmpty() || (it.startsWith("https://") && it.length <= 2_000) } ?: continue
+            val item = o.item.copy(
+                id = mine[r.id]?.id ?: UUID.randomUUID().toString(),
+                title = o.item.title.take(200), url = url, site = ReadingList.siteOf(url),
+                progress = o.item.progress.takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: 0f
+            )
+            if (keyOf(item) != r.id && url.isNotEmpty()) continue
+            list.putFromSync(item, o.text?.take(MAX_TEXT))
+        }
+        removals.forEach { id -> mine[id]?.let { list.remove(it.id) } }
+    }
+
+    private companion object {
+        const val MAX_TEXT = 150_000
+        const val TEXT_BUDGET = 6_000_000
+    }
+}

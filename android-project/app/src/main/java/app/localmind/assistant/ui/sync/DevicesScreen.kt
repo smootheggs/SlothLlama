@@ -101,7 +101,7 @@ fun DevicesScreen(viewModel: DevicesViewModel, onBack: () -> Unit, onOpenLobster
                         AddDevice(viewModel::code)
                     }
                     Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(18.dp)) {
-                        Travels(state, viewModel::setNotes)
+                        Travels(state, viewModel::setKind)
                         Fine { leaving = true }
                     }
                 }
@@ -112,7 +112,7 @@ fun DevicesScreen(viewModel: DevicesViewModel, onBack: () -> Unit, onOpenLobster
                 ) {
                     Status(state, viewModel::syncNow)
                     Devices(state)
-                    Travels(state, viewModel::setNotes)
+                    Travels(state, viewModel::setKind)
                     AddDevice(viewModel::code)
                     Fine { leaving = true }
                 }
@@ -224,7 +224,7 @@ private fun Devices(state: DevicesState) {
         DeviceRow(state.name, "This device", if (tablet) Icons.Outlined.TabletAndroid else Icons.Outlined.PhoneAndroid, here = true)
         state.peers.forEach { p ->
             HorizontalDivider(color = P.Border)
-            DeviceRow(p.name, listOfNotNull("Seen ${ago(p.seen)}", p.app.takeIf { it.isNotBlank() }?.let { "SlothLlama $it" }).joinToString(" · "), Icons.Outlined.Devices, here = false)
+            DeviceRow(p.name, listOfNotNull("Last change ${ago(p.seen)}", p.app.takeIf { it.isNotBlank() }?.let { "SlothLlama $it" }).joinToString(" · "), Icons.Outlined.Devices, here = false)
         }
         if (state.peers.isEmpty()) {
             Text("Your other devices show here once their Lobster has brought their first sync.", style = SlothType.Small, color = P.Faint, modifier = Modifier.padding(top = 6.dp))
@@ -292,11 +292,16 @@ private fun NoScreenshots() {
 }
 
 @Composable
-private fun Travels(state: DevicesState, onNotes: (Boolean) -> Unit) {
+private fun Travels(state: DevicesState, onKind: (String, Boolean) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         SectionLabel("What travels")
-        Toggle("Notes: notebooks, quotes, lists", state.notes, onNotes)
-        Text("Chats stay on the device they were had on.", style = SlothType.Small, color = P.Muted)
+        listOf(
+            "notes" to "Notes: notebooks, quotes, lists",
+            "cards" to "Flashcards, and where you are in each review",
+            "books" to "SlothBooks: your shelf, progress, quotes, verdicts",
+            "later" to "Reading list: saved pages and how far you got"
+        ).forEach { (kind, label) -> Toggle(label, state.travels[kind] ?: true) { onKind(kind, it) } }
+        Text("Chats stay on the device they were had on. A book's file and cover, and papers the Lobster brought, stay on their device.", style = SlothType.Small, color = P.Muted)
     }
 }
 

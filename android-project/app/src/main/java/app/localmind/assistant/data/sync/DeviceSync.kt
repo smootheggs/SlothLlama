@@ -48,7 +48,8 @@ data class DevicesState(
     val paired: Boolean = false,
     val deviceId: String = "",
     val name: String = "",
-    val notes: Boolean = true,
+    /** (1.90) What travels: "notes", "cards", "books", "later". */
+    val travels: Map<String, Boolean> = emptyMap(),
     val peers: List<PeerView> = emptyList(),
     val lastSync: Long = 0,
     val syncing: Boolean = false,
@@ -68,7 +69,10 @@ data class DevicesState(
 class DeviceSync @Inject constructor(
     @ApplicationContext private val context: Context,
     private val mailbox: LobsterMailbox,
-    private val notes: NotesStore
+    private val notes: NotesStore,
+    private val dao: app.localmind.assistant.data.local.LocalMindDao,
+    private val shelf: app.localmind.assistant.data.books.BookShelf,
+    private val later: app.localmind.assistant.data.later.ReadingList
 ) {
     // Not in SlothLlama's backups: pair again after a restore.
     private val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -85,7 +89,8 @@ class DeviceSync @Inject constructor(
         refreshView(readState())
         // A change to the notes is passed on a little after you stop changing them.
         scope.launch {
-            notes.notes.drop(1).debounce(AFTER_CHANGE_MS).collect { syncSoon() }
+            kotlinx.coroutines.flow.merge(notes.notes.drop(1), shelf.books.drop(1), later.items.drop(1), dao.observeVocabularyQueue().drop(1))
+                .debounce(AFTER_CHANGE_MS).collect { syncSoon() }
         }
     }
 
@@ -132,15 +137,17 @@ class DeviceSync @Inject constructor(
         resetMemory()
     }
 
-    fun setNotes(on: Boolean) {
-        prefs.edit().putBoolean(KEY_NOTES, on).apply()
+    /** (1.90) Whether [kind] ("notes", "cards", "books", "later") travels. */
+    fun setKind(kind: String, on: Boolean) {
+        if (kind !in KINDS) return
+        prefs.edit().putBoolean(kind, on).apply()
         refreshView(readState())
         if (on) syncSoon()
     }
 
     private fun resetMemory() {
         stateFile.delete()
-        prefs.edit().remove(KEY_LAST).apply()
+        prefs.edit().remove(KEY_LAST).remove(KEY_PUBLISHED).apply()
         refreshView(SyncState())
     }
 
@@ -153,7 +160,8 @@ class DeviceSync @Inject constructor(
     }
 
     /** Reads what the Lobster brought, merges it, and leaves this device's snapshot for it. */
-    suspend fun syncNow(): Unit = lock.withLock {
+    /** [force]: publish this device's snapshot even if nothing changed (Sync now). */
+    suspend fun syncNow(force: Boolean = false): Unit = lock.withLock {
         val secret = secret() ?: return
         if (!mailbox.isReady) {
             _state.value = _state.value.copy(problem = "Set up the Lobster first: it carries the sealed files.")
@@ -161,7 +169,7 @@ class DeviceSync @Inject constructor(
         }
         _state.value = _state.value.copy(syncing = true, problem = null)
         try {
-            withContext(Dispatchers.IO) { syncLocked(keyFrom(secret)) }
+            withContext(Dispatchers.IO) { syncLocked(keyFrom(secret), force) }
             prefs.edit().putLong(KEY_LAST, System.currentTimeMillis()).apply()
             refreshView(readState())
         } catch (e: CancellationException) {
@@ -173,17 +181,44 @@ class DeviceSync @Inject constructor(
         }
     }
 
-    private suspend fun syncLocked(key: ByteArray) {
+    /** (1.90) Notes, the one kind that keeps a copy when both sides changed. */
+    private inner class NotesKind : SyncKind {
+        override val name = NOTES
+        override val keepCopies = true
+        /** Each note's updatedAt when its records were taken, so an edit made meanwhile is kept. */
+        private var seen: Map<String, Long?> = emptyMap()
+
+        override suspend fun records(): List<SyncRec> {
+            val now = notes.notes.value
+            seen = now.associate { it.id to it.updatedAt }
+            return now.map(::recOf)
+        }
+
+        override suspend fun apply(upserts: List<SyncRec>, removals: Set<String>) {
+            notes.applySync(upserts.mapNotNull(::noteOf), removals, seen)
+        }
+
+        override fun copy(id: String, loser: SyncRec): SyncRec? = noteOf(loser)?.copy(id = id)?.let(::recOf)
+    }
+
+    private val kinds: List<SyncKind> by lazy {
+        listOf(NotesKind(), CardsKind(dao), BooksKind(shelf), LaterKind(later))
+    }
+
+    private fun isOn(kind: String) = prefs.getBoolean(kind, true)
+
+    private suspend fun syncLocked(key: ByteArray, force: Boolean) {
         val self = deviceId
         val now = System.currentTimeMillis()
         var memory = readState()
-        val notesOn = prefs.getBoolean(KEY_NOTES, true)
+        val on = kinds.filter { isOn(it.name) }
 
-        // This device's notes as they are now, and its deletions since it last published.
-        val startNotes = notes.notes.value
-        val seen: Map<String, Long?> = startNotes.associate { it.id to it.updatedAt }
-        var items = startNotes.map(::recOf)
-        var tombs = SyncRules.localTombs(memory.published[NOTES].orEmpty(), items.map { it.id }.toSet(), memory.tombs[NOTES].orEmpty(), now)
+        // Each kind as it is here now, and its deletions since this device last published.
+        val start = on.associate { it.name to it.records() }
+        val items = start.toMutableMap()
+        val tombs = on.associate { k ->
+            k.name to SyncRules.localTombs(memory.published[k.name].orEmpty(), start.getValue(k.name).map { it.id }.toSet(), memory.tombs[k.name].orEmpty(), now)
+        }.toMutableMap()
 
         // Newest first within each device, so an older copy of the same snapshot is refused.
         val inbox = mailbox.syncInbox().mapNotNull { (name, sealed) ->
@@ -198,49 +233,59 @@ class DeviceSync @Inject constructor(
             val known = memory.peers[peer]
             if (!SyncRules.accept(snap, self, known)) continue
             var mem = (known ?: PeerMemory()).copy(seq = snap.seq, seen = snap.at, name = snap.name.take(40), app = snap.app.take(20))
-            val theirNotes = snap.kinds[NOTES]
-            if (notesOn && theirNotes != null) {
-                val m = SyncRules.mergeKind(items, tombs, theirNotes, known?.remote?.get(NOTES), known?.result?.get(NOTES), keepCopies = true)
-                items = m.items + m.copies.mapNotNull { (id, loser) -> copyOf(id, loser) }
-                tombs = m.tombs
+            for (k in on) {
+                val theirs = snap.kinds[k.name] ?: continue
+                val m = SyncRules.mergeKind(items.getValue(k.name), tombs.getValue(k.name), theirs, known?.remote?.get(k.name), known?.result?.get(k.name), k.keepCopies)
+                val merged = m.items + m.copies.mapNotNull { (id, loser) -> k.copy(id, loser) }
+                items[k.name] = merged
+                tombs[k.name] = m.tombs
                 mem = mem.copy(
-                    remote = mem.remote + (NOTES to m.remoteHashes),
-                    result = mem.result + (NOTES to items.associate { it.id to SyncRules.hash(it.body) })
+                    remote = mem.remote + (k.name to m.remoteHashes),
+                    result = mem.result + (k.name to merged.associate { it.id to SyncRules.hash(it.body) })
                 )
             }
             memory = memory.copy(peers = memory.peers + (peer to mem))
         }
 
-        // What changed here: put in place, added, or deleted.
-        val before = startNotes.associateBy { it.id }
-        val after = items.mapNotNull { r -> noteOf(r)?.let { r.id to it } }.toMap()
-        val upserts = after.values.filter { n -> before[n.id] != n }
-        val removals = before.keys - after.keys
-        if (upserts.isNotEmpty() || removals.isNotEmpty()) notes.applySync(upserts, removals, seen)
+        // What changed here, kind by kind: put in place, added, or deleted.
+        for (k in on) {
+            val before = start.getValue(k.name).associateBy { it.id }
+            val after = items.getValue(k.name).associateBy { it.id }
+            val upserts = after.values.filter { before[it.id]?.body != it.body }
+            val removals = before.keys - after.keys
+            if (upserts.isNotEmpty() || removals.isNotEmpty()) runCatching { k.apply(upserts, removals) }
+        }
 
-        // Publish this device's snapshot (the notes as they now are here).
-        val published = notes.notes.value.map(::recOf)
-        tombs = SyncRules.localTombs(memory.published[NOTES].orEmpty(), published.map { it.id }.toSet(), tombs, now)
+        // Publish this device's snapshot: each kind as it now is here.
+        val published = HashMap<String, SyncSet>()
+        var allPublished = memory.published
+        var allTombs = memory.tombs
+        for (k in on) {
+            val recs = k.records()
+            val ids = recs.map { it.id }.toSet()
+            val t = SyncRules.localTombs(memory.published[k.name].orEmpty(), ids, tombs.getValue(k.name), now)
+            published[k.name] = SyncSet(recs, t)
+            allPublished = allPublished + (k.name to ids)
+            allTombs = allTombs + (k.name to t)
+        }
+        // Nothing new since the last snapshot: leave it, so the Lobster has nothing to send again.
+        val content = SyncRules.hash(json.encodeToString(SyncSnapshot.serializer(), SyncSnapshot(device = self, name = deviceName(), seq = 0, at = 0, kinds = published)))
+        if (!force && content == prefs.getString(KEY_PUBLISHED, null)) {
+            writeState(memory.copy(published = allPublished, tombs = allTombs))
+            return
+        }
         val seq = maxOf(memory.seq + 1, now)
-        val kinds = if (notesOn) mapOf(NOTES to SyncSet(published, tombs)) else emptyMap()
-        val snap = SyncSnapshot(device = self, name = deviceName(), app = BuildConfig.VERSION_NAME, seq = seq, at = now, kinds = kinds)
+        val snap = SyncSnapshot(device = self, name = deviceName(), app = BuildConfig.VERSION_NAME, seq = seq, at = now, kinds = published)
         val bytes = seal(key, self, json.encodeToString(SyncSnapshot.serializer(), snap).toByteArray(Charsets.UTF_8))
         mailbox.putSync(self + LobsterMailbox.SYNC_EXT, bytes)
-        memory = memory.copy(
-            seq = seq,
-            published = memory.published + (NOTES to published.map { it.id }.toSet()),
-            tombs = memory.tombs + (NOTES to tombs)
-        )
-        writeState(memory)
+        writeState(memory.copy(seq = seq, published = allPublished, tombs = allTombs))
+        prefs.edit().putString(KEY_PUBLISHED, content).apply()
     }
 
     private fun recOf(n: Note) = SyncRec(n.id, n.updatedAt, json.encodeToString(Note.serializer(), n))
 
     private fun noteOf(r: SyncRec): Note? = runCatching { json.decodeFromString(Note.serializer(), r.body) }.getOrNull()
         ?.takeIf { it.id == r.id }
-
-    /** The losing version of a note changed on two devices, kept under [id]. */
-    private fun copyOf(id: String, loser: SyncRec): SyncRec? = noteOf(loser)?.copy(id = id)?.let(::recOf)
 
     // --- sealing: AES-256-GCM, the key from the pairing secret (HKDF-SHA256) ---
 
@@ -295,7 +340,7 @@ class DeviceSync @Inject constructor(
             paired = secret() != null,
             deviceId = deviceId,
             name = deviceName(),
-            notes = prefs.getBoolean(KEY_NOTES, true),
+            travels = KINDS.associateWith { prefs.getBoolean(it, true) },
             peers = memory.peers.map { (id, p) -> PeerView(id, p.name.ifBlank { "Another device" }, p.app, p.seen) }
                 .sortedByDescending { it.seen },
             lastSync = prefs.getLong(KEY_LAST, 0)
@@ -306,7 +351,8 @@ class DeviceSync @Inject constructor(
         const val PREFS = "sync"
         const val KEY_ALIAS = "slothllama-sync"
         const val KEY_DEVICE = "device"
-        const val KEY_NOTES = "notes"
+        val KINDS = listOf("notes", "cards", "books", "later")
+        const val KEY_PUBLISHED = "published"
         const val KEY_LAST = "last"
         const val NOTES = "notes"
         const val AFTER_CHANGE_MS = 15_000L

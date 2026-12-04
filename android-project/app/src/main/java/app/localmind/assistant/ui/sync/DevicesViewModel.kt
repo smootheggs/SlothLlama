@@ -21,7 +21,7 @@ class DevicesViewModel @Inject constructor(
     val lobster: StateFlow<MailboxState> = mailbox.state
 
     fun syncNow() {
-        viewModelScope.launch { sync.syncNow() }
+        viewModelScope.launch { sync.syncNow(force = true) }
     }
 
     fun code(): String? = sync.code()
@@ -33,5 +33,5 @@ class DevicesViewModel @Inject constructor(
 
     fun leave() = sync.leave()
 
-    fun setNotes(on: Boolean) = sync.setNotes(on)
+    fun setKind(kind: String, on: Boolean) = sync.setKind(kind, on)
 }
