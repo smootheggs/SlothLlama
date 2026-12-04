@@ -22,6 +22,8 @@ jsoup = "1.18.1"
 pdfboxAndroid = "2.0.27.0"
 # Text in photos (1.64): ML Kit text recognition v2, bundled (models inside the APK, no download).
 mlkitTextRecognition = "16.0.1"
+# (1.87) The camera inside SlothLlama, so a picture can be taken from a bubble.
+camerax = "1.4.2"
 libkiwix = "2.7.0"
 documentfile = "1.0.1"
 listenableFuture = "1.0"
@@ -79,6 +81,10 @@ pdfbox-android = { group = "com.tom-roush", name = "pdfbox-android", version.ref
 mlkit-text-latin = { group = "com.google.mlkit", name = "text-recognition", version.ref = "mlkitTextRecognition" }
 mlkit-text-chinese = { group = "com.google.mlkit", name = "text-recognition-chinese", version.ref = "mlkitTextRecognition" }
 mlkit-text-japanese = { group = "com.google.mlkit", name = "text-recognition-japanese", version.ref = "mlkitTextRecognition" }
+androidx-camera-core = { group = "androidx.camera", name = "camera-core", version.ref = "camerax" }
+androidx-camera-camera2 = { group = "androidx.camera", name = "camera-camera2", version.ref = "camerax" }
+androidx-camera-lifecycle = { group = "androidx.camera", name = "camera-lifecycle", version.ref = "camerax" }
+androidx-camera-view = { group = "androidx.camera", name = "camera-view", version.ref = "camerax" }
 # Reads Kiwix .zim files (offline Wikipedia) for the library (GPLv3)
 libkiwix = { group = "org.kiwix", name = "libkiwix", version.ref = "libkiwix" }
 kotlinx-serialization-json = { group = "org.jetbrains.kotlinx", name = "kotlinx-serialization-json", version.ref = "kotlinxSerializationJson" }

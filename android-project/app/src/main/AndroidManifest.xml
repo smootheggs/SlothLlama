@@ -12,6 +12,11 @@
     <!-- Voice input: recorded and transcribed on the device, asked for the first time you tap the mic. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
 
+    <!-- (1.87) Taking a picture of text to read, inside the app and the bubble. Asked the first time
+         you open the camera; the picture is read in memory and never saved. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera.any" android:required="false" />
+
     <!-- Only for the optional daily flashcard reminder and (1.76) chat bubbles, which come
          through a notification; asked the first time you switch either on. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
@@ -163,18 +168,6 @@
                 android:name="androidx.work.WorkManagerInitializer"
                 android:value="androidx.startup"
                 tools:node="remove" />
-        </provider>
-
-        <!-- Read a photo (1.64): the camera app writes the one picture it takes into this folder of
-             the app's cache, through a one-time grant on that file only. Not exported. -->
-        <provider
-            android:name="androidx.core.content.FileProvider"
-            android:authorities="${applicationId}.photos"
-            android:exported="false"
-            android:grantUriPermissions="true">
-            <meta-data
-                android:name="android.support.FILE_PROVIDER_PATHS"
-                android:resource="@xml/photo_paths" />
         </provider>
 
         <service

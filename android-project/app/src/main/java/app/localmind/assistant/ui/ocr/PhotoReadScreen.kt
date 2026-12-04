@@ -1,7 +1,6 @@
 package app.localmind.assistant.ui.ocr
 
 import android.graphics.Bitmap
-import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -93,7 +92,9 @@ fun PhotoReadScreen(viewModel: PhotoReadViewModel, onBack: () -> Unit) {
         viewModel.close()
         onBack()
     }
-    androidx.activity.compose.BackHandler(onBack = leave)
+    // (1.87) The camera inside the app is open over the screen; Back closes it first.
+    var taking by rememberSaveable { mutableStateOf(false) }
+    androidx.activity.compose.BackHandler { if (taking) taking = false else leave() }
     val photo by viewModel.photo.collectAsStateWithLifecycle()
     val page by viewModel.page.collectAsStateWithLifecycle()
     val script by viewModel.script.collectAsStateWithLifecycle()
@@ -105,8 +106,6 @@ fun PhotoReadScreen(viewModel: PhotoReadViewModel, onBack: () -> Unit) {
     val snackbar = remember { SnackbarHostState() }
     val clipboard = LocalClipboardManager.current
     var allText by rememberSaveable { mutableStateOf(false) }
-    // The camera's file survives the app being stopped while the camera is open.
-    var pendingShot by rememberSaveable { mutableStateOf<String?>(null) }
 
     LaunchedEffect(message) {
         message?.let {
@@ -115,18 +114,13 @@ fun PhotoReadScreen(viewModel: PhotoReadViewModel, onBack: () -> Unit) {
         }
     }
 
-    val takePicture = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { taken ->
-        viewModel.onCameraResult(taken, pendingShot?.let(Uri::parse))
-        pendingShot = null
-    }
     val pickPhoto = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-        uri?.let { viewModel.open(it) }
+        uri?.let {
+            taking = false
+            viewModel.open(it)
+        }
     }
-    val take: () -> Unit = {
-        val uri = viewModel.cameraTarget()
-        pendingShot = uri.toString()
-        runCatching { takePicture.launch(uri) }.onFailure { pendingShot = null }
-    }
+    val take: () -> Unit = { taking = true }
     val choose: () -> Unit = { pickPhoto.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
     val copy: (String) -> Unit = { clipboard.setText(AnnotatedString(it)) }
 
@@ -150,6 +144,19 @@ fun PhotoReadScreen(viewModel: PhotoReadViewModel, onBack: () -> Unit) {
                 onBack = leave
             ) {
                 if (busy) CircularProgressIndicator(Modifier.padding(horizontal = 12.dp).size(16.dp), color = P.Accent, strokeWidth = 2.dp)
+            }
+            if (taking) {
+                Viewfinder(
+                    onShot = { bitmap, rotation ->
+                        taking = false
+                        viewModel.openShot(bitmap, rotation)
+                    },
+                    onPick = choose,
+                    onClose = { taking = false },
+                    note = "Read on this device. The picture isn't saved.",
+                    modifier = Modifier.fillMaxSize().padding(12.dp)
+                )
+                return@Column
             }
             val current = photo
             if (current == null) {
@@ -233,7 +240,7 @@ private fun Start(take: () -> Unit, choose: () -> Unit) {
  * Pinch to zoom and drag to move; a tap is handed on in the photo's own pixels.
  */
 @Composable
-private fun PhotoWithText(
+internal fun PhotoWithText(
     bitmap: Bitmap,
     page: OcrPage?,
     picked: Triple<Int, Int, Int>?,
@@ -306,7 +313,7 @@ private fun PhotoWithText(
 }
 
 @Composable
-private fun ScriptRow(script: OcrScript, onPick: (OcrScript) -> Unit, modifier: Modifier = Modifier) {
+internal fun ScriptRow(script: OcrScript, onPick: (OcrScript) -> Unit, modifier: Modifier = Modifier) {
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Text("Script", color = P.Faint, fontSize = 12.sp)
         OcrScript.entries.forEach { s -> ChipPill(s.label, s == script) { onPick(s) } }
@@ -366,14 +373,19 @@ private fun Card(content: @Composable ColumnScope.() -> Unit) {
     )
 }
 
+/**
+ * The word tapped on the photo. [onAsk] hands it to a tutor; (1.87) in a bubble, where a new chat
+ * can't open, [onNote] puts it into the note instead.
+ */
 @Composable
-private fun WordCard(
+internal fun WordCard(
     picked: Picked?,
     script: OcrScript,
     chineseScript: app.localmind.assistant.domain.persona.ChineseScript,
     onCard: (DictionaryEntry) -> Unit,
-    onAsk: () -> Unit,
-    onCopy: (String) -> Unit
+    onAsk: (() -> Unit)?,
+    onCopy: (String) -> Unit,
+    onNote: (() -> Unit)? = null
 ) {
     if (picked == null) return
     Card {
@@ -391,8 +403,9 @@ private fun WordCard(
             Text(entry.definitions.take(3).joinToString("; "), color = P.Text, fontSize = 15.sp, lineHeight = 21.sp)
             Text("Offline dictionary (CC-CEDICT)", color = P.Faint, fontSize = 12.sp)
             Actions {
-                Pill("Add a card", primary = true) { onCard(entry) }
-                Pill("Ask the tutor", onClick = onAsk)
+                if (onNote != null) Pill("Add to note", primary = true, onClick = onNote)
+                Pill("Add a card", primary = onNote == null) { onCard(entry) }
+                if (onAsk != null) Pill("Ask the tutor", onClick = onAsk)
                 Pill("Copy") { onCopy(picked.word) }
             }
         } else {
@@ -402,12 +415,14 @@ private fun WordCard(
                     script == OcrScript.CHINESE && picked.lookup != null -> picked.lookup.cantoneseReading?.let { "Cantonese $it · not in the dictionary as a word" }
                         ?: "Not in the offline dictionary."
                     script == OcrScript.CHINESE -> "Not in the offline dictionary."
+                    onAsk == null -> "The offline dictionary is for Chinese."
                     else -> "The offline dictionary is for Chinese; the tutor can explain this one."
                 },
                 color = P.Muted, fontSize = 13.sp
             )
             Actions {
-                Pill("Ask the tutor", primary = true, onClick = onAsk)
+                if (onNote != null) Pill("Add to note", primary = true, onClick = onNote)
+                if (onAsk != null) Pill("Ask the tutor", primary = onNote == null, onClick = onAsk)
                 Pill("Copy") { onCopy(picked.word) }
             }
         }

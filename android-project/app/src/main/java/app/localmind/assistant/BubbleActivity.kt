@@ -35,6 +35,8 @@ import app.localmind.assistant.ui.dictionary.DictionaryViewModel
 import app.localmind.assistant.ui.dictionary.LookUpPane
 import app.localmind.assistant.ui.notes.QuickNotePane
 import app.localmind.assistant.ui.notes.QuickNoteViewModel
+import app.localmind.assistant.ui.ocr.PhotoPane
+import app.localmind.assistant.ui.ocr.PhotoReadViewModel
 import app.localmind.assistant.ui.pinyin.TonesPane
 import app.localmind.assistant.ui.theme.AppearanceStore
 import app.localmind.assistant.ui.theme.SlothPalette
@@ -50,6 +52,7 @@ import javax.inject.Inject
  * (1.78) A tutor's bubble opens the chat you last had with it there, or a new one.
  * (1.82) Every bubble has tabs: Chat and Note. SlothLlama's own bubble opens on Note.
  * (1.84) And Look up and Tones, shown in place; a word goes into the note in one tap.
+ * (1.87) And Photo: the camera inside the bubble, so the app behind stays put.
  */
 @AndroidEntryPoint
 class BubbleActivity : ComponentActivity() {
@@ -83,6 +86,7 @@ class BubbleActivity : ComponentActivity() {
         val chat: ChatViewModel by viewModels()
         val notes: QuickNoteViewModel by viewModels()
         val dictionary: DictionaryViewModel by viewModels()
+        val photo: PhotoReadViewModel by viewModels()
         // Open in SlothLlama: the chat on screen, or a new chat with the tutor if none's started.
         val openInApp: () -> Unit = {
             val open = chat.uiState.value.activeConversationId
@@ -136,6 +140,11 @@ class BubbleActivity : ComponentActivity() {
                                     syllable, tone,
                                     onSyllable = { s -> syllable = s; tone = null },
                                     onCharacter = { c -> dictionary.lookUpAt(c, 0); tab = BubbleTab.LOOK_UP },
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                                BubbleTab.PHOTO -> PhotoPane(
+                                    photo,
+                                    onAddToNote = { line -> notes.appendText(line); tab = BubbleTab.NOTE },
                                     modifier = Modifier.fillMaxSize()
                                 )
                             }

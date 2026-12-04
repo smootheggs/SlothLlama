@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.background
@@ -15,6 +16,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.GridView
+import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -34,7 +36,10 @@ import app.localmind.assistant.ui.theme.SlothShapes
 import app.localmind.assistant.ui.theme.SlothType
 import app.localmind.assistant.ui.theme.SlothPalette as P
 
-/** (1.82) The tabs along the top of a bubble: the chosen one in moss, underlined. */
+/**
+ * (1.82) The tabs along the top of a bubble: the chosen one in moss, underlined. (1.87) The icon
+ * sits above its name, so five tabs fit a phone's bubble.
+ */
 @Composable
 fun BubbleTabs(chosen: BubbleTab, onPick: (BubbleTab) -> Unit) {
     Column(Modifier.fillMaxWidth()) {
@@ -47,10 +52,10 @@ fun BubbleTabs(chosen: BubbleTab, onPick: (BubbleTab) -> Unit) {
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Bottom
                 ) {
-                    Row(
-                        Modifier.heightIn(min = 45.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    Column(
+                        Modifier.heightIn(min = 49.dp).padding(top = 4.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically)
                     ) {
                         Icon(iconOf(t), contentDescription = null, tint = if (on) P.Accent else P.Muted, modifier = Modifier.size(18.dp))
                         Text(
@@ -58,7 +63,7 @@ fun BubbleTabs(chosen: BubbleTab, onPick: (BubbleTab) -> Unit) {
                             style = SlothType.Small.copy(fontWeight = if (on) FontWeight.Medium else FontWeight.Normal)
                         )
                     }
-                    Box(Modifier.width(48.dp).height(3.dp).background(if (on) P.Accent else P.Canvas, SlothShapes.Tag))
+                    Box(Modifier.width(40.dp).height(3.dp).background(if (on) P.Accent else P.Canvas, SlothShapes.Tag))
                 }
             }
         }
@@ -71,4 +76,5 @@ private fun iconOf(t: BubbleTab): ImageVector = when (t) {
     BubbleTab.NOTE -> Icons.Outlined.EditNote
     BubbleTab.LOOK_UP -> Icons.Outlined.Search
     BubbleTab.TONES -> Icons.Outlined.GridView
+    BubbleTab.PHOTO -> Icons.Outlined.PhotoCamera
 }

@@ -4,10 +4,10 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.ImageDecoder
+import android.graphics.Matrix
 import android.graphics.pdf.PdfRenderer
 import android.net.Uri
 import android.os.ParcelFileDescriptor
-import androidx.core.content.FileProvider
 import app.localmind.assistant.domain.ocr.Box
 import app.localmind.assistant.domain.ocr.OcrLine
 import app.localmind.assistant.domain.ocr.OcrPage
@@ -35,25 +35,36 @@ import kotlin.coroutines.resumeWithException
 /**
  * Reads text in photos and scanned pages on the device (1.64), with ML Kit's bundled recognizers:
  * the models are inside the APK, so nothing is downloaded and nothing leaves the tablet (the app
- * has no network permission at all). Photos come from the Photo Picker or the camera app, so the
- * app needs no camera or storage permission.
+ * has no network permission at all). Photos come from the Photo Picker, which needs no permission,
+ * or (1.87) the camera inside the app, whose picture stays in memory and is never saved.
  */
 @Singleton
 class TextReader @Inject constructor(@ApplicationContext private val context: Context) {
 
-    /** Where the camera app writes the photo it takes (shared with it for that one file). */
-    private val cameraDir: File get() = File(context.cacheDir, "camera").apply { mkdirs() }
-
-    /** A fresh file for the camera app to write into, and the content link to hand it. */
-    fun cameraTarget(): Pair<File, Uri> {
-        cameraDir.listFiles()?.forEach { it.delete() }
-        val file = File(cameraDir, "shot-${System.currentTimeMillis()}.jpg")
-        return file to FileProvider.getUriForFile(context, "${context.packageName}.photos", file)
+    /**
+     * Deletes any picture the camera app left in the cache before 1.87, when photos were taken with
+     * it. Nothing is written there now.
+     */
+    fun clearCamera() {
+        File(context.cacheDir, "camera").deleteRecursively()
     }
 
-    /** Deletes what the camera left behind. */
-    fun clearCamera() {
-        cameraDir.listFiles()?.forEach { it.delete() }
+    /**
+     * (1.87) A picture from the camera inside the app, turned the right way up by [rotation]
+     * degrees and brought down to at most [MAX_SIDE] on its long side.
+     */
+    fun upright(bitmap: Bitmap, rotation: Int): Bitmap {
+        val (w, h) = bitmap.width to bitmap.height
+        require(w > 0 && h > 0) { "That photo is empty." }
+        val scale = (MAX_SIDE.toFloat() / maxOf(w, h)).coerceAtMost(1f)
+        if (rotation % 360 == 0 && scale == 1f) return bitmap
+        val m = Matrix().apply {
+            postScale(scale, scale)
+            postRotate(rotation.toFloat())
+        }
+        val out = Bitmap.createBitmap(bitmap, 0, 0, w, h, m, true)
+        if (out !== bitmap) bitmap.recycle()
+        return out
     }
 
     /**

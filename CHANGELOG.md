@@ -4,6 +4,24 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 1.87.0 — 2026-12-04
+
+**A picture from the bubble**
+
+- **A Photo tab in every bubble.** The camera opens inside the bubble, so the app you're reading
+  stays where it is. Fit the words inside the corners, tap the shutter, and they're read on the
+  device. Tap a word on the picture to look it up, then **Add to note**, or add a flashcard.
+  **Keep as a note** saves the lines as a quote with "A photo" as the source. Copy is there too.
+- **Screenshots work too.** The picture button opens Android's photo picker, which shows recent
+  screenshots first; that needs no permission.
+- **The camera is now SlothLlama's own**, in the bubble and in Read a photo. Starting another
+  app's screen from a bubble isn't reliable on Android 16 (it cancelled even SlothLlama's own in
+  1.85.2), so the bubble couldn't count on the camera app. SlothLlama asks to use the camera the
+  first time you open it. The picture goes straight to the text reader in memory and is never
+  saved, and the camera stops whenever its view isn't on screen.
+- **Light**, on cameras that have one, for menus in a dim restaurant.
+- The bubble's tabs now show the icon above the name, so five fit a phone.
+
 ## SlothLlama 1.86.0 — 2026-12-03
 
 **Search everything**

@@ -26,7 +26,8 @@ sealed interface BubbleTarget {
 }
 
 /** (1.82) The tabs along the top of every bubble. */
-enum class BubbleTab(val label: String) { CHAT("Chat"), NOTE("Note"), LOOK_UP("Look up"), TONES("Tones") }
+/** (1.82) A bubble's tabs, in order. (1.87) Photo: take or pick a picture and read its words. */
+enum class BubbleTab(val label: String) { CHAT("Chat"), NOTE("Note"), LOOK_UP("Look up"), TONES("Tones"), PHOTO("Photo") }
 
 /** (1.76) The plain rules behind chat bubbles, kept apart from Android so they can be tested. */
 object BubbleRules {

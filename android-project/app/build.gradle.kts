@@ -16,8 +16,8 @@ android {
         applicationId = "app.localmind.assistant"
         minSdk = 33 // required by the llama.cpp module
         targetSdk = 35
-        versionCode = 119
-        versionName = "1.86.0"
+        versionCode = 120
+        versionName = "1.87.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -175,6 +175,13 @@ dependencies {
     implementation(libs.mlkit.text.latin)
     implementation(libs.mlkit.text.chinese)
     implementation(libs.mlkit.text.japanese)
+    // (1.87) The camera inside the app (CameraX): the picture goes straight to the text reader in
+    // memory and is never written to storage. A bubble can't count on starting another app's
+    // screen (Android 16 cancelled even our own, 1.85.2), so the bubble's Photo tab has its own.
+    implementation(libs.androidx.camera.core)
+    implementation(libs.androidx.camera.camera2)
+    implementation(libs.androidx.camera.lifecycle)
+    implementation(libs.androidx.camera.view)
     implementation(libs.guava.listenablefuture)
 
     // llama.cpp for GGUF models

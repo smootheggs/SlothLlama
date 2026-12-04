@@ -149,13 +149,14 @@ the pictures to `app/build/outputs/roborazzi/`.
   is usually said in another tone shows it without playing it (`Example.speakable`). (1.79) The
   tones sheet is shared (`SyllableSheet`): each Pinyin syllable in a word lookup opens it, and in
   the table a character there opens its dictionary entry.
-- **Read a photo** (Dictionary → 📷, 1.64). Take a photo with the camera app or choose one: the
+- **Read a photo** (Dictionary → 📷, 1.64). Take a photo or choose one: the
   text in it is found on the tablet (ML Kit's bundled recognizers for Chinese, Japanese and Latin
   letters; the script is guessed and can be changed). Tap a word on the photo for its dictionary
   entry and Add a card; **All text** lists every line with Pinyin and a gloss from the offline
   dictionary, to save to Notes, copy, or ask the tutor about (the text goes to the chat as an
   attached document, and nothing is sent until you tap send). Pinch to zoom. The photo is never
-  stored, and the app still needs no camera or storage permission.
+  stored. (1.87) Take a photo opens the camera inside the app (`Viewfinder`, CameraX), which asks
+  for the camera the first time; choosing a photo still needs no permission.
 - **Trader.** A built-in persona: a senior precious-metals sales trader (gold, silver, PGMs;
   spot, forwards, leases and the FX swaps between currencies) who coaches. Send it news with
   **Read it like a trader** (Share to SlothLlama, or **Ask the trader** in the reader): what
@@ -576,6 +577,11 @@ the pictures to `app/build/outputs/roborazzi/`.
   Tones tab (`SyllableTones`, then the initial's syllables to browse), and a character there opens
   it in Look up. The selection note has Note and Look up too; Look up starts with the selection
   when it's short.
+  (1.87) A **Photo** tab in every bubble (`PhotoPane`): the camera runs inside the bubble, so the
+  app you're reading stays put; frame the words, tap the shutter, and they're read on the device.
+  Tap a word on the picture for its entry and **Add to note**; **Keep as a note** saves the lines
+  as a quote with "A photo" as its source. The picture button opens the Photo Picker (recent
+  screenshots first). The tabs now stack their icon over the name so five fit a phone.
   (1.85) **Export as Markdown** (Notes ⋯): the notebook you're looking at, or all notes, to a file
   you pick (`CreateDocument`), a heading per notebook, the quote as a block quote, lists as tasks.
   Nothing else is written or sent. On a book's SlothBooks page, **Your notes** shows the notes
@@ -636,9 +642,12 @@ the pictures to `app/build/outputs/roborazzi/`.
   Read it clean or Save for later. Both ways need the Lobster's signature-level permission, and
   each app also checks the other is signed with your key (1.45). The Lobster opens only links it
   brought; SlothLlama acts only on stories in a paper here. It carries a link, never data.
-- **Photos are read, not kept** (1.64). The camera app writes the one photo it takes into a
-  folder of the app's cache through a one-time grant on that file (a FileProvider that isn't
-  exported), and it's deleted once read; picked photos come through the Photo Picker. Text found
+- **Photos are read, not kept** (1.64). (1.87) The camera is the app's own: the picture goes from
+  the camera to the text reader in memory and is never written to storage, so the FileProvider
+  the camera app used is gone. The camera runs only while its view is on screen and in front
+  (bound to that screen's lifecycle), so a collapsed bubble or a locked screen stops it. The
+  camera permission is asked the first time you open it; picked photos come through the Photo
+  Picker, which needs none. Text found
   in a photo is cleaned of control characters, capped, and passed on only when you tap, as a
   document. ML Kit's usage reporting would need the network, which the app doesn't have.
 - **Message text can't open a turn** (1.63). Special tokens written in a message, a document or

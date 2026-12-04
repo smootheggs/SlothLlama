@@ -67,6 +67,8 @@ class BubbleUnitTests {
         assertEquals(BubbleTab.NOTE, BubbleRules.startTab(BubbleTarget.Toolkit))
         assertEquals(BubbleTab.CHAT, BubbleRules.startTab(BubbleTarget.Tutor("persona-trader")))
         assertEquals(BubbleTab.CHAT, BubbleRules.startTab(BubbleTarget.Chat("abc")))
+        // (1.87) Photo is the fifth tab, after the four a bubble already had.
+        assertEquals(listOf("Chat", "Note", "Look up", "Tones", "Photo"), BubbleTab.entries.map { it.label })
     }
 
     @Test

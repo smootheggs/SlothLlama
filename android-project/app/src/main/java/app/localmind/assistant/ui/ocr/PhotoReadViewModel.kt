@@ -22,11 +22,13 @@ import app.localmind.assistant.domain.ocr.OcrText
 import app.localmind.assistant.domain.persona.ChineseStyle
 import app.localmind.assistant.domain.persona.SpeechLanguage
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
 /** A line of the photo's text with its reading and gloss, from the offline dictionary. */
@@ -80,27 +82,24 @@ class PhotoReadViewModel @Inject constructor(
 
     init {
         viewModelScope.launch { runCatching { dictionary.warmUp() } }
+        viewModelScope.launch(Dispatchers.IO) { runCatching { reader.clearCamera() } }
     }
 
-    /** A file for the camera app, and its link. */
-    fun cameraTarget(): Uri = reader.cameraTarget().second
+    /** A photo from the Photo Picker. */
+    fun open(uri: Uri) = show { reader.decode(uri) }
 
-    /** The camera app is done ([taken]: it saved a photo to [uri]). */
-    fun onCameraResult(taken: Boolean, uri: Uri?) {
-        if (!taken || uri == null) {
-            reader.clearCamera()
-            return
-        }
-        open(uri, fromCamera = true)
-    }
+    /**
+     * (1.87) A picture from the camera inside the app: [bitmap] as the camera gave it, needing
+     * [rotation] degrees to stand upright. It's only ever in memory.
+     */
+    fun openShot(bitmap: Bitmap, rotation: Int) = show { withContext(Dispatchers.Default) { reader.upright(bitmap, rotation) } }
 
-    /** A photo from the camera or the Photo Picker. */
-    fun open(uri: Uri, fromCamera: Boolean = false) {
+    private fun show(load: suspend () -> Bitmap) {
         readJob?.cancel()
         readJob = viewModelScope.launch {
             _busy.value = true
             try {
-                val bitmap = reader.decode(uri)
+                val bitmap = load()
                 _photo.value = bitmap
                 _picked.value = null
                 readPhoto(bitmap, guess = !scriptChosen)
@@ -108,7 +107,6 @@ class PhotoReadViewModel @Inject constructor(
                 if (e is kotlinx.coroutines.CancellationException) throw e
                 _message.value = e.message?.takeIf { it.length < 80 } ?: "That photo couldn't be read."
             } finally {
-                if (fromCamera) reader.clearCamera()
                 _busy.value = false
             }
         }
@@ -194,6 +192,13 @@ class PhotoReadViewModel @Inject constructor(
         }
     }
 
+    /** (1.87) The picked word as a line for a note: "麻婆豆腐 má pó dòu fu — mapo tofu", or the word alone. */
+    fun noteLine(): String? {
+        val p = _picked.value ?: return null
+        val entry = p.lookup?.entries?.firstOrNull() ?: return p.word
+        return "${entry.headword(style.value.script, SpeechLanguage.MANDARIN)} ${entry.reading(SpeechLanguage.MANDARIN)} — ${entry.definitions.take(2).joinToString("; ")}".trim()
+    }
+
     fun saveToNotes() {
         val text = _page.value?.text?.takeIf { it.isNotBlank() } ?: return
         notes.add(
@@ -228,15 +233,10 @@ class PhotoReadViewModel @Inject constructor(
         _picked.value = null
         _lines.value = emptyList()
         scriptChosen = false
-        reader.clearCamera()
     }
 
     fun clearMessage() {
         _message.value = null
-    }
-
-    override fun onCleared() {
-        reader.clearCamera()
     }
 
     private fun tutorFor(script: OcrScript): String = when (script) {
