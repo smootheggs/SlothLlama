@@ -168,7 +168,7 @@ class LobsterMailbox @Inject constructor(
     // --- (1.89) devices in step ---
 
     /**
-     * The sealed snapshots the Lobster brought from your other devices (sync/in/*.sync), by
+     * The sealed snapshots the Lobster brought from your other devices (the .sync files in sync/in), by
      * file name. They're sealed with the devices' own key, which the Lobster doesn't have.
      */
     suspend fun syncInbox(): List<Pair<String, ByteArray>> = withContext(io) {

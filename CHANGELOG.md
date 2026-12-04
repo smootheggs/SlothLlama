@@ -4,6 +4,16 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 1.94.1 — 2026-12-04
+
+**1.87–1.94 build**
+
+- Fixed: the build stopped at the Lobster's mailbox code. A comment there mentioned the files
+  `sync/in/*.sync`, and Kotlin reads `/*` inside a comment as the start of another comment, so
+  the rest of the file was taken as a comment that never ended. The comment is reworded.
+- **A new check** in the design checks stops any comment containing `/*` before it reaches CI's
+  compiler, and every file changed in 1.87–1.94 was syntax-checked here.
+
 ## SlothLlama 1.94.0 — 2026-12-04
 
 **Write it yourself**

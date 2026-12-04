@@ -24,5 +24,11 @@ check text_sizes "$sizes"
 check hex_colours "$hexes"
 check toasts "$toasts"
 # (1.86) Not a ratchet: none allowed. Android rejects these patterns at run time.
+# (1.94.1) Not a ratchet: Kotlin nests block comments, so "/*" inside a comment (a path like
+# sync/in/*.sync) opens one that never closes and the file stops compiling.
+if grep -rnE '^\s*(\*|//).*/\*' --include=*.kt "$SRC"; then
+  echo "::error::A comment above contains /*, which Kotlin reads as the start of a nested comment."
+  fail=1
+fi
 perl scripts/check-regex.pl $(grep -rlE "Regex\(" --include=*.kt "$SRC") || fail=1
 exit $fail
