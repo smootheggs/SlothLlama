@@ -328,7 +328,7 @@ fun EditionScreen(
                             e == null && !ready -> Opening()
                             e == null -> NoEdition(setup, late, lobsterNote, onSend = { viewModel.send(now = true) }, onSettings = { page = EditionPage.SETTINGS })
                             else -> {
-                                if (late != null) LateLine(late, lobsterNote, onMake = { viewModel.send(now = true) })
+                                if (late != null) LateLine(late, if (viewModel.quiet(setup)) null else lobsterNote, viewModel.pressName(setup), onMake = { viewModel.send(now = true) })
                                 Paper(e, tiles, setup, personas, viewModel, actions, shelved, onSettings = { page = EditionPage.SETTINGS }, onPlace = onPlace, onRecord = onRecord, rail = ultra)
                             }
                         }
@@ -355,7 +355,9 @@ fun EditionScreen(
 private fun received(s: SavedEdition, older: Boolean): String {
     val at = Instant.ofEpochMilli(s.edition.made).atZone(ZoneId.systemDefault())
     val time = at.format(DateTimeFormatter.ofPattern(if (older) "EEE d MMM · HH:mm" else "HH:mm", Locale.getDefault()))
-    return if (older) "past · $time" else "from the Lobster · $time"
+    // (1.96) A paper another of your devices printed says which.
+    val from = if (s.from.isNotBlank()) "from ${s.from}" else "from the Lobster"
+    return if (older) "past · $time" else "$from · $time"
 }
 
 /** (1.54.2) The papers are being read from storage: the masthead, and a word that it's opening. */
@@ -372,16 +374,18 @@ private fun Opening() {
  * what the Lobster says about it when it has said, and the way to make one now.
  */
 @Composable
-private fun LateLine(time: app.localmind.assistant.domain.edition.EditionTime, note: String?, onMake: () -> Unit) {
+private fun LateLine(time: app.localmind.assistant.domain.edition.EditionTime, note: String?, press: String?, onMake: () -> Unit) {
+    // (1.96) When another device prints the paper, it's that device's paper that's late, and this one can make one.
+    val elsewhere = press != null && press != "this device"
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
-            note ?: lateWords(time),
+            note ?: if (elsewhere) "The ${Editions.label(time.name).lowercase()} from $press hasn't come yet." else lateWords(time),
             color = P.Muted, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.weight(1f)
         )
-        QuietButton("Make one now", onClick = onMake)
+        QuietButton(if (elsewhere) "Make one here" else "Make one now", onClick = onMake)
     }
 }
 

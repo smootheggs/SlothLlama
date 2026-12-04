@@ -4,6 +4,27 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 1.96.0 — 2026-12-04
+
+**One Sloth Express on every device**
+
+- **Printed on**, in the Express's settings (with devices in step): the device whose Lobster
+  makes the paper for all of them. Its papers reach your other devices, pictures and all, in a
+  sealed file of their own, sent only when there's a new paper; the others show the same paper,
+  "from" that device.
+- What you've read travels story by story, so reading on the phone and the tablet at once loses
+  nothing and marking one unread again takes it back everywhere; the desk's notes travel too.
+  Marks for a paper that hasn't arrived yet wait for it.
+- The Express's settings (sections, starters, times, the desk, the press) are the same on every
+  device; when two differ, the later change wins. They now go to the Lobster on their own a
+  little after a change, here or on another device, wherever the Express was set up before.
+  The devices that don't print send theirs "quiet", so their Lobsters make no paper of their own.
+- A paper that's late from the press says so, with **Make one here** to have this device's
+  Lobster make one now.
+- **The Sloth Express** is a new switch under What travels in Devices in step. Needs SlothLobster
+  1.18 on the device that prints (to carry its papers) and on the others (to stay quiet).
+  Tests: OneExpressUnitTests.
+
 ## SlothLobster 1.18.0 — 2026-12-04
 
 **One paper for all your devices**

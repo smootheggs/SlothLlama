@@ -8,6 +8,7 @@ import app.localmind.assistant.BuildConfig
 import app.localmind.assistant.data.lobster.KeyVault
 import app.localmind.assistant.data.lobster.LobsterMailbox
 import app.localmind.assistant.data.tools.NotesStore
+import app.localmind.assistant.domain.edition.OneExpress
 import app.localmind.assistant.domain.notes.Note
 import app.localmind.assistant.domain.sync.PeerMemory
 import app.localmind.assistant.domain.sync.SyncRec
@@ -30,6 +31,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.builtins.MapSerializer
+import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
 import java.io.File
 import java.security.SecureRandom
@@ -72,7 +75,8 @@ class DeviceSync @Inject constructor(
     private val notes: NotesStore,
     private val dao: app.localmind.assistant.data.local.LocalMindDao,
     private val shelf: app.localmind.assistant.data.books.BookShelf,
-    private val later: app.localmind.assistant.data.later.ReadingList
+    private val later: app.localmind.assistant.data.later.ReadingList,
+    private val editions: app.localmind.assistant.data.edition.EditionStore
 ) {
     // Not in SlothLlama's backups: pair again after a restore.
     private val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -89,8 +93,11 @@ class DeviceSync @Inject constructor(
         refreshView(readState())
         // A change to the notes is passed on a little after you stop changing them.
         scope.launch {
-            kotlinx.coroutines.flow.merge(notes.notes.drop(1), shelf.books.drop(1), later.items.drop(1), dao.observeVocabularyQueue().drop(1))
-                .debounce(AFTER_CHANGE_MS).collect { syncSoon() }
+            kotlinx.coroutines.flow.merge(
+                notes.notes.drop(1), shelf.books.drop(1), later.items.drop(1), dao.observeVocabularyQueue().drop(1),
+                // (1.96) The Express: its settings, and a new paper (the press sends it on) or a story read.
+                editions.setup.drop(1), editions.entries.drop(1)
+            ).debounce(AFTER_CHANGE_MS).collect { syncSoon() }
         }
     }
 
@@ -147,7 +154,7 @@ class DeviceSync @Inject constructor(
 
     private fun resetMemory() {
         stateFile.delete()
-        prefs.edit().remove(KEY_LAST).remove(KEY_PUBLISHED).apply()
+        prefs.edit().remove(KEY_LAST).remove(KEY_PUBLISHED).remove(KEY_PRESS).remove(KEY_PRESS_SEEN).apply()
         refreshView(SyncState())
     }
 
@@ -202,7 +209,7 @@ class DeviceSync @Inject constructor(
     }
 
     private val kinds: List<SyncKind> by lazy {
-        listOf(NotesKind(), CardsKind(dao), BooksKind(shelf), LaterKind(later))
+        listOf(NotesKind(), CardsKind(dao), BooksKind(shelf), LaterKind(later), ExpressKind(editions))
     }
 
     private fun isOn(kind: String) = prefs.getBoolean(kind, true)
@@ -219,6 +226,9 @@ class DeviceSync @Inject constructor(
         val tombs = on.associate { k ->
             k.name to SyncRules.localTombs(memory.published[k.name].orEmpty(), start.getValue(k.name).map { it.id }.toSet(), memory.tombs[k.name].orEmpty(), now)
         }.toMutableMap()
+
+        // (1.96) The press's papers first, so read marks that come with the snapshots find their papers.
+        if (isOn(EXPRESS)) runCatching { pressIn(key, self, memory) }
 
         // Newest first within each device, so an older copy of the same snapshot is refused.
         val inbox = mailbox.syncInbox().mapNotNull { (name, sealed) ->
@@ -268,6 +278,9 @@ class DeviceSync @Inject constructor(
             allPublished = allPublished + (k.name to ids)
             allTombs = allTombs + (k.name to t)
         }
+        // (1.96) This device prints the paper: its newest papers go to the others in a file of their own.
+        if (isOn(EXPRESS)) runCatching { pressOut(key, self, force) }
+
         // Nothing new since the last snapshot: leave it, so the Lobster has nothing to send again.
         val content = SyncRules.hash(json.encodeToString(SyncSnapshot.serializer(), SyncSnapshot(device = self, name = deviceName(), seq = 0, at = 0, kinds = published)))
         if (!force && content == prefs.getString(KEY_PUBLISHED, null)) {
@@ -280,6 +293,48 @@ class DeviceSync @Inject constructor(
         mailbox.putSync(self + LobsterMailbox.SYNC_EXT, bytes)
         writeState(memory.copy(seq = seq, published = allPublished, tombs = allTombs))
         prefs.edit().putString(KEY_PUBLISHED, content).apply()
+    }
+
+    // --- one Express on every device (1.96) ---
+
+    /**
+     * When this device prints the paper: its own Lobster's newest papers, sealed, left in the
+     * mailbox for the Lobster to carry. Written again only when the papers change.
+     */
+    private suspend fun pressOut(key: ByteArray, self: String, force: Boolean) {
+        val setup = editions.setup.value
+        if (!OneExpress.pressing(setup, self)) return
+        val ids = editions.ownPaperIds(OneExpress.MAX_PAPERS)
+        if (ids.isEmpty()) return
+        val stamp = ids.joinToString(",")
+        if (!force && stamp == prefs.getString(KEY_PRESS, null)) return
+        val file = OneExpress.pressFile(self, editions.ownPapersBlocking(OneExpress.MAX_PAPERS))
+        val bytes = seal(key, pressAad(self), OneExpress.encodePress(file).toByteArray(Charsets.UTF_8))
+        if (bytes.size > LobsterMailbox.MAX_SYNC_BYTES) return
+        mailbox.putSync(self + LobsterMailbox.PRESS_EXT, bytes)
+        prefs.edit().putString(KEY_PRESS, stamp).apply()
+    }
+
+    /**
+     * Papers another of your devices printed: each opened with the pairing key (a file that doesn't
+     * open, or isn't that device's, is left), checked like a paper from the Lobster, and kept if it
+     * isn't here yet, marked with who printed it. A file already taken isn't read again.
+     */
+    private suspend fun pressIn(key: ByteArray, self: String, memory: SyncState) {
+        val seen = runCatching { json.decodeFromString(SEEN, prefs.getString(KEY_PRESS_SEEN, "{}")!!) }.getOrDefault(emptyMap())
+        val files = mailbox.pressInbox(seen)
+        if (files.isEmpty()) return
+        val next = seen.toMutableMap()
+        for ((name, version, sealed) in files) {
+            next[name] = version
+            val peer = name.removeSuffix(LobsterMailbox.PRESS_EXT)
+            if (!SyncRules.isDeviceId(peer) || peer == self) continue
+            val plain = open(key, pressAad(peer), sealed) ?: continue
+            val file = OneExpress.parsePress(plain.toString(Charsets.UTF_8), peer) ?: continue
+            val from = memory.peers[peer]?.name?.ifBlank { null } ?: "another device"
+            for (paper in file.papers) editions.keepBlocking(paper.text, from = from)
+        }
+        prefs.edit().putString(KEY_PRESS_SEEN, json.encodeToString(SEEN, next.entries.toList().takeLast(40).associate { it.key to it.value })).apply()
     }
 
     private fun recOf(n: Note) = SyncRec(n.id, n.updatedAt, json.encodeToString(Note.serializer(), n))
@@ -297,26 +352,35 @@ class DeviceSync @Inject constructor(
         return mac.doFinal(INFO + byteArrayOf(1))
     }
 
-    /** "SLS1", a 12-byte nonce, the ciphertext and tag; the device id is bound in, so files can't be swapped. */
-    private fun seal(key: ByteArray, device: String, plain: ByteArray): ByteArray {
+    /**
+     * "SLS1", a 12-byte nonce, the ciphertext and tag; the device id is bound in (and, 1.96, what the
+     * file is: a snapshot or the press's papers), so files can't be swapped for one another.
+     */
+    private fun seal(key: ByteArray, device: String, plain: ByteArray): ByteArray = seal(key, aad(device), plain)
+
+    private fun seal(key: ByteArray, aad: ByteArray, plain: ByteArray): ByteArray {
         val nonce = ByteArray(NONCE).also(SecureRandom()::nextBytes)
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.ENCRYPT_MODE, SecretKeySpec(key, "AES"), GCMParameterSpec(TAG_BITS, nonce))
-        cipher.updateAAD(aad(device))
+        cipher.updateAAD(aad)
         return MAGIC + nonce + cipher.doFinal(plain)
     }
 
-    private fun open(key: ByteArray, device: String, sealed: ByteArray): ByteArray? {
+    private fun open(key: ByteArray, device: String, sealed: ByteArray): ByteArray? = open(key, aad(device), sealed)
+
+    private fun open(key: ByteArray, aad: ByteArray, sealed: ByteArray): ByteArray? {
         if (sealed.size < MAGIC.size + NONCE + 16 || !sealed.copyOfRange(0, MAGIC.size).contentEquals(MAGIC)) return null
         return runCatching {
             val cipher = Cipher.getInstance("AES/GCM/NoPadding")
             cipher.init(Cipher.DECRYPT_MODE, SecretKeySpec(key, "AES"), GCMParameterSpec(TAG_BITS, sealed, MAGIC.size, NONCE))
-            cipher.updateAAD(aad(device))
+            cipher.updateAAD(aad)
             cipher.doFinal(sealed, MAGIC.size + NONCE, sealed.size - MAGIC.size - NONCE)
         }.getOrNull()
     }
 
     private fun aad(device: String) = "slothllama-sync-v1:$device".toByteArray()
+
+    private fun pressAad(device: String) = "slothllama-press-v1:$device".toByteArray()
 
     // --- memory ---
 
@@ -351,7 +415,11 @@ class DeviceSync @Inject constructor(
         const val PREFS = "sync"
         const val KEY_ALIAS = "slothllama-sync"
         const val KEY_DEVICE = "device"
-        val KINDS = listOf("notes", "cards", "books", "later")
+        val KINDS = listOf("notes", "cards", "books", "later", "express")
+        const val EXPRESS = "express"
+        const val KEY_PRESS = "press"
+        const val KEY_PRESS_SEEN = "press_seen"
+        val SEEN = MapSerializer(String.serializer(), String.serializer())
         const val KEY_PUBLISHED = "published"
         const val KEY_LAST = "last"
         const val NOTES = "notes"

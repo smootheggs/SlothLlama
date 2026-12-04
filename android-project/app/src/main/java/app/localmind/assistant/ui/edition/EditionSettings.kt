@@ -101,6 +101,8 @@ internal fun EditionSettings(setup: EditionSetup, personas: List<Persona>, vm: E
         val pad = if (wide) 40.dp else 20.dp
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = pad).padding(bottom = 48.dp)) {
             SendCard(setup, lobsterVersion, onSend = { vm.send(now = false) }, onSendNow = { vm.send(now = true) })
+            val devices by vm.devices.collectAsStateWithLifecycle()
+            if (devices.paired) PressCard(setup, devices, onPress = vm::setPress)
 
             val left: @Composable () -> Unit = {
                 ToggleRow("The edition", "Off: the Lobster goes back to its daily brief.", plan.on) { on -> vm.edit { it.copy(plan = it.plan.copy(on = on)) } }
@@ -269,12 +271,55 @@ internal fun EditionSettings(setup: EditionSetup, personas: List<Persona>, vm: E
     }
 }
 
+/**
+ * (1.96) Which device's Lobster prints the paper for all your devices in step; the others read
+ * it, with what you've read and the desk's notes, and their Lobsters stay quiet.
+ */
+@Composable
+private fun PressCard(setup: EditionSetup, devices: app.localmind.assistant.data.sync.DevicesState, onPress: (String) -> Unit) {
+    Column(
+        Modifier.fillMaxWidth().padding(top = 12.dp).clip(RoundedCornerShape(16.dp)).background(P.Card).border(1.dp, P.Border, RoundedCornerShape(16.dp)).padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp)
+    ) {
+        Text("PRINTED ON", color = P.Faint, style = SlothType.Label)
+        PressRow("Each device's own Lobster", "Every device makes its own paper, as before", setup.press.isBlank()) { onPress("") }
+        PressRow(devices.name.ifBlank { "This device" } + " · this device", "Its Lobster makes the paper for all of them", setup.press == devices.deviceId) { onPress(devices.deviceId) }
+        devices.peers.forEach { p ->
+            PressRow(p.name, "Its Lobster makes the paper; this device reads it", setup.press == p.id) { onPress(p.id) }
+        }
+        Text(
+            "Your devices in step share the Express's settings, what you've read and the desk's notes. The others' Lobsters stay quiet; if a paper is late, Make one here asks this device's.",
+            color = P.Faint, style = SlothType.Small, modifier = Modifier.padding(top = 6.dp)
+        )
+    }
+}
+
+@Composable
+private fun PressRow(title: String, detail: String, chosen: Boolean, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(RoundedCornerShape(8.dp))
+            .background(if (chosen) P.AccentSoft else androidx.compose.ui.graphics.Color.Transparent)
+            .clickable(role = Role.RadioButton, onClick = onClick).padding(horizontal = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        androidx.compose.material3.RadioButton(
+            selected = chosen, onClick = null,
+            colors = androidx.compose.material3.RadioButtonDefaults.colors(selectedColor = P.Accent, unselectedColor = P.Control)
+        )
+        Column(Modifier.weight(1f)) {
+            Text(title, color = if (chosen) P.Accent else P.Text, style = SlothType.Body, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(detail, color = P.Faint, style = SlothType.Small)
+        }
+    }
+}
+
 @Composable
 private fun SendCard(setup: EditionSetup, lobsterVersion: String?, onSend: () -> Unit, onSendNow: () -> Unit) {
     val fmt = remember { DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT) }
     val status = when {
         setup.sentAt == 0L -> "Not sent yet: the Lobster makes its daily brief until it has these."
-        setup.unsent -> "Changed since you sent them on ${fmt.format(Date(setup.sentAt))}."
+        setup.unsent -> "Changed since you sent them on ${fmt.format(Date(setup.sentAt))}: they go to the Lobster on their own in a moment."
         setup.acceptedAt >= setup.sentAt -> "The Lobster has these (sent ${fmt.format(Date(setup.sentAt))})."
         else -> "In the mailbox since ${fmt.format(Date(setup.sentAt))}: the Lobster takes them at its next check."
     }

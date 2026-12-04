@@ -82,6 +82,11 @@ data class EditionPlan(
     val mute: List<String> = emptyList(),
     /** (1.95) Outlets left out of every section. */
     val muteOutlets: List<String> = emptyList(),
+    /**
+     * (1.96, Lobster 1.18) Keep the plan but make no timed editions (and no daily brief): another
+     * device prints the paper. An edition asked for with [now] is still made.
+     */
+    val quiet: Boolean = false,
     val now: Boolean = false,
     val sentAt: Long = 0
 )
@@ -191,7 +196,11 @@ data class SavedEdition(
     val desk: List<DeskNote> = emptyList(),
     val received: Long = 0,
     /** Each story's lead picture, by story key: a file kept beside the paper (editions/pics). */
-    val pics: Map<String, String> = emptyMap()
+    val pics: Map<String, String> = emptyMap(),
+    /** (1.96) When each story in [read] was read, by its key, so the newest choice wins across devices. */
+    val readAt: Map<String, Long> = emptyMap(),
+    /** (1.96) The device that printed it, when it came from another device ("" for this device's Lobster). */
+    val from: String = ""
 ) {
     val stories: List<EdStory> get() = Editions.stories(edition)
     val readCount: Int get() = stories.count { Editions.storyKey(it) in read }
@@ -217,7 +226,12 @@ data class EditionSetup(
     /** (1.95) Sections kept as starting points for new ones: yours to add to, edit or delete. */
     val starters: List<EditionSection> = Sections.defaultStarters(),
     /** (1.95) Which shape the settings are in; older ones are brought up to date when read. */
-    val shape: Int = 0
+    val shape: Int = 0,
+    /**
+     * (1.96) The device whose Lobster prints the paper for all your devices (its devices-in-step id);
+     * "" when each device's Lobster prints its own.
+     */
+    val press: String = ""
 ) {
     /** Changed since the Lobster last took it. */
     val unsent: Boolean get() = changedAt > sentAt
@@ -391,6 +405,9 @@ object Editions {
         )
     }
 
+    /** (1.96) A paper as the Lobster sends it, for the press's file. */
+    fun encodeEdition(e: EditionOut): String = json.encodeToString(EditionOut.serializer(), e)
+
     fun encodeSaved(s: SavedEdition): String = json.encodeToString(SavedEdition.serializer(), s)
     fun parseSaved(text: String): SavedEdition = json.decodeFromString(SavedEdition.serializer(), text)
     fun encodeSetup(s: EditionSetup): String = json.encodeToString(EditionSetup.serializer(), s)
@@ -404,8 +421,9 @@ object Editions {
      * that has ended, or what only the tablet needs (what a section is about, your own changes to its
      * words, its key). Null when it's longer than [max] characters.
      */
-    fun planOrder(setup: EditionSetup, now: Boolean, at: Long, max: Int = MAX_PLAN_CHARS): String? {
+    fun planOrder(setup: EditionSetup, now: Boolean, at: Long, max: Int = MAX_PLAN_CHARS, quiet: Boolean = false): String? {
         val plan = setup.plan.copy(
+            quiet = quiet,
             sections = setup.plan.sections.filter { it.until == 0L || it.until > at }.map(::wireSection),
             corners = setup.plan.corners.filter { it.on }.map { it.copy(on = true) },
             now = now,
@@ -426,7 +444,7 @@ object Editions {
     }
 
     /** The JSON with its format and version always written first: a reader takes them as given, never as defaults. */
-    private fun withFormat(format: String, e: kotlinx.serialization.json.JsonElement): String {
+    internal fun withFormat(format: String, e: kotlinx.serialization.json.JsonElement): String {
         val fields = (e as? kotlinx.serialization.json.JsonObject).orEmpty()
         return kotlinx.serialization.json.JsonObject(
             linkedMapOf<String, kotlinx.serialization.json.JsonElement>(

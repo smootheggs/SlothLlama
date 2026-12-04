@@ -299,7 +299,8 @@ private fun Travels(state: DevicesState, onKind: (String, Boolean) -> Unit) {
             "notes" to "Notes: notebooks, quotes, lists",
             "cards" to "Flashcards, and where you are in each review",
             "books" to "SlothBooks: your shelf, progress, quotes, verdicts",
-            "later" to "Reading list: saved pages and how far you got"
+            "later" to "Reading list: saved pages and how far you got",
+            "express" to "The Sloth Express: one paper, its settings, what you've read"
         ).forEach { (kind, label) -> Toggle(label, state.travels[kind] ?: true) { onKind(kind, it) } }
         Text("Chats stay on the device they were had on. A book's file and cover, and papers the Lobster brought, stay on their device.", style = SlothType.Small, color = P.Muted)
     }

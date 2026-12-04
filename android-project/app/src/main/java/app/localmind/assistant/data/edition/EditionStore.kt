@@ -26,7 +26,9 @@ data class EditionEntry(
     val made: Long,
     val stories: Int,
     val read: Int,
-    val headlines: List<String>
+    val headlines: List<String>,
+    /** (1.96) The device that printed it, when it came from another device. */
+    val from: String = ""
 )
 
 /**
@@ -132,8 +134,9 @@ class EditionStore @Inject constructor(@ApplicationContext context: Context) {
         }
     }
 
+    /** The papers: "<made>-<id>.json" (1.96: nothing else in the folder, such as pending.json, is taken for one). */
     private fun paperFiles(): List<File> =
-        dir.listFiles { f -> f.isFile && f.name.endsWith(".json") && f.name != setupFile.name && !f.name.contains("unreadable") }
+        dir.listFiles { f -> f.isFile && PAPER_NAME.matches(f.name) }
             .orEmpty().sortedByDescending { it.name }
 
     private fun read(f: File): SavedEdition? = runCatching { Editions.parseSaved(f.readText()) }
@@ -145,7 +148,8 @@ class EditionStore @Inject constructor(@ApplicationContext context: Context) {
 
     private fun entryOf(f: File, s: SavedEdition) = EditionEntry(
         f.name, s.edition.id, s.edition.name, s.edition.made, s.stories.size, s.readCount,
-        s.edition.top.take(3).map { it.title }.ifEmpty { s.edition.sections.flatMap { it.stories }.take(3).map { it.title } }
+        s.edition.top.take(3).map { it.title }.ifEmpty { s.edition.sections.flatMap { it.stories }.take(3).map { it.title } },
+        s.from
     )
 
     private fun refresh() {
@@ -183,8 +187,12 @@ class EditionStore @Inject constructor(@ApplicationContext context: Context) {
 
     // --- papers ---
 
-    /** Keeps an edition the Lobster sent (its file's text). False if it isn't one. Blocking. */
-    fun keepBlocking(text: String): Boolean {
+    /**
+     * Keeps an edition (its file's text): from this device's Lobster, or (1.96) from the device that
+     * prints the paper, named in [from]. False if it isn't one. What you'd already read in it on
+     * another device, and its desk notes, are put in place. Blocking.
+     */
+    fun keepBlocking(text: String, from: String = ""): Boolean {
         loadBlocking()
         val edition = runCatching { Editions.parse(text) }.getOrElse {
             Log.w(TAG, "Not an edition", it)
@@ -194,11 +202,129 @@ class EditionStore @Inject constructor(@ApplicationContext context: Context) {
             if (_entries.value.any { it.id == edition.id }) return true
             val name = "%013d-%s.json".format(edition.made.coerceAtLeast(0), edition.id.filter { it.isLetterOrDigit() }.take(12))
             val (paper, pics) = keepPictures(edition, name)
-            write(File(dir, name), Editions.encodeSaved(SavedEdition(paper, received = System.currentTimeMillis(), pics = pics)))
+            val waiting = pending.take(edition.id)
+            val saved = SavedEdition(paper, received = System.currentTimeMillis(), pics = pics, from = from.take(40))
+                .let { s -> if (waiting == null) s else s.copy(read = (s.read + waiting.reads.keys).distinct(), readAt = s.readAt + waiting.reads, desk = waiting.desk) }
+            write(File(dir, name), Editions.encodeSaved(saved))
             prune()
             refresh()
         }
         return true
+    }
+
+    // --- one Express on every device (1.96) ---
+
+    /** Read marks and desk notes for papers that haven't arrived yet: put in place when they do. */
+    private val pending by lazy { PendingMarks(File(dir, "pending.json")) }
+
+    /** A paper's marks: its id, what was read (key, when) and the desk's notes. */
+    private class Marks(val id: String, val reads: List<Pair<String, Long>>, val desk: List<DeskNote>)
+
+    /** Marks by paper file, with the file's time when read: a paper is only read again when it changed. */
+    private val marksCache = HashMap<String, Pair<Long, Marks>>()
+
+    private fun marks(): List<Marks> {
+        val files = paperFiles()
+        val out = files.mapNotNull { f ->
+            val stamp = f.lastModified()
+            marksCache[f.name]?.takeIf { it.first == stamp }?.second
+                ?: ((if (f.name == latestName) _latest.value else null) ?: read(f))?.let { s ->
+                    Marks(s.edition.id, s.read.map { k -> k to (s.readAt[k] ?: s.received) }, s.desk).also { marksCache[f.name] = stamp to it }
+                }
+        }
+        marksCache.keys.retainAll(files.map { it.name }.toSet())
+        return out
+    }
+
+    /** What travels with devices in step: every read mark (paper, story key, when) in the kept papers. */
+    fun readMarksBlocking(): List<Triple<String, String, Long>> {
+        loadBlocking()
+        synchronized(lock) {
+            return marks().flatMap { m -> m.reads.map { (k, at) -> Triple(m.id, k, at) } } + pending.reads()
+        }
+    }
+
+    /** Every desk note in the kept papers, with its paper. */
+    fun deskNotesBlocking(): List<Pair<String, DeskNote>> {
+        loadBlocking()
+        synchronized(lock) {
+            return marks().flatMap { m -> m.desk.map { m.id to it } } + pending.desk()
+        }
+    }
+
+    /**
+     * Read marks from another device put in place ([read] true) or taken away; for a paper not here
+     * yet, kept until it comes. Desk notes likewise ([notes]: paper and note; [dropped]: paper and persona).
+     */
+    fun applyMarksBlocking(
+        reads: List<Triple<String, String, Long>>,
+        unreads: List<Pair<String, String>>,
+        notes: List<Pair<String, DeskNote>>,
+        dropped: List<Pair<String, String>>
+    ) {
+        loadBlocking()
+        synchronized(lock) {
+            val ids = (reads.map { it.first } + unreads.map { it.first } + notes.map { it.first } + dropped.map { it.first }).toSet()
+            for (id in ids) {
+                val add = reads.filter { it.first == id }.associate { it.second to it.third }
+                val take = unreads.filter { it.first == id }.map { it.second }.toSet()
+                val put = notes.filter { it.first == id }.map { it.second }
+                val drop = dropped.filter { it.first == id }.map { it.second }.toSet()
+                val entry = _entries.value.firstOrNull { it.id == id }
+                if (entry == null) {
+                    pending.put(id, add, take, put, drop)
+                    continue
+                }
+                val f = File(dir, entry.file)
+                val saved = read(f) ?: continue
+                val next = saved.copy(
+                    read = (saved.read - take + add.keys).distinct(),
+                    readAt = (saved.readAt - take) + add,
+                    desk = (saved.desk.filterNot { d -> d.personaId in drop || put.any { it.personaId == d.personaId } } + put).take(MAX_DESK)
+                )
+                if (next != saved) write(f, Editions.encodeSaved(next))
+            }
+            pending.save()
+            refresh()
+        }
+    }
+
+    /**
+     * The newest papers this device's own Lobster made, as the Lobster sent them (pictures put
+     * back), for the press to send to your other devices; newest first.
+     */
+    fun ownPapersBlocking(max: Int): List<app.localmind.assistant.domain.edition.PressPaper> {
+        loadBlocking()
+        synchronized(lock) {
+            val own = _entries.value.filter { it.from.isEmpty() }.take(max).map { it.file }.toSet()
+            return paperFiles().asSequence()
+                .filter { it.name in own }
+                .mapNotNull { f -> ((if (f.name == latestName) _latest.value else null) ?: read(f))?.let { f to it } }
+                .filter { (_, s) -> s.from.isEmpty() }
+                .take(max)
+                .map { (_, s) ->
+                    fun withPic(st: EdStory): EdStory {
+                        val file = s.pics[Editions.storyKey(st)]?.let { pictures.file(it) } ?: return st
+                        val bytes = runCatching { file.readBytes() }.getOrNull() ?: return st
+                        return st.copy(pic = java.util.Base64.getEncoder().encodeToString(bytes))
+                    }
+                    val e = s.edition.copy(top = s.edition.top.map(::withPic), sections = s.edition.sections.map { sec -> sec.copy(stories = sec.stories.map(::withPic)) })
+                    app.localmind.assistant.domain.edition.PressPaper(e.id, e.made, Editions.encodeEdition(e))
+                }.toList()
+        }
+    }
+
+    /** The ids of the newest papers this device's own Lobster made: the press's file changes when they do. */
+    fun ownPaperIds(max: Int): List<String> = _entries.value.filter { it.from.isEmpty() }.take(max).map { it.id }
+
+    /** The settings from another device put in place, keeping what's this device's own. */
+    fun applySetupBlocking(remote: EditionSetup) {
+        loadBlocking()
+        synchronized(lock) {
+            val next = app.localmind.assistant.domain.edition.OneExpress.applyShared(_setup.value, remote)
+            write(setupFile, Editions.encodeSetup(next))
+            _setup.value = next
+        }
     }
 
     /**
@@ -253,14 +379,19 @@ class EditionStore @Inject constructor(@ApplicationContext context: Context) {
         }
     }
 
-    /** Ticks a story as read (or not). */
+    /** Ticks a story as read (or not), and when (1.96: so the newest choice wins on every device). */
     suspend fun setRead(id: String, key: String, read: Boolean): SavedEdition? = withContext(Dispatchers.IO) {
-        change(id) { s -> s.copy(read = if (read) (s.read + key).distinct() else s.read - key) }
+        val now = System.currentTimeMillis()
+        change(id) { s -> if (read) s.copy(read = (s.read + key).distinct(), readAt = s.readAt + (key to now)) else s.copy(read = s.read - key, readAt = s.readAt - key) }
     }
 
     /** Ticks a whole section read (or not) in one write. */
     suspend fun setReadMany(id: String, keys: List<String>, read: Boolean): SavedEdition? = withContext(Dispatchers.IO) {
-        change(id) { s -> s.copy(read = if (read) (s.read + keys).distinct() else s.read - keys.toSet()) }
+        val now = System.currentTimeMillis()
+        change(id) { s ->
+            if (read) s.copy(read = (s.read + keys).distinct(), readAt = s.readAt + keys.filter { it !in s.readAt }.associateWith { now })
+            else s.copy(read = s.read - keys.toSet(), readAt = s.readAt - keys.toSet())
+        }
     }
 
     suspend fun delete(file: String) = withContext(Dispatchers.IO) {
@@ -343,6 +474,8 @@ class EditionStore @Inject constructor(@ApplicationContext context: Context) {
         private const val MAX_KEPT = 60
         private const val MAX_NOTE = 2_000
         private const val MAX_PICS = 60
+        private const val MAX_DESK = 8
+        private val PAPER_NAME = Regex("\\d{13}-[A-Za-z0-9]{0,12}\\.json")
         /** How many of the newest papers are tried for the page before it gives up. */
         private const val LATEST_TRIES = 5
     }

@@ -179,8 +179,25 @@ class LobsterMailbox @Inject constructor(
         // this device's, and an older copy of a snapshot than one already merged is refused.
         listOf(SYNC_IN, SYNC_OUT).flatMap { name ->
             val dir = sync.findFile(name)?.takeIf { it.isDirectory } ?: return@flatMap emptyList()
-            dir.listFiles().filter { it.isFile && it.name.orEmpty().endsWith(SYNC_EXT) }.take(MAX_SYNC_FILES)
+            dir.listFiles().filter { it.isFile && it.name.orEmpty().endsWith(SYNC_EXT) && !it.name.orEmpty().endsWith(PRESS_EXT) }.take(MAX_SYNC_FILES)
                 .mapNotNull { f -> read(f, MAX_SYNC_BYTES.toLong())?.let { f.name.orEmpty() to it } }
+        }
+    }
+
+    /**
+     * (1.96) The press's sealed papers from your other devices (sync/in, and sync/out for a shared
+     * folder): only files whose version ("time:size") isn't in [seen], as (name, version, bytes).
+     */
+    suspend fun pressInbox(seen: Map<String, String>): List<Triple<String, String, ByteArray>> = withContext(io) {
+        val root = folder() ?: return@withContext emptyList()
+        val sync = root.findFile(SYNC)?.takeIf { it.isDirectory } ?: return@withContext emptyList()
+        listOf(SYNC_IN, SYNC_OUT).flatMap { name ->
+            val dir = sync.findFile(name)?.takeIf { it.isDirectory } ?: return@flatMap emptyList()
+            dir.listFiles().filter { it.isFile && it.name.orEmpty().endsWith(PRESS_EXT) }.take(MAX_SYNC_FILES).mapNotNull { f ->
+                val version = "${f.lastModified()}:${f.length()}"
+                if (seen[f.name.orEmpty()] == version) return@mapNotNull null
+                read(f, MAX_SYNC_BYTES.toLong())?.let { Triple(f.name.orEmpty(), version, it) }
+            }
         }
     }
 
@@ -548,6 +565,8 @@ class LobsterMailbox @Inject constructor(
         const val SYNC_IN = "in"
         const val SYNC_OUT = "out"
         const val SYNC_EXT = ".sync"
+        /** (1.96) The press's papers: "<device id>.press.sync". */
+        const val PRESS_EXT = ".press.sync"
         private const val MAX_SYNC_FILES = 12
         const val MAX_SYNC_BYTES = 16 * 1024 * 1024
         private const val MAX_ORDER_CHARS = 4_000

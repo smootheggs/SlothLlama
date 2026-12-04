@@ -82,8 +82,13 @@ class EditionViewModel @Inject constructor(
     private val atlas: app.localmind.assistant.data.atlas.AtlasRepository,
     private val briefings: app.localmind.assistant.data.briefing.BriefingBook,
     private val later: app.localmind.assistant.data.later.ReadingList,
+    private val sender: app.localmind.assistant.data.edition.ExpressSender,
+    private val sync: app.localmind.assistant.data.sync.DeviceSync,
     personas: PersonaRepository
 ) : ViewModel() {
+
+    /** (1.96) Your devices in step: who could print the paper. */
+    val devices: StateFlow<app.localmind.assistant.data.sync.DevicesState> = sync.state
 
     val setup: StateFlow<EditionSetup> = store.setup
     val entries: StateFlow<List<EditionEntry>> = store.entries
@@ -625,21 +630,26 @@ class EditionViewModel @Inject constructor(
         }.getOrElse { it.message ?: "Couldn't send it" }
     }
 
-    /** Puts the settings in the mailbox; with [now], the Lobster makes an edition straight away. */
+    /**
+     * Puts the settings in the mailbox; with [now], this device's Lobster makes an edition straight
+     * away (1.96: "Make one here" on a device that doesn't print the paper).
+     */
     fun send(now: Boolean) = viewModelScope.launch {
-        val s = store.setup.value
-        val at = System.currentTimeMillis()
-        // An older Lobster cuts every order at 4,000 characters: refuse rather than send half.
-        val text = Editions.planOrder(s, now, at, if (oldLobster()) Editions.OLD_LOBSTER_PLAN_CHARS else Editions.MAX_PLAN_CHARS)
-        if (text == null) {
-            _message.value = if (oldLobster()) "Too long for this Lobster: update it to 1.17, or take a few words out" else "Too many sources or words for one order: take a few out"
-            return@launch
-        }
-        _message.value = runCatching {
-            mailbox.send(OrderKind.EDITION, text, deliver = "edition")
-            store.saveSetup { it.copy(sentAt = at) }
-            if (now) "Sent: the Lobster will make an edition now" else "Sent to the Lobster"
-        }.getOrElse { it.message ?: "Couldn't send the settings" }
+        _message.value = runCatching { sender.send(now) }.getOrElse { it.message ?: "Couldn't send the settings" }
+    }
+
+    /** (1.96) The device whose Lobster prints the paper for all of them ("" for each its own). */
+    fun setPress(deviceId: String) = edit { it.copy(press = deviceId) }
+
+    /** (1.96) Whether another device prints the paper, and this one's Lobster stays quiet. */
+    fun quiet(setup: EditionSetup): Boolean = sender.quiet(setup)
+
+    /** The press's name as the Express says it: "this device", the other device's name, or null for each its own. */
+    fun pressName(setup: EditionSetup): String? {
+        val st = sync.state.value
+        if (!st.paired || setup.press.isBlank()) return null
+        if (setup.press == st.deviceId) return "this device"
+        return st.peers.firstOrNull { it.id == setup.press }?.name ?: "another device"
     }
 
     private fun newSectionId(): String = "s-" + java.util.UUID.randomUUID().toString().replace("-", "").take(8)

@@ -111,6 +111,8 @@ class LocalMindApp : Application(), Configuration.Provider {
     @Inject lateinit var autoBackup: app.localmind.assistant.data.backup.AutoBackup
     // (1.89) Made when the app first comes to the front, so changes to notes are passed on.
     @Inject lateinit var deviceSync: dagger.Lazy<app.localmind.assistant.data.sync.DeviceSync>
+    // (1.96) Sends the Express's settings to the Lobster a little after they change.
+    @Inject lateinit var expressSender: dagger.Lazy<app.localmind.assistant.data.edition.ExpressSender>
 
     // WorkManager starts on demand with Hilt's worker factory (the default initializer is removed
     // in the manifest), so workers such as the flashcard reminder get their dependencies injected.
@@ -131,7 +133,10 @@ class LocalMindApp : Application(), Configuration.Provider {
         }
         // (1.89) Whatever the Lobster brought from your other devices, merged as the app opens.
         androidx.lifecycle.ProcessLifecycleOwner.get().lifecycle.addObserver(object : androidx.lifecycle.DefaultLifecycleObserver {
-            override fun onStart(owner: androidx.lifecycle.LifecycleOwner) = deviceSync.get().syncSoon()
+            override fun onStart(owner: androidx.lifecycle.LifecycleOwner) {
+                deviceSync.get().syncSoon()
+                expressSender.get().start()
+            }
         })
     }
 }

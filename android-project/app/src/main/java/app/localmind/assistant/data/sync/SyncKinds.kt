@@ -9,6 +9,7 @@ import app.localmind.assistant.data.study.CardMemory
 import app.localmind.assistant.data.study.StudyLanguage
 import app.localmind.assistant.domain.books.Book
 import app.localmind.assistant.domain.books.Kinds
+import app.localmind.assistant.domain.edition.OneExpress
 import app.localmind.assistant.domain.sync.SyncRec
 import app.localmind.assistant.domain.sync.SyncRules
 import kotlinx.serialization.Serializable
@@ -181,4 +182,68 @@ internal class LaterKind(private val list: ReadingList) : SyncKind {
         const val MAX_TEXT = 150_000
         const val TEXT_BUDGET = 6_000_000
     }
+}
+
+// --- the Sloth Express (1.96) ---
+
+@Serializable
+private data class ReadOut(val p: String, val k: String)
+
+@Serializable
+private data class DeskOut(val p: String, val n: app.localmind.assistant.domain.edition.DeskNote)
+
+/**
+ * The Sloth Express's settings (the later change wins, so every device has the same sections and
+ * the same press), what you've read in each paper (one record a story, so reading on two devices
+ * at once loses nothing; marking it unread again takes it away), and the desk's notes. The papers
+ * themselves travel in the press's own file (DeviceSync), not here.
+ */
+internal class ExpressKind(private val store: app.localmind.assistant.data.edition.EditionStore) : SyncKind {
+    override val name = "express"
+
+    /** The read marks and desk notes as last listed, so a removal (an id only) can be found again. */
+    private var reads: Map<String, Pair<String, String>> = emptyMap()
+    private var notes: Map<String, Pair<String, String>> = emptyMap()
+
+    override suspend fun records(): List<SyncRec> {
+        val setup = store.setup.value
+        val out = ArrayList<SyncRec>()
+        out += SyncRec(OneExpress.SETUP_ID, setup.changedAt, OneExpress.encodeSetup(setup))
+        val marks = store.readMarksBlocking()
+        reads = marks.associate { (p, k, _) -> OneExpress.readId(p, k) to (p to k) }
+        marks.forEach { (p, k, at) -> out += SyncRec(OneExpress.readId(p, k), at, json.encodeToString(ReadOut.serializer(), ReadOut(p, k))) }
+        val desk = store.deskNotesBlocking()
+        notes = desk.associate { (p, n) -> OneExpress.deskId(p, n.personaId) to (p to n.personaId) }
+        desk.forEach { (p, n) -> out += SyncRec(OneExpress.deskId(p, n.personaId), n.at, json.encodeToString(DeskOut.serializer(), DeskOut(p, n))) }
+        return out.distinctBy { it.id }
+    }
+
+    override suspend fun apply(upserts: List<SyncRec>, removals: Set<String>) {
+        upserts.firstOrNull { it.id == OneExpress.SETUP_ID }?.let { r ->
+            OneExpress.parseSetup(r.body)?.let { remote -> store.applySetupBlocking(sane(remote)) }
+        }
+        val readUps = upserts.filter { it.id.startsWith("r:") }.mapNotNull { r ->
+            val o = runCatching { json.decodeFromString(ReadOut.serializer(), r.body) }.getOrNull() ?: return@mapNotNull null
+            if (o.k.length > 300 || OneExpress.readId(o.p, o.k) != r.id) return@mapNotNull null
+            Triple(o.p, o.k, r.at)
+        }
+        val deskUps = upserts.filter { it.id.startsWith("d:") }.mapNotNull { r ->
+            val o = runCatching { json.decodeFromString(DeskOut.serializer(), r.body) }.getOrNull() ?: return@mapNotNull null
+            if (OneExpress.deskId(o.p, o.n.personaId) != r.id) return@mapNotNull null
+            o.p to o.n.copy(text = o.n.text.take(2_000), personaId = o.n.personaId.take(80))
+        }
+        val unreads = removals.mapNotNull { reads[it] }
+        val dropped = removals.mapNotNull { notes[it] }
+        if (readUps.isNotEmpty() || deskUps.isNotEmpty() || unreads.isNotEmpty() || dropped.isNotEmpty()) {
+            store.applyMarksBlocking(readUps, unreads, deskUps, dropped)
+        }
+    }
+
+    /** Settings from another device within the same bounds as this device's own. */
+    private fun sane(s: app.localmind.assistant.domain.edition.EditionSetup) = s.copy(
+        plan = s.plan.copy(sections = s.plan.sections.take(12), corners = s.plan.corners.take(10), times = s.plan.times.take(4)),
+        starters = s.starters.take(20),
+        desk = s.desk.take(10),
+        press = s.press.takeIf(SyncRules::isDeviceId).orEmpty()
+    )
 }

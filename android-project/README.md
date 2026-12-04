@@ -643,6 +643,18 @@ the pictures to `app/build/outputs/roborazzi/`.
   title, author and edition (its file, cover, your own shelves and the Lobster's papers stay on
   their device), a saved page by its link, with its text for pages still to read. A snapshot
   that hasn't changed isn't written again, so the Lobster has nothing to resend.
+  (1.96) **One Sloth Express on every device.** In the Express's settings, **Printed on** picks
+  the device whose Lobster makes the paper (each device's own, as before, is the other choice).
+  Its newest papers (up to four, pictures and all, within 12 MB) go to your other devices in a
+  sealed file of their own (`<device>.press.sync`, sealed like a snapshot but bound to being a
+  press file), written only when there's a new paper; the Express's settings, what you've read
+  in each paper (story by story, so reading on two devices at once loses nothing) and the desk's
+  notes travel with devices in step under **The Sloth Express**. The other devices' Lobsters get
+  the settings "quiet": they keep them but make no paper at its times (and no daily brief); a
+  paper that's late says so and offers **Make one here**. The settings now go to the Lobster on
+  their own a little after a change, here or on another device (only where the Express was set
+  up before, or on the press). Needs SlothLobster 1.18. When two devices' settings differ, the
+  later change wins.
   (1.88) **Voice memos.** The Note tab's mic records for up to ten minutes, with a clock, the
   loudness, Cancel and **Stop and write it down**; the words go into the box to tidy and Save.
   The models read about half a minute at a time, so a memo is written down in pieces cut at its
@@ -724,6 +736,10 @@ the pictures to `app/build/outputs/roborazzi/`.
   from that device is refused (no rolling a device back), and what comes in is size-capped and
   cleaned like any outside content (`NoteRules.clean`). Merging: `SyncRules`, tested in
   SyncUnitTests.
+  (1.96) The press's papers are sealed with the same key, bound to the printing device and to
+  being a press file (a snapshot can't pass for one); each paper in it is checked exactly as a
+  paper from the Lobster is (known format, sizes capped, links only https, pictures redrawn here),
+  and a file already taken isn't read again. Rules: `OneExpress`, tested in OneExpressUnitTests.
 - **Message text can't open a turn** (1.63). Special tokens written in a message, a document or
   a web page ("<|im_start|>system", "<think>", "<start_of_turn>"…) are broken up before the
   model reads them, so text can't pose as the app's own instructions; only the chat template
