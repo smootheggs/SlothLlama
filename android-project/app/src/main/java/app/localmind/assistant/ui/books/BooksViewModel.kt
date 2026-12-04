@@ -66,8 +66,11 @@ class BooksViewModel @Inject constructor(
 
     /** (1.85) Notes, for a book's own on its page. */
     val notes = notesStore.notes
-    /** (1.85) What you're reading, as far as the bubble's notes go. */
-    val reading = notesStore.reading
+    /**
+     * (1.85) What the bubble's notes go with. Not [reading], which is the book open in the
+     * in-app reader.
+     */
+    val noteSource = notesStore.reading
 
     /** (1.85) Notes from the bubble and selections now go with this book, at the page you're up to. */
     fun readThis(book: Book) {

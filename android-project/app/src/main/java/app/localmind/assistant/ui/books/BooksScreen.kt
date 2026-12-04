@@ -634,7 +634,7 @@ private fun Quotes(book: Book, onChange: (List<String>) -> Unit) {
 @Composable
 private fun BookNotes(book: Book, vm: BooksViewModel) {
     val notes by vm.notes.collectAsStateWithLifecycle()
-    val reading by vm.reading.collectAsStateWithLifecycle()
+    val reading by vm.noteSource.collectAsStateWithLifecycle()
     val mine = remember(notes, book.title) { NoteRules.latestFrom(notes, NoteSource(SourceKind.BOOK, book.title), Int.MAX_VALUE) }
     val r = reading
     val isReading = r != null && r.kind == SourceKind.BOOK && NoteRules.fold(r.title).trim() == NoteRules.fold(book.title).trim()

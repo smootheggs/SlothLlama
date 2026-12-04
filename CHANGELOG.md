@@ -4,6 +4,14 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 1.85.1 — 2026-12-03
+
+**1.85.0 builds**
+
+- Fixed: 1.85.0 didn't build. SlothBooks' page already had a `reading` (the book open in the
+  in-app reader), and the new "what your notes go with" took the same name. It's now
+  `noteSource`. No change to what you see.
+
 ## SlothLlama 1.85.0 — 2026-12-03
 
 **Notes go with your books, and out as Markdown**
