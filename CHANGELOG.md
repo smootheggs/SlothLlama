@@ -4,6 +4,25 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 1.89.0 — 2026-12-04
+
+**Devices in step: your notes on every device**
+
+- **Settings → Devices in step.** Start on your first device; on the others, **Join with a code**
+  by pointing the camera at the QR code the first one shows (or typing it). From then on your
+  notes are the same on your phone and tablets.
+- **Sealed before it leaves.** Each device seals its notes before the Lobster carries them to a
+  private folder in your Google Drive, so Google keeps only scrambled files. The key moves only
+  screen to camera and never goes through the Lobster or Drive. The code shows only when you ask,
+  and screenshots are blocked while it's on screen.
+- **Nothing is lost.** Edited on two devices at once? The later edit wins and the other is kept as
+  a copy. A note deleted on one device is deleted on the others, unless it was edited there
+  afterwards. An old file put back can't roll a device back.
+- **Syncs on its own** as SlothLlama opens and shortly after you change a note, or with Sync now.
+  The page lists your devices and when each was last seen. Stop on this device forgets the key
+  and leaves your notes as they are.
+- Needs SlothLobster 1.16, which carries the files. Tests: SyncUnitTests.
+
 ## SlothLlama 1.88.0 — 2026-12-04
 
 **Voice memos to notes**

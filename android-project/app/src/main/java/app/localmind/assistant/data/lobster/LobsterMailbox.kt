@@ -165,6 +165,28 @@ class LobsterMailbox @Inject constructor(
         cachedKey = key
     }
 
+    // --- (1.89) devices in step ---
+
+    /**
+     * The sealed snapshots the Lobster brought from your other devices (sync/in/*.sync), by
+     * file name. They're sealed with the devices' own key, which the Lobster doesn't have.
+     */
+    suspend fun syncInbox(): List<Pair<String, ByteArray>> = withContext(io) {
+        val root = folder() ?: return@withContext emptyList()
+        val inbox = root.findFile(SYNC)?.findFile(SYNC_IN)?.takeIf { it.isDirectory } ?: return@withContext emptyList()
+        inbox.listFiles().filter { it.isFile && it.name.orEmpty().endsWith(SYNC_EXT) }.take(MAX_SYNC_FILES)
+            .mapNotNull { f -> read(f, MAX_SYNC_BYTES.toLong())?.let { f.name.orEmpty() to it } }
+    }
+
+    /** Puts this device's sealed snapshot where the Lobster picks it up (sync/out/[name]). */
+    suspend fun putSync(name: String, bytes: ByteArray) = withContext(io) {
+        require(bytes.size <= MAX_SYNC_BYTES) { "Too much to keep in step at once." }
+        val root = folder() ?: error("The Lobster's mailbox folder can't be opened.")
+        val out = dir(dir(root, SYNC), SYNC_OUT)
+        out.findFile(name)?.delete()
+        write(out, name, bytes)
+    }
+
     // --- orders ---
 
     /** Puts an order in the mailbox. Throws with a readable message if it can't. */
@@ -460,8 +482,8 @@ class LobsterMailbox @Inject constructor(
     private fun dir(root: DocumentFile, name: String): DocumentFile =
         root.findFile(name)?.takeIf { it.isDirectory } ?: root.createDirectory(name) ?: error("Can't write to the mailbox folder.")
 
-    private fun read(file: DocumentFile): ByteArray? = try {
-        if (file.length() > MAX_FILE_BYTES) null
+    private fun read(file: DocumentFile, most: Long = MAX_FILE_BYTES): ByteArray? = try {
+        if (file.length() > most) null
         else context.contentResolver.openInputStream(file.uri)?.use { it.readBytes() }
     } catch (e: CancellationException) {
         throw e
@@ -506,6 +528,13 @@ class LobsterMailbox @Inject constructor(
         const val LATER = "later"
         const val STATUS = "status.lobster"
         const val STOP = "STOP"
+        /** (1.89) Devices in step: sync/out has this device's snapshot, sync/in the others'. */
+        const val SYNC = "sync"
+        const val SYNC_IN = "in"
+        const val SYNC_OUT = "out"
+        const val SYNC_EXT = ".sync"
+        private const val MAX_SYNC_FILES = 12
+        const val MAX_SYNC_BYTES = 16 * 1024 * 1024
         private const val MAX_ORDER_CHARS = 4_000
         private const val MAX_KEPT_ORDERS = 30
         private const val MAX_CATCH = 50

@@ -587,6 +587,13 @@ the pictures to `app/build/outputs/roborazzi/`.
   Nothing else is written or sent. On a book's SlothBooks page, **Your notes** shows the notes
   from that book, **Open in Notes** opens its notebook, and **Note while reading this** makes it
   the book (at the page you're up to) that the bubble's and selections' notes go with.
+  (1.89) **Devices in step** (Settings → Devices in step): your notes the same on your phone and
+  tablets. On the first device, Start; on the others, Join with a code (scan its QR code or type
+  it). Each device leaves a sealed snapshot in the Lobster's mailbox (`sync/out`); the Lobster
+  carries it to a private folder in your Google Drive and brings the others' back (`sync/in`).
+  New notes travel, a change on one device is taken, a change on both keeps the later and a copy
+  of the other, and a delete travels unless the note was edited elsewhere after it. Syncs as the
+  app opens, shortly after a change, and with Sync now. Needs SlothLobster 1.16.
   (1.88) **Voice memos.** The Note tab's mic records for up to ten minutes, with a clock, the
   loudness, Cancel and **Stop and write it down**; the words go into the box to tidy and Save.
   The models read about half a minute at a time, so a memo is written down in pieces cut at its
@@ -659,6 +666,15 @@ the pictures to `app/build/outputs/roborazzi/`.
   Picker, which needs none. Text found
   in a photo is cleaned of control characters, capped, and passed on only when you tap, as a
   document. ML Kit's usage reporting would need the network, which the app doesn't have.
+- **Devices in step are sealed end to end** (1.89). Each device seals its snapshot (AES-256-GCM,
+  the device's id bound in so files can't be swapped) with a key derived (HKDF-SHA256) from a
+  128-bit pairing secret. The secret moves only screen to camera as a QR code, or typed as 27
+  characters with a check character; it's kept wrapped by the Keystore, isn't backed up, and is
+  never given to the Lobster, so the Lobster and Google only ever hold sealed files. The code is
+  shown only on a tap, with screenshots blocked while it's up. A snapshot older than the last one
+  from that device is refused (no rolling a device back), and what comes in is size-capped and
+  cleaned like any outside content (`NoteRules.clean`). Merging: `SyncRules`, tested in
+  SyncUnitTests.
 - **Message text can't open a turn** (1.63). Special tokens written in a message, a document or
   a web page ("<|im_start|>system", "<think>", "<start_of_turn>"…) are broken up before the
   model reads them, so text can't pose as the app's own instructions; only the chat template

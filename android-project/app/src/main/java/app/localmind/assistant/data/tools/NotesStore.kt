@@ -122,6 +122,21 @@ class NotesStore @Inject constructor(@ApplicationContext context: Context) {
         change { NoteRules.merge(it, theirs) }
     }
 
+    /**
+     * (1.89) Changes another device's notes brought, from [DeviceSync]: [upserts] added or put in
+     * place, [removals] deleted. [seen] is each touched note's updatedAt when the merge began (null
+     * if it wasn't here); a note changed here since is left alone, to be merged next time.
+     */
+    fun applySync(upserts: List<Note>, removals: Set<String>, seen: Map<String, Long?>) = change { list ->
+        val byId = list.associateBy { it.id }
+        fun untouched(id: String) = byId[id]?.updatedAt == seen[id]
+        val put = upserts.map(NoteRules::clean).filter { untouched(it.id) }.associateBy { it.id }
+        val gone = removals.filter(::untouched).toSet()
+        val kept = list.filter { it.id !in gone }.map { put[it.id] ?: it }
+        val added = put.values.filter { it.id !in byId }
+        added.sortedByDescending { it.updatedAt } + kept
+    }
+
     /** Writes are queued in the order the changes were made, so the file always ends with the latest. */
     private fun change(edit: (List<Note>) -> List<Note>) = synchronized(lock) {
         val snapshot = edit(_notes.value)

@@ -109,6 +109,8 @@ class LocalMindApp : Application(), Configuration.Provider {
     @Inject lateinit var assistantSettings: AssistantSettingsStore
     @Inject lateinit var attachmentStore: AttachmentStore
     @Inject lateinit var autoBackup: app.localmind.assistant.data.backup.AutoBackup
+    // (1.89) Made when the app first comes to the front, so changes to notes are passed on.
+    @Inject lateinit var deviceSync: dagger.Lazy<app.localmind.assistant.data.sync.DeviceSync>
 
     // WorkManager starts on demand with Hilt's worker factory (the default initializer is removed
     // in the manifest), so workers such as the flashcard reminder get their dependencies injected.
@@ -127,6 +129,10 @@ class LocalMindApp : Application(), Configuration.Provider {
         kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO).launch {
             runCatching { attachmentStore.cleanUp() }
         }
+        // (1.89) Whatever the Lobster brought from your other devices, merged as the app opens.
+        androidx.lifecycle.ProcessLifecycleOwner.get().lifecycle.addObserver(object : androidx.lifecycle.DefaultLifecycleObserver {
+            override fun onStart(owner: androidx.lifecycle.LifecycleOwner) = deviceSync.get().syncSoon()
+        })
     }
 }
 
@@ -247,7 +253,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private enum class Destination { HOME, LEARN, KNOW, CHAT, PERSONAS, MODELS, BENCHMARK, SETTINGS, FLASHCARDS, DICTIONARY, LIBRARY, NOTES, LOBSTER, READER, DESK, CORE, BOOKS, EDITION, ATLAS, PROJECTS, FORECASTS, MUSIC, SPORTS, WORLD, CALC, ECON, PHOTO, PINYIN, SEARCH }
+private enum class Destination { HOME, LEARN, KNOW, CHAT, PERSONAS, MODELS, BENCHMARK, SETTINGS, FLASHCARDS, DICTIONARY, LIBRARY, NOTES, LOBSTER, READER, DESK, CORE, BOOKS, EDITION, ATLAS, PROJECTS, FORECASTS, MUSIC, SPORTS, WORLD, CALC, ECON, PHOTO, PINYIN, SEARCH, DEVICES }
 
 /**
  * (1.73) Which place a screen belongs to, for the rail and the bar. Models, Personas, the benchmark
@@ -262,12 +268,13 @@ private fun placeOf(d: Destination): Place? = when (d) {
     Destination.KNOW, Destination.LIBRARY, Destination.BOOKS, Destination.NOTES, Destination.EDITION, Destination.ATLAS,
     Destination.READER, Destination.PROJECTS, Destination.DESK, Destination.SPORTS, Destination.WORLD, Destination.FORECASTS,
     Destination.ECON -> Place.KNOW
-    Destination.PERSONAS, Destination.MODELS, Destination.BENCHMARK, Destination.SETTINGS, Destination.SEARCH -> null
+    Destination.PERSONAS, Destination.MODELS, Destination.BENCHMARK, Destination.SETTINGS, Destination.SEARCH, Destination.DEVICES -> null
 }
 
 /** Screens under Settings: the rail marks Settings while one is open. */
 private fun underSettings(d: Destination): Boolean =
-    d == Destination.SETTINGS || d == Destination.MODELS || d == Destination.PERSONAS || d == Destination.BENCHMARK
+    d == Destination.SETTINGS || d == Destination.MODELS || d == Destination.PERSONAS || d == Destination.BENCHMARK ||
+        d == Destination.DEVICES
 
 /**
  * Home (or the last chat, per Settings) on a fresh start. Screens open on top of each other and
@@ -680,6 +687,11 @@ private fun SlothRoot(
                                 onBack = goHome,
                                 onRead = { id -> read(ReaderSource.NOTE, id) }
                             )
+                            Destination.DEVICES -> app.localmind.assistant.ui.sync.DevicesScreen(
+                                viewModel = hiltViewModel<app.localmind.assistant.ui.sync.DevicesViewModel>(),
+                                onBack = { navigate(Destination.SETTINGS) },
+                                onOpenLobster = { navigate(Destination.LOBSTER) }
+                            )
                             Destination.LOBSTER -> LobsterScreen(
                                 viewModel = lobster,
                                 onBack = goHome,
@@ -754,6 +766,7 @@ private fun SlothRoot(
                                 onOpenModels = { navigate(Destination.MODELS) },
                                 onOpenPersonas = { navigate(Destination.PERSONAS) },
                                 onOpenLobster = { navigate(Destination.LOBSTER) },
+                                onOpenDevices = { navigate(Destination.DEVICES) },
                                 onBack = goHome
                             )
                         }

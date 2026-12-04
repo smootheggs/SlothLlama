@@ -102,6 +102,7 @@ fun SettingsScreen(
     onOpenModels: () -> Unit,
     onOpenPersonas: () -> Unit,
     onOpenLobster: () -> Unit,
+    onOpenDevices: () -> Unit,
     onBack: () -> Unit
 ) {
     val vm: SettingsViewModel = hiltViewModel()
@@ -326,6 +327,8 @@ fun SettingsScreen(
                     LinkRow("Personas", "Built-in and custom personas", onOpenPersonas)
                     HorizontalDivider(color = P.Border)
                     LinkRow("SlothLobster 🦞", "The separate app that goes online for you: mailbox and pairing", onOpenLobster)
+                    HorizontalDivider(color = P.Border)
+                    LinkRow("Devices in step", "Your notes on your phone and tablets, sealed, through the Lobster", onOpenDevices)
                 }
 
                 Section("Model engine") {
