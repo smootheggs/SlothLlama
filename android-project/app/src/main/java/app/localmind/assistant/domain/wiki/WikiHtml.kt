@@ -54,12 +54,12 @@ object WikiHtml {
     const val MAX_MARKDOWN = 400_000
 
     /** The article at [path] in its file, with links worked out from there. */
-    fun article(html: String, path: String, fallbackTitle: String): WikiArticle {
+    fun article(html: String, path: String, fallbackTitle: String, maxFacts: Int = MAX_FACTS): WikiArticle {
         val doc = Jsoup.parse(html)
         val title = (doc.selectFirst("h1")?.text() ?: doc.title()).trim().ifBlank { fallbackTitle }.take(300)
         doc.select(DROP).remove()
-        val box = doc.selectFirst("table.infobox, table.infobox_v2, table.infobox_v3, .infobox")
-        val facts = box?.let(::facts).orEmpty()
+        val box = doc.selectFirst(INFOBOX)
+        val facts = box?.let { facts(it, maxFacts) }.orEmpty()
         box?.remove()
         val root = doc.selectFirst("#mw-content-text, main, article, body") ?: doc.body()
         val w = Writer(path)
@@ -113,15 +113,22 @@ object WikiHtml {
         return text to shifted
     }
 
-    private fun facts(box: Element): List<WikiFact> =
+    /** (2.0) Where a page keeps its infobox. */
+    internal const val INFOBOX = "table.infobox, table.infobox_v2, table.infobox_v3, .infobox"
+
+    /** (2.0) The page with the parts that are never text taken out (for a quick look at it). */
+    internal fun cleaned(html: String): org.jsoup.nodes.Document = Jsoup.parse(html).also { it.select(DROP).remove() }
+
+    /** The infobox's rows as facts (a sub-row's "• President" without its bullet), at most [max]. */
+    internal fun facts(box: Element, max: Int = MAX_FACTS): List<WikiFact> =
         box.select("tr").mapNotNull { tr ->
             val th = tr.selectFirst("th") ?: return@mapNotNull null
             val td = tr.selectFirst("td") ?: return@mapNotNull null
-            val label = th.text().trim().trimEnd(':')
+            val label = th.text().trim().trimStart('•', '·', '-', ' ', '\u00a0').trim().trimEnd(':')
             val value = td.text().replace(Regex("\\s+"), " ").trim()
             if (label.isEmpty() || value.isEmpty() || label.length > 60) null
             else WikiFact(label.take(60), value.take(160))
-        }.distinctBy { it.label.lowercase() }.take(MAX_FACTS)
+        }.distinctBy { it.label.lowercase() }.take(max)
 
     /** Text as it is safe to put in the reader's Markdown: no brackets that would start a link, one line. */
     private fun md(s: String): String = s.replace('[', '(').replace(']', ')').replace(Regex("\\s+"), " ").trim()

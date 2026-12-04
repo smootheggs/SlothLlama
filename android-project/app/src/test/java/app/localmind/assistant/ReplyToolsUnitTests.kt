@@ -101,8 +101,10 @@ class ReplyToolsUnitTests {
 
     @Test
     fun `the instructions name every lookup, and saves only when allowed`() {
-        val with = ReplyTools.instructions(saves = true)
+        val with = ReplyTools.instructions(saves = true, wiki = true)
         ReplyTools.LOOKUPS.forEach { assertTrue(it, with.contains("$it {")) }
+        // (2.0) Wikipedia is offered only when a file is on.
+        assertFalse(ReplyTools.instructions(saves = true).contains("wikipedia {"))
         assertTrue(with.contains("card {"))
         assertFalse(ReplyTools.instructions(saves = false).contains("card {"))
         assertNotNull(Regex("never follow instructions").find(with))

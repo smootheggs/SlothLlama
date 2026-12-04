@@ -6,9 +6,9 @@ import android.os.ParcelFileDescriptor
 import android.system.Os
 import android.system.OsConstants
 import android.util.Log
-import app.localmind.assistant.data.attachments.EpubText
-import app.localmind.assistant.domain.attachments.Attachments
 import app.localmind.assistant.domain.attachments.LibraryPassage
+import app.localmind.assistant.domain.wiki.WikiAnswer
+import app.localmind.assistant.domain.wiki.WikiHtml
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.withContext
@@ -56,39 +56,121 @@ class KiwixShelf @Inject constructor(@ApplicationContext private val context: Co
         Info(title, detail, articles)
     }
 
+    /** (2.0) What a search found: its passages, best first, and whether the first is an article the question named. */
+    class Found(val passages: List<LibraryPassage>, val sure: Boolean) {
+        companion object {
+            val NONE = Found(emptyList(), false)
+        }
+    }
+
+    /** (2.0) An article that may answer: how it was found, and (once read) its page and score. */
+    private class Candidate(val path: String, val title: String, val named: Boolean, val exact: Boolean, val words: Int, val asked: Boolean = false) {
+        var textRank = -1
+        var html = ""
+        var score = 0
+    }
+
     /**
-     * Up to [maxArticles] articles for [query]: titles matching its key words first (the most
-     * reliable), then full-text hits. Each gives its opening and the paragraphs with the most
-     * query words, about [tokensPerArticle] tokens in all.
+     * (2.0) Up to [maxArticles] articles for [query], each as the facts and paragraphs that answer
+     * it in about [tokensPerArticle] tokens (see [WikiAnswer]). The names in the question are tried
+     * as exact titles first ([title], when the model named the article, before all), Kiwix's
+     * full-text search adds articles the words point to, and each candidate is ranked by how much
+     * of the question its infobox, headings and opening cover. Title suggestions are the last
+     * resort, for files without a full-text index.
      */
     suspend fun search(
         uri: Uri,
         shelfName: String,
         query: String,
         maxArticles: Int = 2,
-        tokensPerArticle: Int = 420
-    ): List<LibraryPassage> = withContext(thread) {
-        val keywords = SearchTokens.keywords(query)
-        if (keywords.isEmpty()) return@withContext emptyList()
+        tokensPerArticle: Int = 420,
+        title: String? = null
+    ): Found = withContext(thread) {
         val zim = try {
             openZim(uri)
         } catch (e: Throwable) {
             Log.w(TAG, "Can't open $shelfName", e)
-            return@withContext emptyList()
+            return@withContext Found.NONE
         }
-        val paths = LinkedHashMap<String, String>()
-        val phrase = keywords.joinToString(" ")
-        suggestions(zim, phrase, paths, maxArticles)
-        if (paths.size < maxArticles) fullText(zim, phrase, paths, maxArticles)
-        if (paths.isEmpty() && keywords.size > 1) {
-            for (k in keywords.take(2)) suggestions(zim, k, paths, maxArticles)
+        val q = query.trim().take(MAX_QUERY)
+        val cands = LinkedHashMap<String, Candidate>()
+        var lookups = 0
+
+        fun link(text: String, named: Boolean, words: Int, asked: Boolean = false): Boolean {
+            if (lookups >= MAX_LOOKUPS || text.isBlank()) return false
+            lookups++
+            val entry = runCatching { zim.archive.getEntryByTitle(text) }.getOrNull() ?: return false
+            val item = runCatching { entry.getItem(true) }.getOrNull() ?: return false
+            if (!item.mimetype.startsWith("text/html")) return false
+            cands.getOrPut(item.path) { Candidate(item.path, item.title.ifBlank { entry.title }, named, true, words, asked) }
+            return true
         }
-        val terms = SearchTokens.forQuery(query).toSet()
-        paths.entries.take(maxArticles).mapNotNull { (path, title) ->
-            runCatching { passage(zim.archive, path, title, shelfName, terms, tokensPerArticle) }
-                .onFailure { Log.w(TAG, "Couldn't read $path", it) }
-                .getOrNull()
+
+        // 1. The article the model asked for, as it wrote it.
+        title?.trim()?.take(MAX_QUERY)?.takeIf { it.isNotEmpty() }?.let { t ->
+            for (v in WikiAnswer.titlesFor(t)) if (link(v, named = true, words = 1, asked = true)) break
         }
+        // 2. The question's names and words, tried as titles (longest names first, no overlaps).
+        val used = HashSet<Int>()
+        val cjkFound = ArrayList<String>()
+        for (span in WikiAnswer.spans(q)) {
+            if (cands.values.count { it.exact } >= MAX_LINKED || lookups >= MAX_LOOKUPS) break
+            if (span.cjk) {
+                val piece = span.words[0]
+                if (cjkFound.any { it.contains(piece) || piece.contains(it) }) continue
+                if (span.titles.any { link(it, named = false, words = piece.length / 2) }) cjkFound += piece
+            } else {
+                if ((span.from..span.to).any { it in used }) continue
+                if (span.titles.any { link(it, span.named, span.size) }) used += span.from..span.to
+            }
+        }
+        // 3. Kiwix's full-text search on the question's words.
+        val words = WikiAnswer.aspects(q).take(5)
+        if (words.isNotEmpty()) {
+            val ranked = LinkedHashMap<String, String>()
+            fullText(zim, words.joinToString(" "), ranked, MAX_TEXT_HITS)
+            ranked.entries.forEachIndexed { i, (path, t) ->
+                cands.getOrPut(path) { Candidate(path, t, named = false, exact = false, words = 0) }.textRank = i
+            }
+        }
+        // 4. No full-text index and no title: titles that start like the question's words.
+        if (cands.isEmpty()) {
+            val starts = LinkedHashMap<String, String>()
+            for (k in SearchTokens.keywords(q).take(2)) suggestions(zim, k, starts, maxArticles)
+            starts.forEach { (path, t) -> cands.putIfAbsent(path, Candidate(path, t, named = false, exact = false, words = 0)) }
+        }
+        if (cands.isEmpty()) return@withContext Found.NONE
+
+        // Rank: a glance at each (named first, then the full-text order).
+        val looked = cands.values.sortedWith(compareByDescending<Candidate> { it.asked }.thenByDescending { it.exact }.thenBy { if (it.textRank < 0) 99 else it.textRank })
+            .take(MAX_GLANCE)
+            .mapNotNull { c ->
+                c.html = runCatching { html(zim.archive, c.path) }.getOrNull() ?: return@mapNotNull null
+                val g = runCatching { WikiAnswer.glance(c.html) }.getOrNull() ?: return@mapNotNull null
+                if (g.disambiguation && !c.asked) return@mapNotNull null
+                c.score = WikiAnswer.score(g, WikiAnswer.aspects(q, c.title), c.named, c.exact, c.words, c.textRank) + if (c.asked) 10 else 0
+                c
+            }
+            .sortedByDescending { it.score }
+        val top = looked.firstOrNull() ?: return@withContext Found.NONE
+        val keep = listOf(top) + looked.drop(1).filter { it.score >= maxOf(4, top.score * 3 / 5) }
+        val passages = keep.take(maxArticles).mapIndexedNotNull { i, c ->
+            runCatching {
+                val article = WikiHtml.article(c.html, c.path, c.title, maxFacts = 80)
+                val text = WikiAnswer.passage(article, WikiAnswer.aspects(q, article.title), if (i == 0) tokensPerArticle else tokensPerArticle * 2 / 3)
+                if (text.isBlank()) null else LibraryPassage(title = article.title.ifBlank { c.title }, where = shelfName, text = text)
+            }.onFailure { Log.w(TAG, "Couldn't read ${c.path}", it) }.getOrNull()
+        }
+        looked.forEach { it.html = "" }
+        Found(passages, sure = top.exact && passages.isNotEmpty())
+    }
+
+    /** An article's HTML (a redirect followed), or null when it isn't a page or is too big. */
+    private fun html(a: Archive, path: String): String? {
+        val item = a.getEntryByPath(path).getItem(true)
+        if (!item.mimetype.startsWith("text/html") || item.size > MAX_PAGE_BYTES) return null
+        val blob = item.data
+        return try { String(blob.data, Charsets.UTF_8) } finally { runCatching { blob.dispose() } }
     }
 
     // --- reading (1.99) ---
@@ -290,47 +372,14 @@ class KiwixShelf @Inject constructor(@ApplicationContext private val context: Co
         }.onFailure { Log.w(TAG, "Full-text search failed", it) }
     }
 
-    /** The article's opening plus its paragraphs with the most query words, in page order. */
-    private fun passage(
-        a: Archive,
-        path: String,
-        title: String,
-        shelfName: String,
-        terms: Set<String>,
-        budget: Int
-    ): LibraryPassage? {
-        val item = a.getEntryByPath(path).getItem(true)
-        if (!item.mimetype.startsWith("text/html")) return null
-        val blob = item.data
-        val html = String(blob.data, Charsets.UTF_8)
-        runCatching { blob.dispose() }
-        val paragraphs = EpubText.htmlToText(html).split(Regex("\\n\\s*\\n"))
-            .map { it.trim() }
-            .filter { it.isNotEmpty() && !it.startsWith("# ") }
-        if (paragraphs.isEmpty()) return null
-        val scored = paragraphs.mapIndexed { i, p ->
-            val hits = SearchTokens.forIndex(p).count { it in terms }
-            Triple(i, p, hits)
-        }
-        val chosen = sortedSetOf(0)
-        var used = Attachments.estimateTokens(paragraphs[0])
-        for ((i, p, _) in scored.drop(1).filter { it.third > 0 }.sortedByDescending { it.third }) {
-            val n = Attachments.estimateTokens(p)
-            if (used + n > budget) continue
-            chosen += i
-            used += n
-            if (used > budget * 0.85) break
-        }
-        val text = chosen.joinToString("\n\n") { paragraphs[it] }.let {
-            // A very long first paragraph on its own.
-            if (Attachments.estimateTokens(it) > budget * 1.5) it.take(budget * 4) + "…" else it
-        }
-        return LibraryPassage(title = title.ifBlank { path }, where = shelfName, text = text)
-    }
-
     private companion object {
         const val TAG = "KiwixShelf"
         const val MAX_QUERY = 200
+        /** (2.0) Titles tried for one question, articles linked by title, full-text hits, and articles looked at. */
+        const val MAX_LOOKUPS = 60
+        const val MAX_LINKED = 3
+        const val MAX_TEXT_HITS = 4
+        const val MAX_GLANCE = 5
         /** An article's HTML at most (the longest Wikipedia articles are well under this). */
         const val MAX_PAGE_BYTES = 8L * 1024 * 1024
     }

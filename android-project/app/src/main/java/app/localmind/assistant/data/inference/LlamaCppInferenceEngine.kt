@@ -326,7 +326,7 @@ class LlamaCppInferenceEngine @Inject constructor(
         val effective = request.copy(
             // (1.65) The model is told how to look things up; the saves it may only offer.
             personaSystemInstruction = if (request.replyTools) request.personaSystemInstruction.trimEnd() + "\n\n" +
-                app.localmind.assistant.domain.tools.ReplyTools.instructions(saves = true) else request.personaSystemInstruction,
+                app.localmind.assistant.domain.tools.ReplyTools.instructions(saves = true, wiki = replyTools.hasWikipedia()) else request.personaSystemInstruction,
             totalContextBudgetTokens = loadedContext - if (photo != null) PHOTO_TOKENS else 0,
             maxOutputTokens = if (thinks) minOf(request.maxOutputTokens + THINKING_TOKENS, loadedContext / 2)
             else minOf(request.maxOutputTokens, loadedContext / 3)

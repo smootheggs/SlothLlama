@@ -299,8 +299,17 @@ object ToolRouter {
         Regex("\\b(?:look up|search(?: for)?|find|check)\\s+(.+?)\\s+(?:in|on)\\s+(?:my library|the library|wikipedia|my books|my documents)\\b"),
         Regex("\\b(?:search|check)\\s+(?:my library|the library|wikipedia|my books)\\s+(?:for|about)\\s+(.+?)[?.!]*$"),
         Regex("\\b(?:according to|from)\\s+(?:my library|wikipedia|my books)\\b,?\\s*(.+?)[?.!]*$"),
-        Regex("^wiki(?:pedia)?\\s*[:,]\\s*(.+?)[?.!]*$")
+        Regex("^wiki(?:pedia)?\\s*[:,]\\s*(.+?)[?.!]*$"),
+        // (2.0) "What does Wikipedia say about …", "… on Wikipedia?"
+        Regex("\\bwhat (?:does|do|did) (?:wikipedia|my library|my books) (?:say|have|tell (?:me|us))(?: about| on)?\\s+(.+?)[?.!]*$"),
+        Regex("^(.+?)\\s+(?:on|in|according to) wikipedia[?.!]*$")
     )
+
+    /**
+     * (2.0) "Look up …" with nothing after it saying where: the library (and Wikipedia, when it's
+     * there). Chinese words are the dictionary's, and "my notes", "my calendar" theirs.
+     */
+    private val LOOK_UP = Regex("^(?:please\\s+)?(?:can you\\s+|could you\\s+)?(?:look up|search for|look into)\\s+(.+?)[?.!]*$")
 
     private fun library(lower: String, original: String): ToolRequest? {
         for (r in LIBRARY) {
@@ -308,6 +317,13 @@ object ToolRouter {
             val g = m.groups[1] ?: continue
             val q = original.substring(g.range.first, g.range.last + 1).trim()
             if (q.length >= 2) return ToolRequest.Library(q)
+        }
+        LOOK_UP.find(lower)?.let { m ->
+            val g = m.groups[1] ?: return null
+            val q = original.substring(g.range.first, g.range.last + 1).trim()
+            if (q.length >= 3 && q.lowercase() !in setOf("this", "that", "them", "it up") && !HAN.containsMatchIn(q) && !Regex("^(?:my|the)\\s+(?:notes|calendar|agenda|schedule|memory)\\b").containsMatchIn(g.value)) {
+                return ToolRequest.Library(q)
+            }
         }
         return null
     }

@@ -4,6 +4,38 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 2.0.0 — 2026-12-04
+
+**Wikipedia that answers**
+
+- Asking the llama about the world through Wikipedia brought the wrong articles. A question was
+  cut to its key words and those were matched against the start of titles, so "the kind of
+  government in Venezuela" found *Venezuela Avenue*, never *Venezuela*; and only an article's
+  paragraphs were read, never its infobox, where most facts (and almost all of a "mini" file)
+  are. "Look up …" without "in Wikipedia" didn't reach it at all, and the llama, offered only a
+  Chinese dictionary for looking things up, looked "Venezuela government type" up there.
+- Now it works the way the projects that do this well do. The names in a question are tried as
+  exact article titles first, as Wikipedia writes them ("united states" is *United States*,
+  "gulf of mexico" *Gulf of Mexico*; in Chinese, 委内瑞拉 in 委内瑞拉的政府是什么), like ReAct's
+  Search[entity] and the openZIM MCP server's "direct path first". Kiwix's full-text search adds
+  the articles the words point to. Each candidate is ranked by how much of the question its
+  infobox labels, headings and opening cover, so *Venezuela*, with a Government row, beats the
+  article *Government*; lists of meanings ("Mercury may refer to") are skipped.
+- What the llama reads leads with the infobox facts that answer ("Government: Federal
+  presidential republic"), as WikiChat and SPAGHETTI read infoboxes and tables, then the
+  article's opening, then the paragraphs about the rest of the question with their section
+  ("(Politics and government) The president is elected …"), like ReAct's Lookup. An article the
+  question named goes before your own documents' passages, with more room (about 600 tokens).
+- The llama has a **wikipedia** lookup of its own while it answers, when a Wikipedia file is on:
+  the article and what to find in it, in one call, as small models manage best. When there's no
+  such article it gets the titles that start alike, to try again. A word it sends the Chinese
+  dictionary that isn't Chinese goes to Wikipedia instead, and the dictionary is now described
+  to it as Chinese only.
+- "Look up …", "search for …", "what does Wikipedia say about …" and "… according to Wikipedia"
+  send the question to the library and Wikipedia. Chinese words still go to the dictionary, and
+  "look up my notes" to your notes.
+- Nothing new is stored and nothing goes online: everything is read from the file on the tablet.
+
 ## SlothLlama 1.99.1 — 2026-12-04
 
 **1.98–1.99 build fix**

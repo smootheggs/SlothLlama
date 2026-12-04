@@ -347,6 +347,26 @@ class LibraryStore @Inject constructor(
         }
     }
 
+    /** (2.0) Whether a Wikipedia file is in the library and switched on. */
+    suspend fun hasWikipedia(): Boolean = wikiFiles().any { it.enabled }
+
+    /**
+     * (2.0) The article titled [title] in the switched-on Wikipedia files (or the best for it),
+     * as the facts and paragraphs about [find], in about [tokens] tokens. The first file that has
+     * one answers.
+     */
+    suspend fun wikipedia(title: String, find: String, tokens: Int): List<LibraryPassage> {
+        for (f in wikiFiles().filter { it.enabled }) {
+            val found = kiwix.search(Uri.parse(f.uri), f.title, "$title $find".trim(), maxArticles = 1, tokensPerArticle = tokens, title = title)
+            if (found.passages.isNotEmpty()) return found.passages
+        }
+        return emptyList()
+    }
+
+    /** (2.0) Titles starting like [text] in the switched-on Wikipedia files. */
+    suspend fun wikiTitlesLike(text: String, max: Int = 5): List<String> =
+        wikiFiles().filter { it.enabled }.flatMap { f -> kiwix.titles(Uri.parse(f.uri), text, max).map { it.title } }.distinct().take(max)
+
     /** Wikipedia rows: id and where the file is. */
     private fun wikiRows(): List<Pair<Long, String>> = wikiRowsNamed().map { it.first to it.second }
 
@@ -511,10 +531,15 @@ class LibraryStore @Inject constructor(
                 arrayOf(LibraryKind.WIKI.name)
             ).use { c -> buildList { while (c.moveToNext()) add(c.getString(0) to c.getString(1)) } }
         }
-        val wiki = wikis.flatMap { (name, uri) -> kiwix.search(Uri.parse(uri), name, q, maxArticles = if (local.isEmpty()) 2 else 1) }
+        // (2.0) An article the question named goes before the library's passages; otherwise they take turns.
+        val found = wikis.map { (name, uri) ->
+            kiwix.search(Uri.parse(uri), name, q, maxArticles = if (local.isEmpty()) 2 else 1, tokensPerArticle = if (local.isEmpty()) 600 else 450)
+        }
+        val sure = found.any { it.sure }
+        val wiki = found.sortedByDescending { it.sure }.flatMap { it.passages }
         val merged = fromNotes.toMutableList()
-        val a = local.iterator()
-        val b = wiki.iterator()
+        val a = (if (sure) wiki else local).iterator()
+        val b = (if (sure) local else wiki).iterator()
         while ((a.hasNext() || b.hasNext()) && merged.size < limit) {
             if (a.hasNext()) merged += a.next()
             if (b.hasNext() && merged.size < limit) merged += b.next()

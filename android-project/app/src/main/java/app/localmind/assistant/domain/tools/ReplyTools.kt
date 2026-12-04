@@ -29,12 +29,14 @@ object ReplyTools {
     const val DATE = "date"
     const val LIBRARY = "library"
     const val NOTES = "notes"
+    /** (2.0) An article in the offline Wikipedia, and what to find in it (ReAct's Search and Lookup in one). */
+    const val WIKIPEDIA = "wikipedia"
     const val CARD = "card"
     const val NOTE = "note"
     const val REMEMBER = "remember"
 
     /** Tools that only read: run when the model asks. */
-    val LOOKUPS = listOf(DICTIONARY, CALCULATE, CONVERT, DATE, LIBRARY, NOTES)
+    val LOOKUPS = listOf(DICTIONARY, CALCULATE, CONVERT, DATE, LIBRARY, NOTES, WIKIPEDIA)
     /** Tools that would save something: offered to you, saved only on your tap. */
     val SAVES = listOf(CARD, NOTE, REMEMBER)
 
@@ -96,15 +98,21 @@ tws ::= " "?
 
     /**
      * What the model is told, added to the system prompt when tools are on for the chat. [saves]:
-     * whether it may offer to save things.
+     * whether it may offer to save things; [wiki] (2.0): whether a Wikipedia file is on.
      */
-    fun instructions(saves: Boolean): String = buildString {
+    fun instructions(saves: Boolean, wiki: Boolean = false): String = buildString {
         append("While answering you can look things up on this tablet. To do so, write one line ")
         append("<tool>{\"name\": \"…\", \"args\": {…}}</tool> and stop. The app writes the answer after it as ")
         append("<result>…</result>, and you carry on. Use a lookup only when you need it, at most $MAX_CALLS in one reply. Lookups: ")
-        append("dictionary {\"word\"} (Chinese words: Pinyin and meanings); calculate {\"expression\"}; ")
+        append("dictionary {\"word\"} (Chinese words only: Pinyin and meanings); calculate {\"expression\"}; ")
         append("convert {\"amount\", \"from\", \"to\"} (units); date {} (today's date and time); ")
         append("library {\"query\"} (the user's own books and documents); notes {\"query\"} (the user's notes). ")
+        if (wiki) {
+            // (2.0) Search[entity] and Lookup[keyword] in one call, as small models manage best.
+            append("wikipedia {\"title\", \"find\"} (the user's offline Wikipedia: title is the article, a person, place or thing ")
+            append("such as \"Venezuela\"; find is what you want from it, such as \"government\"). For facts about the world, ")
+            append("look them up there rather than answering from memory. ")
+        }
         if (saves) {
             append("Only when the user asks you to save something: card {\"term\", \"reading\", \"meaning\"} ")
             append("(a flashcard), note {\"text\"}, remember {\"fact\"}. These are offered to the user as a button, ")

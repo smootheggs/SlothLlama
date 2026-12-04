@@ -509,6 +509,15 @@ the pictures to `app/build/outputs/roborazzi/`.
   the passage came from. The page is read as data (Jsoup), never run: scripts, references,
   navigation boxes and pictures are dropped; links stay inside the file (`wiki:`) or are web
   addresses the Lobster can fetch.
+- **Wikipedia that answers** (2.0). When a chat question goes to Wikipedia (the library button,
+  "look up …", "according to Wikipedia …", or the llama's own **wikipedia** lookup), the names
+  in it are tried as exact titles first, as Wikipedia writes them, then Kiwix's full-text search
+  adds what the words point to, and the candidates are ranked by how much of the question their
+  infobox labels, headings and opening cover (lists of meanings are skipped). The llama reads
+  the infobox facts that answer first ("Government: Federal presidential republic"), then the
+  opening, then the paragraphs about the rest of the question with their section. The approach
+  follows ReAct (Search and Lookup), WikiChat and SPAGHETTI (infoboxes read as facts) and the
+  openZIM MCP server (exact titles before search). `domain/wiki/WikiAnswer.kt`.
 - **Memory of you.** Say "remember that I'm vegetarian" in any chat (or add it in Settings →
   Memory) and it goes with later messages as background. Only what you add is kept, in your
   words; "forget that …" or Settings → Memory removes it, and "what do you remember about me?"
@@ -520,14 +529,14 @@ the pictures to `app/build/outputs/roborazzi/`.
   and converting times between them, date sums ("days until July 25", "what day is Christmas"),
   timers and alarms (set in the clock app), quick notes ("take a note: …", "what did I note
   about wifi?", and a Notes page), your calendar (read only, switched on in Settings), the
-  Chinese dictionary, and "look up … in my library / Wikipedia". Each result shows as a chip on
+  Chinese dictionary, and "look up …" (your library and Wikipedia). Each result shows as a chip on
   your message. Settings → Assistant → Offline tools; tutors don't use them unless you allow it.
   Since 1.55 every sum goes through one number engine (`domain/math`), the one the calculator and
   its graphs will use: sums of written numbers come out exact (0.1 + 0.2 is 0.3, ¾ + ⅙ is 11⁄12),
   the rest to 10 significant digits, and the chip says which. A formula is read as data, never
   run, and capped at 2,000 characters, 64 levels of brackets and 200,000 steps.
 - **Lookups while answering** (1.65, GGUF models). The model can also ask for a lookup itself:
-  the dictionary, a sum, a unit conversion, the date, your library or your notes. Each shows as a
+  the dictionary, a sum, a unit conversion, the date, your library, your notes or (2.0) Wikipedia. Each shows as a
   checked line above the reply ("Looked up 拿铁 in the Dictionary"), at most four in a reply, and
   the call is held to its form by llama.cpp's grammar. A card, a note or a memory the model
   suggests shows under the reply as **Save it / Not now** and is saved only when you tap. Orders
