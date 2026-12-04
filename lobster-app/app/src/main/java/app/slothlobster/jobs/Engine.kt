@@ -1060,9 +1060,8 @@ class Engine(private val lobster: Lobster) {
         val sifted = live.mapIndexed { i, s -> Editions.sift(found[i], rulesOf(s), s.perOutlet, mute, muteOutlets, lift, common) }
 
         // Top stories: from what each section kept, the stories two or more outlets told.
-        val pool = sifted.flatMapIndexed { i, sf ->
-            sf.kept.take(live[i].count * 2).flatMap { c -> listOf(c.outlet to c.item) + c.also.map { o -> o to c.item } }
-        }
+        // (1.19) A "Later only" section's stories never go up to the front page.
+        val pool = Editions.topPool(live, sifted)
         val groups = Editions.topStories(pool, plan.top, common)
         val used = groups.flatten().map { key(it.second.link, it.second.title) }.toSet()
         val top = groups.map(Editions::topStory)
@@ -1073,7 +1072,10 @@ class Engine(private val lobster: Lobster) {
                 sf.kept.filter { key(it.item.link, it.item.title) !in used }.take(s.count).map { it.story() },
                 looked = sf.looked, wanted = s.count, folded = sf.folded,
                 days = if (s.search.isNotEmpty()) s.days else 0,
-                left = sf.left
+                left = sf.left,
+                // (1.19) Its stories that went up to the top, so SlothLlama still puts them on Later.
+                inTop = if (s.to == "both") sf.kept.take(s.count).filter { key(it.item.link, it.item.title) in used }
+                    .map { it.item.link.ifBlank { it.item.title }.take(300) } else emptyList()
             )
         }
 

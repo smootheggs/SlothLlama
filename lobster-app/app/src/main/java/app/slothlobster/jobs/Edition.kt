@@ -142,7 +142,12 @@ data class EdSection(
     val wanted: Int = 0,
     val folded: Int = 0,
     val days: Int = 0,
-    val left: List<EdLeft> = emptyList()
+    val left: List<EdLeft> = emptyList(),
+    /**
+     * (1.19) Links (or titles) of this section's stories that went up to the top stories instead:
+     * a section whose stories also go to Later still sends those there.
+     */
+    val inTop: List<String> = emptyList()
 )
 
 /**
@@ -434,6 +439,18 @@ object Editions {
     }
 
     // --- sifting a section (1.17) ---
+
+    /**
+     * (1.19) The stories the top stories are picked from: each section's best (twice what it shows),
+     * with every outlet that told them. A "Later only" section gives none: its stories are for Later,
+     * not the front page.
+     */
+    fun topPool(sections: List<EditionSection>, sifted: List<Sifted>): List<Pair<String, FeedItem>> =
+        sifted.flatMapIndexed { i, sf ->
+            val s = sections[i]
+            if (s.to == "later") emptyList()
+            else sf.kept.take(s.count * 2).flatMap { c -> listOf(c.outlet to c.item) + c.also.map { o -> o to c.item } }
+        }
 
     /** A story that made it through a section's rules: its outlet, why it's in, and who else told it. */
     data class Candidate(val outlet: String, val item: FeedItem, val why: String = "", val also: List<String> = emptyList()) {

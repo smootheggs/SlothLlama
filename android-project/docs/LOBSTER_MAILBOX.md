@@ -215,6 +215,15 @@ characters; only fields that differ from their defaults are sent, `format` and `
   in (`"headline: gold · lifted: Fed"`).
 - `to` (`paper`, `both`, `later`) is where SlothLlama puts the section's stories; `until` ends a
   followed story's section. An older Lobster ignores all of this and reads `sources` as before.
+- (SlothLobster 1.19) A `later` section gives no stories to the top stories, so its best ones
+  aren't pulled up to the front page and away from Later. A `both` section's stories that did go
+  up are named in its paper section's `inTop` (links, or titles without one), so SlothLlama puts
+  those on Later too.
+- (SlothLlama 1.97) Only the device whose own Lobster made the paper puts stories on Later: a
+  story read clean goes at once; one that wasn't read yet is fetched with a `fetch` order to
+  `later` (four a paper at most); a page the Lobster couldn't read is left in the paper. A link
+  already on Later, even archived, is never added again. Later travels to your other devices
+  with devices in step, as it already does.
 
 **Quiet (SlothLlama 1.96, SlothLobster 1.18).** A plan with `"quiet": true` is kept, but the
 Lobster makes no edition at its times, sets no alarm for them and makes no daily brief: another

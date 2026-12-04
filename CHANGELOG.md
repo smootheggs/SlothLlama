@@ -4,6 +4,16 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLobster 1.19.0 — 2026-12-04
+
+**Later-only sections keep their stories**
+
+- A section whose stories go to Later only no longer gives any to the top stories. Before, its
+  best stories (the ones two outlets told) were pulled up to the front page and out of the
+  section, so they never reached Later.
+- A section going to the paper and Later names its stories that went up to the top stories
+  (`inTop`), so SlothLlama 1.97 puts those on Later as well. Tests: LaterTests.
+
 ## SlothLlama 1.96.0 — 2026-12-04
 
 **One Sloth Express on every device**

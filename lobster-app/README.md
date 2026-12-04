@@ -161,6 +161,10 @@ others, and only when it changed (files are listed by time and size, and read on
 other devices' Lobsters are sent their plans "quiet": they keep them, make no paper at its times
 and no daily brief, set no alarm, and still make one when SlothLlama asks (Make one here).
 
+(1.19) A section whose stories go to Later only (SlothLlama 1.97) no longer gives stories to the
+top stories, so its best ones stay its own; a section going to the paper and Later names the
+stories that went up to the top (`inTop`), so they reach Later too.
+
 ## Safety
 
 - Every mailbox file is sealed with AES-256-GCM using the pairing key, which is kept wrapped by
