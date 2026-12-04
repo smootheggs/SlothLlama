@@ -173,9 +173,15 @@ class LobsterMailbox @Inject constructor(
      */
     suspend fun syncInbox(): List<Pair<String, ByteArray>> = withContext(io) {
         val root = folder() ?: return@withContext emptyList()
-        val inbox = root.findFile(SYNC)?.findFile(SYNC_IN)?.takeIf { it.isDirectory } ?: return@withContext emptyList()
-        inbox.listFiles().filter { it.isFile && it.name.orEmpty().endsWith(SYNC_EXT) }.take(MAX_SYNC_FILES)
-            .mapNotNull { f -> read(f, MAX_SYNC_BYTES.toLong())?.let { f.name.orEmpty() to it } }
+        val sync = root.findFile(SYNC)?.takeIf { it.isDirectory } ?: return@withContext emptyList()
+        // (1.89.1) sync/out too: when the mailbox folder itself is shared between devices (by
+        // Syncthing, say), the other devices' own snapshots are already here. The caller skips
+        // this device's, and an older copy of a snapshot than one already merged is refused.
+        listOf(SYNC_IN, SYNC_OUT).flatMap { name ->
+            val dir = sync.findFile(name)?.takeIf { it.isDirectory } ?: return@flatMap emptyList()
+            dir.listFiles().filter { it.isFile && it.name.orEmpty().endsWith(SYNC_EXT) }.take(MAX_SYNC_FILES)
+                .mapNotNull { f -> read(f, MAX_SYNC_BYTES.toLong())?.let { f.name.orEmpty() to it } }
+        }
     }
 
     /** Puts this device's sealed snapshot where the Lobster picks it up (sync/out/[name]). */

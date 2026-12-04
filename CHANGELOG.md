@@ -4,6 +4,22 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 1.89.1 · SlothLobster 1.16.0 — 2026-12-04
+
+**The Lobster carries your devices in step**
+
+- **Lobster → Settings → Devices in step.** Carry through Google Drive (a hidden folder in your
+  Drive that only the Lobster can see) or through a folder another app keeps in step, such as
+  Syncthing, for a device without Google's services.
+- **It moves what it can't read.** SlothLlama seals the files with a key the Lobster never gets.
+  The Lobster takes this device's file to the route and brings the others' back, a few minutes
+  apart at most, sooner when there's a change to send.
+- **Drive needs a one-time setup** in Google Cloud, since the Lobster isn't on the Play Store: the
+  section shows the package name and signing fingerprint to copy in. The steps are in the
+  Lobster's README. Only Drive's app folder is asked for, never the rest of your Drive.
+- **SlothLlama 1.89.1:** if your mailbox folder is already shared between devices with Syncthing,
+  the other devices' notes come straight from it, with no carrying.
+
 ## SlothLlama 1.89.0 — 2026-12-04
 
 **Devices in step: your notes on every device**

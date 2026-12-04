@@ -14,6 +14,8 @@ kotlinxSerializationJson = "1.7.3"
 coroutines = "1.9.0"
 junit = "4.13.2"
 browser = "1.8.0"
+# (1.16) Google's sign-in on the device, for the hidden Drive folder that carries devices in step.
+playServicesAuth = "21.2.0"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
@@ -34,6 +36,7 @@ jsoup = { group = "org.jsoup", name = "jsoup", version.ref = "jsoup" }
 kotlinx-serialization-json = { group = "org.jetbrains.kotlinx", name = "kotlinx-serialization-json", version.ref = "kotlinxSerializationJson" }
 kotlinx-coroutines-android = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-android", version.ref = "coroutines" }
 androidx-browser = { group = "androidx.browser", name = "browser", version.ref = "browser" }
+play-services-auth = { group = "com.google.android.gms", name = "play-services-auth", version.ref = "playServicesAuth" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }
 
 [plugins]

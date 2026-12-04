@@ -129,6 +129,26 @@ New in 1.2:
 
 On a phone, keep the same folder in sync with the tablet using Syncthing.
 
+### Devices in step (1.16)
+
+SlothLlama 1.89 keeps your notes the same on every device; the Lobster carries the sealed files.
+In the Lobster: **Settings → Devices in step**, then one of:
+
+- **Carry through Google Drive**: a hidden folder in your Drive that only the Lobster can see
+  (Google's `drive.appdata` scope: nothing else in your Drive). Google requires a one-time setup,
+  since the Lobster isn't on the Play Store:
+  1. In the Google Cloud console, make a project, turn on the **Google Drive API**, and on the
+     **OAuth consent screen** choose External, keep it in Testing, and add your Google account
+     as a test user.
+  2. Under **Clients**, create an **Android** client with the package name and SHA-1 the section
+     shows (tap to copy). Release builds share one key, so one client serves all your devices.
+  3. Back in the Lobster, switch Drive on and choose your account.
+- **Carry through a folder**: for a device without Google's services, a folder that another app
+  (Syncthing, say) keeps the same on your devices.
+
+If the mailbox folder itself is already shared between your devices with Syncthing, SlothLlama
+1.89.1 finds the other devices' files there with no carrying at all.
+
 ## Safety
 
 - Every mailbox file is sealed with AES-256-GCM using the pairing key, which is kept wrapped by
@@ -158,6 +178,12 @@ On a phone, keep the same folder in sync with the tablet using Syncthing.
   if its size, its GGUF header and its SHA-256 match what Hugging Face's file list publishes;
   otherwise it's deleted. Model files sit plain in `models/` (they're public files); the sealed
   catch carries their SHA-256, so SlothLlama can tell if one was swapped.
+- Devices in step (1.16): the Lobster moves SlothLlama's snapshots without being able to read
+  them; they're sealed by SlothLlama with a key that never reaches the Lobster. It moves only
+  files named like a snapshot (16 hex characters and `.sync`), at most 16 MB each, between the
+  mailbox's `sync/` folder and your route. Drive is reached only at www.googleapis.com, with
+  the `drive.appdata` scope (the app's own hidden folder; it can't see the rest of your Drive),
+  and Google's sign-in on the device holds the account: the Lobster keeps no password or token.
 - No backups of its data, no tracking, no account. CI checks it asks for no other permissions.
 - Orders older than 14 days, or taken before, are ignored, so old order files can't be replayed.
 - The pairing code is wiped from the clipboard once it's pasted (SlothLlama marks it sensitive).

@@ -185,13 +185,18 @@ class DeviceSync @Inject constructor(
         var items = startNotes.map(::recOf)
         var tombs = SyncRules.localTombs(memory.published[NOTES].orEmpty(), items.map { it.id }.toSet(), memory.tombs[NOTES].orEmpty(), now)
 
-        for ((name, sealed) in mailbox.syncInbox()) {
+        // Newest first within each device, so an older copy of the same snapshot is refused.
+        val inbox = mailbox.syncInbox().mapNotNull { (name, sealed) ->
             val peer = name.removeSuffix(LobsterMailbox.SYNC_EXT)
-            if (!SyncRules.isDeviceId(peer) || peer == self) continue
-            val plain = open(key, peer, sealed) ?: continue
-            val snap = runCatching { json.decodeFromString(SyncSnapshot.serializer(), plain.toString(Charsets.UTF_8)) }.getOrNull() ?: continue
+            if (!SyncRules.isDeviceId(peer) || peer == self) return@mapNotNull null
+            val plain = open(key, peer, sealed) ?: return@mapNotNull null
+            runCatching { json.decodeFromString(SyncSnapshot.serializer(), plain.toString(Charsets.UTF_8)) }.getOrNull()
+                ?.takeIf { it.device == peer }
+        }.sortedByDescending { it.seq }
+        for (snap in inbox) {
+            val peer = snap.device
             val known = memory.peers[peer]
-            if (snap.device != peer || !SyncRules.accept(snap, self, known)) continue
+            if (!SyncRules.accept(snap, self, known)) continue
             var mem = (known ?: PeerMemory()).copy(seq = snap.seq, seen = snap.at, name = snap.name.take(40), app = snap.app.take(20))
             val theirNotes = snap.kinds[NOTES]
             if (notesOn && theirNotes != null) {

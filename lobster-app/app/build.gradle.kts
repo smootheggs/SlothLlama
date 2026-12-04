@@ -13,8 +13,8 @@ android {
         applicationId = "app.slothlobster"
         minSdk = 29
         targetSdk = 35
-        versionCode = 23
-        versionName = "1.15.0"
+        versionCode = 24
+        versionName = "1.16.0"
         manifestPlaceholders["appLabel"] = "SlothLobster"
     }
 
@@ -95,6 +95,8 @@ dependencies {
     implementation(libs.androidx.browser)
     // The web: pages, searches and feeds. Only this app has these; SlothLlama has none.
     implementation(libs.okhttp)
+    // (1.16) Devices in step: Google's authorization for the drive.appdata scope only.
+    implementation(libs.play.services.auth)
     implementation(libs.jsoup)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.kotlinx.coroutines.android)

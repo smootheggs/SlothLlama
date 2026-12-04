@@ -593,7 +593,9 @@ the pictures to `app/build/outputs/roborazzi/`.
   carries it to a private folder in your Google Drive and brings the others' back (`sync/in`).
   New notes travel, a change on one device is taken, a change on both keeps the later and a copy
   of the other, and a delete travels unless the note was edited elsewhere after it. Syncs as the
-  app opens, shortly after a change, and with Sync now. Needs SlothLobster 1.16.
+  app opens, shortly after a change, and with Sync now. Needs SlothLobster 1.16. (1.89.1) A
+  mailbox folder shared between devices (by Syncthing) works with no carrying: the other
+  devices' own snapshots are read from `sync/out` too.
   (1.88) **Voice memos.** The Note tab's mic records for up to ten minutes, with a clock, the
   loudness, Cancel and **Stop and write it down**; the words go into the box to tidy and Save.
   The models read about half a minute at a time, so a memo is written down in pieces cut at its

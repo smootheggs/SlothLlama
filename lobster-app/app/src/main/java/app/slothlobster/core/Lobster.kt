@@ -65,6 +65,8 @@ class Lobster private constructor(val context: Context) {
     val live: StateFlow<Live> = _live.asStateFlow()
 
     val engine = Engine(this)
+    /** (1.16) Carries SlothLlama's sealed devices-in-step files. */
+    val carrier = app.slothlobster.sync.Carrier(context, mailbox)
 
     init {
         // A job cut off when the app was closed starts again.

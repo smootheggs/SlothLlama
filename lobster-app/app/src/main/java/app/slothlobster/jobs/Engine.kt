@@ -105,6 +105,11 @@ class Engine(private val lobster: Lobster) {
             val offline = lobster.offlineReason()
             lobster.setLive { it.copy(waitingFor = offline) }
             if (offline != null) return
+            // (1.16) SlothLlama's devices in step: sealed files out and in, before the jobs.
+            runCatching { lobster.carrier.carry() }.onFailure { e ->
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                store.log("problem", "Couldn't carry devices in step", e.message.orEmpty())
+            }
             checkRepeats()
             resting.clear()
             while (!lobster.isPaused()) {

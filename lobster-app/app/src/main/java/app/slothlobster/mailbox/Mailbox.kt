@@ -185,6 +185,25 @@ class Mailbox(private val context: Context, private val prefs: SharedPreferences
         folder()?.let { root -> dir(root, MODELS).findFile(if (part) "$name.part" else name)?.delete() }
     }
 
+    // --- (1.16) SlothLlama's devices in step: sealed snapshots the Lobster carries but can't open ---
+
+    /** This device's SlothLlama snapshots waiting to go out (sync/out), by name. */
+    fun syncOut(): List<Pair<String, ByteArray>> {
+        val root = folder() ?: return emptyList()
+        val out = root.findFile(SYNC)?.findFile(SYNC_OUT)?.takeIf { it.isDirectory } ?: return emptyList()
+        return out.listFiles().filter { it.isFile && isSyncName(it.name.orEmpty()) }.take(MAX_SYNC_FILES)
+            .mapNotNull { f -> read(f, MAX_SYNC_BYTES)?.let { f.name.orEmpty() to it } }
+    }
+
+    /** Leaves another device's snapshot for SlothLlama (sync/in/[name]). */
+    fun putSyncIn(name: String, bytes: ByteArray) {
+        require(isSyncName(name) && bytes.size <= MAX_SYNC_BYTES)
+        val root = folder() ?: error("The mailbox folder can't be opened.")
+        val inbox = dir(dir(root, SYNC), SYNC_IN)
+        inbox.findFile(name)?.delete()
+        write(inbox, name, bytes)
+    }
+
     // --- files ---
 
     private fun folder(): DocumentFile? {
@@ -195,8 +214,8 @@ class Mailbox(private val context: Context, private val prefs: SharedPreferences
     private fun dir(root: DocumentFile, name: String): DocumentFile =
         root.findFile(name)?.takeIf { it.isDirectory } ?: root.createDirectory(name) ?: error("Can't write to the mailbox folder.")
 
-    private fun read(file: DocumentFile): ByteArray? = try {
-        if (file.length() > MAX_FILE_BYTES) null
+    private fun read(file: DocumentFile, most: Long = MAX_FILE_BYTES): ByteArray? = try {
+        if (file.length() > most) null
         else context.contentResolver.openInputStream(file.uri)?.use { it.readBytes() }
     } catch (e: Exception) {
         Log.w(TAG, "Couldn't read ${file.name}", e)
@@ -222,5 +241,15 @@ class Mailbox(private val context: Context, private val prefs: SharedPreferences
         const val STOP = "STOP"
         const val MODELS = "models"
         private const val MAX_FILE_BYTES = 1L * 1024 * 1024
+        /** (1.16) sync/out: SlothLlama's own snapshots; sync/in: the other devices'. */
+        const val SYNC = "sync"
+        const val SYNC_IN = "in"
+        const val SYNC_OUT = "out"
+        const val MAX_SYNC_BYTES = 16L * 1024 * 1024
+        private const val MAX_SYNC_FILES = 12
+        private val SYNC_NAME = Regex("^[a-f0-9]{16}\\.sync$")
+
+        /** A snapshot's name: a device id (16 hex characters) and ".sync", nothing else. */
+        fun isSyncName(name: String): Boolean = SYNC_NAME.matches(name)
     }
 }

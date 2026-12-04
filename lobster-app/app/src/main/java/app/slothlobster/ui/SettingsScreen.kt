@@ -152,6 +152,9 @@ fun SettingsScreen(
                 )
             }
 
+            // (1.16) How SlothLlama's sealed devices-in-step files travel.
+            DevicesSection()
+
             Section("Search engines") {
                 Panel {
                     Search.ENGINES.forEachIndexed { i, name ->
