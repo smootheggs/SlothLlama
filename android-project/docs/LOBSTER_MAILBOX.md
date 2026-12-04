@@ -139,8 +139,8 @@ of kind `covers` with `fileName` `slothbooks-covers.json`, about 20 books each:
 ## The edition (SlothLlama 1.32, SlothLobster 1.8)
 
 The edition's settings go as an `edition` order (never offered in the order box) whose text is
-the plan as JSON, under 4,000 characters (SlothLlama refuses to send a longer one rather than cut
-it short):
+the plan as JSON, under 4,000 characters, or 16,000 for SlothLobster 1.17 and later (SlothLlama
+refuses to send a longer one rather than cut it short):
 
 ```json
 { "format": "slothexpress-plan", "v": 1, "on": true,
@@ -154,7 +154,7 @@ it short):
   or corner's language) or `top` (Google News's top stories for the language's region). A page
   that isn't a feed is read for its links to the same site that look like articles (the biggest
   group of them, in page order): that's how Easy Mandarin News, which has no feed, is read.
-- The Lobster checks the plan (times, at most 10 sections and 8 corners of known languages, six
+- The Lobster checks the plan (times, at most 12 sections (10 before 1.17) and 8 corners of known languages, six
   sources each, counts capped, words trimmed, links through the same https check as fetches),
   keeps it, and answers with a catch of kind `edition-plan` ("Edition settings saved"), or with
   `now`, the first edition. While the plan is on, it replaces the daily brief.
@@ -183,6 +183,47 @@ it short):
 - A page saved for later (a `later` catch, 1.13.4) carries the same lines in its Markdown, each
   starting `%%aside%% `. The Lobster takes that mark out of the page's own words first, so only it
   can write one.
+
+### Sections that say what they're about (SlothLlama 1.95, SlothLobster 1.17)
+
+SlothLlama works out what a section is about (a country or region from the Atlas, words, or a
+followed story) into words, and sends them with the section. The plan may then be up to 16,000
+characters; only fields that differ from their defaults are sent, `format` and `v` always first.
+
+```json
+{ "name": "Venezuela", "count": 4,
+  "search": ["Venezuela", "Caracas"], "news": ["es-419|VE|es-419"],
+  "match": ["Venezuela", "Venezuelan", "venezolan*", "Caracas", "Maracaibo"], "atLeast": 1,
+  "narrow": [], "never": ["Gran Hermano"], "lift": [], "inSummary": false, "days": 2,
+  "perOutlet": 2, "neverFrom": ["Daily Rumour"], "to": "paper", "until": 0 }
+```
+
+- `search`: words for a headline search (`intitle:… OR intitle:…`, eight words a search, two
+  searches at most) in each Google News edition in `news`, written `hl|gl|ceid-language` and
+  checked to be plain codes; none means US English. `days` (1–7) is how far back it looks.
+- Every story the section's sources bring is then judged, in this order: an outlet left out (the
+  plan's `muteOutlets` or the section's `neverFrom`), a muted word, a `never` word (headline or
+  summary), then `match` in the headline (or the summary too, with `inSummary`): `atLeast` of
+  them, then one of `narrow` when given. Words are whole words, accents and case ignored; a word
+  ending in `*` is a stem (four letters or more before it); Chinese, Japanese and Korean words
+  are found inside the text. A section without `match` keeps what's left, as before.
+- The same story from several outlets is told once (the version with a summary, then the newest,
+  with the others in `also`); words common to the day's headlines don't make two stories one.
+  `perOutlet` caps one outlet's share; `lift` (and the plan's) puts stories first.
+- Each paper section then says what it did: `looked`, `wanted`, `folded`, `days`, and up to 30
+  titles it `left` out with why (`{ "title", "outlet", "url", "why" }`); each story says `why` it's
+  in (`"headline: gold · lifted: Fed"`).
+- `to` (`paper`, `both`, `later`) is where SlothLlama puts the section's stories; `until` ends a
+  followed story's section. An older Lobster ignores all of this and reads `sources` as before.
+
+**Try it.** An `edition-try` order (never offered in the order box) carries one section to make
+now: `{ "format": "slothexpress-try", "v": 1, "ref": "s-…", "section": { … }, "lift": [],
+"mute": [], "muteOutlets": [] }`. The Lobster reads its sources without leaving out stories already
+in a paper, judges them as above without reading them clean or remembering them, and answers with
+a catch of kind `edition-try` whose file `sloth-try.json` is `{ "format": "slothexpress-try", "v": 1,
+"ref", "name", "made", "stories", "left", "looked", "folded", "spare", "notes" }`. SlothLlama shows
+it on the section's page and keeps it only while it runs; `ref` (letters, digits and `-`) says which
+section asked.
 
 ## Models for SlothLlama (SlothLlama 1.67, SlothLobster 1.15)
 

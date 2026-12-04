@@ -28,6 +28,12 @@ goes out on the web, and brings back what it finds for SlothLlama to read offlin
   holds it awake till the paper is sent, and an edition only counts as made once it's sent. One
   that fails is tried again (15, 15, 30, 30, then every 60 minutes) until four hours after its
   time; then a notice says why, and SlothLlama's Express shows it too.
+  Since 1.17 a section can say what it's about, as SlothLlama worked it out: the Lobster searches
+  headlines (`intitle:`) for a few of its words in the Google News editions it names, then judges
+  every story it found against all of them, never words first, so the paper's sections stay on
+  their topic. The same story from several outlets is told once, one outlet's share can be capped,
+  and each section sends back what it left out and why. **Try it** (an `edition-try` order) makes
+  one section now, without reading the stories or remembering them.
 - **Opening a story for SlothLlama** (1.11): SlothLlama hands over a story's link and the Lobster
   opens it in Chrome's in-app view (Custom Tabs), with Save for later and Read it clean in
   SlothLlama added to the tab's menu. Each visit is in the Log, with the browser that opened it.
@@ -168,7 +174,9 @@ If the mailbox folder itself is already shared between your devices with Syncthi
   before handing the Lobster anything), so a look-alike under either app's name gets nothing.
 - An edition plan is plain data: feed and page links (HTTPS, public sites only), news searches and
   numbers, checked and capped before it's kept. A listing page is read for its links to the same
-  site; nothing on it is run.
+  site; nothing on it is run. (1.17) A section's words are only matched, never run: each is checked
+  to be letters, digits and a few marks (a stem's `*` at the end), at most 40 characters, and a
+  Google News edition must be plain language and country codes before it goes into a link.
 - The edition's alarm (1.14) reaches only the Lobster's own receiver, which no other app can call
   (not exported), through an immutable intent that carries nothing: the plan is read from the
   Lobster's own storage. The exact alarm is Android's "Alarms & reminders" switch, yours to turn

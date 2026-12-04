@@ -23,9 +23,42 @@ data class EditionTime(val name: String = "Morning", val h: Int = 7, val m: Int 
 /**
  * A section: its name, where its stories come from and how many it shows. A source is a feed or
  * page link, "search: words" (a news search), or "top" (the region's top stories).
+ *
+ * (1.17) A section can also say what it's about, as SlothLlama worked it out: [search] words for a
+ * headline search in each of the Google News editions in [news], and the words every story is
+ * judged by ([match], [narrow], [never]; see Sift). A section without them works as before.
  */
 @Serializable
-data class EditionSection(val name: String, val sources: List<String> = emptyList(), val count: Int = 5)
+data class EditionSection(
+    val name: String,
+    val sources: List<String> = emptyList(),
+    val count: Int = 5,
+    /** Words to search headlines for ("Venezuela", "Caracas"). */
+    val search: List<String> = emptyList(),
+    /** Google News editions to search, "hl|gl|ceid-language" ("es-419|VE|es-419"); none means the US English one. */
+    val news: List<String> = emptyList(),
+    /** A story's headline must have one of these (or [atLeast] of them); none means no check. */
+    val match: List<String> = emptyList(),
+    val atLeast: Int = 1,
+    /** And, when given, one of these too. */
+    val narrow: List<String> = emptyList(),
+    /** Left out wherever these appear, headline or summary. */
+    val never: List<String> = emptyList(),
+    /** Stories with these come first. */
+    val lift: List<String> = emptyList(),
+    /** Look for the words in the summary too. */
+    val inSummary: Boolean = false,
+    /** How far back a search looks, in days (1 to 7). */
+    val days: Int = 2,
+    /** At most this many stories from one outlet (0: any). */
+    val perOutlet: Int = 0,
+    /** Outlets left out of this section. */
+    val neverFrom: List<String> = emptyList(),
+    /** "paper", "both" or "later": where SlothLlama puts its stories. The Lobster makes it the same way. */
+    val to: String = "paper",
+    /** A followed story's section ends at this time (epoch ms; 0: never). */
+    val until: Long = 0
+)
 
 /** A language corner: the day's biggest stories in [lang] ("zh", "yue", "ja", "fr", "de", "es", "it"). */
 @Serializable
@@ -54,6 +87,8 @@ data class EditionPlan(
     val lift: List<String> = emptyList(),
     /** Stories with these words are left out. */
     val mute: List<String> = emptyList(),
+    /** (1.17) Outlets left out of every section. */
+    val muteOutlets: List<String> = emptyList(),
     /** Make an edition as soon as the plan arrives. */
     val now: Boolean = false,
     val sentAt: Long = 0
@@ -85,11 +120,58 @@ data class EdStory(
     /** The story's own lead picture, drawn again here as a small JPEG, in base64 (1.11). */
     val pic: String = "",
     /** Why there's no clean text, when there isn't ("a paywall or a page that needs its script"). */
-    val pageOnly: String = ""
+    val pageOnly: String = "",
+    /** (1.17) Why it's in its section: "headline: gold · lifted: Fed". */
+    val why: String = ""
 )
 
+/**
+ * A section of the paper. (1.17) With what the section looked at, what it wanted, how many
+ * stories were the same story told by another outlet, and the titles it left out with why.
+ */
 @Serializable
-data class EdSection(val name: String, val stories: List<EdStory> = emptyList())
+data class EdSection(
+    val name: String,
+    val stories: List<EdStory> = emptyList(),
+    val looked: Int = 0,
+    val wanted: Int = 0,
+    val folded: Int = 0,
+    val days: Int = 0,
+    val left: List<EdLeft> = emptyList()
+)
+
+/**
+ * (1.17) "Try it": one section made now, without reading the stories or remembering them, so a
+ * section can be tuned before the next paper. The answer to an "edition-try" order.
+ */
+@Serializable
+data class TryOut(
+    val format: String = Editions.TRY_FORMAT,
+    val v: Int = 1,
+    /** SlothLlama's own name for the section it asked about, sent back as it came. */
+    val ref: String = "",
+    val name: String,
+    val made: Long,
+    val stories: List<EdStory> = emptyList(),
+    val left: List<EdLeft> = emptyList(),
+    val looked: Int = 0,
+    val folded: Int = 0,
+    /** Stories that passed but didn't fit the section's number. */
+    val spare: Int = 0,
+    val notes: List<String> = emptyList()
+)
+
+/** What an "edition-try" order asks: one section, with the paper's own mute and lift. */
+@Serializable
+data class TryOrder(
+    val format: String = Editions.TRY_FORMAT,
+    val v: Int = 1,
+    val ref: String = "",
+    val section: EditionSection,
+    val lift: List<String> = emptyList(),
+    val mute: List<String> = emptyList(),
+    val muteOutlets: List<String> = emptyList()
+)
 
 @Serializable
 data class EdCorner(val lang: String, val name: String, val source: String = "", val stories: List<EdStory> = emptyList())
@@ -124,10 +206,14 @@ object Editions {
     const val PLAN_FORMAT = "slothexpress-plan"
     const val FORMAT = "slothexpress-edition"
     const val FILE_NAME = "sloth-express.json"
+    const val TRY_FORMAT = "slothexpress-try"
+    const val TRY_FILE = "sloth-try.json"
+    /** (1.17) A plan or a try may be this long: sections that say what they're about take room. */
+    const val MAX_PLAN_CHARS = 16_000
 
     val LANGS = setOf("zh", "yue", "ja", "fr", "de", "es", "it", "en")
     private const val MAX_TIMES = 4
-    private const val MAX_SECTIONS = 10
+    private const val MAX_SECTIONS = 12
     private const val MAX_CORNERS = 8
     private const val MAX_SOURCES = 6
     private const val MAX_WORDS = 30
@@ -149,16 +235,73 @@ object Editions {
                 EditionTime(name(it.name, "Edition"), it.h.coerceIn(0, 23), it.m.coerceIn(0, 59))
             }.distinctBy { it.name }.ifEmpty { listOf(EditionTime()) },
             top = p.top.coerceIn(0, 6),
-            sections = p.sections.take(MAX_SECTIONS).map {
-                EditionSection(name(it.name, "News"), sources(it.sources), it.count.coerceIn(1, 12))
-            }.filter { it.sources.isNotEmpty() },
+            sections = p.sections.take(MAX_SECTIONS).map(::section).filter { it.sources.isNotEmpty() || it.search.isNotEmpty() },
             corners = p.corners.take(MAX_CORNERS).filter { it.lang in LANGS }.map {
                 EditionCorner(it.lang, name(it.name, it.lang), sources(it.sources), it.count.coerceIn(1, 4), it.topic.trim().take(80))
             }.filter { it.sources.isNotEmpty() },
             lift = words(p.lift),
-            mute = words(p.mute)
+            mute = words(p.mute),
+            muteOutlets = outlets(p.muteOutlets)
         )
     }
+
+    /** One section within bounds: its words checked as words, its editions as codes, its numbers in range. */
+    fun section(s: EditionSection) = EditionSection(
+        name = name(s.name, "News"),
+        sources = sources(s.sources),
+        count = s.count.coerceIn(1, 12),
+        search = ruleWords(s.search, MAX_SEARCH),
+        news = s.news.map { it.trim() }.filter { Sift.edition(it) != null }.distinct().take(MAX_NEWS),
+        match = ruleWords(s.match, MAX_MATCH),
+        atLeast = s.atLeast.coerceIn(1, 3),
+        narrow = ruleWords(s.narrow, MAX_RULE),
+        never = ruleWords(s.never, MAX_RULE),
+        lift = ruleWords(s.lift, MAX_RULE),
+        inSummary = s.inSummary,
+        days = s.days.coerceIn(1, 7),
+        perOutlet = s.perOutlet.coerceIn(0, 5),
+        neverFrom = outlets(s.neverFrom),
+        to = s.to.takeIf { it in setOf("paper", "both", "later") } ?: "paper",
+        until = s.until.coerceAtLeast(0)
+    )
+
+    /** An "edition-try" order's text: the section checked like a plan's. Throws if it isn't one. */
+    fun parseTry(text: String): TryOrder {
+        val t = json.decodeFromString(TryOrder.serializer(), text)
+        require(t.format == TRY_FORMAT) { "Not a section to try" }
+        require(t.v == 1) { "A newer section than this SlothLobster reads (v${t.v}); update it" }
+        val s = section(t.section)
+        require(s.sources.isNotEmpty() || s.search.isNotEmpty()) { "The section has nowhere to look" }
+        return TryOrder(ref = t.ref.filter { it.isLetterOrDigit() || it == '-' }.take(40), section = s, lift = words(t.lift), mute = words(t.mute), muteOutlets = outlets(t.muteOutlets))
+    }
+
+    fun encodeTry(t: TryOut): String = json.encodeToString(TryOut.serializer(), t)
+
+    /**
+     * Words a rule may hold: plain words and phrases, a stem ending in "*" (four letters or more
+     * before it), up to 40 characters; nothing else.
+     */
+    fun ruleWords(list: List<String>, max: Int): List<String> = list.mapNotNull { raw ->
+        val w = raw.replace(Regex("[\\p{Cntrl}]"), "").trim().take(40)
+        val core = w.trimEnd('*')
+        when {
+            core.isBlank() || !RULE_WORD.matches(w) -> null
+            w.endsWith('*') && core.trim().length < 4 -> null
+            else -> w
+        }
+    }.distinctBy { Sift.fold(it) }.take(max)
+
+    private val RULE_WORD = Regex("^[\\p{L}\\p{N}][\\p{L}\\p{N}\\p{M} '’.&-]*\\*?$")
+
+    private fun outlets(list: List<String>) = list.map { it.replace(Regex("[\\p{Cntrl}]"), "").trim().take(60) }.filter { it.isNotBlank() }.distinctBy { it.lowercase() }.take(MAX_OUTLETS)
+
+    private const val MAX_SEARCH = 16
+    private const val MAX_NEWS = 3
+    private const val MAX_MATCH = 200
+    private const val MAX_RULE = 40
+    private const val MAX_OUTLETS = 30
+    /** Titles left out kept for each section. */
+    const val MAX_LEFT = 30
 
     private fun name(s: String, fallback: String) = s.replace(Regex("[\\p{Cntrl}]"), "").trim().take(40).ifBlank { fallback }
 
@@ -251,23 +394,23 @@ object Editions {
             .toSet()
     }
 
-    /** Two titles tell the same story when most of the shorter one's words are in the other. */
-    fun same(a: Set<String>, b: Set<String>): Boolean {
-        val small = minOf(a.size, b.size)
-        if (small < 3) return false
-        return a.intersect(b).size.toDouble() / small >= 0.6
-    }
+    /**
+     * Two titles tell the same story when most of the shorter one's words are in the other.
+     * (1.17) Words [common] to the day's headlines don't count: two stories that only share a
+     * name in the news aren't one story.
+     */
+    fun same(a: Set<String>, b: Set<String>, common: Set<String> = emptySet()): Boolean = Sift.same(a, b, common)
 
     /**
      * Stories several outlets carry: groups of [items] (outlet, item) telling the same story,
      * biggest first, then newest. Only groups with two or more different outlets count.
      */
-    fun topStories(items: List<Pair<String, FeedItem>>, max: Int): List<List<Pair<String, FeedItem>>> {
+    fun topStories(items: List<Pair<String, FeedItem>>, max: Int, common: Set<String> = emptySet()): List<List<Pair<String, FeedItem>>> {
         if (max <= 0) return emptyList()
         val keyed = items.map { it to words(it.second.title) }
         val groups = ArrayList<MutableList<Pair<Pair<String, FeedItem>, Set<String>>>>()
         for (k in keyed) {
-            val home = groups.firstOrNull { g -> g.any { same(it.second, k.second) } }
+            val home = groups.firstOrNull { g -> g.any { same(it.second, k.second, common) } }
             if (home != null) home += k else groups += mutableListOf(k)
         }
         return groups
@@ -283,6 +426,71 @@ object Editions {
         val lead = group.maxWith(compareBy<Pair<String, FeedItem>> { if (it.second.summary.isNotBlank()) 1 else 0 }.thenBy { it.second.at })
         val outlets = group.map { it.first }.distinctBy { it.lowercase() }
         return story(lead.first, lead.second).copy(outlets = outlets.size, also = outlets.filterNot { it.equals(lead.first, ignoreCase = true) })
+    }
+
+    // --- sifting a section (1.17) ---
+
+    /** A story that made it through a section's rules: its outlet, why it's in, and who else told it. */
+    data class Candidate(val outlet: String, val item: FeedItem, val why: String = "", val also: List<String> = emptyList()) {
+        fun story(): EdStory = story(outlet, item).copy(why = why.take(80), outlets = 1 + also.size, also = also.take(8))
+    }
+
+    /** A section sifted: what stays (in order), what was left out and why, and how many were the same story. */
+    data class Sifted(val kept: List<Candidate>, val left: List<EdLeft>, val folded: Int, val looked: Int)
+
+    /**
+     * A section's stories, sifted: each judged by the section's rules (and the paper's mute words and
+     * outlets), the same story from several outlets told once (by its best version), no more than
+     * [perOutlet] from one outlet, and lifted stories first. [items] come interleaved from the
+     * section's sources, newest of each first; their order is kept otherwise.
+     */
+    fun sift(
+        items: List<Pair<String, FeedItem>>,
+        rules: Rules,
+        perOutlet: Int = 0,
+        mute: List<Sift.Word> = emptyList(),
+        muteOutlets: Set<String> = emptySet(),
+        lift: List<Sift.Word> = emptyList(),
+        common: Set<String> = emptySet()
+    ): Sifted {
+        val left = ArrayList<EdLeft>()
+        fun leave(outlet: String, item: FeedItem, why: String) {
+            if (left.size < MAX_LEFT) left += EdLeft(item.title.take(200), outlet.take(60), item.link.takeIf { it.startsWith("https://") }.orEmpty().take(2_000), why.take(80))
+        }
+        val kept = ArrayList<Candidate>()
+        for ((outlet, item) in items) {
+            val v = Sift.judge(item, outlet, rules, mute, muteOutlets)
+            if (v.kept) kept += Candidate(outlet, item, v.why) else leave(outlet, item, v.why)
+        }
+        // One story, told once: the version with a summary (then the newest) leads, where the first came.
+        val groups = ArrayList<MutableList<Pair<Candidate, Set<String>>>>()
+        for (c in kept) {
+            val w = words(c.item.title)
+            val home = groups.firstOrNull { g -> g.any { same(it.second, w, common) } }
+            if (home != null) home += c to w else groups += mutableListOf(c to w)
+        }
+        val told = groups.map { g ->
+            val lead = g.maxWith(compareBy<Pair<Candidate, Set<String>>> { if (it.first.item.summary.isNotBlank()) 1 else 0 }.thenBy { it.first.item.at }).first
+            val others = g.map { it.first.outlet }.distinctBy { it.lowercase() }.filterNot { it.equals(lead.outlet, ignoreCase = true) }
+            lead.copy(also = others)
+        }
+        val perCount = HashMap<String, Int>()
+        val spread = told.filter { c ->
+            if (perOutlet <= 0) return@filter true
+            val k = c.outlet.lowercase()
+            val n = perCount[k] ?: 0
+            if (n >= perOutlet) {
+                leave(c.outlet, c.item, "more than $perOutlet from ${c.outlet.take(40)}")
+                false
+            } else {
+                perCount[k] = n + 1
+                true
+            }
+        }
+        val lifts = (rules.lift + lift)
+        val withLift = spread.map { c -> Sift.lifted(c.item, lifts)?.let { w -> c.copy(why = listOf(c.why, "lifted: ${w.label}").filter { it.isNotBlank() }.joinToString(" · ")) to true } ?: (c to false) }
+        val ordered = withLift.filter { it.second }.map { it.first } + withLift.filterNot { it.second }.map { it.first }
+        return Sifted(ordered, left, kept.size - told.size, items.size)
     }
 
     fun story(outlet: String, item: FeedItem, paras: List<EdPara> = emptyList()) = EdStory(

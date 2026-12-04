@@ -13,8 +13,8 @@ android {
         applicationId = "app.slothlobster"
         minSdk = 29
         targetSdk = 35
-        versionCode = 25
-        versionName = "1.16.1"
+        versionCode = 26
+        versionName = "1.17.0"
         manifestPlaceholders["appLabel"] = "SlothLobster"
     }
 

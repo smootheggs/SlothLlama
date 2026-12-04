@@ -4,6 +4,32 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLobster 1.17.0 — 2026-12-04
+
+**Sections that stay on topic**
+
+- A section can now say what it's about (SlothLlama 1.95 works it out), and the Lobster judges
+  every story by it. It searches **headlines** for a few of the section's words (`intitle:`), in
+  the Google News editions the section names (Spanish from Venezuela, English from the US…), then
+  checks each story it found against all of the section's words: never words first (headline or
+  summary), then a section word in the headline, whole words, accents and case ignored. That is
+  why a Markets section full of "gold" stories about colours and medals happened: it searched whole
+  articles and nothing checked the stories after. Now "Golden State" isn't gold, and "Gold Coast"
+  can be a never word.
+- **The same story told once.** Stories from several outlets that tell the same story fold into
+  one, with the others named; words common to the day's headlines (a name in every story) don't
+  make two stories one. That applies to the top stories too.
+- One outlet's share of a section can be capped; outlets can be left out of a section or of the
+  whole paper. Each section sends back what it looked at, what it kept, how many it folded in, and
+  the titles it left out with why; each story says why it's in.
+- **Try it**: an `edition-try` order makes one section now, without reading its stories or
+  remembering them, so it can be tuned before the next paper. It isn't kept on the Lobster's shelf.
+- The edition's settings may now be up to 16,000 characters (sections that say what they're about
+  take room), and a paper may have 12 sections. A plan from before reads as it did.
+- Safety: a section's words are only ever matched, never run; each is checked to be plain letters,
+  digits and a few marks, and an edition to be plain language and country codes, before it goes
+  into a link. Tests: SiftTests.
+
 ## SlothLobster 1.16.1 — 2026-12-04
 
 **Why Google said no**

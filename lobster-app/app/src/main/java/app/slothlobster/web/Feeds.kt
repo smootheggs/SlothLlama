@@ -137,6 +137,17 @@ object Feeds {
         return "https://news.google.com/rss/search?q=" + URLEncoder.encode(q, "UTF-8") + "&" + googleEdition(lang)
     }
 
+    /**
+     * (1.17) A headline search ([query] built by Sift: "intitle:…") in one Google News edition
+     * ([edition] as "hl|gl|ceid-language"), looking back [days]. Null for an edition that isn't
+     * plain codes.
+     */
+    fun headlineSearch(query: String, days: Int, edition: String): String? {
+        val ed = app.slothlobster.jobs.Sift.edition(edition) ?: return null
+        val q = query.trim() + " when:${days.coerceIn(1, 7)}d"
+        return "https://news.google.com/rss/search?q=" + URLEncoder.encode(q, "UTF-8") + "&" + ed
+    }
+
     /** Google News's own top stories for a language's home region. */
     fun topStories(lang: String): String = "https://news.google.com/rss?" + googleEdition(lang)
 
