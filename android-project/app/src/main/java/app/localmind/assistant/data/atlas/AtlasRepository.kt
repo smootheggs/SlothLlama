@@ -78,6 +78,7 @@ class AtlasRepository @Inject constructor(@ApplicationContext private val contex
     private var subdivisions: List<AtlasSubdivision>? = null
     private var subOutlines: List<Rings>? = null
     private var finder: PlaceFinder? = null
+    private var placeBook: app.localmind.assistant.domain.edition.PlaceBook? = null
     private val regions = HashMap<String, AtlasRegions>()
     private val flags = object : LruCache<String, ImageBitmap>(80) {}
     private val prefs = context.getSharedPreferences("atlas", Context.MODE_PRIVATE)
@@ -208,6 +209,21 @@ class AtlasRepository @Inject constructor(@ApplicationContext private val contex
                 .map { (_, s) -> AtlasHit(s.a3, s.english, listOfNotNull(s.type.ifBlank { null }, w.byA3[s.a3]?.english).joinToString(" · ")) }
             (countries + cities + regions).distinctBy { it.a3 + it.title }.take(limit)
         }
+    }
+
+    /**
+     * (1.95) The countries as places an Express section can be about: their names, capitals, biggest
+     * cities and what their people are called (demonyms.json), read without the outlines.
+     */
+    suspend fun placeBook(): app.localmind.assistant.domain.edition.PlaceBook = lock.withLock {
+        placeBook ?: withContext(Dispatchers.Default) {
+            val countries = world?.countries ?: AtlasFiles.countries(String(asset("countries.json"), Charsets.UTF_8))
+            val places = world?.places ?: AtlasFiles.places(String(asset("places.json"), Charsets.UTF_8))
+            val subs = subdivisions ?: AtlasFiles.subdivisions(String(asset("subdivisions.json"), Charsets.UTF_8))
+            val demonyms = runCatching { app.localmind.assistant.domain.edition.PlaceBooks.demonyms(String(asset("demonyms.json"), Charsets.UTF_8)) }
+                .onFailure { Log.w(TAG, "No demonyms", it) }.getOrDefault(emptyMap())
+            app.localmind.assistant.domain.edition.PlaceBooks.build(countries, places, subs, demonyms)
+        }.also { placeBook = it }
     }
 
     suspend fun finder(): PlaceFinder {

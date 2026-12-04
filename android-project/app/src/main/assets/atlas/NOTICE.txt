@@ -18,4 +18,11 @@ MIT License:
   copyright notice and this permission notice shall be included in all copies or substantial
   portions of the Software. THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND.
 
-Built by scripts/atlas/build_atlas.py; the relief by scripts/atlas/build_relief.py.
+What each country's people are called (demonyms.json, 1.95): the English and French words
+from mledoze/countries (github.com/mledoze/countries, commit 5d15c0ff), made available under the
+Open Database License (ODbL) 1.0, whose text is in LICENSE-countries-ODbL.txt; the Spanish words
+were written for SlothLlama. demonyms.json is a database derived from mledoze/countries (each
+word's other forms added, and kept by country code), and is offered under the ODbL in turn.
+
+Built by scripts/atlas/build_atlas.py; the relief by scripts/atlas/build_relief.py; the demonyms
+by scripts/atlas/build_demonyms.py.

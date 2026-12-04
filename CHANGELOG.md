@@ -4,6 +4,35 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 1.95.0 — 2026-12-04
+
+**Sections from anything**
+
+- **+ New section** in the Express's settings asks what it's about: a country or a region from
+  the Atlas, words, or a starter. Venezuela brings its names, what its people are called
+  (Venezuelan, venezolano), Caracas and its biggest cities, in English and the language of the
+  news you pick: Spanish from Venezuela's own Google News edition, English, or both. Latin
+  America brings its 33 countries. A place name another country has too (Valencia is also in
+  Spain) is left out, and the page says so, in case you want it back.
+- **Starters** (Precious metals, AI and chips, Formula 1, Europe, Latin America) are settings,
+  not part of the app: keep any section as a starter, remove the ones you don't use.
+- A section's page shows the words it came to, lets you strike any or add your own (they stay
+  when what it's about changes), the news it searches, how many and how fresh, and under
+  **Fine-tune** the rest: feeds you trust, narrowing words, never words, lift, how many of its
+  words a headline needs, at most so many from one outlet, outlets left out.
+- **Try it** asks the Lobster to make the section now and shows what it would keep and leave
+  out, and why, before the next paper.
+- **In the paper**: a long press says why a story is in its section; each section says what it
+  kept, left out and folded in (one story from two outlets is told once); the titles it left out
+  are a tap away; a section that came up short says so and offers to look back a week.
+- The old Markets and Asia sections become their better-judged versions (Asia as Hong Kong and
+  China, from the Atlas), and any other news search becomes the words its section is about.
+  The settings then say to send them. Outlets can be left out of the whole paper too.
+- What each country's people are called comes from mledoze/countries (Open Database License,
+  noted in assets/atlas/NOTICE.txt with the licence beside it); the Spanish words were written
+  here. Needs SlothLobster 1.17; an older Lobster makes the sections as before, and the settings
+  say so. Tests: SectionsUnitTests.
+
 ## SlothLobster 1.17.0 — 2026-12-04
 
 **Sections that stay on topic**

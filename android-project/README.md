@@ -224,6 +224,23 @@ the pictures to `app/build/outputs/roborazzi/`.
   it, the Atlas, read or unread, and whether a tap on that outlet opens the page instead.
   Settings: times (morning, evening…), weekends, length, sections (tap to swap), top stories,
   words to lift or mute, corners with their sources, topics and story counts, and who sits on the desk.
+  **Sections from anything** (1.95, needs SlothLobster 1.17): **+ New section** asks what it's about:
+  a country or region from the Atlas (Venezuela brings Venezuela, Venezuelan, venezolano, Caracas
+  and its biggest cities, in the language of the news you pick: Spanish from Venezuela's own Google
+  News edition, English, or both), words, or a starter (Precious metals, AI and chips, Formula 1,
+  Europe, Latin America: settings like any other, yours to add to or delete). The Lobster searches
+  headlines with a few of the words and judges every story against all of them, so a story only
+  comes in when its headline is about the section ("Golden State" isn't gold; never words such as
+  "Gold Coast" or "silver lining" keep the rest out). A place name another country has (Valencia)
+  is left out unless you add it back. **Fine-tune** holds the rest: feeds you trust, narrowing
+  words, never, lift, how many words a headline needs, at most so many from one outlet, outlets
+  left out. **Try it** asks the Lobster to make the section now and shows what it would keep and
+  leave out, and why. In the paper, a long press says why a story is in, each section says what it
+  kept, left out and folded in (the same story from two outlets is told once), the titles it left
+  out are a tap away, and a section that came up short offers to look back a week. Older settings
+  are brought over once: the old Markets and Asia sections become their better-judged versions and
+  any other news search becomes the words its section is about. What each country's people are
+  called comes from mledoze/countries (ODbL; see assets/atlas/NOTICE.txt).
 - **Atlas** (1.33). Home → Atlas: a world map kept on the tablet (Natural Earth, public domain;
   flags from flag-icons, MIT). Pinch and drag; tap a country for its card: flag, its English name
   always and its names in the tutors' languages, capital, subdivisions (provinces, states,

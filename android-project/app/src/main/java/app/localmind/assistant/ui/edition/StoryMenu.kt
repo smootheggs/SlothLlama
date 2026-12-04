@@ -44,6 +44,7 @@ import app.localmind.assistant.domain.edition.EditionSetup
 import app.localmind.assistant.domain.edition.Editions
 import app.localmind.assistant.ui.reader.readingMinutes
 import app.localmind.assistant.ui.theme.SlothPalette as P
+import app.localmind.assistant.ui.theme.SlothType
 
 /** What can be done with a news story: from a tap, the long-press menu, or the clean view. */
 internal class StoryActions(
@@ -106,6 +107,8 @@ internal fun StoryMenu(
         Text(story.title, color = P.Text, fontFamily = SERIF, fontSize = 18.sp, lineHeight = 24.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
         val small = listOf(Editions.smallPrint(story, now), if (clean) "$minutes min read" else "").filter { it.isNotBlank() }.joinToString(" · ")
         if (small.isNotBlank()) Text(small, color = P.Faint, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        // (1.95) What brought it into its section.
+        if (story.why.isNotBlank()) Text("Why it's here: ${story.why}", color = P.Muted, style = SlothType.Small)
     }
     HorizontalDivider(color = P.Border)
     if (story.url.isNotBlank()) {

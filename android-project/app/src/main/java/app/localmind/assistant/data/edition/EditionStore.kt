@@ -83,6 +83,31 @@ class EditionStore @Inject constructor(@ApplicationContext context: Context) {
         _openAsk.value = null
     }
 
+    /**
+     * (1.95) Sections tried ("Try it"): the Lobster's newest answer for each, by the section's key,
+     * and when each was asked and not yet answered. Kept while the app runs; a try is for now.
+     */
+    private val _tries = MutableStateFlow<Map<String, app.localmind.assistant.domain.edition.TryOut>>(emptyMap())
+    val tries: StateFlow<Map<String, app.localmind.assistant.domain.edition.TryOut>> = _tries.asStateFlow()
+    private val _trying = MutableStateFlow<Map<String, Long>>(emptyMap())
+    val trying: StateFlow<Map<String, Long>> = _trying.asStateFlow()
+
+    fun askedTry(ref: String) {
+        _trying.value = _trying.value + (ref to System.currentTimeMillis())
+    }
+
+    /** Keeps a section's try (its file's text). False if it isn't one. */
+    fun keepTryBlocking(text: String): Boolean {
+        val t = runCatching { Editions.parseTry(text) }.getOrElse {
+            Log.w(TAG, "Not a section tried", it)
+            return false
+        }
+        if (t.ref.isEmpty()) return true
+        _tries.value = _tries.value + (t.ref to t)
+        _trying.value = _trying.value - t.ref
+        return true
+    }
+
     /** A desk persona asked for notes from a chat: (edition id, persona id), until the notes are kept. */
     private val _pendingDesk = MutableStateFlow<Pair<String, String>?>(null)
     val pendingDesk: StateFlow<Pair<String, String>?> = _pendingDesk.asStateFlow()

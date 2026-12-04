@@ -51,10 +51,13 @@ import app.localmind.assistant.domain.edition.EditionSection
 import app.localmind.assistant.domain.edition.EditionSetup
 import app.localmind.assistant.domain.edition.EditionTime
 import app.localmind.assistant.domain.edition.Editions
+import app.localmind.assistant.domain.edition.Sections
 import app.localmind.assistant.domain.persona.Persona
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.localmind.assistant.ui.common.room
 import app.localmind.assistant.ui.settings.ToggleRow
 import app.localmind.assistant.ui.theme.SlothPalette as P
+import app.localmind.assistant.ui.theme.SlothType
 import app.localmind.assistant.ui.trading.Field
 import app.localmind.assistant.ui.trading.FilledButton
 import app.localmind.assistant.ui.trading.Pill
@@ -65,7 +68,6 @@ import java.util.Date
 /** What's being edited in a dialog. */
 private sealed interface Editing {
     data class Time(val index: Int) : Editing
-    data class Section(val index: Int) : Editing
     data class Corner(val index: Int) : Editing
 }
 
@@ -80,12 +82,25 @@ internal fun EditionSettings(setup: EditionSetup, personas: List<Persona>, vm: E
     val plan = setup.plan
     var editing by remember { mutableStateOf<Editing?>(null) }
     var swapFrom by rememberSaveable { mutableStateOf(-1) }
+    // (1.95) A section's own page, or a new one being made (kept in the view model, so turning the tablet keeps them).
+    val draft by vm.draft.collectAsStateWithLifecycle()
+    val picking by vm.picking.collectAsStateWithLifecycle()
+    val lobsterVersion by vm.lobsterVersion.collectAsStateWithLifecycle()
+
+    draft?.let { d ->
+        SectionEditor(d.section, d.isNew, vm, onChange = vm::changeDraft, onClose = vm::closeSection)
+        return
+    }
+    if (picking) {
+        NewSectionPage(setup, vm, onPicked = { vm.openSection(it, isNew = true) }, onCancel = { vm.setPicking(false) })
+        return
+    }
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val wide = room().wide
         val pad = if (wide) 40.dp else 20.dp
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = pad).padding(bottom = 48.dp)) {
-            SendCard(setup, onSend = { vm.send(now = false) }, onSendNow = { vm.send(now = true) })
+            SendCard(setup, lobsterVersion, onSend = { vm.send(now = false) }, onSendNow = { vm.send(now = true) })
 
             val left: @Composable () -> Unit = {
                 ToggleRow("The edition", "Off: the Lobster goes back to its daily brief.", plan.on) { on -> vm.edit { it.copy(plan = it.plan.copy(on = on)) } }
@@ -137,22 +152,23 @@ internal fun EditionSettings(setup: EditionSetup, personas: List<Persona>, vm: E
                     ) {
                         Column(Modifier.weight(1f)) {
                             Text(s.name, color = P.Text, fontSize = 15.sp)
-                            Text(s.sources.joinToString(", ", transform = Editions::sourceLabel), color = P.Faint, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(
+                                Sections.summary(s).ifBlank { s.sources.joinToString(", ", transform = Editions::sourceLabel) },
+                                color = P.Faint, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis
+                            )
                         }
-                        QuietButton("Edit", muted = true) { editing = Editing.Section(i) }
+                        QuietButton("Edit", muted = true) { vm.openSection(s, isNew = false) }
                         Stepper(s.count, 1, 12) { n -> vm.edit { st -> st.copy(plan = st.plan.copy(sections = st.plan.sections.mapIndexed { j, x -> if (j == i) x.copy(count = n) else x })) } }
                     }
                 }
-                if (plan.sections.size < 10) {
-                    QuietButton("+ Add a section") {
-                        vm.edit { it.copy(plan = it.plan.copy(sections = it.plan.sections + EditionSection("New section", emptyList(), Editions.sizes(it.length)))) }
-                        editing = Editing.Section(plan.sections.size)
-                    }
+                if (plan.sections.size < 12) {
+                    QuietButton("+ New section") { vm.setPicking(true) }
                 }
 
-                SectionHead("Filters")
+                SectionHead("Filters", "every section")
                 WordChips("Lift", "Stories with these words come first in their section", plan.lift) { words -> vm.edit { it.copy(plan = it.plan.copy(lift = words)) } }
                 WordChips("Mute", "Stories with these words are left out", plan.mute) { words -> vm.edit { it.copy(plan = it.plan.copy(mute = words)) } }
+                WordChips("Outlets left out", "As the paper names them (needs SlothLobster 1.17)", plan.muteOutlets) { vm.setMuteOutlets(it) }
             }
 
             val right: @Composable () -> Unit = {
@@ -238,17 +254,6 @@ internal fun EditionSettings(setup: EditionSetup, personas: List<Persona>, vm: E
                 onDismiss = { editing = null }
             )
         }
-        is Editing.Section -> plan.sections.getOrNull(e.index)?.let { s ->
-            SourcesDialog(
-                title = "Section", name = s.name, sources = s.sources, topic = null,
-                onDone = { name, sources, _ ->
-                    vm.edit { st -> st.copy(plan = st.plan.copy(sections = st.plan.sections.mapIndexed { j, x -> if (j == e.index) x.copy(name = name, sources = sources) else x })) }
-                    editing = null
-                },
-                onRemove = { vm.edit { st -> st.copy(plan = st.plan.copy(sections = st.plan.sections.filterIndexed { j, _ -> j != e.index })) }; editing = null },
-                onDismiss = { editing = null }
-            )
-        }
         is Editing.Corner -> plan.corners.getOrNull(e.index)?.let { c ->
             SourcesDialog(
                 title = "${CornerLanguage.of(c.lang)?.label ?: c.name} corner", name = null, sources = c.sources, topic = c.topic,
@@ -265,7 +270,7 @@ internal fun EditionSettings(setup: EditionSetup, personas: List<Persona>, vm: E
 }
 
 @Composable
-private fun SendCard(setup: EditionSetup, onSend: () -> Unit, onSendNow: () -> Unit) {
+private fun SendCard(setup: EditionSetup, lobsterVersion: String?, onSend: () -> Unit, onSendNow: () -> Unit) {
     val fmt = remember { DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT) }
     val status = when {
         setup.sentAt == 0L -> "Not sent yet: the Lobster makes its daily brief until it has these."
@@ -282,12 +287,18 @@ private fun SendCard(setup: EditionSetup, onSend: () -> Unit, onSendNow: () -> U
             FilledButton("Send to the Lobster", onClick = onSend)
             QuietButton("Send and make one now", onClick = onSendNow)
         }
-        Text("Needs SlothLobster 1.8 or newer.", color = P.Faint, fontSize = 12.sp)
+        // (1.95) An older Lobster makes the sections as before, without their words.
+        val old = !Editions.lobsterAtLeast(lobsterVersion, 1, 17)
+        Text(
+            if (old) "This Lobster (${lobsterVersion.orEmpty()}) makes the sections without their words, and takes shorter settings: update it to 1.17 or newer."
+            else "Sections judged by their words need SlothLobster 1.17 or newer.",
+            color = if (old) P.Warning else P.Faint, style = SlothType.Small
+        )
     }
 }
 
 @Composable
-private fun Stepper(value: Int, min: Int, max: Int, onChange: (Int) -> Unit) {
+internal fun Stepper(value: Int, min: Int, max: Int, onChange: (Int) -> Unit) {
     Row(
         Modifier.height(36.dp).border(1.dp, P.Control, RoundedCornerShape(18.dp)).padding(horizontal = 2.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -328,7 +339,7 @@ private fun OnSwitch(checked: Boolean, description: String, onChange: (Boolean) 
 /** Words as chips (a tap takes one off) and a field to add one. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun WordChips(label: String, detail: String, words: List<String>, onChange: (List<String>) -> Unit) {
+internal fun WordChips(label: String, detail: String, words: List<String>, onChange: (List<String>) -> Unit) {
     var adding by remember { mutableStateOf("") }
     Column(Modifier.padding(vertical = 6.dp)) {
         Text("$label · $detail", color = P.Faint, fontSize = 12.sp)

@@ -143,10 +143,36 @@ class EditionViewModel @Inject constructor(
 
     private var started = false
 
+    /** (1.95) The Atlas's countries as places a section can be about; null until read. */
+    private val _book = MutableStateFlow<app.localmind.assistant.domain.edition.PlaceBook?>(null)
+    val book: StateFlow<app.localmind.assistant.domain.edition.PlaceBook?> = _book.asStateFlow()
+
+    /** (1.95) Sections tried: the Lobster's answer for each (by section key), and those still waited for. */
+    val tries: StateFlow<Map<String, app.localmind.assistant.domain.edition.TryOut>> = store.tries
+    val trying: StateFlow<Map<String, Long>> = store.trying
+
+    /** (1.95) The Lobster's version, as its status says ("1.17.0"); null until it has said. */
+    val lobsterVersion: StateFlow<String?> = mailbox.state.map { it.status?.version?.takeIf { v -> v.isNotBlank() } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
     init {
         viewModelScope.launch {
             store.load()
             runCatching { desk.load() }
+            // (1.95) Every section has a key (they're found by it when edited), Atlas or not.
+            if (store.setup.value.plan.sections.any { it.id.isBlank() }) {
+                store.saveSetup { app.localmind.assistant.domain.edition.Sections.withIds(it, ::newSectionId) }
+            }
+            // Older settings are brought up to date once, with the Atlas's words for their sections;
+            // they're then changed since they were sent, so the settings say to send them.
+            val b = runCatching { atlas.placeBook() }.getOrNull() ?: return@launch
+            _book.value = b
+            if (store.setup.value.shape < app.localmind.assistant.domain.edition.Sections.SHAPE) {
+                store.saveSetup { st ->
+                    val up = app.localmind.assistant.domain.edition.Sections.upgrade(st, b, ::newSectionId)
+                    if (st.sentAt > 0) up.copy(changedAt = System.currentTimeMillis()) else up
+                }
+            }
         }
     }
 
@@ -483,13 +509,130 @@ class EditionViewModel @Inject constructor(
         store.saveSetup { s -> change(s).copy(changedAt = System.currentTimeMillis()) }
     }
 
+    // --- sections (1.95) ---
+
+    /** The section open on its own page and whether it's new; kept here so turning the tablet keeps your changes. */
+    data class SectionDraft(val section: app.localmind.assistant.domain.edition.EditionSection, val isNew: Boolean)
+
+    private val _draft = MutableStateFlow<SectionDraft?>(null)
+    val draft: StateFlow<SectionDraft?> = _draft.asStateFlow()
+    private val _picking = MutableStateFlow(false)
+    /** The new-section page is open. */
+    val picking: StateFlow<Boolean> = _picking.asStateFlow()
+
+    fun openSection(s: app.localmind.assistant.domain.edition.EditionSection, isNew: Boolean) {
+        _picking.value = false
+        _draft.value = SectionDraft(s, isNew)
+    }
+
+    fun changeDraft(s: app.localmind.assistant.domain.edition.EditionSection) {
+        _draft.value = _draft.value?.copy(section = s)
+    }
+
+    fun closeSection() {
+        _draft.value = null
+    }
+
+    fun setPicking(on: Boolean) {
+        _picking.value = on
+    }
+
+    /** A section's words worked out again from what it's about and your changes (as is until the Atlas is read). */
+    fun recompile(s: app.localmind.assistant.domain.edition.EditionSection): app.localmind.assistant.domain.edition.EditionSection =
+        _book.value?.let { app.localmind.assistant.domain.edition.Sections.recompile(s, it) } ?: s
+
+    /** What's worth saying about a section's words ("Valencia is left out: …"). */
+    fun notes(s: app.localmind.assistant.domain.edition.EditionSection): List<String> =
+        _book.value?.let { b -> app.localmind.assistant.domain.edition.Sections.compile(s, b).notes }.orEmpty()
+
+    /** Countries whose name (in any language the Atlas has) has [query] in it, best first. */
+    fun places(query: String): List<app.localmind.assistant.domain.edition.PlaceFacts> {
+        val b = _book.value ?: return emptyList()
+        val q = app.localmind.assistant.domain.edition.Sections.fold(query)
+        if (q.length < 2) return emptyList()
+        return b.places.filter { f -> (listOf(f.english) + f.names.values).any { app.localmind.assistant.domain.edition.Sections.fold(it).contains(q) } }
+            .sortedWith(compareBy<app.localmind.assistant.domain.edition.PlaceFacts> { if (app.localmind.assistant.domain.edition.Sections.fold(it.english).startsWith(q)) 0 else 1 }.thenByDescending { it.pop })
+            .take(6)
+    }
+
+    /** A new section, not yet in the settings: from a place, a region, words or a starter. */
+    fun newPlace(f: app.localmind.assistant.domain.edition.PlaceFacts) =
+        _book.value?.let { app.localmind.assistant.domain.edition.Sections.fromPlace(f, it, newSectionId(), Editions.sizes(setup.value.length)) }
+
+    fun newRegion(r: app.localmind.assistant.domain.edition.Region) =
+        _book.value?.let { app.localmind.assistant.domain.edition.Sections.fromRegion(r, it, newSectionId(), Editions.sizes(setup.value.length)) }
+
+    fun newWords(words: List<String>) =
+        app.localmind.assistant.domain.edition.Sections.fromWords(words, newSectionId(), Editions.sizes(setup.value.length))
+
+    fun newFromStarter(st: app.localmind.assistant.domain.edition.EditionSection) =
+        recompile(st.copy(id = newSectionId(), count = Editions.sizes(setup.value.length)))
+
+    /** Keeps a section: the one with its key replaced, or a new one added at the end. */
+    fun saveSection(s: app.localmind.assistant.domain.edition.EditionSection) = edit { st ->
+        val section = recompile(s)
+        val sections = st.plan.sections
+        val next = if (sections.any { it.id == s.id }) sections.map { if (it.id == s.id) section else it } else (sections + section).take(MAX_SECTIONS)
+        st.copy(plan = st.plan.copy(sections = next))
+    }
+
+    fun removeSection(id: String) = edit { st -> st.copy(plan = st.plan.copy(sections = st.plan.sections.filterNot { it.id == id })) }
+
+    /** A section kept as a starter: what it's about and its rules, under its name. */
+    fun saveStarter(s: app.localmind.assistant.domain.edition.EditionSection) = edit { st ->
+        val starter = s.copy(id = "", until = 0)
+        st.copy(starters = (st.starters.filterNot { it.name.equals(s.name, ignoreCase = true) } + starter).takeLast(MAX_STARTERS))
+    }.also { _message.value = "Kept as a starter" }
+
+    fun removeStarter(name: String) = edit { st -> st.copy(starters = st.starters.filterNot { it.name == name }) }
+
+    /** Outlets left out of every section. */
+    fun setMuteOutlets(list: List<String>) = edit { st -> st.copy(plan = st.plan.copy(muteOutlets = list.distinctBy { it.lowercase() }.take(30))) }
+
+    /** "Look back a week" under a section that came up short: changed and sent, for the next paper. */
+    fun lookBack(sectionName: String) = viewModelScope.launch {
+        store.saveSetup { st ->
+            st.copy(plan = st.plan.copy(sections = st.plan.sections.map { if (it.name == sectionName) it.copy(days = 7) else it }), changedAt = System.currentTimeMillis())
+        }
+        send(now = false).join()
+    }
+
+    /** True when the Lobster says it's older than 1.17, which doesn't know what sections are about. */
+    fun oldLobster(): Boolean = !Editions.lobsterAtLeast(lobsterVersion.value, 1, 17)
+
+    /**
+     * "Try it": the section (as it is in the editor) sent to the Lobster to make now; its answer
+     * comes back to [tries]. Needs SlothLobster 1.17.
+     */
+    fun tryIt(s: app.localmind.assistant.domain.edition.EditionSection) = viewModelScope.launch {
+        if (oldLobster()) {
+            _message.value = "Try it needs SlothLobster 1.17: update it in Obtainium"
+            return@launch
+        }
+        val section = recompile(s)
+        if (section.search.isEmpty() && section.sources.isEmpty()) {
+            _message.value = "Say what it's about, or add a feed, first"
+            return@launch
+        }
+        val text = Editions.tryOrder(store.setup.value, section, s.id) ?: run {
+            _message.value = "Too many words to try at once: take a few out"
+            return@launch
+        }
+        _message.value = runCatching {
+            mailbox.send(OrderKind.EDITION_TRY, text, deliver = "edition")
+            store.askedTry(s.id)
+            "Asked the Lobster: its answer shows here"
+        }.getOrElse { it.message ?: "Couldn't send it" }
+    }
+
     /** Puts the settings in the mailbox; with [now], the Lobster makes an edition straight away. */
     fun send(now: Boolean) = viewModelScope.launch {
         val s = store.setup.value
         val at = System.currentTimeMillis()
-        val text = Editions.planOrder(s, now, at)
+        // An older Lobster cuts every order at 4,000 characters: refuse rather than send half.
+        val text = Editions.planOrder(s, now, at, if (oldLobster()) Editions.OLD_LOBSTER_PLAN_CHARS else Editions.MAX_PLAN_CHARS)
         if (text == null) {
-            _message.value = "Too many sources or words for one order: take a few out"
+            _message.value = if (oldLobster()) "Too long for this Lobster: update it to 1.17, or take a few words out" else "Too many sources or words for one order: take a few out"
             return@launch
         }
         _message.value = runCatching {
@@ -499,8 +642,12 @@ class EditionViewModel @Inject constructor(
         }.getOrElse { it.message ?: "Couldn't send the settings" }
     }
 
+    private fun newSectionId(): String = "s-" + java.util.UUID.randomUUID().toString().replace("-", "").take(8)
+
     private companion object {
         /** A story attached to a chat: the clean text, cut at this. */
         const val MAX_ASK_CHARS = 24_000
+        const val MAX_SECTIONS = 12
+        const val MAX_STARTERS = 20
     }
 }

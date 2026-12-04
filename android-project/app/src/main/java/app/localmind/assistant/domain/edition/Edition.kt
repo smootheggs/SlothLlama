@@ -18,9 +18,43 @@ import java.util.Locale
 @Serializable
 data class EditionTime(val name: String = "Morning", val h: Int = 7, val m: Int = 0)
 
-/** A source is a feed or page link, "search: words" (a news search) or "top" (the region's top stories). */
+/**
+ * A section. A source is a feed or page link, "search: words" (a news search) or "top" (the
+ * region's top stories).
+ *
+ * (1.95) A section says what it's about ([about]: places, regions, words, a story), and that is
+ * worked out here into words: [search] for headline searches in the Google News editions in [news],
+ * and the words each story is judged by ([match], [narrow], [never]), as the Lobster's Sift does.
+ * [added] and [removed] are your own changes to the worked-out words, kept apart so they survive
+ * when [about] changes. The Lobster's jobs/Edition.kt reads the same fields (SlothLobster 1.17).
+ */
 @Serializable
-data class EditionSection(val name: String, val sources: List<String> = emptyList(), val count: Int = 5)
+data class EditionSection(
+    val name: String,
+    val sources: List<String> = emptyList(),
+    val count: Int = 5,
+    val search: List<String> = emptyList(),
+    val news: List<String> = emptyList(),
+    val match: List<String> = emptyList(),
+    val atLeast: Int = 1,
+    val narrow: List<String> = emptyList(),
+    val never: List<String> = emptyList(),
+    val lift: List<String> = emptyList(),
+    val inSummary: Boolean = false,
+    val days: Int = 2,
+    val perOutlet: Int = 0,
+    val neverFrom: List<String> = emptyList(),
+    /** "paper", "both" (the paper and Later) or "later" (Later only). */
+    val to: String = "paper",
+    /** A followed story's section ends then (epoch ms; 0: never). */
+    val until: Long = 0,
+    // --- kept on the tablet only (not sent) ---
+    /** A key that stays when the name changes ("s-" and 8 letters or digits). */
+    val id: String = "",
+    val about: List<SectionAbout> = emptyList(),
+    val added: List<String> = emptyList(),
+    val removed: List<String> = emptyList()
+)
 
 @Serializable
 data class EditionCorner(
@@ -46,6 +80,8 @@ data class EditionPlan(
     val corners: List<EditionCorner> = emptyList(),
     val lift: List<String> = emptyList(),
     val mute: List<String> = emptyList(),
+    /** (1.95) Outlets left out of every section. */
+    val muteOutlets: List<String> = emptyList(),
     val now: Boolean = false,
     val sentAt: Long = 0
 )
@@ -73,11 +109,57 @@ data class EdStory(
     /** The story's lead picture as the Lobster sent it (base64 JPEG); moved to a file when kept. */
     val pic: String = "",
     /** Why there's no clean text ("Google News links open only in a browser"), when there isn't. */
-    val pageOnly: String = ""
+    val pageOnly: String = "",
+    /** (1.95, Lobster 1.17) Why it's in its section: "headline: gold · lifted: Fed". */
+    val why: String = ""
 )
 
+/** (1.95) A story a section left out, and why: kept with the paper, titles only. */
 @Serializable
-data class EdSection(val name: String, val stories: List<EdStory> = emptyList())
+data class EdLeft(val title: String, val outlet: String = "", val url: String = "", val why: String = "")
+
+/**
+ * A section of the paper. (1.95, Lobster 1.17) With what it looked at, what it wanted, how many were
+ * the same story from another outlet, how far back its searches looked, and the titles it left out.
+ */
+@Serializable
+data class EdSection(
+    val name: String,
+    val stories: List<EdStory> = emptyList(),
+    val looked: Int = 0,
+    val wanted: Int = 0,
+    val folded: Int = 0,
+    val days: Int = 0,
+    val left: List<EdLeft> = emptyList()
+)
+
+/** (1.95) "Try it": one section the Lobster made just now (an "edition-try" catch's file). */
+@Serializable
+data class TryOut(
+    val format: String = Editions.TRY_FORMAT,
+    val v: Int = 1,
+    val ref: String = "",
+    val name: String,
+    val made: Long,
+    val stories: List<EdStory> = emptyList(),
+    val left: List<EdLeft> = emptyList(),
+    val looked: Int = 0,
+    val folded: Int = 0,
+    val spare: Int = 0,
+    val notes: List<String> = emptyList()
+)
+
+/** (1.95) What a "Try it" order asks the Lobster: one section, with the paper's own mute and lift. */
+@Serializable
+data class TryOrder(
+    val format: String = Editions.TRY_FORMAT,
+    val v: Int = 1,
+    val ref: String = "",
+    val section: EditionSection,
+    val lift: List<String> = emptyList(),
+    val mute: List<String> = emptyList(),
+    val muteOutlets: List<String> = emptyList()
+)
 
 @Serializable
 data class EdCorner(val lang: String, val name: String, val source: String = "", val stories: List<EdStory> = emptyList())
@@ -131,7 +213,11 @@ data class EditionSetup(
      * Outlets (as the paper names them, lower case) whose stories a tap opens on their page (1.45).
      * Every other story with clean text opens clean; one without opens its page.
      */
-    val tapPage: List<String> = emptyList()
+    val tapPage: List<String> = emptyList(),
+    /** (1.95) Sections kept as starting points for new ones: yours to add to, edit or delete. */
+    val starters: List<EditionSection> = Sections.defaultStarters(),
+    /** (1.95) Which shape the settings are in; older ones are brought up to date when read. */
+    val shape: Int = 0
 ) {
     /** Changed since the Lobster last took it. */
     val unsent: Boolean get() = changedAt > sentAt
@@ -217,9 +303,25 @@ object Editions {
     const val PLAN_FORMAT = "slothexpress-plan"
     const val FORMAT = "slothexpress-edition"
     const val FILE_NAME = "sloth-express.json"
+    const val TRY_FORMAT = "slothexpress-try"
+    const val TRY_FILE = "sloth-try.json"
     const val TRADER_ID = "persona-trader"
-    /** The Lobster takes orders of 4,000 characters at most. */
-    const val MAX_PLAN_CHARS = 3_900
+    /**
+     * (1.95) A plan may be this long for SlothLobster 1.17 and later, which takes the edition's
+     * settings whole up to 16,000 characters; an older Lobster cuts every order at 4,000.
+     */
+    const val MAX_PLAN_CHARS = 15_900
+    const val OLD_LOBSTER_PLAN_CHARS = 3_900
+
+    /**
+     * (1.95) Whether the Lobster's version (as its status says, "1.17.0") is at least [major].[minor].
+     * Unknown (no status yet) counts as yes: an order it doesn't know comes back with a note.
+     */
+    fun lobsterAtLeast(version: String?, major: Int, minor: Int): Boolean {
+        val parts = version?.trim()?.split('.')?.mapNotNull { it.takeWhile(Char::isDigit).toIntOrNull() } ?: return true
+        if (parts.size < 2) return true
+        return parts[0] > major || (parts[0] == major && parts[1] >= minor)
+    }
 
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
@@ -237,7 +339,7 @@ object Editions {
             also = x.also.take(8).map { it.take(60) },
             paras = x.paras.take(20).map { EdPara(it.t.take(1_200), it.en.take(1_200), it.aside) },
             url = x.url.takeIf { it.startsWith("https://") }.orEmpty().take(2_000),
-            pic = "", pageOnly = ""
+            pic = "", pageOnly = "", why = plain(x.why, 80)
         )
         // A news story read clean: a whole article's worth, its picture, or why it's page only.
         fun newsStory(x: EdStory) = s(x).copy(
@@ -248,9 +350,44 @@ object Editions {
         return e.copy(
             name = e.name.take(40),
             top = e.top.take(8).map(::newsStory),
-            sections = e.sections.take(12).map { sec -> EdSection(sec.name.take(40), sec.stories.take(15).map(::newsStory)) },
+            sections = e.sections.take(12).map { sec ->
+                EdSection(
+                    sec.name.take(40), sec.stories.take(15).map(::newsStory),
+                    looked = sec.looked.coerceIn(0, 10_000), wanted = sec.wanted.coerceIn(0, 12), folded = sec.folded.coerceIn(0, 10_000),
+                    days = sec.days.coerceIn(0, 7), left = sec.left.take(30).map(::left)
+                )
+            },
             corners = e.corners.take(10).map { c -> EdCorner(c.lang.take(4), c.name.take(40), c.source.take(60), c.stories.take(5).map(::s)) },
             notes = e.notes.take(20).map { it.take(200) }
+        )
+    }
+
+    /** One plain line of at most [max] characters: no control characters. */
+    private fun plain(t: String, max: Int) = t.replace(Regex("[\\p{Cntrl}]+"), " ").trim().take(max)
+
+    private fun left(l: EdLeft) = EdLeft(
+        plain(l.title, 200), plain(l.outlet, 60),
+        l.url.takeIf { it.startsWith("https://") }.orEmpty().take(2_000), plain(l.why, 80)
+    )
+
+    /** A "Try it" answer, within bounds. Throws if it isn't one. */
+    fun parseTry(text: String): TryOut {
+        val t = json.decodeFromString(TryOut.serializer(), text)
+        require(t.format == TRY_FORMAT) { "Not a section tried" }
+        require(t.v == 1) { "A newer answer than this SlothLlama reads (v${t.v})" }
+        return t.copy(
+            ref = t.ref.filter { it.isLetterOrDigit() || it == '-' }.take(40),
+            name = plain(t.name, 40),
+            stories = t.stories.take(12).map { x ->
+                x.copy(
+                    title = plain(x.title, 240), summary = plain(x.summary, 400), outlet = plain(x.outlet, 60), meta = plain(x.meta, 80),
+                    also = x.also.take(8).map { plain(it, 60) }, paras = emptyList(), pic = "", pageOnly = "", why = plain(x.why, 80),
+                    url = x.url.takeIf { it.startsWith("https://") }.orEmpty().take(2_000)
+                )
+            },
+            left = t.left.take(30).map(::left),
+            looked = t.looked.coerceIn(0, 10_000), folded = t.folded.coerceIn(0, 10_000), spare = t.spare.coerceIn(0, 10_000),
+            notes = t.notes.take(10).map { plain(it, 200) }
         )
     }
 
@@ -259,18 +396,44 @@ object Editions {
     fun encodeSetup(s: EditionSetup): String = json.encodeToString(EditionSetup.serializer(), s)
     fun parseSetup(text: String): EditionSetup = json.decodeFromString(EditionSetup.serializer(), text)
 
+    /** The plan as sent: only what differs from the defaults, so sections that say a lot still fit. */
+    private val wire = Json { ignoreUnknownKeys = true; encodeDefaults = false }
+
     /**
-     * The order text: the plan as JSON, without the corners switched off. Null when it's too
-     * long for one order.
+     * The order text: the plan as JSON, without the corners switched off, a followed story's section
+     * that has ended, or what only the tablet needs (what a section is about, your own changes to its
+     * words, its key). Null when it's longer than [max] characters.
      */
-    fun planOrder(setup: EditionSetup, now: Boolean, at: Long): String? {
+    fun planOrder(setup: EditionSetup, now: Boolean, at: Long, max: Int = MAX_PLAN_CHARS): String? {
         val plan = setup.plan.copy(
+            sections = setup.plan.sections.filter { it.until == 0L || it.until > at }.map(::wireSection),
             corners = setup.plan.corners.filter { it.on }.map { it.copy(on = true) },
             now = now,
             sentAt = at
         )
-        val text = json.encodeToString(EditionPlan.serializer(), plan)
-        return text.takeIf { it.length <= MAX_PLAN_CHARS }
+        val full = withFormat(PLAN_FORMAT, wire.encodeToJsonElement(EditionPlan.serializer(), plan))
+        return full.takeIf { it.length <= max }
+    }
+
+    /** A section as the Lobster reads it. */
+    fun wireSection(s: EditionSection) = s.copy(id = "", about = emptyList(), added = emptyList(), removed = emptyList())
+
+    /** A "Try it" order's text for one section, with the paper's mute and lift; null when it's too long. */
+    fun tryOrder(setup: EditionSetup, section: EditionSection, ref: String): String? {
+        val t = TryOrder(ref = ref, section = wireSection(section).copy(until = 0), lift = setup.plan.lift, mute = setup.plan.mute, muteOutlets = setup.plan.muteOutlets)
+        val full = withFormat(TRY_FORMAT, wire.encodeToJsonElement(TryOrder.serializer(), t))
+        return full.takeIf { it.length <= MAX_PLAN_CHARS }
+    }
+
+    /** The JSON with its format and version always written first: a reader takes them as given, never as defaults. */
+    private fun withFormat(format: String, e: kotlinx.serialization.json.JsonElement): String {
+        val fields = (e as? kotlinx.serialization.json.JsonObject).orEmpty()
+        return kotlinx.serialization.json.JsonObject(
+            linkedMapOf<String, kotlinx.serialization.json.JsonElement>(
+                "format" to kotlinx.serialization.json.JsonPrimitive(format),
+                "v" to kotlinx.serialization.json.JsonPrimitive(1)
+            ) + fields.filterKeys { it != "format" && it != "v" }
+        ).toString()
     }
 
     fun stories(e: EditionOut): List<EdStory> = e.top + e.sections.flatMap { it.stories } + e.corners.flatMap { it.stories }
@@ -379,10 +542,15 @@ object Editions {
     fun defaultPlan(): EditionPlan = EditionPlan(
         times = listOf(EditionTime("Morning", 7, 0)),
         top = 3,
+        // (1.95) Markets and Asia say what they're about; their words are worked out from the
+        // Atlas when the settings are first read (Sections.upgrade).
         sections = listOf(
             EditionSection("World", listOf("https://feeds.bbci.co.uk/news/world/rss.xml", "https://feeds.npr.org/1001/rss.xml"), 5),
-            EditionSection("Markets", listOf("search: gold OR silver OR LBMA"), 4),
-            EditionSection("Asia", listOf("search: Hong Kong OR China economy"), 4),
+            Sections.defaultStarters().first().copy(name = "Markets", count = 4),
+            EditionSection(
+                "Hong Kong and China", count = 4, news = listOf(Sections.ENGLISH_US),
+                about = listOf(SectionAbout(SectionAbout.PLACE, "HKG", "Hong Kong"), SectionAbout(SectionAbout.PLACE, "CHN", "China"))
+            ),
             EditionSection("Tech", listOf(HN), 5)
         ),
         corners = defaultCorners()

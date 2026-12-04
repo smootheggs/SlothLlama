@@ -40,7 +40,7 @@ class EditionUnitTests {
 
     @Test
     fun `a plan too long for one order is refused, not cut short`() {
-        val big = EditionSetup().let { s -> s.copy(plan = s.plan.copy(mute = List(400) { "word$it" })) }
+        val big = EditionSetup().let { s -> s.copy(plan = s.plan.copy(mute = List(2_000) { "word$it" })) }
         assertEquals(null, Editions.planOrder(big, now = false, at = 0))
     }
 

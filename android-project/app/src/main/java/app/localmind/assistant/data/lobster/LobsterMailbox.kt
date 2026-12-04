@@ -200,11 +200,13 @@ class LobsterMailbox @Inject constructor(
         check(_state.value.enabled) { "The SlothLobster is switched off (Lobster page)." }
         val root = folder() ?: error("Choose the Lobster's mailbox folder first (Lobster page).")
         // Settings sent as JSON must arrive whole: too long is refused here, never cut short.
-        if (kind == OrderKind.EDITION) check(text.length <= MAX_ORDER_CHARS) { "The edition's settings are too long for one order: fewer sources or words." }
+        // (1.95) SlothLobster 1.17 takes the edition's settings and a section to try up to 16,000 characters.
+        val limit = if (kind == OrderKind.EDITION || kind == OrderKind.EDITION_TRY) MAX_PLAN_ORDER_CHARS else MAX_ORDER_CHARS
+        if (kind == OrderKind.EDITION || kind == OrderKind.EDITION_TRY) check(text.length <= limit) { "The edition's settings are too long for one order: fewer sources or words." }
         val order = LobsterOrder(
             id = UUID.randomUUID().toString(),
             kind = kind.id,
-            text = text.trim().take(MAX_ORDER_CHARS),
+            text = text.trim().take(limit),
             depth = if (deep) "deep" else "quick",
             deliver = deliver,
             createdAt = System.currentTimeMillis()
@@ -400,13 +402,18 @@ class LobsterMailbox @Inject constructor(
      */
     private fun keptEdition(root: DocumentFile, ci: CaughtItem): Boolean {
         val c = ci.item ?: return false
-        if (c.kind != EDITION && c.kind != EDITION_PLAN) return false
+        if (c.kind != EDITION && c.kind != EDITION_PLAN && c.kind != EDITION_TRY) return false
         return runCatching {
             if (c.kind == EDITION) {
                 val raw = c.fileBase64?.let { android.util.Base64.decode(it, android.util.Base64.DEFAULT) } ?: error("No paper attached")
                 check(editions.keepBlocking(String(raw, Charsets.UTF_8))) { "Not an edition" }
             }
-            if (c.orderId != null || c.kind == EDITION_PLAN) editions.acceptedBlocking(c.createdAt)
+            // (1.95) A section tried: shown in its settings, not kept.
+            if (c.kind == EDITION_TRY) {
+                val raw = c.fileBase64?.let { android.util.Base64.decode(it, android.util.Base64.DEFAULT) } ?: error("No section attached")
+                check(editions.keepTryBlocking(String(raw, Charsets.UTF_8))) { "Not a section tried" }
+            }
+            if (c.kind != EDITION_TRY && (c.orderId != null || c.kind == EDITION_PLAN)) editions.acceptedBlocking(c.createdAt)
             dir(root, CATCH).findFile(ci.fileName)?.delete()
             c.orderId?.let { id -> prefs.edit().putStringSet(KEY_DONE, (prefs.getStringSet(KEY_DONE, emptySet()).orEmpty() + id).toSet()).apply() }
             true
@@ -522,6 +529,8 @@ class LobsterMailbox @Inject constructor(
         /** The catch kinds of an edition and of the note that its settings were taken. */
         const val EDITION = "edition"
         const val EDITION_PLAN = "edition-plan"
+        /** (1.95) The answer to a section's "Try it". */
+        const val EDITION_TRY = "edition-try"
         /** (1.67) A model the Lobster brought, and a repository's list of them; and where they're left. */
         const val MODEL = "model"
         const val MODEL_LIST = "model-list"
@@ -542,6 +551,8 @@ class LobsterMailbox @Inject constructor(
         private const val MAX_SYNC_FILES = 12
         const val MAX_SYNC_BYTES = 16 * 1024 * 1024
         private const val MAX_ORDER_CHARS = 4_000
+        private const val MAX_PLAN_ORDER_CHARS = 16_000
+
         private const val MAX_KEPT_ORDERS = 30
         private const val MAX_CATCH = 50
         private const val MAX_FILE_BYTES = 20L * 1024 * 1024

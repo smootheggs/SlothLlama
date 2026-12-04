@@ -87,6 +87,7 @@ import app.localmind.assistant.ui.common.SlothTopBar
 import app.localmind.assistant.ui.home.WIDE
 import app.localmind.assistant.ui.reader.ReadAloud
 import app.localmind.assistant.ui.theme.SlothPalette as P
+import app.localmind.assistant.ui.theme.SlothType
 import app.localmind.assistant.ui.trading.FilledButton
 import app.localmind.assistant.ui.trading.Pill
 import app.localmind.assistant.ui.trading.QuietButton
@@ -461,7 +462,8 @@ private fun Paper(
         }
     }
     fun unread(list: List<EdStory>) = list.count { Editions.storyKey(it) !in read }
-    val sections = e.sections.filter { it.stories.isNotEmpty() }
+    // (1.95) A section that found nothing still shows, when it can say why.
+    val sections = e.sections.filter { it.stories.isNotEmpty() || it.left.isNotEmpty() || (it.wanted > 0 && it.looked == 0) }
     val hasCorners = e.corners.any { it.stories.isNotEmpty() }
     val parts = buildList {
         if (e.top.isNotEmpty()) add(PaperPart("top", "Top stories", unread(e.top)))
@@ -547,7 +549,10 @@ private fun Paper(
                 MarketStrip(tiles)
                 val news: @Composable () -> Unit = {
                     if (e.top.isNotEmpty()) block("top", "Top stories", e.top, true)
-                    sections.forEach { sec -> block("s:" + sec.name, sec.name, sec.stories, false) }
+                    sections.forEach { sec ->
+                        block("s:" + sec.name, sec.name, sec.stories, false)
+                        SectionFoot(sec, onLookBack = { vm.lookBack(sec.name) })
+                    }
                     BriefingPart(anchor("briefing"), onPlace)
                     if (e.notes.isNotEmpty()) Notes(e.notes)
                 }
@@ -592,6 +597,38 @@ private fun Paper(
                 place = places[Editions.storyKey(st)]?.named, now = now,
                 actions = actions, onDismiss = { menuKey = null }
             )
+        }
+    }
+}
+
+/**
+ * (1.95) Under a section: what it did ("4 kept · 9 left out · 1 folded in"), the titles it left out
+ * with why (folded until asked for), and when it came up short, how short and the offer to look
+ * back a week.
+ */
+@Composable
+private fun SectionFoot(sec: app.localmind.assistant.domain.edition.EdSection, onLookBack: () -> Unit) {
+    val tally = app.localmind.assistant.domain.edition.Sections.tally(sec)
+    val health = app.localmind.assistant.domain.edition.Sections.health(sec)
+    if (tally == null && health == null) return
+    var listed by rememberSaveable(sec.name) { mutableStateOf(false) }
+    Column(Modifier.fillMaxWidth().padding(top = 4.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                listOfNotNull(health?.text, tally).joinToString(" · "),
+                color = P.Faint, style = SlothType.Small, modifier = Modifier.weight(1f)
+            )
+            if (health?.lookBack == true) QuietButton("Look back a week", onClick = onLookBack)
+            if (sec.left.isNotEmpty()) QuietButton(if (listed) "Hide" else "Left out", muted = !listed) { listed = !listed }
+        }
+        if (listed) {
+            Text("Titles only, kept with the paper. A wrong call? Change the section's words in the settings.", color = P.Faint, style = SlothType.Small)
+            sec.left.forEach { l ->
+                Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+                    Text(l.title, color = P.Muted, fontFamily = SERIF, style = SlothType.Body)
+                    Text(listOf(l.outlet, l.why).filter { it.isNotBlank() }.joinToString(" · "), color = P.Faint, style = SlothType.Small)
+                }
+            }
         }
     }
 }
