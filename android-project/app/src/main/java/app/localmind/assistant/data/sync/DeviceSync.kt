@@ -133,7 +133,7 @@ class DeviceSync @Inject constructor(
     /** Stops keeping this device in step and forgets the key. Its notes stay as they are. */
     fun leave() {
         cached = null
-        prefs.edit().remove(KeyVault.KEY_WRAPPED).commit()
+        vault.clear()
         resetMemory()
     }
 

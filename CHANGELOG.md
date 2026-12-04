@@ -4,6 +4,14 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 1.94.2 — 2026-12-04
+
+**1.87–1.94 build, second fix**
+
+- Fixed: the build stopped at Devices in step's "Stop on this device", which removed the saved
+  key by reaching into a name the key vault keeps to itself. The vault now has its own clear(),
+  which removes the wrapped key (and any pre-1.14 plain copy), and devices in step uses it.
+
 ## SlothLlama 1.94.1 — 2026-12-04
 
 **1.87–1.94 build**

@@ -28,6 +28,11 @@ class KeyVault(private val prefs: SharedPreferences, private val alias: String =
         return plain
     }
 
+    /** (1.89) Forgets the key: the wrapped copy is removed (the Keystore's wrapping key stays). */
+    fun clear() {
+        prefs.edit().remove(KEY_WRAPPED).remove(KEY_PLAIN).commit()
+    }
+
     fun save(key: ByteArray) {
         val wrapped = Base64.getEncoder().encodeToString(wrap(key))
         prefs.edit().putString(KEY_WRAPPED, wrapped).remove(KEY_PLAIN).apply()

@@ -317,11 +317,8 @@ private fun MemoRecorder(viewModel: QuickNoteViewModel, state: DictationState) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (listening) Box(Modifier.size(8.dp).clip(SlothShapes.Round).background(P.Danger))
             Text(
-                when {
-                    listening -> "Recording · offline"
-                    piece != null -> "Writing it down · part ${piece!!.first} of ${piece!!.second}"
-                    else -> "Writing it down…"
-                },
+                if (listening) "Recording · offline"
+                else piece?.let { (part, of) -> "Writing it down · part $part of $of" } ?: "Writing it down…",
                 color = P.Accent, style = SlothType.Small
             )
         }
