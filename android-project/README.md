@@ -484,7 +484,10 @@ the pictures to `app/build/outputs/roborazzi/`.
   huggingface.co/ggml-org/embeddinggemma-300M-GGUF) also finds passages that say the same thing
   in other words or another language; it reads the library in the background (pausing while a
   reply is written) and runs on the CPU beside the chat model. Each item can be switched off or
-  removed; the library has its own database and isn't in backups. Kiwix files are read with
+  removed; the library has its own database and isn't in backups. (1.97.1) A Kiwix file that
+  won't open says why: a download that stopped short (its header gives the full length), a file
+  that isn't a ZIM, a newer format, a picker that hands it over as a stream, or Kiwix's own
+  reason. Kiwix files are read with
   [libkiwix](https://github.com/kiwix/java-libkiwix) (GPLv3).
 - **Memory of you.** Say "remember that I'm vegetarian" in any chat (or add it in Settings →
   Memory) and it goes with later messages as background. Only what you add is kept, in your

@@ -4,6 +4,17 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 1.97.1 — 2026-12-04
+
+**A Wikipedia file that won't open says why**
+
+- Adding a Kiwix .zim file that wouldn't open always said "That isn't a Kiwix .zim file, or it is
+  damaged", whatever the cause, and a complete 14.4 GB English Wikipedia did just that. Now the
+  start of the file is read first: a download that stopped part-way says how much arrived of how
+  much (the header records the full length), a file that isn't a ZIM or is a newer format says
+  so, and a file the picker hands over as a stream says to pick it from Downloads. Anything
+  else shows Kiwix's own reason. Tests: ZimHeaderUnitTests.
+
 ## SlothLlama 1.97.0 — 2026-12-04
 
 **Sections that send to Later, leave things out, and follow a story**

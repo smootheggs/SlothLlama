@@ -3,6 +3,8 @@ package app.localmind.assistant.data.library
 import android.content.Context
 import android.net.Uri
 import android.os.ParcelFileDescriptor
+import android.system.Os
+import android.system.OsConstants
 import android.util.Log
 import app.localmind.assistant.data.attachments.EpubText
 import app.localmind.assistant.domain.attachments.Attachments
@@ -110,12 +112,31 @@ class KiwixShelf @Inject constructor(@ApplicationContext private val context: Co
         }
         check(natives == true) { "Wikipedia files can't be read on this device (the Kiwix library didn't load)." }
         val pfd = context.contentResolver.openFileDescriptor(uri, "r") ?: error("Can't open that file.")
-        val archive = try {
-            Archive(pfd.fileDescriptor)
-        } catch (e: Throwable) {
+        // (1.97.1) Say why a file can't be read, before and after Kiwix tries, rather than one
+        // message for every cause.
+        fun fail(why: String): Nothing {
             runCatching { pfd.close() }
-            Log.w(TAG, "Not a ZIM file", e)
-            error("That isn't a Kiwix .zim file, or it is damaged.")
+            error(why)
+        }
+        val fd = pfd.fileDescriptor
+        val st = runCatching { Os.fstat(fd) }.getOrNull()
+        if (st != null && !OsConstants.S_ISREG(st.st_mode)) {
+            Log.w(TAG, "Not a plain file from ${uri.authority}: mode ${Integer.toOctalString(st.st_mode)}")
+            fail("Android hands this file over as a stream (from ${uri.authority}), which Kiwix can't read. In the picker, open it from Downloads or the tablet's own storage instead.")
+        }
+        val head = ByteArray(ZimHeader.SIZE)
+        val got = runCatching { Os.pread(fd, head, 0, head.size, 0L) }
+        got.exceptionOrNull()?.let { e ->
+            Log.w(TAG, "Can't read the start of ${uri.authority}", e)
+            fail("Android wouldn't let SlothLlama read the file (${e.message?.take(120) ?: e.javaClass.simpleName}).")
+        }
+        ZimHeader.problem(head.copyOf(got.getOrDefault(0).coerceIn(0, head.size)), st?.st_size ?: -1L)?.let { fail(it) }
+        val archive = try {
+            Archive(fd)
+        } catch (e: Throwable) {
+            Log.w(TAG, "Kiwix didn't open ${uri.authority} (${st?.st_size} bytes)", e)
+            val why = (e.message ?: e.javaClass.simpleName).replace(Regex("\\s+"), " ").take(200)
+            fail("Kiwix couldn't open it: $why")
         }
         return Opened(pfd, archive).also { opened[uri.toString()] = it }
     }
