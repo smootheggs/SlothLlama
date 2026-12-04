@@ -108,12 +108,37 @@ class Carrier(private val context: Context, private val mailbox: Mailbox) {
         return null
     }
 
-    /** Google's answer to [ask]'s screen. */
-    fun allowed(data: Intent?): Boolean {
-        val result = data?.let { d -> runCatching { Identity.getAuthorizationClient(context).getAuthorizationResultFromIntent(d) }.getOrNull() }
-        val ok = result?.accessToken != null
-        if (ok) setRoute(Route.DRIVE) else _state.value = _state.value.copy(problem = "Google didn't allow the Drive folder.")
-        return ok
+    /** Google's answer to [ask]'s screen; when it's no, [CarrierState.problem] says why, in Google's words and code. */
+    fun allowed(resultCode: Int, data: Intent?): Boolean {
+        val result = try {
+            data?.let { Identity.getAuthorizationClient(context).getAuthorizationResultFromIntent(it) }
+        } catch (e: Exception) {
+            _state.value = _state.value.copy(problem = reason(e))
+            return false
+        }
+        if (result?.accessToken != null) {
+            setRoute(Route.DRIVE)
+            return true
+        }
+        val why = if (resultCode != android.app.Activity.RESULT_OK) "Google's screen was closed before Drive was allowed." else "Google didn't give the Lobster access to Drive."
+        _state.value = _state.value.copy(problem = why)
+        return false
+    }
+
+    /**
+     * (1.16.1) Why Google said no, in plain words with its code. Code 10 is by far the most likely
+     * at first: Google doesn't know this app yet, until the Google Cloud setup is done.
+     */
+    fun reason(e: Throwable): String {
+        val code = (e as? com.google.android.gms.common.api.ApiException)?.statusCode
+        return when (code) {
+            10 -> "Google doesn't recognise this Lobster yet (code 10). In Google Cloud: an Android client with the package and SHA-1 below, the Drive API on, and your account as a test user."
+            12501, 16 -> "Google's screen was cancelled (code $code)."
+            7 -> "Couldn't reach Google (code 7). Check the connection."
+            17 -> "Google's sign-in isn't available on this device (code 17): use a folder instead."
+            null -> "Google said no: ${e.message?.take(120) ?: e.javaClass.simpleName}"
+            else -> "Google said no (code $code): ${e.message?.take(100).orEmpty()}"
+        }
     }
 
     /** A token for the Drive folder without asking; null if Google needs to ask again. */
@@ -123,7 +148,7 @@ class Carrier(private val context: Context, private val mailbox: Mailbox) {
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
-            error("Google's sign-in isn't answering on this device. Without Google's services, carry through a folder instead.")
+            error(reason(e))
         }
         return if (result.hasResolution()) null else result.accessToken
     }

@@ -4,6 +4,16 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLobster 1.16.1 — 2026-12-04
+
+**Why Google said no**
+
+- When Google doesn't allow the Drive folder, Devices in step now says why, with Google's code,
+  instead of only "Google didn't allow the Drive folder". Code 10 means Google doesn't know this
+  Lobster yet: the one-time Google Cloud setup (an Android client with the package and SHA-1 the
+  section shows, the Drive API on, your account as a test user) isn't done or doesn't match.
+  Closing Google's screen, no connection, and devices without Google's sign-in each say so too.
+
 ## SlothLlama 1.94.2 — 2026-12-04
 
 **1.87–1.94 build, second fix**

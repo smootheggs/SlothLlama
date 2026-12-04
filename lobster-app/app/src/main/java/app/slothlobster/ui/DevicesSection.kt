@@ -36,7 +36,7 @@ fun DevicesSection() {
     val scope = rememberCoroutineScope()
     var asking by remember { mutableStateOf<String?>(null) }
     val google = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
-        carrier.allowed(result.data)
+        carrier.allowed(result.resultCode, result.data)
     }
     val pickFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null) runCatching { carrier.setFolder(uri) }
@@ -46,7 +46,7 @@ fun DevicesSection() {
             asking = null
             runCatching { carrier.ask() }
                 .onSuccess { pending -> pending?.let { google.launch(IntentSenderRequest.Builder(it.intentSender).build()) } }
-                .onFailure { asking = "Google's sign-in isn't available here. Use a folder instead." }
+                .onFailure { asking = carrier.reason(it) }
         }
     }
     val now = System.currentTimeMillis()
