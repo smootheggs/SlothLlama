@@ -140,6 +140,15 @@ the pictures to `app/build/outputs/roborazzi/`.
   save it as a flashcard. Drawer → Dictionary searches by characters, pinyin (`nihao`,
   `ni3 hao3`) or English. Built from CC-CEDICT (CC BY-SA 4.0) with Jyutping from ToJyutping;
   CI fetches both at pinned checksums (`scripts/fetch-dictionary.sh`).
+- **Stroke order** (1.93). **How to write it** on any word's entry (Dictionary, the bubble's Look
+  up, a photo's word) draws each character's strokes in order on a practice grid, the brush
+  following each stroke's line, with Replay. About 9,500 simplified and traditional characters
+  from Make Me a Hanzi, whose shapes come from Arphic's free fonts under the **Arphic Public
+  License**: `scripts/fetch-strokes.sh` takes its `graphics.txt` at a pinned commit, checks its
+  SHA-256, and `scripts/build_strokes.py` splits it by Unicode block (a note in each file says
+  how it was changed, as the licence asks), with the licence text kept unaltered beside it
+  (`assets/strokes/ARPHICPL.TXT`). The data is read as text; paths are parsed with a strict
+  reader (`Strokes`, tested in StrokesUnitTests) and anything else is refused.
 - **Practice: the tutor loop** (Learn → Practice, 1.91). Every correction a tutor makes (its
   "✏️" line) is kept with what you wrote (`MistakeLog`, a file in private storage). The part that
   changed ("了", "les") tells a repeat: the same fix needed twice is a habit, shown under **Worth

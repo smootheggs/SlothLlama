@@ -12,6 +12,10 @@ JYUTPING_SHA256=af7fe10095a3ce91b5cf2bcd7e7c62002407f432c3083562f725ddc140c6fd7e
 
 PROJECT="$(cd "$(dirname "$0")/.." && pwd)"
 SCRIPT="$PROJECT/scripts/build_dictionary.py"
+
+# (1.93) The stroke-order data is built in the same step (pinned and checked the same way), so
+# the workflow needn't change.
+"$PROJECT/scripts/fetch-strokes.sh"
 OUT="$PROJECT/app/src/main/assets/dictionary"
 STAMP="$OUT/PINNED"
 WANT="$CEDICT_SHA256 $JYUTPING_SHA256 $(sha256sum "$SCRIPT" | cut -d' ' -f1)"

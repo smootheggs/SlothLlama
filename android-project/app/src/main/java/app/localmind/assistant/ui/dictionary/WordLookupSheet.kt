@@ -20,6 +20,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.outlined.EditNote
+import androidx.compose.material.icons.outlined.Gesture
 import androidx.compose.material.icons.outlined.RecordVoiceOver
 import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -91,6 +92,7 @@ fun WordLookupSheet(
  * Listen, Practise, and [onAddToNote] when there's a note to add it to; [onSyllable] opens a
  * syllable's tones.
  */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun WordLookupContent(
     lookup: WordLookup,
@@ -103,15 +105,24 @@ fun WordLookupContent(
     modifier: Modifier = Modifier,
     onAddToNote: ((String) -> Unit)? = null
 ) {
+    var writing by androidx.compose.runtime.saveable.rememberSaveable(lookup.word) { androidx.compose.runtime.mutableStateOf(false) }
     Column(modifier) {
         val spoken = lookup.entries.firstOrNull()?.let { if (script == ChineseScript.TRADITIONAL) it.traditional else it.simplified }
             ?: lookup.word
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        // (1.93) Wraps, so four actions fit a bubble.
+        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             SheetAction(Icons.AutoMirrored.Filled.VolumeUp, "Listen") { onSpeak(spoken) }
             if (onPractise != null) SheetAction(Icons.Outlined.RecordVoiceOver, "Practise saying it") { onPractise(spoken) }
             if (onAddToNote != null) SheetAction(Icons.Outlined.EditNote, "Add to note") { onAddToNote(noteLine(lookup, script, language)) }
+            // (1.93) How it's written, stroke by stroke.
+            if (spoken.any { app.localmind.assistant.domain.strokes.Strokes.isHan(it.toString()) }) {
+                SheetAction(Icons.Outlined.Gesture, if (writing) "Hide strokes" else "How to write it") { writing = !writing }
+            }
         }
         Spacer(Modifier.height(12.dp))
+        if (writing) {
+            app.localmind.assistant.ui.strokes.StrokeOrder(spoken, Modifier.padding(bottom = 12.dp))
+        }
 
         if (lookup.entries.isEmpty()) {
             // A Cantonese word CC-CEDICT doesn't have: its reading, then each character.

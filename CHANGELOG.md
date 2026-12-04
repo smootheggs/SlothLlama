@@ -4,6 +4,20 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 1.93.0 — 2026-12-04
+
+**Stroke order**
+
+- **How to write it**, on every word's entry: in the Dictionary, the bubble's Look up and a
+  photo's word. Each character is drawn stroke by stroke on a practice grid, the brush following
+  the stroke's line, with the stroke count and Replay. Tap a character to switch between them.
+- About 9,500 characters, simplified and traditional, from Make Me a Hanzi (built from Arphic's
+  free fonts). Its licence, the Arphic Public License, allows bundling it with the app as long as
+  the licence text travels with the data and changes are noted; both are done.
+- The data is fetched at build time from a pinned version and checked against its fingerprint,
+  like the dictionary, so a changed file stops the build. Tests: StrokesUnitTests.
+- Word actions now wrap onto a second line when the bubble is narrow.
+
 ## SlothLlama 1.92.0 — 2026-12-04
 
 **Practise a scene**

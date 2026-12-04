@@ -14,6 +14,8 @@ android-project/app/libs/*.part
 android-project/third_party/opencl/
 # Built by android-project/scripts/fetch-dictionary.sh
 android-project/app/src/main/assets/dictionary/
+# (1.93) Built in CI from pinned, checksum-verified data (scripts/fetch-strokes.sh).
+android-project/app/src/main/assets/strokes/
 
 # Core words build sources (see android-project/scripts/core_words/SOURCES.md)
 android-project/scripts/core_words/sources/
