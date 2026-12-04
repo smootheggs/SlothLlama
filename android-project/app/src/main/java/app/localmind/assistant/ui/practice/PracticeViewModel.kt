@@ -22,7 +22,8 @@ import javax.inject.Inject
 @HiltViewModel
 class PracticeViewModel @Inject constructor(
     private val log: MistakeLog,
-    private val cards: FlashcardRepository
+    private val cards: FlashcardRepository,
+    private val askInbox: app.localmind.assistant.data.ask.AskInbox
 ) : ViewModel() {
     val mistakes: StateFlow<List<Mistake>> = log.mistakes
     val worth: StateFlow<List<Habit>> = log.mistakes.map(MistakeRules::worthACard)
@@ -46,6 +47,19 @@ class PracticeViewModel @Inject constructor(
             log.markCarded(ids)
             _message.value = if (added) "Added to flashcards" else "Already in your flashcards"
         }
+    }
+
+    /**
+     * (1.92) Opens a new chat with the language's tutor, the scene's opening waiting in the box:
+     * you can read and change it, and nothing is sent until you tap send.
+     */
+    fun start(scenario: app.localmind.assistant.domain.tutor.Scenario, language: app.localmind.assistant.domain.tutor.SceneLanguage) {
+        askInbox.post(
+            app.localmind.assistant.data.ask.LaunchRequest.Shared(
+                prompt = app.localmind.assistant.domain.tutor.Scenarios.opening(scenario, language),
+                personaId = language.personaId
+            )
+        )
     }
 
     fun delete(m: Mistake) = log.delete(m.id)

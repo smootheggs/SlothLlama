@@ -1,6 +1,7 @@
 package app.localmind.assistant
 
 import app.localmind.assistant.domain.tutor.MistakeRules
+import app.localmind.assistant.domain.tutor.Scenarios
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -59,5 +60,19 @@ class TutorUnitTests {
         assertEquals("les", MistakeRules.changed("je mange des pommes", "je mange les pommes").let { MistakeRules.fold(it) }.take(3))
         // Something dropped: the dropped part is the fix.
         assertEquals("是", MistakeRules.changed("我是很高兴", "我很高兴"))
+    }
+
+    @Test
+    fun scenesStartAsAMessageYouCanRead() {
+        val l = Scenarios.language("yue")
+        assertEquals("persona-cantonese-partner", l.personaId)
+        val text = Scenarios.opening(Scenarios.ALL.first { it.id == "landlord" }, l)
+        assertTrue(text.contains("Cantonese") && text.contains("Hong Kong") && text.contains("the landlord"))
+        assertTrue(text.contains("\"${Scenarios.FINISH}\""))
+        // The feedback card's fixes aren't ✏️ lines, so "Finish" never lands in the mistake log.
+        assertNull(MistakeRules.extract("Fix: 我哋聽日嚟", Scenarios.FINISH, "yue", 1, "x"))
+        // Every tutor named exists among the languages, and ids are unique.
+        assertEquals(Scenarios.ALL.size, Scenarios.ALL.map { it.id }.toSet().size)
+        assertEquals("zh", Scenarios.language("xx").code)
     }
 }

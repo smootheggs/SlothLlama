@@ -651,7 +651,10 @@ private fun SlothRoot(
                                 onReadPhoto = { navigate(Destination.PHOTO) },
                                 onPinyinTable = { navigate(Destination.PINYIN) }
                             )
-                            Destination.PRACTICE -> app.localmind.assistant.ui.practice.PracticeScreen(viewModel = practice, onBack = goBack)
+                            Destination.PRACTICE -> app.localmind.assistant.ui.practice.PracticeScreen(
+                                viewModel = practice, onBack = goBack,
+                                scenarios = { app.localmind.assistant.ui.practice.ScenariosSection(onStart = practice::start) }
+                            )
                             Destination.PINYIN -> app.localmind.assistant.ui.pinyin.PinyinTableScreen(
                                 viewModel = hiltViewModel(), onBack = goBack
                             )

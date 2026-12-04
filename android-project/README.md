@@ -146,6 +146,12 @@ the pictures to `app/build/outputs/roborazzi/`.
   a flashcard** and lit on the Learn tile, and **Make a flashcard** turns it into a card (the
   corrected sentence, why, and what you wrote as the example). Reading the reply is all it does:
   nothing in it is acted on. Rules in `MistakeRules`, tested in TutorUnitTests.
+  (1.92) **Practise a scene**: eight scenes (ordering food, a call with the landlord, a job
+  interview, asking the way, the doctor, the market, a hotel, the bank) in seven languages, each
+  set in a city where it's spoken. Start opens a chat with that language's partner tutor and the
+  scene's set-up waiting in the box, in plain English you can read and change; nothing is sent
+  until you tap send. The tutor plays the other person and keeps correcting you (so the log
+  fills), and "Finish" brings a feedback card: what went well, up to three fixes, five phrases.
 - **Pinyin table** (Learn, or the grid button in the Dictionary, 1.77). Every Mandarin syllable
   by initial, with a line on how each initial sounds. Tap one for its tones, each marked, named
   and said with an everyday character and its meaning; Hear all plays them in turn. The

@@ -4,6 +4,20 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 1.92.0 — 2026-12-04
+
+**Practise a scene**
+
+- **Learn → Practice → Practise a scene.** Ordering food, a call with the landlord, a job
+  interview, asking the way, the doctor, the market, checking in at a hotel, the bank: in
+  Mandarin (Beijing), Cantonese (Hong Kong), Japanese, French, German, Spanish or Italian.
+- **The tutor plays the other person**, in short turns at your level, and keeps correcting you,
+  so every correction lands in your mistake log.
+- **Write "Finish" for a feedback card:** what went well, up to three things to fix with the
+  better way to say them, and five useful phrases from the scene.
+- The scene's set-up waits in the chat box in plain English: you can read it, change it, and
+  nothing is sent until you tap send.
+
 ## SlothLlama 1.91.0 — 2026-12-04
 
 **The tutors remember your mistakes**
