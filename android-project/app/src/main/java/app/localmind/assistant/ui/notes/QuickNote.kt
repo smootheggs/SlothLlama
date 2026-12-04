@@ -29,6 +29,7 @@ import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.SnackbarDuration
@@ -60,6 +61,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.localmind.assistant.domain.notes.NoteSource
 import app.localmind.assistant.domain.notes.SourceKind
+import app.localmind.assistant.domain.voice.SpeechSegments
 import app.localmind.assistant.ui.common.FormField
 import app.localmind.assistant.ui.common.SectionLabel
 import app.localmind.assistant.ui.common.SlothButton
@@ -172,16 +174,11 @@ fun QuickNotePane(
                             else -> mic.launch(Manifest.permission.RECORD_AUDIO)
                         }
                     }
-                    if (dictation != DictationState.IDLE) {
-                        Text(
-                            if (dictation == DictationState.LISTENING) "Listening · tap to stop" else "Writing it down…",
-                            color = P.Muted, style = SlothType.Small, maxLines = 1
-                        )
-                    }
                     Box(Modifier.weight(1f))
                     SlothButton("Save", primary = true, enabled = !draft.isEmpty) { viewModel.save() }
                 }
             }
+            if (dictation != DictationState.IDLE) MemoRecorder(viewModel, dictation)
             if (showLatest) Row(verticalAlignment = Alignment.CenterVertically) {
                 SectionLabel(
                     reading?.title?.takeIf { it.isNotBlank() }?.let { "In $it · $count" } ?: "Latest notes",
@@ -242,7 +239,7 @@ private fun MicButton(state: DictationState, onClick: () -> Unit) {
             .clickable(role = Role.Button, onClick = onClick)
             .semantics {
                 contentDescription = when (state) {
-                    DictationState.IDLE -> "Dictate, on this tablet"
+                    DictationState.IDLE -> "Dictate or record a voice memo, on this device"
                     DictationState.LISTENING -> "Stop and write it down"
                     DictationState.WRITING -> "Writing it down"
                 }
@@ -300,4 +297,59 @@ private fun ReadingPicker(
         },
         confirmButton = { TextButton(onClick = { onPage(page); onDismiss() }) { Text("Done", color = P.Accent) } }
     )
+}
+
+/**
+ * (1.88) A voice memo being recorded or written down: the clock against the ten-minute limit, the
+ * loudness, Cancel, and Stop and write it down. Written down, the words go into the box above.
+ */
+@Composable
+private fun MemoRecorder(viewModel: QuickNoteViewModel, state: DictationState) {
+    val seconds by viewModel.seconds.collectAsStateWithLifecycle()
+    val level by viewModel.level.collectAsStateWithLifecycle()
+    val piece by viewModel.piece.collectAsStateWithLifecycle()
+    val listening = state == DictationState.LISTENING
+    Column(
+        Modifier.fillMaxWidth().clip(SlothShapes.Card).background(P.Card).border(1.dp, P.Accent, SlothShapes.Card).padding(16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (listening) Box(Modifier.size(8.dp).clip(SlothShapes.Round).background(P.Danger))
+            Text(
+                when {
+                    listening -> "Recording · offline"
+                    piece != null -> "Writing it down · part ${piece!!.first} of ${piece!!.second}"
+                    else -> "Writing it down…"
+                },
+                color = P.Accent, style = SlothType.Small
+            )
+        }
+        Text(
+            SpeechSegments.clock(seconds), color = P.Text, style = SlothType.Display,
+            modifier = Modifier.semantics { contentDescription = "${seconds / 60} minutes ${seconds % 60} seconds recorded" }
+        )
+        if (listening) {
+            LinearProgressIndicator(
+                progress = { level.coerceIn(0f, 1f) },
+                color = P.Accent, trackColor = P.Control,
+                modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Loudness" }
+            )
+        } else {
+            val p = piece
+            if (p != null) LinearProgressIndicator(
+                progress = { (p.first - 1f) / p.second },
+                color = P.Accent, trackColor = P.Control, modifier = Modifier.fillMaxWidth()
+            ) else LinearProgressIndicator(color = P.Accent, trackColor = P.Control, modifier = Modifier.fillMaxWidth())
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            SlothButton("Cancel", modifier = Modifier.weight(1f)) { viewModel.cancelDictation() }
+            if (listening) SlothButton("Stop and write it down", primary = true, modifier = Modifier.weight(2f)) { viewModel.finishDictation() }
+        }
+        Text(
+            if (listening) "Keep this open while you talk. Up to ${SpeechSegments.MEMO_SECONDS / 60} minutes; the recording is written down here, then let go."
+            else "Written down on this device. The recording isn't kept.",
+            color = P.Faint, style = SlothType.Small
+        )
+    }
 }

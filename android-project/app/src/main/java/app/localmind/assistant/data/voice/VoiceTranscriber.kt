@@ -9,9 +9,11 @@ import com.k2fsa.sherpa.onnx.OfflineRecognizer
 import com.k2fsa.sherpa.onnx.OfflineRecognizerConfig
 import com.k2fsa.sherpa.onnx.OfflineSenseVoiceModelConfig
 import com.k2fsa.sherpa.onnx.OfflineWhisperModelConfig
+import app.localmind.assistant.domain.voice.SpeechSegments
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -206,6 +208,22 @@ class VoiceTranscriber @Inject constructor(@ApplicationContext private val conte
         } finally {
             stream.release()
         }
+    }
+
+    /**
+     * (1.88) Transcribes a recording of any length up to a voice memo's: cut into pieces the models
+     * can read (`SpeechSegments`), each written down in turn, the words joined. [onPiece] is told
+     * (piece, of) as each starts. Cancelling stops between pieces.
+     */
+    suspend fun transcribeLong(samples: FloatArray, language: String, onPiece: (Int, Int) -> Unit = { _, _ -> }): String {
+        val pieces = SpeechSegments.split(samples, SAMPLE_RATE)
+        val words = ArrayList<String>(pieces.size)
+        pieces.forEachIndexed { i, range ->
+            currentCoroutineContext().ensureActive()
+            onPiece(i + 1, pieces.size)
+            words += transcribe(samples.copyOfRange(range.first, range.last + 1), language)
+        }
+        return SpeechSegments.join(words)
     }
 
     /** [key] is "sv:<language>" for SenseVoice or "wh:<language>" for Whisper. */

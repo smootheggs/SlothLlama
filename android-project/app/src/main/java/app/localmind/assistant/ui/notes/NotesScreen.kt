@@ -46,6 +46,7 @@ import androidx.compose.material.icons.outlined.Checklist
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.FormatQuote
+import androidx.compose.material.icons.outlined.GraphicEq
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.outlined.PictureInPictureAlt
@@ -66,6 +67,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -112,6 +114,7 @@ import app.localmind.assistant.ui.common.FormField
 import app.localmind.assistant.ui.common.Segments
 import app.localmind.assistant.ui.common.SlothButton
 import app.localmind.assistant.ui.common.SlothChip
+import app.localmind.assistant.ui.common.SlothLink
 import app.localmind.assistant.ui.common.SlothTopBar
 import app.localmind.assistant.ui.common.Underlines
 import app.localmind.assistant.ui.common.room
@@ -154,6 +157,17 @@ fun NotesScreen(viewModel: NotesViewModel, onBack: () -> Unit, onRead: (String) 
             // No file picker on the device: nothing to do.
         }
     }
+    // (1.88) Write down an audio file: you pick it; it's read once and nothing of it is kept.
+    val pickAudio = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        uri?.let(viewModel::writeDown)
+    }
+    val writeDown: () -> Unit = {
+        try {
+            pickAudio.launch(arrayOf("audio/*", "application/ogg"))
+        } catch (e: ActivityNotFoundException) {
+            // No file picker on the device: nothing to do.
+        }
+    }
     val float = rememberFloatAsBubble(snackbar) { _, colors -> viewModel.floatNotes(colors) }
     val floatNotes: () -> Unit = { float(BubbleRules.TOOLKIT_ID) }
     // Leaving the app saves the open note at once, not a moment later.
@@ -167,7 +181,8 @@ fun NotesScreen(viewModel: NotesViewModel, onBack: () -> Unit, onRead: (String) 
         when {
             wide -> Row(Modifier.fillMaxSize()) {
                 Column(Modifier.width(LIST_PANE).fillMaxHeight()) {
-                    NotesBar(viewModel, onBack = leave, onFloat = floatNotes, onExport = export)
+                    NotesBar(viewModel, onBack = leave, onFloat = floatNotes, onExport = export, onWriteDown = writeDown)
+                    WritingBar(viewModel)
                     NoteList(viewModel, selectedId = open?.id)
                 }
                 VerticalDivider(color = P.Border)
@@ -184,7 +199,8 @@ fun NotesScreen(viewModel: NotesViewModel, onBack: () -> Unit, onRead: (String) 
                 key(open.id) { NoteEditor(open, wide = false, viewModel = viewModel, onRead = read) }
             }
             else -> Column(Modifier.fillMaxSize()) {
-                NotesBar(viewModel, onBack = leave, onFloat = floatNotes, onExport = export)
+                NotesBar(viewModel, onBack = leave, onFloat = floatNotes, onExport = export, onWriteDown = writeDown)
+                WritingBar(viewModel)
                 NoteList(viewModel, selectedId = null)
             }
         }
@@ -195,7 +211,7 @@ fun NotesScreen(viewModel: NotesViewModel, onBack: () -> Unit, onRead: (String) 
 private val LIST_PANE = 400.dp
 
 @Composable
-private fun NotesBar(viewModel: NotesViewModel, onBack: () -> Unit, onFloat: () -> Unit, onExport: () -> Unit) {
+private fun NotesBar(viewModel: NotesViewModel, onBack: () -> Unit, onFloat: () -> Unit, onExport: () -> Unit, onWriteDown: () -> Unit) {
     var menu by remember { mutableStateOf(false) }
     val notes by viewModel.notes.collectAsStateWithLifecycle()
     SlothTopBar(
@@ -216,10 +232,29 @@ private fun NotesBar(viewModel: NotesViewModel, onBack: () -> Unit, onFloat: () 
                         leadingIcon = { Icon(Icons.Outlined.Share, contentDescription = null, tint = P.Muted) },
                         onClick = { menu = false; onExport() }
                     )
+                    DropdownMenuItem(
+                        text = { Text("Write down an audio file", color = P.Text) },
+                        leadingIcon = { Icon(Icons.Outlined.GraphicEq, contentDescription = null, tint = P.Muted) },
+                        onClick = { menu = false; onWriteDown() }
+                    )
                 }
             }
         }
     )
+}
+
+/** (1.88) An audio file being written down: what's happening, and Cancel. */
+@Composable
+private fun WritingBar(viewModel: NotesViewModel) {
+    val writing by viewModel.writing.collectAsStateWithLifecycle()
+    val now = writing ?: return
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(now, color = P.Muted, style = SlothType.Small, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            SlothLink("Cancel", onClick = viewModel::cancelWriting)
+        }
+        LinearProgressIndicator(color = P.Accent, trackColor = P.Control, modifier = Modifier.fillMaxWidth())
+    }
 }
 
 @Composable

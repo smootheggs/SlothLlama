@@ -587,6 +587,12 @@ the pictures to `app/build/outputs/roborazzi/`.
   Nothing else is written or sent. On a book's SlothBooks page, **Your notes** shows the notes
   from that book, **Open in Notes** opens its notebook, and **Note while reading this** makes it
   the book (at the page you're up to) that the bubble's and selections' notes go with.
+  (1.88) **Voice memos.** The Note tab's mic records for up to ten minutes, with a clock, the
+  loudness, Cancel and **Stop and write it down**; the words go into the box to tidy and Save.
+  The models read about half a minute at a time, so a memo is written down in pieces cut at its
+  pauses (`SpeechSegments`, tested in VoiceUnitTests) and joined back. Notes ⋯ **Write down an
+  audio file** does the same for a file you pick (`AudioFileDecoder`, Android's own decoders:
+  m4a, mp3, ogg, wav…), saving the words as a new note with the file's name as its source.
 - **Highlights that come back** (1.66). Press and hold a passage in the Reader (a Library
   document, Later, an Express story, a catch) and choose **Highlight**. Three days later it comes
   back in the morning paper under **From your reading** (at most three a morning), with
@@ -642,6 +648,9 @@ the pictures to `app/build/outputs/roborazzi/`.
   Read it clean or Save for later. Both ways need the Lobster's signature-level permission, and
   each app also checks the other is signed with your key (1.45). The Lobster opens only links it
   brought; SlothLlama acts only on stories in a paper here. It carries a link, never data.
+- **Voice memos aren't kept** (1.88). A memo is recorded into memory, written down on the device
+  and let go; an audio file you pick is read once through the picker's link, never copied.
+  Recording stops at ten minutes, and a picked file is read for its first ten.
 - **Photos are read, not kept** (1.64). (1.87) The camera is the app's own: the picture goes from
   the camera to the text reader in memory and is never written to storage, so the FileProvider
   the camera app used is gone. The camera runs only while its view is on screen and in front

@@ -12,6 +12,7 @@ import app.localmind.assistant.domain.notes.NoteDraft
 import app.localmind.assistant.domain.notes.NoteRules
 import app.localmind.assistant.domain.notes.NoteSource
 import app.localmind.assistant.domain.notes.SourceKind
+import app.localmind.assistant.domain.voice.SpeechSegments
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -65,6 +66,12 @@ class QuickNoteViewModel @Inject constructor(
     val dictation: StateFlow<DictationState> = _dictation.asStateFlow()
     /** Loudness while listening, 0..1. */
     val level: StateFlow<Float> = recorder.level
+    /** (1.88) Seconds recorded so far. */
+    val seconds: StateFlow<Int> = recorder.seconds
+
+    private val _piece = MutableStateFlow<Pair<Int, Int>?>(null)
+    /** (1.88) While a long recording is written down: (piece, of). */
+    val piece: StateFlow<Pair<Int, Int>?> = _piece.asStateFlow()
 
     private val _message = MutableStateFlow<String?>(null)
     val message: StateFlow<String?> = _message.asStateFlow()
@@ -160,7 +167,11 @@ class QuickNoteViewModel @Inject constructor(
         _saved.value = null
     }
 
-    /** Listens (the caller has the microphone permission) and adds what was said to the note. */
+    /**
+     * Listens (the caller has the microphone permission) and adds what was said to the note.
+     * (1.88) Up to ten minutes, a voice memo: written down on the device in pieces, then the
+     * recording is let go (it's only ever in memory).
+     */
     fun startDictation() {
         if (_dictation.value != DictationState.IDLE) return
         if (!transcriber.isReadyFor(LANGUAGE)) {
@@ -170,13 +181,13 @@ class QuickNoteViewModel @Inject constructor(
         voice = viewModelScope.launch {
             try {
                 _dictation.value = DictationState.LISTENING
-                val samples = recorder.record()
+                val samples = recorder.record(maxSeconds = SpeechSegments.MEMO_SECONDS)
                 if (samples.size < VoiceTranscriber.SAMPLE_RATE / 3) {
                     _message.value = "That was too short to hear anything."
                     return@launch
                 }
                 _dictation.value = DictationState.WRITING
-                val heard = transcriber.transcribe(samples, LANGUAGE).trim()
+                val heard = transcriber.transcribeLong(samples, LANGUAGE) { i, n -> _piece.value = (i to n).takeIf { n > 1 } }.trim()
                 if (heard.isEmpty()) _message.value = "Didn't catch any words. Try again a little closer."
                 else setText(_draft.value.text.trimEnd().let { if (it.isEmpty()) heard else "$it $heard" })
             } catch (e: CancellationException) {
@@ -184,6 +195,7 @@ class QuickNoteViewModel @Inject constructor(
             } catch (e: Throwable) {
                 _message.value = "Dictation stopped: ${e.message ?: e.javaClass.simpleName}"
             } finally {
+                _piece.value = null
                 _dictation.value = DictationState.IDLE
             }
         }
@@ -191,6 +203,9 @@ class QuickNoteViewModel @Inject constructor(
 
     /** Stops listening; what was said is still written down. */
     fun finishDictation() = recorder.stop()
+
+    /** (1.88) Stops listening or writing down and drops the recording; the note is unchanged. */
+    fun cancelDictation() = stopDictation()
 
     private fun stopDictation() {
         if (_dictation.value == DictationState.IDLE) return

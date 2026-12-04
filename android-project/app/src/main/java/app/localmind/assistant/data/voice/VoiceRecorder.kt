@@ -31,6 +31,10 @@ class VoiceRecorder @Inject constructor() {
     /** Loudness 0..1, for the "listening" animation. */
     val level: StateFlow<Float> = _level.asStateFlow()
 
+    private val _seconds = MutableStateFlow(0)
+    /** (1.88) Whole seconds recorded so far, for a voice memo's clock. */
+    val seconds: StateFlow<Int> = _seconds.asStateFlow()
+
     @Volatile private var keepRecording = false
 
     /**
@@ -53,8 +57,10 @@ class VoiceRecorder @Inject constructor() {
             error("The microphone isn't available.")
         }
         val maxSamples = maxSeconds * rate
-        val samples = FloatArray(maxSamples)
+        // (1.88) Grows as it fills, so a ten-minute limit doesn't take ten minutes of memory up front.
+        var samples = FloatArray(minOf(maxSamples, START_SECONDS * rate))
         var count = 0
+        _seconds.value = 0
         val chunk = ShortArray(rate / 10)   // 100 ms
         // Voice activity, by loudness against the room's own noise level (measured first).
         val vad = endpointing?.let { Vad(it) }
@@ -64,6 +70,7 @@ class VoiceRecorder @Inject constructor() {
             while (keepRecording && isActive && count < maxSamples) {
                 val n = recorder.read(chunk, 0, minOf(chunk.size, maxSamples - count))
                 if (n <= 0) continue
+                if (count + n > samples.size) samples = samples.copyOf(minOf(maxSamples, samples.size * 2).coerceAtLeast(count + n))
                 var sumSquares = 0.0
                 for (i in 0 until n) {
                     val v = chunk[i] / 32768f
@@ -71,6 +78,7 @@ class VoiceRecorder @Inject constructor() {
                     sumSquares += v * v
                 }
                 count += n
+                _seconds.value = count / rate
                 val rms = sqrt(sumSquares / n).toFloat()
                 _level.value = (rms * 6).coerceIn(0f, 1f)
                 if (vad != null && vad.shouldStop(rms, n * 1000 / rate)) break
@@ -127,5 +135,7 @@ class VoiceRecorder @Inject constructor() {
 
     companion object {
         const val MAX_SECONDS = 60
+        /** The buffer a recording starts with; it doubles as needed. */
+        private const val START_SECONDS = 30
     }
 }

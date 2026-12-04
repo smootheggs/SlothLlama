@@ -4,6 +4,22 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 1.88.0 — 2026-12-04
+
+**Voice memos to notes**
+
+- **Record for up to ten minutes.** The mic in the bubble's Note tab (and the selection note) now
+  records a voice memo: a clock, the loudness, Cancel, and **Stop and write it down**. The words
+  go into the note's box, where you can tidy them and Save. Before, dictation stopped at a minute.
+- **Long recordings are written down in pieces.** The voice models read about half a minute at a
+  time, so a memo is cut at its pauses and the pieces joined back (no stray spaces in Chinese).
+  You see which part it's on.
+- **Write down an audio file** (Notes ⋯): pick a recording from another app, a lesson, a voice
+  message (m4a, mp3, ogg, wav and more). Its words become a new note named after the file, opened
+  so you can tidy it. Up to the first ten minutes; Cancel stops it.
+- **Nothing is kept.** The recording lives in memory until it's written down; a picked file is
+  read once and never copied. Everything happens on the device.
+
 ## SlothLlama 1.87.0 — 2026-12-04
 
 **A picture from the bubble**

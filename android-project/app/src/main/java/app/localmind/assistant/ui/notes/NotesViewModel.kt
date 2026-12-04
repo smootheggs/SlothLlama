@@ -2,6 +2,7 @@ package app.localmind.assistant.ui.notes
 
 import android.content.Context
 import android.net.Uri
+import android.provider.OpenableColumns
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -11,11 +12,17 @@ import app.localmind.assistant.data.attachments.AttachmentStore
 import app.localmind.assistant.data.bubble.BadgeColors
 import app.localmind.assistant.data.bubble.ChatBubbles
 import app.localmind.assistant.data.tools.NotesStore
+import app.localmind.assistant.data.voice.AudioFileDecoder
+import app.localmind.assistant.data.voice.VoiceTranscriber
 import app.localmind.assistant.domain.bubble.BubbleOutcome
 import app.localmind.assistant.domain.notes.Note
 import app.localmind.assistant.domain.notes.NoteFilter
 import app.localmind.assistant.domain.notes.NoteRules
 import app.localmind.assistant.domain.notes.Notebook
+import app.localmind.assistant.domain.notes.NoteSource
+import app.localmind.assistant.domain.notes.SourceKind
+import app.localmind.assistant.domain.voice.SpeechSegments
+import kotlinx.coroutines.CancellationException
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
@@ -49,6 +56,8 @@ class NotesViewModel @Inject constructor(
     private val attachments: AttachmentStore,
     private val askInbox: AskInbox,
     private val bubbles: ChatBubbles,
+    private val audio: AudioFileDecoder,
+    private val transcriber: VoiceTranscriber,
     private val saved: SavedStateHandle
 ) : ViewModel() {
     val notes: StateFlow<List<Note>> = store.notes
@@ -220,8 +229,72 @@ class NotesViewModel @Inject constructor(
         }
     }
 
+    private val _writing = MutableStateFlow<String?>(null)
+    /** (1.88) While an audio file is being written down: what's happening, for the page's bar. */
+    val writing: StateFlow<String?> = _writing.asStateFlow()
+    private var writeJob: Job? = null
+
+    /**
+     * (1.88) Writes down an audio file you picked (up to ten minutes) on the device and keeps the
+     * words as a new note, with the file's name as its source, then opens it so you can tidy it.
+     * The file is read once through the picker's link; nothing of it is copied or kept.
+     */
+    fun writeDown(uri: Uri) {
+        if (writeJob?.isActive == true) return
+        if (!transcriber.isReadyFor(LANGUAGE)) {
+            _message.value = "Writing down needs a voice model: Models → Voice input → Import."
+            return
+        }
+        val name = fileName(uri)
+        writeJob = viewModelScope.launch {
+            try {
+                _writing.value = "Reading $name"
+                val decoded = audio.decode(uri) { s -> _writing.value = "Reading $name · ${SpeechSegments.clock(s)}" }
+                if (decoded.samples.size < VoiceTranscriber.SAMPLE_RATE / 2) {
+                    _message.value = "There's nothing to hear in $name."
+                    return@launch
+                }
+                val heard = transcriber.transcribeLong(decoded.samples, LANGUAGE) { i, n ->
+                    _writing.value = if (n > 1) "Writing down $name · part $i of $n" else "Writing down $name"
+                }.trim()
+                if (heard.isEmpty()) {
+                    _message.value = "No words were heard in $name."
+                    return@launch
+                }
+                val note = store.add(text = heard.take(NoteRules.MAX_TEXT), source = NoteSource(SourceKind.OTHER, name))
+                open(note.id)
+                _message.value = if (decoded.cut) "Written down: the first ${SpeechSegments.MEMO_SECONDS / 60} minutes" else "Written down"
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                _message.value = "Couldn't write it down: ${e.message?.take(80) ?: e.javaClass.simpleName}"
+            } finally {
+                _writing.value = null
+            }
+        }
+    }
+
+    /** (1.88) Stops writing down an audio file; nothing is saved. */
+    fun cancelWriting() {
+        writeJob?.cancel()
+        writeJob = null
+        _writing.value = null
+    }
+
+    /** The picked file's name, cleaned, without its extension; "An audio file" when it has none. */
+    private fun fileName(uri: Uri): String {
+        val raw = runCatching {
+            context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+                if (c.moveToFirst()) c.getString(0) else null
+            }
+        }.getOrNull().orEmpty()
+        val clean = raw.substringBeforeLast('.').filter { !it.isISOControl() }.trim().take(NoteRules.MAX_TITLE)
+        return clean.ifBlank { "An audio file" }
+    }
+
     override fun onCleared() {
         flush()
+        writeJob?.cancel()
     }
 
     companion object {
@@ -229,5 +302,7 @@ class NotesViewModel @Inject constructor(
         private const val NOTEBOOK = "notebook"
         private const val OPEN = "open_note"
         const val FLASHCARDS = "Suggest flashcards from the attached note: the words and ideas in it worth remembering."
+        /** The voice models guess the language. */
+        private const val LANGUAGE = "auto"
     }
 }
