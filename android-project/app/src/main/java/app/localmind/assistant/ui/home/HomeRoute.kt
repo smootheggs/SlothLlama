@@ -10,6 +10,7 @@ import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.outlined.MusicNote
 import androidx.compose.material.icons.outlined.GridView
+import androidx.compose.material.icons.outlined.TaskAlt
 import androidx.compose.material.icons.outlined.Newspaper
 import androidx.compose.material.icons.outlined.Balance
 import androidx.compose.material.icons.outlined.Calculate
@@ -84,6 +85,9 @@ fun HomeRoute(
     onMusic: () -> Unit = {},
     /** (1.77) The Pinyin table. */
     onPinyin: () -> Unit = {},
+    /** (1.91) Practice: the tutors' corrections, and [practiceWorth] habits worth a card. */
+    onPractice: () -> Unit = {},
+    practiceWorth: Int = 0,
     /** Sports: results from the Lobster, the models, and picks. */
     onSports: () -> Unit = {},
     /** World: events you follow, the crowd's prices, and your calls against them (1.42). */
@@ -168,6 +172,10 @@ fun HomeRoute(
         ),
         HomeTile(Icons.Outlined.Translate, "Dictionary", "", onDictionary),
         HomeTile(Icons.Outlined.GridView, "Pinyin table", "", onPinyin, key = "pinyin"),
+        HomeTile(
+            Icons.Outlined.TaskAlt, "Practice", practiceWorth.takeIf { it > 0 }?.let { "$it to card" } ?: "", onPractice,
+            if (practiceWorth > 0) Tone.ACCENT else Tone.QUIET, key = "practice"
+        ),
         HomeTile(Icons.Outlined.MusicNote, "Music", "", onMusic)
     )
 

@@ -4,6 +4,18 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 1.91.0 — 2026-12-04
+
+**The tutors remember your mistakes**
+
+- **Learn → Practice.** Every correction a tutor makes (its ✏️ line) is kept, with what you wrote,
+  why, and when. Before, corrections were gone when the chat ended.
+- **Habits, not just mistakes.** The part that changed ("了", "是", "les") tells a repeat. The same
+  fix needed twice shows under **Worth a flashcard**, and the Practice tile on Learn lights up.
+- **A flashcard in one tap:** the corrected sentence on the front, why on the back, and what you
+  wrote as the example. Any single correction can become a card too.
+- Kept on the device only. Remove a correction, or Clear all. Tests: TutorUnitTests.
+
 ## SlothLlama 1.90.0 — 2026-12-04
 
 **Flashcards, books and the reading list in step**

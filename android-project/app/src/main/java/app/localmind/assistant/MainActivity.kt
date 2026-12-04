@@ -253,7 +253,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private enum class Destination { HOME, LEARN, KNOW, CHAT, PERSONAS, MODELS, BENCHMARK, SETTINGS, FLASHCARDS, DICTIONARY, LIBRARY, NOTES, LOBSTER, READER, DESK, CORE, BOOKS, EDITION, ATLAS, PROJECTS, FORECASTS, MUSIC, SPORTS, WORLD, CALC, ECON, PHOTO, PINYIN, SEARCH, DEVICES }
+private enum class Destination { HOME, LEARN, KNOW, CHAT, PERSONAS, MODELS, BENCHMARK, SETTINGS, FLASHCARDS, DICTIONARY, LIBRARY, NOTES, LOBSTER, READER, DESK, CORE, BOOKS, EDITION, ATLAS, PROJECTS, FORECASTS, MUSIC, SPORTS, WORLD, CALC, ECON, PHOTO, PINYIN, SEARCH, DEVICES, PRACTICE }
 
 /**
  * (1.73) Which place a screen belongs to, for the rail and the bar. Models, Personas, the benchmark
@@ -264,7 +264,7 @@ private fun placeOf(d: Destination): Place? = when (d) {
     Destination.HOME, Destination.LOBSTER, Destination.CALC -> Place.HOME
     Destination.CHAT -> Place.CHATS
     Destination.LEARN, Destination.FLASHCARDS, Destination.DICTIONARY, Destination.CORE, Destination.MUSIC, Destination.PHOTO,
-    Destination.PINYIN -> Place.LEARN
+    Destination.PINYIN, Destination.PRACTICE -> Place.LEARN
     Destination.KNOW, Destination.LIBRARY, Destination.BOOKS, Destination.NOTES, Destination.EDITION, Destination.ATLAS,
     Destination.READER, Destination.PROJECTS, Destination.DESK, Destination.SPORTS, Destination.WORLD, Destination.FORECASTS,
     Destination.ECON -> Place.KNOW
@@ -374,6 +374,9 @@ private fun SlothRoot(
     val lobster: LobsterViewModel = hiltViewModel()
     val lobsterState by lobster.state.collectAsStateWithLifecycle()
     val openLobster: (() -> Unit)? = if (lobsterState.enabled) ({ navigate(Destination.LOBSTER) }) else null
+    // (1.91) The tutor loop: habits worth a card light up Practice on Learn.
+    val practice: app.localmind.assistant.ui.practice.PracticeViewModel = hiltViewModel()
+    val practiceWorth by practice.worth.collectAsStateWithLifecycle()
     LaunchedEffect(lobsterState.enabled) {
         if (lobsterState.enabled) lobster.refresh()
     }
@@ -569,6 +572,8 @@ private fun SlothRoot(
                                 onDictionary = { navigate(Destination.DICTIONARY) },
                                 onCoreWords = { navigate(Destination.CORE) },
                                 onPinyin = { navigate(Destination.PINYIN) },
+                                onPractice = { navigate(Destination.PRACTICE) },
+                                practiceWorth = practiceWorth.size,
                                 onPersonas = { navigate(Destination.PERSONAS) },
                                 onModels = { navigate(Destination.MODELS) },
                                 onSettings = { navigate(Destination.SETTINGS) },
@@ -646,6 +651,7 @@ private fun SlothRoot(
                                 onReadPhoto = { navigate(Destination.PHOTO) },
                                 onPinyinTable = { navigate(Destination.PINYIN) }
                             )
+                            Destination.PRACTICE -> app.localmind.assistant.ui.practice.PracticeScreen(viewModel = practice, onBack = goBack)
                             Destination.PINYIN -> app.localmind.assistant.ui.pinyin.PinyinTableScreen(
                                 viewModel = hiltViewModel(), onBack = goBack
                             )

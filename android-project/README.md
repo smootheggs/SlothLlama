@@ -140,6 +140,12 @@ the pictures to `app/build/outputs/roborazzi/`.
   save it as a flashcard. Drawer → Dictionary searches by characters, pinyin (`nihao`,
   `ni3 hao3`) or English. Built from CC-CEDICT (CC BY-SA 4.0) with Jyutping from ToJyutping;
   CI fetches both at pinned checksums (`scripts/fetch-dictionary.sh`).
+- **Practice: the tutor loop** (Learn → Practice, 1.91). Every correction a tutor makes (its
+  "✏️" line) is kept with what you wrote (`MistakeLog`, a file in private storage). The part that
+  changed ("了", "les") tells a repeat: the same fix needed twice is a habit, shown under **Worth
+  a flashcard** and lit on the Learn tile, and **Make a flashcard** turns it into a card (the
+  corrected sentence, why, and what you wrote as the example). Reading the reply is all it does:
+  nothing in it is acted on. Rules in `MistakeRules`, tested in TutorUnitTests.
 - **Pinyin table** (Learn, or the grid button in the Dictionary, 1.77). Every Mandarin syllable
   by initial, with a line on how each initial sounds. Tap one for its tones, each marked, named
   and said with an everyday character and its meaning; Hear all plays them in turn. The

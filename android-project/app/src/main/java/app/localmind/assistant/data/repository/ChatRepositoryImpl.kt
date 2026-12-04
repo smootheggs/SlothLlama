@@ -47,7 +47,9 @@ class ChatRepositoryImpl @Inject constructor(
     private val memory: app.localmind.assistant.data.memory.MemoryStore,
     private val toolRunner: app.localmind.assistant.data.tools.ToolRunner,
     /** (1.76) A floated chat's bubble goes when the chat is deleted or archived. */
-    private val bubbles: app.localmind.assistant.data.bubble.ChatBubbles
+    private val bubbles: app.localmind.assistant.data.bubble.ChatBubbles,
+    /** (1.91) A tutor's corrections go into the mistake log. */
+    private val mistakes: app.localmind.assistant.data.tutor.MistakeLog
 ) : ChatRepository {
 
     override val engineState: StateFlow<EngineRuntimeState>
@@ -302,6 +304,21 @@ class ChatRepositoryImpl @Inject constructor(
                         MessageNotes.LENGTH.takeIf { event.stoppedAtLimit },
                         MessageNotes.TRIMMED.takeIf { event.historyTrimmed }
                     ).joinToString(",").ifEmpty { null }
+                    // (1.91) A language tutor's "✏️" correction joins the mistake log, with what you wrote.
+                    runCatching {
+                        if ("✏" in finalContent) {
+                            val persona = personaRepository.byId(conversation.personaId)
+                            persona.speech?.let { speech ->
+                                mistakes.noteFrom(
+                                    reply = finalContent,
+                                    said = app.localmind.assistant.domain.attachments.Attachments.summary(content),
+                                    language = app.localmind.assistant.data.study.StudyLanguage.from(speech).code,
+                                    personaId = persona.id,
+                                    conversationId = conversation.id
+                                )
+                            }
+                        }
+                    }
                     dao.updateMessageContentAndStatus(
                         id = assistantMsgId,
                         content = finalContent,
