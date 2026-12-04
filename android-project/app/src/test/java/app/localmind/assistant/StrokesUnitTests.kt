@@ -41,4 +41,18 @@ class StrokesUnitTests {
         assertTrue(Strokes.isHan("好"))
         assertTrue(!Strokes.isHan("a"))
     }
+
+    @Test
+    fun aDrawnStrokeIsCheckedForPlaceDirectionAndLength() {
+        val across = listOf(110 to 390, 890 to 390)
+        val good = (0..10).map { 120f + it * 76f to 400f + (it % 2) * 20f }
+        assertTrue(Strokes.matches(good, across))
+        // Drawn the wrong way round.
+        assertTrue(!Strokes.matches(good.reversed(), across))
+        // In the wrong place.
+        assertTrue(!Strokes.matches(good.map { it.first to it.second - 400f }, across))
+        // Far too short.
+        assertTrue(!Strokes.matches(listOf(110f to 390f, 200f to 390f), across))
+        assertEquals(16, Strokes.resample(good, 16).size)
+    }
 }

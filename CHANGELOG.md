@@ -4,6 +4,17 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 1.94.0 — 2026-12-04
+
+**Write it yourself**
+
+- **Write**, beside Watch in How to write it: draw each stroke with your finger, in order. A
+  stroke in the right place and the right way round joins the character in ink; a miss lights up
+  where that stroke goes. **Show me** does the same whenever you're stuck.
+- When you're done it says how many strokes to look at again; Start again to try once more.
+- The check is forgiving on purpose: it looks at the order, the direction and roughly where each
+  stroke goes, not at your handwriting. Tests: StrokesUnitTests.
+
 ## SlothLlama 1.93.0 — 2026-12-04
 
 **Stroke order**

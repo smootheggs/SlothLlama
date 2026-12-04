@@ -96,6 +96,54 @@ object Strokes {
         }
     }
 
+    /**
+     * (1.94) Whether a stroke you drew ([drawn], in the data's coordinates) is this stroke: it
+     * starts at the right end, follows the median closely on average, and is about as long.
+     * Forgiving on purpose: it checks the order and direction, not your handwriting.
+     */
+    fun matches(drawn: List<Pair<Float, Float>>, median: List<Pair<Int, Int>>, tolerance: Float = 150f): Boolean {
+        if (drawn.size < 2 || median.size < 2) return false
+        val m = median.map { it.first.toFloat() to it.second.toFloat() }
+        val lenDrawn = pathLength(drawn)
+        val lenMedian = pathLength(m)
+        // A dot-like stroke (a short dab) is judged by where it is, not its length.
+        if (lenMedian > 120f && (lenDrawn < lenMedian * 0.4f || lenDrawn > lenMedian * 2.5f)) return false
+        if (dist(drawn.first(), m.first()) > dist(drawn.first(), m.last()) + 40f) return false
+        val a = resample(drawn, 16)
+        val b = resample(m, 16)
+        val average = a.zip(b).map { (p, q) -> dist(p, q) }.average().toFloat()
+        return average <= tolerance
+    }
+
+    private fun dist(a: Pair<Float, Float>, b: Pair<Float, Float>): Float {
+        val dx = a.first - b.first
+        val dy = a.second - b.second
+        return kotlin.math.sqrt(dx * dx + dy * dy)
+    }
+
+    private fun pathLength(p: List<Pair<Float, Float>>): Float = p.zipWithNext().sumOf { (a, b) -> dist(a, b).toDouble() }.toFloat()
+
+    /** [n] points evenly spaced along [p]. */
+    fun resample(p: List<Pair<Float, Float>>, n: Int): List<Pair<Float, Float>> {
+        val total = pathLength(p)
+        if (total == 0f) return List(n) { p.first() }
+        val out = ArrayList<Pair<Float, Float>>(n)
+        val step = total / (n - 1)
+        var walked = 0f
+        var i = 0
+        for (k in 0 until n) {
+            val goal = step * k
+            while (i < p.size - 2 && walked + dist(p[i], p[i + 1]) < goal) {
+                walked += dist(p[i], p[i + 1])
+                i++
+            }
+            val seg = dist(p[i], p[i + 1])
+            val t = if (seg > 0f) ((goal - walked) / seg).coerceIn(0f, 1f) else 0f
+            out += (p[i].first + (p[i + 1].first - p[i].first) * t) to (p[i].second + (p[i + 1].second - p[i].second) * t)
+        }
+        return out
+    }
+
     /** The length of a median line, for timing a stroke's drawing by its length. */
     fun length(median: List<Pair<Int, Int>>): Float = median.zipWithNext().sumOf { (a, b) ->
         val dx = (b.first - a.first).toDouble()

@@ -148,7 +148,10 @@ the pictures to `app/build/outputs/roborazzi/`.
   SHA-256, and `scripts/build_strokes.py` splits it by Unicode block (a note in each file says
   how it was changed, as the licence asks), with the licence text kept unaltered beside it
   (`assets/strokes/ARPHICPL.TXT`). The data is read as text; paths are parsed with a strict
-  reader (`Strokes`, tested in StrokesUnitTests) and anything else is refused.
+  reader (`Strokes`, tested in StrokesUnitTests) and anything else is refused. (1.94) **Write**
+  beside Watch: draw each stroke with a finger, in order. A stroke in the right place and the
+  right way round joins the character in ink; a miss shows where it goes (or tap Show me). The
+  check (`Strokes.matches`) is forgiving on purpose: order and direction, not handwriting.
 - **Practice: the tutor loop** (Learn → Practice, 1.91). Every correction a tutor makes (its
   "✏️" line) is kept with what you wrote (`MistakeLog`, a file in private storage). The part that
   changed ("了", "les") tells a repeat: the same fix needed twice is a habit, shown under **Worth
