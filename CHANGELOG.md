@@ -4,6 +4,15 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 1.85.3 — 2026-12-03
+
+**Pasting a song no longer crashes**
+
+- Fixed: pasting a song in Music crashed SlothLlama (found in the same crash report). One pattern
+  that reads ChordPro lines like `{title: …}` was written in a way the computer accepts but
+  Android doesn't. It's now written the way both accept. No other pattern in the app has the same
+  problem.
+
 ## SlothLlama 1.85.2 — 2026-12-03
 
 **The bubble's expand button opens SlothLlama again**

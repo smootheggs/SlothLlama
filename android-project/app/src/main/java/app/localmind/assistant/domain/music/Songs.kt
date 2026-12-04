@@ -39,7 +39,9 @@ sealed interface SheetLine {
 object Songs {
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
     private val BRACKET = Regex("""\[([^\]\s]{1,16})]""")
-    private val DIRECTIVE = Regex("""^\{\s*([a-z_]+)\s*(?::\s*(.*?))?\s*}$""", RegexOption.IGNORE_CASE)
+    // (1.85.3) The closing brace escaped: Android's regex engine (ICU) rejects a bare "}", which
+    // the JVM's accepts, so pasting a song crashed the app while the tests passed.
+    private val DIRECTIVE = Regex("""^\{\s*([a-z_]+)\s*(?::\s*(.*?))?\s*\}$""", RegexOption.IGNORE_CASE)
     private val SECTION = Regex("""^\[?\s*(intro|verse|chorus|pre-chorus|bridge|outro|solo|interlude|refrain|coda|hook)(\s*\d*)\s*]?:?$""", RegexOption.IGNORE_CASE)
     private val EXTRAS = setOf("|", "||", "-", "/", "x2", "x3", "x4", "(x2)", "(x3)", "(x4)", "%", "N.C.", "NC")
 
