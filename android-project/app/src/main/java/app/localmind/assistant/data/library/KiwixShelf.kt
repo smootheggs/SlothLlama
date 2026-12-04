@@ -17,6 +17,8 @@ import org.kiwix.libzim.Archive
 import org.kiwix.libzim.Query
 import org.kiwix.libzim.Searcher
 import org.kiwix.libzim.SuggestionSearcher
+import java.io.File
+import java.io.RandomAccessFile
 import java.util.concurrent.Executors
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -31,7 +33,8 @@ class KiwixShelf @Inject constructor(@ApplicationContext private val context: Co
 
     class Info(val title: String, val detail: String, val articles: Int)
 
-    private class Opened(val pfd: ParcelFileDescriptor, val archive: Archive) {
+    /** An open file: by the handle Android gave for a picked file ([pfd]), or (1.98) by its path (null). */
+    private class Opened(val pfd: ParcelFileDescriptor?, val archive: Archive) {
         var searcher: Searcher? = null
         var suggester: SuggestionSearcher? = null
     }
@@ -94,7 +97,7 @@ class KiwixShelf @Inject constructor(@ApplicationContext private val context: Co
             runCatching { z.searcher?.dispose() }
             runCatching { z.suggester?.dispose() }
             runCatching { z.archive.dispose() }
-            runCatching { z.pfd.close() }
+            runCatching { z.pfd?.close() }
         }
         Unit
     }
@@ -111,6 +114,8 @@ class KiwixShelf @Inject constructor(@ApplicationContext private val context: Co
             }
         }
         check(natives == true) { "Wikipedia files can't be read on this device (the Kiwix library didn't load)." }
+        // (1.98) A file in SlothLlama's own folder is opened by its path.
+        if (uri.scheme == "file") return openPath(uri.path ?: error("Can't open that file."), uri.toString())
         val pfd = context.contentResolver.openFileDescriptor(uri, "r") ?: error("Can't open that file.")
         // (1.97.1) Say why a file can't be read, before and after Kiwix tries, rather than one
         // message for every cause.
@@ -131,15 +136,47 @@ class KiwixShelf @Inject constructor(@ApplicationContext private val context: Co
             fail("Android wouldn't let SlothLlama read the file (${e.message?.take(120) ?: e.javaClass.simpleName}).")
         }
         ZimHeader.problem(head.copyOf(got.getOrDefault(0).coerceIn(0, head.size)), st?.st_size ?: -1L)?.let { fail(it) }
+        // (1.98) Picked, but really in SlothLlama's folder: opened by its path, which Kiwix needs.
+        realPath(pfd)?.takeIf { WikiFolder.holds(context, it) }?.let { path ->
+            runCatching { pfd.close() }
+            return openPath(path, uri.toString())
+        }
         val archive = try {
             Archive(fd)
         } catch (e: Throwable) {
             Log.w(TAG, "Kiwix didn't open ${uri.authority} (${st?.st_size} bytes)", e)
             val why = (e.message ?: e.javaClass.simpleName).replace(Regex("\\s+"), " ").take(200)
+            // Kiwix reopens the file by a path, which Android refuses outside the app's own folder.
+            if (why.contains("Permission denied", ignoreCase = true)) fail(WikiFolder.moveHint(context))
             fail("Kiwix couldn't open it: $why")
         }
         return Opened(pfd, archive).also { opened[uri.toString()] = it }
     }
+
+    /** (1.98) Opens a Kiwix file by its path, after checking its header and length. */
+    private fun openPath(path: String, key: String): Opened {
+        val f = File(path)
+        check(f.isFile && f.canRead()) { "${f.name} isn't in SlothLlama's Wikipedia folder any more." }
+        val head = ByteArray(ZimHeader.SIZE)
+        val got = runCatching { RandomAccessFile(f, "r").use { it.read(head) } }.getOrDefault(-1)
+        ZimHeader.problem(head.copyOf(got.coerceIn(0, head.size)), f.length())?.let { error(it) }
+        val archive = try {
+            Archive(f.path)
+        } catch (e: Throwable) {
+            Log.w(TAG, "Kiwix didn't open ${f.name} (${f.length()} bytes)", e)
+            val why = (e.message ?: e.javaClass.simpleName).replace(Regex("\\s+"), " ").take(200)
+            error("Kiwix couldn't open it: $why")
+        }
+        return Opened(null, archive).also { opened[key] = it }
+    }
+
+    /** (1.98) Where a picked file really is, when Android says; null otherwise. */
+    suspend fun realPath(uri: Uri): String? = withContext(thread) {
+        runCatching { context.contentResolver.openFileDescriptor(uri, "r")?.use { realPath(it) } }.getOrNull()
+    }
+
+    private fun realPath(pfd: ParcelFileDescriptor): String? =
+        runCatching { Os.readlink("/proc/self/fd/${pfd.fd}") }.getOrNull()?.takeIf { it.startsWith("/") }
 
     private fun meta(a: Archive, name: String): String? = runCatching { a.getMetadata(name) }.getOrNull()
 

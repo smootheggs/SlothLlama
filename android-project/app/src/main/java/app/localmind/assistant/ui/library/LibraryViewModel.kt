@@ -42,9 +42,15 @@ class LibraryViewModel @Inject constructor(
     val meaningState: StateFlow<MeaningModelState> = meaning.state
     val meaningIndex: StateFlow<MeaningIndex> = store.meaningIndex
 
+    /** (1.98) SlothLlama's Wikipedia folder, as it's named to you, and the Termux command that fills it. */
+    val wikiFolder: String = store.wikiFolderShown()
+    val wikiTermux: String = store.wikiTermuxCommand()
+
     init {
         viewModelScope.launch {
             runCatching { store.refresh() }
+            // (1.98) New files in the Wikipedia folder join the library as you open it.
+            runCatching { store.scanWikiFolder() }.getOrNull()?.firstOrNull()?.let { _message.value = it }
             runCatching { store.refreshMeaningIndex() }
             if (meaning.state.value is MeaningModelState.Ready) store.startMeaningIndex()
         }
@@ -104,6 +110,23 @@ class LibraryViewModel @Inject constructor(
                 e.message?.takeIf { it.isNotBlank() } ?: "That file couldn't be opened."
             }
         }
+    }
+
+    /** (1.98) Looks in the Wikipedia folder again, for a file just moved there. */
+    fun lookAgain() {
+        viewModelScope.launch {
+            val before = store.items.value.orEmpty().count { it.kind == app.localmind.assistant.data.library.LibraryKind.WIKI }
+            val problems = runCatching { store.scanWikiFolder() }.getOrElse { listOf(it.message ?: "Couldn't look in the folder.") }
+            val after = store.items.value.orEmpty().count { it.kind == app.localmind.assistant.data.library.LibraryKind.WIKI }
+            _message.value = problems.firstOrNull() ?: when {
+                after > before -> if (after - before == 1) "Found a Wikipedia file." else "Found ${after - before} Wikipedia files."
+                else -> "Nothing new in $wikiFolder."
+            }
+        }
+    }
+
+    fun termuxCopied() {
+        _message.value = "Copied. Paste it in Termux to move every .zim file from Downloads into the folder."
     }
 
     fun setEnabled(item: LibraryItem, enabled: Boolean) {

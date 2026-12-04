@@ -107,6 +107,8 @@ fun LibraryScreen(
     val wikiPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         uri?.let(viewModel::addWiki)
     }
+    // (1.98) The Wikipedia button opens the folder card (a file picked from elsewhere can't be read).
+    var folderOpen by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(message) {
         message?.let {
             snackbar.showSnackbar(it)
@@ -128,7 +130,18 @@ fun LibraryScreen(
                                 arrayOf("application/pdf", "application/epub+zip", "text/html", "application/xhtml+xml", "text/*")
                             )
                         },
-                        onAddWiki = { wikiPicker.launch(arrayOf("*/*")) },
+                        onAddWiki = { folderOpen = !folderOpen },
+                        folderCard = if (!folderOpen) null else {
+                            {
+                                WikiFolderCard(
+                                    folder = viewModel.wikiFolder, termux = viewModel.wikiTermux, busy = working != null,
+                                    onLookAgain = viewModel::lookAgain,
+                                    onPick = { wikiPicker.launch(arrayOf("*/*")) },
+                                    onCopied = viewModel::termuxCopied,
+                                    modifier = Modifier.fillMaxWidth().padding(top = 12.dp)
+                                )
+                            }
+                        },
                         onToggle = viewModel::setEnabled,
                         onRemove = { pendingRemove = it },
                         onRead = { onRead(it.id) },
@@ -217,13 +230,16 @@ private fun Shelf(
     onRemove: (LibraryItem) -> Unit,
     onRead: (LibraryItem) -> Unit,
     modifier: Modifier,
-    meaningCard: @Composable () -> Unit = {}
+    meaningCard: @Composable () -> Unit = {},
+    /** (1.98) SlothLlama's Wikipedia folder, when the Wikipedia button has opened it. */
+    folderCard: (@Composable () -> Unit)? = null
 ) {
     Column(modifier.padding(top = 12.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             AddButton(Icons.Outlined.NoteAdd, "Books & documents", "PDF, EPUB, HTML, text", Modifier.weight(1f), working == null, onAddDocuments)
             AddButton(Icons.Outlined.Language, "Wikipedia", "Kiwix .zim file", Modifier.weight(1f), working == null, onAddWiki)
         }
+        folderCard?.invoke()
         meaningCard()
         if (working != null) {
             Row(Modifier.padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -237,9 +253,8 @@ private fun Shelf(
             Hint(
                 "Add books and documents and they are indexed here, on the tablet. Then switch on the library " +
                     "(the book button next to + in a chat) and each question goes with the passages that answer it.\n\n" +
-                    "For Wikipedia, download a .zim file from library.kiwix.org (the \"mini\" or \"nopic\" editions " +
-                    "of Wikipedia in your language are a few hundred MB to a few GB) and add it here. It is read " +
-                    "where it is, not copied."
+                    "For Wikipedia, download a .zim file from library.kiwix.org and move it into SlothLlama's " +
+                    "Wikipedia folder (the Wikipedia button shows where). It is read where it is, not copied."
             )
         }
         list.forEach { item ->

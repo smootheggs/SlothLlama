@@ -484,7 +484,14 @@ the pictures to `app/build/outputs/roborazzi/`.
   huggingface.co/ggml-org/embeddinggemma-300M-GGUF) also finds passages that say the same thing
   in other words or another language; it reads the library in the background (pausing while a
   reply is written) and runs on the CPU beside the chat model. Each item can be switched off or
-  removed; the library has its own database and isn't in backups. (1.97.1) A Kiwix file that
+  removed; the library has its own database and isn't in backups. (1.98) Kiwix files live in
+  **SlothLlama's Wikipedia folder**, `Android/media/app.localmind.assistant/Wikipedia`: Kiwix
+  reopens a file by its path, which Android refuses for a file picked from Downloads but always
+  allows in the app's own media folder. Move a .zim there with Files or Termux (the Wikipedia
+  button shows the folder and copies a Termux command) and it joins the library when you open
+  it; a file taken out leaves, one you remove stays out until you pick it again, and a file
+  picked earlier that sits in the folder is switched to it. Updates leave the folder alone;
+  uninstalling SlothLlama deletes it. (1.97.1) A Kiwix file that
   won't open says why: a download that stopped short (its header gives the full length), a file
   that isn't a ZIM, a newer format, a picker that hands it over as a stream, or Kiwix's own
   reason. Kiwix files are read with

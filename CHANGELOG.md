@@ -4,6 +4,23 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 1.98.0 — 2026-12-04
+
+**SlothLlama's own Wikipedia folder**
+
+- Why a Wikipedia file from Downloads wouldn't open: Kiwix doesn't read through the handle
+  Android gives SlothLlama for a picked file, it reopens the file by a path (/dev/fd/…), and
+  Android refuses that outside the app's own folders. 1.97.1's message showed it ("Permission
+  denied"); moving the file into Android/media/app.localmind.assistant/Wikipedia fixed it.
+- That folder is now SlothLlama's Wikipedia folder. The Library's Wikipedia button shows it, with
+  Look again, a Termux command to copy (it moves every .zim from Downloads there) and Pick a
+  file. Files in it are opened by their path and join the library as you open it; a file taken
+  out of it leaves; one you remove stays out until you pick it again. A file you picked from the
+  folder earlier is switched to it, so it isn't added twice.
+- A file picked from anywhere else says to move it to the folder, in place of Kiwix's raw error.
+- Updates leave the folder alone; uninstalling SlothLlama deletes it, and the card says so.
+  Tests: WikiPathsUnitTests.
+
 ## SlothLlama 1.97.1 — 2026-12-04
 
 **A Wikipedia file that won't open says why**

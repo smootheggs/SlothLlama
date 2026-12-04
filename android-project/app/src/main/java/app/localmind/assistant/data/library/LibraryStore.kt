@@ -29,6 +29,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
+import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import javax.inject.Inject
@@ -315,9 +316,98 @@ class LibraryStore @Inject constructor(
         return _items.value.orEmpty().first { it.id == id }
     }
 
+    // --- SlothLlama's Wikipedia folder (1.98) ---
+
+    private val prefs by lazy { context.getSharedPreferences("library", Context.MODE_PRIVATE) }
+
+    /** The folder, as it's named to you. */
+    fun wikiFolderShown(): String = WikiFolder.shown(context)
+
+    /** The Termux command that moves Kiwix files from Downloads into the folder. */
+    fun wikiTermuxCommand(): String = WikiFolder.termuxCommand(context)
+
+    /** Wikipedia rows: id and where the file is. */
+    private fun wikiRows(): List<Pair<Long, String>> = wikiRowsNamed().map { it.first to it.second }
+
+    /** Wikipedia rows with the file's name (the detail line starts with it). */
+    private fun wikiRowsNamed(): List<Triple<Long, String, String>> =
+        db.readableDatabase.rawQuery(
+            "SELECT id, uri, detail FROM documents WHERE kind = ? AND uri IS NOT NULL", arrayOf(LibraryKind.WIKI.name)
+        ).use { c -> buildList { while (c.moveToNext()) add(Triple(c.getLong(0), c.getString(1), c.getString(2).substringBefore(" · "))) } }
+
+    /**
+     * Brings the library in line with the folder: a file picked from the folder becomes a file of
+     * the folder (opened by its path), a file taken out of the folder leaves the library, and each
+     * new .zim file is added (unless you removed it here). Returns what couldn't be added, and why.
+     */
+    suspend fun scanWikiFolder(): List<String> = withContext(io) {
+        val dir = WikiFolder.dir(context) ?: return@withContext emptyList()
+        val problems = ArrayList<String>()
+        val inFolder = WikiFolder.zims(dir).associateBy { it.name }
+        for ((id, uri, name) in wikiRowsNamed()) {
+            val parsed = Uri.parse(uri)
+            when (parsed.scheme) {
+                "content" -> {
+                    // Where Android says the picked file is, or else the folder's file of the same name.
+                    val real = kiwix.realPath(parsed)?.takeIf { WikiFolder.holds(context, it) }
+                        ?: inFolder[name]?.path ?: continue
+                    val moved = Uri.fromFile(File(real)).toString()
+                    db.writableDatabase.execSQL("UPDATE documents SET uri = ? WHERE id = ?", arrayOf(moved, id))
+                    kiwix.close(parsed)
+                    releasePermission(parsed)
+                }
+                "file" -> {
+                    val f = File(parsed.path ?: continue)
+                    if (!f.exists() && WikiFolder.holds(context, f.path)) dropWiki(id, parsed)
+                }
+            }
+        }
+        val known = wikiRows().map { it.second }.toSet()
+        val dismissed = prefs.getStringSet(KEY_DISMISSED, emptySet()).orEmpty()
+        for (f in WikiFolder.zims(dir)) {
+            val uri = Uri.fromFile(f)
+            if (uri.toString() in known || f.name in dismissed) continue
+            _working.value = "Opening ${f.name}…"
+            try {
+                insertWiki(uri, f.name)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                Log.w(TAG, "Couldn't add ${f.name}", e)
+                problems += "${f.name}: ${e.message ?: "couldn't be opened"}"
+            }
+        }
+        _working.value = null
+        _items.value = readItems()
+        problems
+    }
+
+    private suspend fun dropWiki(id: Long, uri: Uri) {
+        db.writableDatabase.execSQL("DELETE FROM documents WHERE id = ?", arrayOf(id))
+        kiwix.close(uri)
+    }
+
+    /** Describes a Kiwix file and gives it a row. */
+    private suspend fun insertWiki(uri: Uri, fileName: String): Long {
+        val info = kiwix.describe(uri, fileName)
+        return db.writableDatabase.insertOrThrow("documents", null, ContentValues().apply {
+            put("name", info.title)
+            put("kind", LibraryKind.WIKI.name)
+            put("uri", uri.toString())
+            put("detail", "$fileName · ${info.detail}")
+            put("added_at", System.currentTimeMillis())
+        })
+    }
+
     /** Adds a Kiwix .zim file (read in place: the app keeps permission to read it). */
-    suspend fun addWiki(uri: Uri): LibraryItem = withContext(io) {
-        val fileName = displayName(uri)
+    suspend fun addWiki(picked: Uri): LibraryItem = withContext(io) {
+        val fileName = displayName(picked)
+        // (1.98) Picked from SlothLlama's own folder: kept as a file of the folder.
+        val inFolder = kiwix.realPath(picked)?.takeIf { WikiFolder.holds(context, it) }
+        val uri = inFolder?.let { Uri.fromFile(File(it)) } ?: picked
+        if (inFolder != null) {
+            prefs.edit().putStringSet(KEY_DISMISSED, prefs.getStringSet(KEY_DISMISSED, emptySet()).orEmpty() - fileName).apply()
+        }
         _working.value = "Opening $fileName…"
         try {
             check(fileName.endsWith(".zim", ignoreCase = true)) { "$fileName isn't a Kiwix .zim file." }
@@ -325,22 +415,17 @@ class LibraryStore @Inject constructor(
                 if (it.moveToFirst()) it.getLong(0) else null
             }
             check(existing == null) { "$fileName is already in the library." }
-            runCatching {
-                context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            }.onFailure { Log.w(TAG, "No lasting permission for $fileName", it) }
-            val info = try {
-                kiwix.describe(uri, fileName)
+            if (uri.scheme == "content") {
+                runCatching {
+                    context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }.onFailure { Log.w(TAG, "No lasting permission for $fileName", it) }
+            }
+            val id = try {
+                insertWiki(uri, fileName)
             } catch (e: Throwable) {
-                releasePermission(uri)
+                if (uri.scheme == "content") releasePermission(uri)
                 throw e
             }
-            val id = db.writableDatabase.insertOrThrow("documents", null, ContentValues().apply {
-                put("name", info.title)
-                put("kind", LibraryKind.WIKI.name)
-                put("uri", uri.toString())
-                put("detail", "$fileName · ${info.detail}")
-                put("added_at", System.currentTimeMillis())
-            })
             _items.value = readItems()
             _items.value.orEmpty().first { it.id == id }
         } finally {
@@ -366,7 +451,11 @@ class LibraryStore @Inject constructor(
         if (uri != null) {
             val parsed = Uri.parse(uri)
             kiwix.close(parsed)
-            releasePermission(parsed)
+            if (parsed.scheme == "content") releasePermission(parsed)
+            // (1.98) A file of the folder stays out until you pick it again (the file itself is left alone).
+            if (parsed.scheme == "file") parsed.lastPathSegment?.let { name ->
+                prefs.edit().putStringSet(KEY_DISMISSED, prefs.getStringSet(KEY_DISMISSED, emptySet()).orEmpty() + name).apply()
+            }
         }
         _items.value = readItems()
     }
@@ -612,6 +701,8 @@ class LibraryStore @Inject constructor(
 
     private companion object {
         const val TAG = "LibraryStore"
+        /** Files of the Wikipedia folder you removed from the library, by name. */
+        const val KEY_DISMISSED = "wiki_dismissed"
         const val K1 = 1.2
         const val B = 0.75
         const val MAX_QUERY_TERMS = 24
