@@ -36,6 +36,8 @@ sealed interface LaunchRequest {
      * (1.85) Or showing one [notebook]: a book's notes, from SlothBooks.
      */
     data class OpenNotes(val noteId: String?, val notebook: String? = null) : LaunchRequest
+    /** (1.99) Look this up in Wikipedia: a word selected in another app ("Look up in Wikipedia"). */
+    data class Wikipedia(val text: String) : LaunchRequest
 }
 
 /** Holds the latest launch request until the main screen picks it up. */

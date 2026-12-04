@@ -21,6 +21,7 @@ import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Lightbulb
+import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material.icons.outlined.RadioButtonUnchecked
@@ -61,7 +62,9 @@ internal class StoryActions(
     val setTap: (EdStory, Boolean) -> Unit,
     val place: (EdStory) -> Unit,
     /** A new idea on SlothDesk, its headline carried over (1.49). */
-    val newIdea: ((EdStory) -> Unit)? = null
+    val newIdea: ((EdStory) -> Unit)? = null,
+    /** (1.99) The story's place on Wikipedia, when there's a Wikipedia file. */
+    val wikipedia: ((String) -> Unit)? = null
 )
 
 /** The long-press menu upright: a sheet from the bottom. (Sideways it's a popover beside the row.) */
@@ -148,6 +151,9 @@ internal fun StoryMenu(
     MenuRow(Icons.Outlined.ChatBubbleOutline, "Ask about it in a chat", if (clean) "Its text goes with it" else "Its summary goes with it", onClick = go(actions.ask))
     actions.newIdea?.let { f -> MenuRow(Icons.Outlined.Lightbulb, "New idea from this story", "On SlothDesk, the headline with it", onClick = go(f)) }
     if (place != null) MenuRow(Icons.Outlined.Place, "Show it on the Atlas", place, onClick = go(actions.place))
+    actions.wikipedia?.let { look ->
+        if (place != null) MenuRow(Icons.Outlined.Language, "$place on Wikipedia", "Read about it, offline", onClick = { onDismiss(); look(place) })
+    }
     MenuRow(
         if (read) Icons.Outlined.RadioButtonUnchecked else Icons.Outlined.Check,
         if (read) "Mark as unread" else "Mark as read", null,

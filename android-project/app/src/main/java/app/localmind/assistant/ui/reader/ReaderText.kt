@@ -36,9 +36,9 @@ private val HEADING = Regex("^(#{1,6})\\s+(.+?)\\s*#*$")
 private val BULLET = Regex("^[-*•+]\\s+(.+)$")
 private val NUMBERED = Regex("^(\\d{1,3})[.)]\\s+(.+)$")
 private val QUOTE = Regex("^>\\s?(.*)$")
-/** A Markdown link, a bold run, or a bare web address. */
+/** A Markdown link (to the web, or (1.99) to another Wikipedia article), a bold run, or a bare web address. */
 private val TOKEN = Regex(
-    "\\[([^\\[\\]\\n]{1,300})]\\((https?://[^\\s)]{1,2000})\\)" +
+    "\\[([^\\[\\]\\n]{1,300})]\\((https?://[^\\s)]{1,2000}|wiki:[^\\s)]{1,1000})\\)" +
         "|\\*\\*([^*\\n]{1,500})\\*\\*" +
         "|https?://[^\\s<>()\\[\\]\"']{2,2000}"
 )
@@ -134,7 +134,8 @@ fun readerBlocks(markdown: String): List<ReaderBlock> {
 
 /**
  * Replaces `[label](url)` with its label, `**bold**` with its words, and finds bare web
- * addresses, noting where each sits. Only http and https count: nothing else goes to the Lobster.
+ * addresses, noting where each sits. Only http and https go to the Lobster; a `wiki:` link
+ * (1.99) opens another article in the same Kiwix file, and only where one is being read.
  */
 fun parseInline(text: String): Inline {
     val sb = StringBuilder()
@@ -168,9 +169,16 @@ fun parseInline(text: String): Inline {
     return Inline(sb.toString(), links, bold)
 }
 
-/** Every distinct link in [blocks], in reading order. */
+/** Every distinct web link in [blocks], in reading order. */
 fun allLinks(blocks: List<ReaderBlock>): List<String> =
-    blocks.flatMap { b -> b.links.map { it.url } }.distinct()
+    blocks.flatMap { b -> b.links.map { it.url } }.filter { isWeb(it) }.distinct()
+
+/** (1.99) A link to a web page (the Lobster's), not a `wiki:` link to another article. */
+fun isWeb(url: String): Boolean = url.startsWith("https://") || url.startsWith("http://")
+
+/** (1.99) The headings worth a contents list: their block's index, level and text. */
+fun contents(blocks: List<ReaderBlock>): List<Triple<Int, Int, String>> =
+    blocks.withIndex().mapNotNull { (i, b) -> (b as? ReaderBlock.Heading)?.takeIf { it.level <= 3 }?.let { Triple(i, it.level, it.text) } }
 
 /** Indexes of the blocks that contain [query], ignoring case. */
 fun findMatches(blocks: List<ReaderBlock>, query: String): List<Int> {

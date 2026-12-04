@@ -91,6 +91,80 @@ class KiwixShelf @Inject constructor(@ApplicationContext private val context: Co
         }
     }
 
+    // --- reading (1.99) ---
+
+    /** Titles that start like [text] (Kiwix's title index), best first. */
+    suspend fun titles(uri: Uri, text: String, max: Int): List<WikiHit> = withContext(thread) {
+        val zim = runCatching { openZim(uri) }.getOrNull() ?: return@withContext emptyList()
+        val into = LinkedHashMap<String, String>()
+        suggestions(zim, text.trim().take(MAX_QUERY), into, max)
+        into.map { (path, title) -> WikiHit(title, path) }
+    }
+
+    /** Articles whose text holds [text] (Kiwix's full-text index), with the snippet Kiwix marks. */
+    suspend fun inside(uri: Uri, text: String, max: Int): List<WikiHit> = withContext(thread) {
+        val zim = runCatching { openZim(uri) }.getOrNull() ?: return@withContext emptyList()
+        if (!runCatching { zim.archive.hasFulltextIndex() }.getOrDefault(false)) return@withContext emptyList()
+        val out = ArrayList<WikiHit>()
+        runCatching {
+            val searcher = zim.searcher ?: Searcher(zim.archive).also { zim.searcher = it }
+            val query = Query(text.trim().take(MAX_QUERY))
+            val search = searcher.search(query)
+            val results = search.getResults(0, max)
+            while (results.hasNext() && out.size < max) {
+                val entry = results.next()
+                val snippet = runCatching { results.snippet }.getOrNull().orEmpty().take(600)
+                out += WikiHit(entry.title, entry.path, snippet)
+            }
+            runCatching { results.dispose() }
+            runCatching { search.dispose() }
+            runCatching { query.dispose() }
+        }.onFailure { Log.w(TAG, "Full-text search failed", it) }
+        out.distinctBy { it.path }
+    }
+
+    /**
+     * The article at [path] (a redirect followed): its title, its own path and its HTML. Null
+     * when the file has no such article, or it isn't a page.
+     */
+    suspend fun page(uri: Uri, path: String): WikiPage? = withContext(thread) {
+        val zim = openZim(uri)
+        val entry = runCatching { zim.archive.getEntryByPath(path) }.getOrNull() ?: return@withContext null
+        val item = entry.getItem(true)
+        if (!item.mimetype.startsWith("text/html") || item.size > MAX_PAGE_BYTES) return@withContext null
+        val blob = item.data
+        val html = try { String(blob.data, Charsets.UTF_8) } finally { runCatching { blob.dispose() } }
+        WikiPage(item.title.ifBlank { entry.title }, item.path, html)
+    }
+
+    /** A random article (Kiwix picks among articles; a few tries for one that is a page). */
+    suspend fun random(uri: Uri): WikiHit? = withContext(thread) {
+        val zim = runCatching { openZim(uri) }.getOrNull() ?: return@withContext null
+        repeat(6) {
+            val hit = runCatching {
+                val item = zim.archive.randomEntry.getItem(true)
+                if (item.mimetype.startsWith("text/html")) WikiHit(item.title, item.path) else null
+            }.getOrNull()
+            if (hit != null) return@withContext hit
+        }
+        null
+    }
+
+    /** The article titled [text] (as written, or with a capital first), else the best title that starts so. */
+    suspend fun best(uri: Uri, text: String): WikiHit? = withContext(thread) {
+        val zim = runCatching { openZim(uri) }.getOrNull() ?: return@withContext null
+        val t = text.trim().take(MAX_QUERY)
+        if (t.isEmpty()) return@withContext null
+        for (title in listOf(t, t.replaceFirstChar { it.titlecase() })) {
+            runCatching { zim.archive.getEntryByTitle(title) }.getOrNull()?.let { e ->
+                return@withContext runCatching { e.getItem(true) }.getOrNull()?.let { WikiHit(it.title, it.path) } ?: WikiHit(e.title, e.path)
+            }
+        }
+        val into = LinkedHashMap<String, String>()
+        suggestions(zim, t, into, 1)
+        into.entries.firstOrNull()?.let { WikiHit(it.value, it.key) }
+    }
+
     /** Forgets an open file (it was removed from the library). */
     suspend fun close(uri: Uri) = withContext(thread) {
         opened.remove(uri.toString())?.let { z ->
@@ -256,5 +330,14 @@ class KiwixShelf @Inject constructor(@ApplicationContext private val context: Co
 
     private companion object {
         const val TAG = "KiwixShelf"
+        const val MAX_QUERY = 200
+        /** An article's HTML at most (the longest Wikipedia articles are well under this). */
+        const val MAX_PAGE_BYTES = 8L * 1024 * 1024
     }
 }
+
+/** (1.99) A search hit in a Kiwix file: the entry's title and path, and a full-text hit's snippet (HTML, matches in bold). */
+data class WikiHit(val title: String, val path: String, val snippet: String = "")
+
+/** (1.99) An article's title, its own path (after a redirect) and its HTML. */
+class WikiPage(val title: String, val path: String, val html: String)

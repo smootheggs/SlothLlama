@@ -137,9 +137,16 @@ fun DocumentChip(doc: DocumentText, onRemove: (() -> Unit)? = null, modifier: Mo
     }
 }
 
+/**
+ * (1.99) Opens where a passage came from (a Wikipedia article, a library document), so you can
+ * read what the llama read. Given by the app around the chat; null where nothing can open it.
+ */
+val LocalOpenSource = androidx.compose.runtime.staticCompositionLocalOf<((LibraryPassage) -> Unit)?> { null }
+
 /** The library passages sent with a question: their titles, and the passages on a tap. */
 @Composable
 fun LibraryChip(passages: List<LibraryPassage>, modifier: Modifier = Modifier) {
+    val openSource = LocalOpenSource.current
     var expanded by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(12.dp)
     Column(
@@ -175,9 +182,10 @@ fun LibraryChip(passages: List<LibraryPassage>, modifier: Modifier = Modifier) {
             passages.forEachIndexed { i, p ->
                 Column(Modifier.padding(top = 10.dp)) {
                     Text(
-                        "[${i + 1}] ${p.title}" + if (p.where.isNotBlank()) " — ${p.where}" else "",
+                        "[${i + 1}] ${p.title}" + (if (p.where.isNotBlank()) " — ${p.where}" else "") + (if (openSource != null) "  ›" else ""),
                         color = P.Accent, fontSize = 12.sp, fontWeight = FontWeight.Medium,
-                        maxLines = 2, overflow = TextOverflow.Ellipsis
+                        maxLines = 2, overflow = TextOverflow.Ellipsis,
+                        modifier = if (openSource != null) Modifier.clickable(onClickLabel = "Open ${p.title}") { openSource(p) } else Modifier
                     )
                     Text(
                         p.text, color = P.Muted, fontSize = 12.sp, lineHeight = 17.sp,

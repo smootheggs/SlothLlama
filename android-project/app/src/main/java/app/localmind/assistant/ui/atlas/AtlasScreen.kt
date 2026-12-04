@@ -131,7 +131,12 @@ internal val PaperColors = SlothColors(
  * shaded relief.
  */
 @Composable
-fun AtlasScreen(viewModel: AtlasViewModel, onBack: () -> Unit) {
+fun AtlasScreen(
+    viewModel: AtlasViewModel,
+    onBack: () -> Unit,
+    /** (1.99) A place on Wikipedia, when there's a Wikipedia file. */
+    onWikipedia: ((String) -> Unit)? = null
+) {
     val prefs by viewModel.prefs.collectAsStateWithLifecycle()
     val outer = LocalSlothColors.current
     val colors = when (prefs.style) {
@@ -149,7 +154,7 @@ fun AtlasScreen(viewModel: AtlasViewModel, onBack: () -> Unit) {
         onDispose { if (before != null) bars?.isAppearanceLightStatusBars = before }
     }
     SlothTheme(colors) {
-        AtlasContent(viewModel, onBack, mapColors = MapColors.of(prefs.style))
+        AtlasContent(viewModel, onBack, mapColors = MapColors.of(prefs.style), onWikipedia = onWikipedia)
     }
 }
 
@@ -186,7 +191,7 @@ private fun LookSwitch(style: AtlasStyle, onPick: (AtlasStyle) -> Unit) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun AtlasContent(vm: AtlasViewModel, onBack: () -> Unit, mapColors: MapColors) {
+private fun AtlasContent(vm: AtlasViewModel, onBack: () -> Unit, mapColors: MapColors, onWikipedia: ((String) -> Unit)?) {
     val prefs by vm.prefs.collectAsStateWithLifecycle()
     val world by vm.world.collectAsStateWithLifecycle()
     val failed by vm.failed.collectAsStateWithLifecycle()
@@ -321,7 +326,7 @@ private fun AtlasContent(vm: AtlasViewModel, onBack: () -> Unit, mapColors: MapC
                 if (w == null || i == null) {
                     LaunchedEffect(Unit) { page = AtlasPage.MAP }
                 } else {
-                    CountryPage(i, w, vm, mapColors, onBack = { page = AtlasPage.MAP }, onQuiz = { vm.startQuiz("subdivision"); page = AtlasPage.QUIZ })
+                    CountryPage(i, w, vm, mapColors, onBack = { page = AtlasPage.MAP }, onQuiz = { vm.startQuiz("subdivision"); page = AtlasPage.QUIZ }, onWikipedia = onWikipedia)
                 }
             }
             AtlasPage.SEARCH -> AtlasSearch(vm, onBack = { page = AtlasPage.MAP }) { a3 ->

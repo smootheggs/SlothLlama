@@ -60,7 +60,11 @@ internal fun tutorBadge(id: String?): String? = when (id) {
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun CountryPage(info: CountryInfo, world: AtlasWorld, vm: AtlasViewModel, colors: MapColors, onBack: () -> Unit, onQuiz: () -> Unit) {
+internal fun CountryPage(
+    info: CountryInfo, world: AtlasWorld, vm: AtlasViewModel, colors: MapColors, onBack: () -> Unit, onQuiz: () -> Unit,
+    /** (1.99) A place on Wikipedia (the country, its capital, a subdivision you picked). */
+    onWikipedia: ((String) -> Unit)? = null
+) {
     val prefs by vm.prefs.collectAsStateWithLifecycle()
     val paths by vm.paths.collectAsStateWithLifecycle()
     val regions by vm.regions.collectAsStateWithLifecycle()
@@ -139,6 +143,13 @@ internal fun CountryPage(info: CountryInfo, world: AtlasWorld, vm: AtlasViewMode
             Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                 FilledButton(tutorBadge(tutor)?.let { "Talk about it with $it" } ?: "Ask about it") { vm.talkAbout(info) }
                 if (subs.size >= 4) QuietButton("Quiz me on its ${subs.firstOrNull()?.type?.lowercase()?.let { if (it.isBlank()) "subdivisions" else it + "s" } ?: "subdivisions"}", onClick = onQuiz)
+            }
+            // (1.99) Read about it, offline: the country, its capital, the subdivision picked on the map.
+            onWikipedia?.let { look ->
+                val places = listOfNotNull(c.english, c.capital?.name, subs.getOrNull(pickedSub ?: -1)?.english).distinct()
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    places.forEach { name -> Pill("$name on Wikipedia", selected = false, quiet = true, small = true) { look(name) } }
+                }
             }
         }
         val list: @Composable () -> Unit = {

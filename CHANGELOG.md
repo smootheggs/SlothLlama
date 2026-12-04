@@ -4,6 +4,31 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 1.99.0 — 2026-12-04
+
+**Wikipedia, to read**
+
+- Wikipedia was only searched for the llama's answers. Now a Wikipedia file in the Library opens
+  **Wikipedia**: titles as you type (all your files at once, or one), **Inside articles** for any
+  words with Kiwix's snippets (the words are found in the article when it opens), what you read
+  lately, and a random article. Sideways, the search stays beside the article.
+- An article reads in the reader, with its text size, white page, find, read aloud and Ask:
+  the infobox's facts first (**At a glance**), then the article; references, navigation boxes,
+  edit links and pictures are left out. Its **contents** are a list (beside it on a wide page).
+- A link shows a **preview** first, as Wikipedia's app does: its opening, with Open it, Ask
+  about it and Save for later, so you keep your place; Back goes through the articles you
+  followed. A link out of Wikipedia goes to the Lobster as before.
+- **Save for later** keeps the article's text on the Later shelf, under its address on Wikipedia.
+  The same title in your other files shows as **Also in Español**.
+- Ways in: **Wikipedia** chips on an Atlas country (the country, its capital, a subdivision you
+  picked); **Caracas on Wikipedia** in an Express story's menu; **Look up in Wikipedia** in any
+  app's text-selection menu, as dictionary apps do (the article of that name, else where the
+  words are mentioned); and a chat's library sources, which open the article (or document) the
+  passage came from.
+- Articles are read as data with Jsoup, never run; links inside the file are `wiki:` links,
+  resolved as paths inside it, and nothing else (scripts, mail, data) becomes a link. No
+  internet permission was added. Tests: WikiHtmlUnitTests.
+
 ## SlothLlama 1.98.0 — 2026-12-04
 
 **SlothLlama's own Wikipedia folder**

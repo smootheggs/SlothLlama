@@ -114,7 +114,9 @@ fun EditionScreen(
     /** Your record (1.45: reached from the places calls are made, not Home). */
     onRecord: () -> Unit = {},
     /** A new idea on SlothDesk from a story (1.49). */
-    onNewIdea: ((app.localmind.assistant.domain.edition.EdStory) -> Unit)? = null
+    onNewIdea: ((app.localmind.assistant.domain.edition.EdStory) -> Unit)? = null,
+    /** (1.99) A story's place on Wikipedia. */
+    onWikipedia: ((String) -> Unit)? = null
 ) {
     val shown by viewModel.shown.collectAsStateWithLifecycle()
     val latest by viewModel.latest.collectAsStateWithLifecycle()
@@ -187,7 +189,8 @@ fun EditionScreen(
         setRead = { st, r -> viewModel.setRead(st, r) },
         setTap = { st, clean -> viewModel.setTap(st, clean) },
         place = { st -> viewModel.places.value[Editions.storyKey(st)]?.let { onPlace(it) } },
-        newIdea = onNewIdea
+        newIdea = onNewIdea,
+        wikipedia = onWikipedia
     )
 
     // "Read it clean in SlothLlama" from the Lobster's Chrome tab; a story's "Read" on the Atlas,

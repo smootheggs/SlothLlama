@@ -35,7 +35,7 @@ import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
 /** Where a text in the reader came from. */
-enum class ReaderSource { CATCH, LIBRARY, NOTE, LATER, EXPRESS }
+enum class ReaderSource { CATCH, LIBRARY, NOTE, LATER, EXPRESS, WIKI }
 
 /** A text open in the reader. [key] names it for the saved reading position. */
 data class ReaderDoc(
@@ -53,6 +53,9 @@ data class ReaderDoc(
     val url: String = "",
     val picture: String? = null
 )
+
+/** (1.99) A Wikipedia link's preview: where it goes ("<file id>|<path>"), its title and opening. */
+data class WikiPreview(val ref: String, val title: String, val lead: String)
 
 /** What a paragraph's long-press menu can ask the chat to do with it. */
 enum class ParagraphAsk(val label: String, val prompt: String) {
@@ -78,6 +81,7 @@ class ReaderViewModel @Inject constructor(
     private val later: ReadingList,
     private val atlas: app.localmind.assistant.data.atlas.AtlasRepository,
     private val editions: app.localmind.assistant.data.edition.EditionStore,
+    private val wiki: app.localmind.assistant.data.library.WikiShelf,
     private val highlights: app.localmind.assistant.data.reading.HighlightStore
 ) : ViewModel() {
 
@@ -178,6 +182,97 @@ class ReaderViewModel @Inject constructor(
         _picked.value = emptySet()
     }
 
+    // --- Wikipedia (1.99) ---
+
+    /** The articles read before this one, to go back through ("<file id>|<path>"). */
+    private val wikiTrail = ArrayList<String>()
+    private val _wikiDepth = MutableStateFlow(0)
+    /** How many articles Back goes through before leaving the article. */
+    val wikiDepth: StateFlow<Int> = _wikiDepth.asStateFlow()
+
+    private val _wikiPreview = MutableStateFlow<WikiPreview?>(null)
+    /** A tapped link's preview: its title and opening, before you leave the article you're in. */
+    val wikiPreview: StateFlow<WikiPreview?> = _wikiPreview.asStateFlow()
+
+    /** Opens an article; the one being read joins the trail Back goes through. */
+    fun openWiki(ref: String, fresh: Boolean = false) {
+        if (fresh) {
+            wikiTrail.clear()
+        } else {
+            _doc.value?.takeIf { it.source == ReaderSource.WIKI && it.ref != ref }?.let { wikiTrail.add(it.ref) }
+        }
+        while (wikiTrail.size > MAX_TRAIL) { wikiTrail.removeAt(0) }
+        _wikiDepth.value = wikiTrail.size
+        _wikiPreview.value = null
+        this.open(ReaderSource.WIKI, ref)
+    }
+
+    /** Back through the articles read; false when there's none left. */
+    fun wikiBack(): Boolean {
+        val prev = wikiTrail.removeLastOrNull() ?: return false
+        _wikiDepth.value = wikiTrail.size
+        _wikiPreview.value = null
+        this.open(ReaderSource.WIKI, prev)
+        return true
+    }
+
+    /** A `wiki:` link tapped in the article: its preview, from the same file. */
+    fun previewWiki(link: String) {
+        val path = app.localmind.assistant.domain.wiki.WikiPaths.pathOf(link) ?: return
+        val id = _doc.value?.takeIf { it.source == ReaderSource.WIKI }?.ref?.substringBefore('|')?.toLongOrNull() ?: return
+        viewModelScope.launch {
+            val p = runCatching { wiki.preview(id, path) }.getOrNull()
+            if (p == null) {
+                _message.value = "That article isn't in this file."
+            } else {
+                _wikiPreview.value = WikiPreview("$id|$path", p.first, p.second)
+            }
+        }
+    }
+
+    fun closeWikiPreview() {
+        _wikiPreview.value = null
+    }
+
+    /** The previewed article, read in full. */
+    fun openPreview() {
+        _wikiPreview.value?.let { openWiki(it.ref) }
+    }
+
+    /** The previewed article to a new chat, without leaving the one being read. */
+    fun askPreview() {
+        val p = _wikiPreview.value ?: return
+        val id = p.ref.substringBefore('|').toLongOrNull() ?: return
+        val path = p.ref.substringAfter('|')
+        viewModelScope.launch {
+            val r = runCatching { wiki.read(id, path) }.getOrNull() ?: run { _message.value = "That article couldn't be read."; return@launch }
+            askInbox.post(LaunchRequest.Shared(prompt = "", document = attachments.textDocument(r.article.title, r.article.markdown.take(MAX_ASK_CHARS))))
+            _wikiPreview.value = null
+        }
+    }
+
+    /** The previewed article to the Later shelf, without leaving the one being read. */
+    fun savePreview() {
+        val p = _wikiPreview.value ?: return
+        val id = p.ref.substringBefore('|').toLongOrNull() ?: return
+        val path = p.ref.substringAfter('|')
+        act {
+            val r = wiki.read(id, path) ?: return@act "That article couldn't be read."
+            val url = app.localmind.assistant.domain.wiki.WikiNames.onlineUrl(r.file.fileName, r.path) ?: "wiki:$id|${r.path}"
+            withContext(Dispatchers.IO) { later.keepText(r.article.title, url, r.article.markdown) }
+            _wikiPreview.value = null
+            "Saved for later 🦥 It's on the Later shelf."
+        }
+    }
+
+    /** The article being read to the Later shelf, its text and all, under its address on Wikipedia. */
+    fun saveWiki() = act {
+        val d = _doc.value?.takeIf { it.source == ReaderSource.WIKI } ?: return@act null
+        val url = d.url.ifBlank { "wiki:" + d.ref }
+        withContext(Dispatchers.IO) { later.keepText(d.title, url, d.text) }
+        "Saved for later 🦥 It's on the Later shelf."
+    }
+
     private suspend fun load(source: ReaderSource, ref: String): ReaderDoc? = when (source) {
         ReaderSource.CATCH -> {
             mailbox.refresh()
@@ -231,6 +326,22 @@ class ReaderViewModel @Inject constructor(
                             picture = saved.pics[key]
                         )
                     }
+            }
+        }
+        ReaderSource.WIKI -> {
+            val id = ref.substringBefore('|').toLongOrNull() ?: return null
+            val path = ref.substringAfter('|', "").takeIf { it.isNotEmpty() } ?: return null
+            wiki.read(id, path)?.let { r ->
+                val names = app.localmind.assistant.domain.wiki.WikiNames
+                ReaderDoc(
+                    key = "wiki:$id|${r.path}",
+                    source = source,
+                    ref = "$id|${r.path}",
+                    title = r.article.title,
+                    meta = names.meta(r.file.fileName, r.file.title),
+                    text = r.article.markdown,
+                    url = names.onlineUrl(r.file.fileName, r.path).orEmpty()
+                )
             }
         }
         ReaderSource.NOTE -> notes.notes.value.firstOrNull { it.id == ref }?.let { n ->
@@ -436,6 +547,10 @@ class ReaderViewModel @Inject constructor(
         const val MAX_SCALE = 1.8f
         private const val MAX_POSITIONS = 200
         private const val MAX_PASSAGE_CHARS = 4_000
+        /** (1.99) Articles Back goes through at most. */
+        private const val MAX_TRAIL = 50
+        /** (1.99) An article sent to a chat (the attachment fits it to the model after). */
+        private const val MAX_ASK_CHARS = 120_000
 
         /** A plain note's first line is its title when it's short; otherwise "Note". */
         fun splitNote(text: String): Pair<String, String> = NoteRules.forReader(Note("", text, 0))

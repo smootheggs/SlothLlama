@@ -83,7 +83,9 @@ fun LibraryScreen(
     onBack: () -> Unit,
     onRead: (Long) -> Unit = {},
     /** False inside the Library's "What the llama reads" tab, which has the top bar already. */
-    topBar: Boolean = true
+    topBar: Boolean = true,
+    /** (1.99) A Wikipedia file opens Wikipedia, to search and read. */
+    onOpenWiki: ((Long) -> Unit)? = null
 ) {
     val items by viewModel.items.collectAsStateWithLifecycle()
     val working by viewModel.working.collectAsStateWithLifecycle()
@@ -144,7 +146,8 @@ fun LibraryScreen(
                         },
                         onToggle = viewModel::setEnabled,
                         onRemove = { pendingRemove = it },
-                        onRead = { onRead(it.id) },
+                        onRead = { item -> if (item.kind == LibraryKind.WIKI) onOpenWiki?.invoke(item.id) else onRead(item.id) },
+                        wikiReadable = onOpenWiki != null,
                         modifier = m,
                         meaningCard = {
                             MeaningCard(
@@ -230,6 +233,7 @@ private fun Shelf(
     onRemove: (LibraryItem) -> Unit,
     onRead: (LibraryItem) -> Unit,
     modifier: Modifier,
+    wikiReadable: Boolean = false,
     meaningCard: @Composable () -> Unit = {},
     /** (1.98) SlothLlama's Wikipedia folder, when the Wikipedia button has opened it. */
     folderCard: (@Composable () -> Unit)? = null
@@ -258,7 +262,7 @@ private fun Shelf(
             )
         }
         list.forEach { item ->
-            ItemRow(item, onToggle = { onToggle(item, it) }, onRemove = { onRemove(item) }, onRead = { onRead(item) })
+            ItemRow(item, wikiReadable, onToggle = { onToggle(item, it) }, onRemove = { onRemove(item) }, onRead = { onRead(item) })
         }
     }
 }
@@ -285,7 +289,7 @@ private fun AddButton(icon: ImageVector, label: String, detail: String, modifier
 }
 
 @Composable
-private fun ItemRow(item: LibraryItem, onToggle: (Boolean) -> Unit, onRemove: () -> Unit, onRead: () -> Unit) {
+private fun ItemRow(item: LibraryItem, wikiReadable: Boolean, onToggle: (Boolean) -> Unit, onRemove: () -> Unit, onRead: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(
             Modifier.size(36.dp).clip(CircleShape).background(P.Elevated),
@@ -297,8 +301,8 @@ private fun ItemRow(item: LibraryItem, onToggle: (Boolean) -> Unit, onRemove: ()
             )
         }
         Spacer(Modifier.width(12.dp))
-        // Documents open in the reader; a Wikipedia file is searched, not read through.
-        val readable = item.kind == LibraryKind.DOCUMENT
+        // Documents open in the reader; (1.99) a Wikipedia file opens Wikipedia, to search and read.
+        val readable = item.kind == LibraryKind.DOCUMENT || wikiReadable
         Column(Modifier.weight(1f).clickable(enabled = readable, onClick = onRead)) {
             Text(item.name, color = if (item.enabled) P.Text else P.Muted, fontSize = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(item.detail, color = P.Faint, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)

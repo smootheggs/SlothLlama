@@ -100,6 +100,22 @@
             </intent-filter>
         </activity>
 
+        <!-- (1.99) "Look up in Wikipedia" in other apps' text-selection menu: SlothLlama's offline
+             Wikipedia opens on the selected words. It only forwards them; nothing goes online. -->
+        <activity
+            android:name=".WikiLookupActivity"
+            android:exported="true"
+            android:label="@string/look_up_wikipedia"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="android.intent.action.PROCESS_TEXT" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity>
+
         <!-- (1.83) "Note in SlothLlama" in other apps' text-selection menu: a quick note over the
              page with the selection as its quote. It only fills the note in; nothing is kept
              until you tap Save. Its own task, so the reading app stays behind it. -->

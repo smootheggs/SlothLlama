@@ -9,7 +9,7 @@ mailbox folder with SlothLlama and never anything more.
 - **Learn:** tutors for Mandarin, Cantonese, Japanese, French, German, Spanish and Italian, and
   for maths and physics; flashcards, speaking practice, the dictionary, Core words, and (1.77)
   the Pinyin table: every syllable by initial, each tone heard with an everyday character.
-- **Know:** the Library (your books and documents, offline Wikipedia), Notes.
+- **Know:** the Library (your books and documents, offline Wikipedia to search and read), Notes.
 - **Do:** offline tools (sums, units, time zones, dates, timers, calendar), the Lobster.
 
 **Getting around (1.74).** Four places on every screen, as SlothLobster has: Home, Chats, Learn
@@ -496,6 +496,19 @@ the pictures to `app/build/outputs/roborazzi/`.
   that isn't a ZIM, a newer format, a picker that hands it over as a stream, or Kiwix's own
   reason. Kiwix files are read with
   [libkiwix](https://github.com/kiwix/java-libkiwix) (GPLv3).
+- **Wikipedia, to read** (1.99). Tap a Wikipedia file in the Library: titles as you type (every
+  file at once, or one), or **Inside articles** for any words, with Kiwix's snippets; what you
+  read lately; a random article. An article opens in the reader (text size, white page, find,
+  read aloud, ask about it): the infobox's facts first ("At a glance"), its contents in a list
+  (beside it, sideways), and links that show a **preview** first (open it, ask about it, save
+  it) so you don't lose your place; Back goes through the articles you followed. **Save for
+  later** keeps the whole text on the Later shelf under its address on Wikipedia; the same title
+  in your other files shows as **Also in Español**. Ways in: a country, its capital or a
+  subdivision on the Atlas; a story's place in the Express ("Caracas on Wikipedia"); **Look up
+  in Wikipedia** in any app's text-selection menu; and a chat's sources, which open the article
+  the passage came from. The page is read as data (Jsoup), never run: scripts, references,
+  navigation boxes and pictures are dropped; links stay inside the file (`wiki:`) or are web
+  addresses the Lobster can fetch.
 - **Memory of you.** Say "remember that I'm vegetarian" in any chat (or add it in Settings →
   Memory) and it goes with later messages as background. Only what you add is kept, in your
   words; "forget that …" or Settings → Memory removes it, and "what do you remember about me?"

@@ -51,6 +51,12 @@ data class LibraryItem(
 
 enum class LibraryKind { DOCUMENT, WIKI }
 
+/** (1.99) A Kiwix file in the library: its row, title, file name, where it is, and whether chats search it. */
+data class WikiFile(val id: Long, val title: String, val fileName: String, val uri: String, val enabled: Boolean) {
+    /** Its language code ("en"), when it's a Kiwix Wikipedia. */
+    val lang: String? get() = app.localmind.assistant.domain.wiki.WikiNames.lang(fileName)
+}
+
 /** Search by meaning's reading of the library: [done] of [total] passages have a vector. */
 data class MeaningIndex(val done: Int = 0, val total: Int = 0, val running: Boolean = false)
 
@@ -325,6 +331,21 @@ class LibraryStore @Inject constructor(
 
     /** The Termux command that moves Kiwix files from Downloads into the folder. */
     fun wikiTermuxCommand(): String = WikiFolder.termuxCommand(context)
+
+    /** (1.99) The Kiwix files in the library, in the order they were added. */
+    suspend fun wikiFiles(): List<WikiFile> = withContext(Dispatchers.IO) {
+        db.readableDatabase.rawQuery(
+            "SELECT id, name, uri, detail, enabled FROM documents WHERE kind = ? AND uri IS NOT NULL ORDER BY added_at",
+            arrayOf(LibraryKind.WIKI.name)
+        ).use { c ->
+            buildList {
+                while (c.moveToNext()) {
+                    val fileName = c.getString(3).substringBefore(" · ")
+                    add(WikiFile(c.getLong(0), c.getString(1), fileName, c.getString(2), c.getInt(4) != 0))
+                }
+            }
+        }
+    }
 
     /** Wikipedia rows: id and where the file is. */
     private fun wikiRows(): List<Pair<Long, String>> = wikiRowsNamed().map { it.first to it.second }

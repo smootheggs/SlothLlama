@@ -21,6 +21,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -44,6 +45,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ViewList
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
@@ -402,12 +404,18 @@ internal fun Reading(
     onPlace: (app.localmind.assistant.domain.atlas.PlaceHit) -> Unit,
     onOpenPage: ((String) -> Unit)? = null,
     /** Whether this page has the screen's top edge (so the status bar follows a white page). */
-    topOfScreen: Boolean = false
+    topOfScreen: Boolean = false,
+    /** (1.99) A `wiki:` link tapped in a Wikipedia article (its preview); other links keep their menu. */
+    onWikiLink: ((String) -> Unit)? = null,
+    /** (1.99) More under a Wikipedia article's title: the same title in your other files. */
+    wikiTop: (@Composable () -> Unit)? = null,
+    /** (1.99) Words to find as the text opens (an article found by searching inside articles). */
+    initialFind: String = ""
 ) {
     // The page's own colours, wherever it's shown: on the Reader screen and in the Express alike.
     val white by viewModel.whitePage.collectAsStateWithLifecycle()
     WhitePage(white, statusBar = topOfScreen) {
-        ReadingPage(viewModel, doc, onBack, onCatchToLibrary, onCatchToNotes, onCatchDismiss, onPlace, onOpenPage)
+        ReadingPage(viewModel, doc, onBack, onCatchToLibrary, onCatchToNotes, onCatchDismiss, onPlace, onOpenPage, onWikiLink, wikiTop, initialFind)
     }
 }
 
@@ -421,9 +429,13 @@ private fun ReadingPage(
     onCatchToNotes: (String) -> Unit,
     onCatchDismiss: (String) -> Unit,
     onPlace: (app.localmind.assistant.domain.atlas.PlaceHit) -> Unit,
-    onOpenPage: ((String) -> Unit)?
+    onOpenPage: ((String) -> Unit)?,
+    onWikiLink: ((String) -> Unit)?,
+    wikiTop: (@Composable () -> Unit)?,
+    initialFind: String
 ) {
     val context = LocalContext.current
+    val wiki = doc.source == ReaderSource.WIKI
     val scale by viewModel.scale.collectAsStateWithLifecycle()
     val places by viewModel.places.collectAsStateWithLifecycle()
     val picked by viewModel.picked.collectAsStateWithLifecycle()
@@ -435,8 +447,14 @@ private fun ReadingPage(
     val list = rememberLazyListState(initialFirstVisibleItemIndex = start)
     val scope = rememberCoroutineScope()
 
-    var finding by rememberSaveable { mutableStateOf(false) }
-    var query by rememberSaveable { mutableStateOf("") }
+    var finding by rememberSaveable(doc.key) { mutableStateOf(initialFind.isNotBlank()) }
+    var query by rememberSaveable(doc.key) { mutableStateOf(initialFind.trim()) }
+    // (1.99) The text's headings, for its contents.
+    val heads = remember(blocks) { contents(blocks) }
+    var showContents by remember { mutableStateOf(false) }
+    fun goTo(block: Int) {
+        scope.launch { list.animateScrollToItem(block + 1) }
+    }
     var hit by rememberSaveable { mutableStateOf(0) }
     val matches = remember(blocks, query) { findMatches(blocks, query) }
     var linkMenu by remember { mutableStateOf<String?>(null) }
@@ -503,7 +521,7 @@ private fun ReadingPage(
     val phone = maxWidth < PHONE_PANE
     Column(Modifier.fillMaxSize()) {
         SlothTopBar(
-            title = if (express) "Read clean" else "Reader",
+            title = if (express) "Read clean" else if (wiki) "Wikipedia" else "Reader",
             subtitle = doc.meta,
             onBack = onBack,
             actions = {
@@ -532,6 +550,11 @@ private fun ReadingPage(
                     }
                     SizeButton("A−", enabled = scale > ReaderViewModel.MIN_SCALE) { viewModel.smaller() }
                     SizeButton("A+", enabled = scale < ReaderViewModel.MAX_SCALE) { viewModel.bigger() }
+                }
+                if (heads.size >= 3) {
+                    IconButton(onClick = { showContents = true }) {
+                        Icon(Icons.AutoMirrored.Outlined.ViewList, contentDescription = "Contents", tint = P.Muted)
+                    }
                 }
                 IconButton(onClick = { finding = !finding }) {
                     Icon(Icons.Outlined.Search, contentDescription = "Find in text", tint = if (finding) P.Accent else P.Muted)
@@ -570,7 +593,10 @@ private fun ReadingPage(
         }
         HorizontalDivider(color = P.Border)
 
-        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+        // (1.99) A Wikipedia article on a wide page keeps its contents beside it.
+        val rail = wiki && maxWidth >= RAIL_PANE && heads.size >= 3
+        Row(Modifier.weight(1f).fillMaxWidth()) {
+        Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.TopCenter) {
             LazyColumn(
                 state = list,
                 modifier = Modifier.widthIn(max = 720.dp).fillMaxSize(),
@@ -585,6 +611,7 @@ private fun ReadingPage(
                             ExpressActions(doc, onShelf, onOpenPage, onSave = viewModel::keepClean)
                             doc.picture?.let { StoryPicture(viewModel, it) }
                         }
+                        wikiTop?.invoke()
                         if (places.isNotEmpty()) {
                             Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Text("Places", color = P.Faint, fontSize = 12.sp, modifier = Modifier.padding(end = 4.dp))
@@ -615,7 +642,7 @@ private fun ReadingPage(
                             query = if (finding) query else "",
                             current = finding && matches.getOrNull(hit) == i,
                             picked = picked,
-                            onLink = { linkMenu = it },
+                            onLink = { if (isWeb(it)) linkMenu = it else onWikiLink?.invoke(it) },
                             onPick = viewModel::togglePick,
                             onHold = { passageMenu = b.text }
                         )
@@ -664,6 +691,14 @@ private fun ReadingPage(
             }
         }
 
+        if (rail) {
+            VerticalDivider(color = P.Border)
+            val first = list.firstVisibleItemIndex - 1
+            val here = heads.lastOrNull { it.first <= first }?.first
+            ContentsRail(heads, here, onGo = ::goTo, modifier = Modifier.width(220.dp).fillMaxHeight())
+        }
+        }
+
         HorizontalDivider(color = P.Border)
         if (listening) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -700,7 +735,7 @@ private fun ReadingPage(
         } else if (phone) {
             val main = buildList<Pair<String, () -> Unit>> {
                 add("Ask" to { viewModel.askAboutAll() })
-                add("Trader" to { viewModel.askTrader() })
+                if (wiki) add("Save" to { viewModel.saveWiki() }) else add("Trader" to { viewModel.askTrader() })
                 if (laterItem != null && !laterItem.archived) add("Done" to { viewModel.finishLater(laterItem.id) })
                 if (doc.source == ReaderSource.CATCH) add("Library" to { onCatchToLibrary(doc.ref) })
             }
@@ -721,6 +756,7 @@ private fun ReadingPage(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Action("Ask about this") { viewModel.askAboutAll() }
+                if (wiki) Action("Save for later") { viewModel.saveWiki() }
                 Action("Ask the trader", muted = true) { viewModel.askTrader() }
                 if (laterItem != null) {
                     if (!laterItem.archived) Action("Done") { viewModel.finishLater(laterItem.id) }
@@ -754,6 +790,14 @@ private fun ReadingPage(
                 add((if (url in picked) "Unpick" else "Pick, to fetch with others") to { viewModel.togglePick(url) })
                 add("Copy link" to { copy(context, "Link", url) })
             }
+        )
+    }
+    if (showContents) {
+        Menu(
+            title = "Contents",
+            onDismiss = { showContents = false },
+            hint = doc.title,
+            options = heads.map { (i, level, text) -> ((if (level >= 3) "   " else "") + text) to { goTo(i) } }
         )
     }
     passageMenu?.let { passage ->
@@ -810,7 +854,7 @@ private fun BlockView(
             )
             Tappable(text, block.links, P.Text, body, body * 1.55f, null, serif, Modifier.weight(1f), onLink, onHold)
             // Headlines in a brief: pick several, then fetch them together.
-            block.links.firstOrNull()?.let { l -> PickMark(l.url in picked) { onPick(l.url) } }
+            block.links.firstOrNull { isWeb(it.url) }?.let { l -> PickMark(l.url in picked) { onPick(l.url) } }
         }
         is ReaderBlock.Code -> Text(
             block.text, color = P.CodeText, fontSize = (14 * scale).sp, fontFamily = SlothFonts.Mono,
@@ -853,7 +897,7 @@ private fun AsideView(
                         Row(verticalAlignment = Alignment.Top) {
                             val text = remember(line, accent) { styled(line, "", accent, accent) }
                             Tappable(text, line.links, P.Muted, (14 * scale).sp, (20 * scale).sp, null, null, Modifier.weight(1f), onLink) {}
-                            line.links.firstOrNull()?.let { l -> PickMark(l.url in picked) { onPick(l.url) } }
+                            line.links.firstOrNull { isWeb(it.url) }?.let { l -> PickMark(l.url in picked) { onPick(l.url) } }
                         }
                     }
                 }
@@ -1027,6 +1071,27 @@ private fun AskBeside(doc: ReaderDoc, modifier: Modifier) {
 
 /** A reading pane narrower than this is a phone's. */
 private val PHONE_PANE = 600.dp
+/** (1.99) A reading page this wide keeps a Wikipedia article's contents beside it. */
+private val RAIL_PANE = 860.dp
+
+/** (1.99) An article's contents beside it: the section being read is marked; a tap goes there. */
+@Composable
+private fun ContentsRail(heads: List<Triple<Int, Int, String>>, here: Int?, onGo: (Int) -> Unit, modifier: Modifier) {
+    Column(modifier.verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 16.dp)) {
+        Text("CONTENTS", color = P.Faint, style = app.localmind.assistant.ui.theme.SlothType.Label, modifier = Modifier.padding(start = 8.dp, bottom = 8.dp))
+        heads.forEach { (i, level, text) ->
+            val on = i == here
+            Text(
+                text, color = if (on) P.Text else P.Muted, style = app.localmind.assistant.ui.theme.SlothType.Body, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                fontWeight = if (on) FontWeight.Medium else FontWeight.Normal,
+                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
+                    .background(if (on) P.AccentSoft else Color.Transparent)
+                    .clickable { onGo(i) }
+                    .padding(start = if (level >= 3) 20.dp else 8.dp, end = 8.dp, top = 8.dp, bottom = 8.dp)
+            )
+        }
+    }
+}
 
 /** Aa on a phone: the white or black page and the text size, in one menu. */
 @Composable

@@ -228,6 +228,9 @@ class MainActivity : ComponentActivity() {
         when (intent?.action) {
             ACTION_ASK -> intent.getStringExtra(EXTRA_ASK_TEXT)?.takeIf { it.isNotBlank() }
                 ?.let { askInbox.post(LaunchRequest.Ask(it)) }
+            // (1.99) "Look up in Wikipedia" from another app's selection.
+            ACTION_WIKI -> intent.getStringExtra(EXTRA_ASK_TEXT)?.takeIf { it.isNotBlank() }
+                ?.let { askInbox.post(LaunchRequest.Wikipedia(it.take(200))) }
             ACTION_SHORTCUT -> {
                 val target = intent.getStringExtra(EXTRA_TARGET).orEmpty()
                 when {
@@ -252,13 +255,14 @@ class MainActivity : ComponentActivity() {
 
     companion object {
         const val ACTION_ASK = "app.localmind.assistant.ASK"
+        const val ACTION_WIKI = "app.localmind.assistant.WIKI"
         const val EXTRA_ASK_TEXT = "ask_text"
         const val ACTION_SHORTCUT = "app.localmind.assistant.SHORTCUT"
         const val EXTRA_TARGET = "target"
     }
 }
 
-private enum class Destination { HOME, LEARN, KNOW, CHAT, PERSONAS, MODELS, BENCHMARK, SETTINGS, FLASHCARDS, DICTIONARY, LIBRARY, NOTES, LOBSTER, READER, DESK, CORE, BOOKS, EDITION, ATLAS, PROJECTS, FORECASTS, MUSIC, SPORTS, WORLD, CALC, ECON, PHOTO, PINYIN, SEARCH, DEVICES, PRACTICE }
+private enum class Destination { HOME, LEARN, KNOW, CHAT, PERSONAS, MODELS, BENCHMARK, SETTINGS, FLASHCARDS, DICTIONARY, LIBRARY, NOTES, LOBSTER, READER, DESK, CORE, BOOKS, EDITION, ATLAS, PROJECTS, FORECASTS, MUSIC, SPORTS, WORLD, CALC, ECON, PHOTO, PINYIN, SEARCH, DEVICES, PRACTICE, WIKI }
 
 /**
  * (1.73) Which place a screen belongs to, for the rail and the bar. Models, Personas, the benchmark
@@ -270,7 +274,7 @@ private fun placeOf(d: Destination): Place? = when (d) {
     Destination.CHAT -> Place.CHATS
     Destination.LEARN, Destination.FLASHCARDS, Destination.DICTIONARY, Destination.CORE, Destination.MUSIC, Destination.PHOTO,
     Destination.PINYIN, Destination.PRACTICE -> Place.LEARN
-    Destination.KNOW, Destination.LIBRARY, Destination.BOOKS, Destination.NOTES, Destination.EDITION, Destination.ATLAS,
+    Destination.KNOW, Destination.LIBRARY, Destination.BOOKS, Destination.NOTES, Destination.EDITION, Destination.ATLAS, Destination.WIKI,
     Destination.READER, Destination.PROJECTS, Destination.DESK, Destination.SPORTS, Destination.WORLD, Destination.FORECASTS,
     Destination.ECON -> Place.KNOW
     Destination.PERSONAS, Destination.MODELS, Destination.BENCHMARK, Destination.SETTINGS, Destination.SEARCH, Destination.DEVICES -> null
@@ -338,6 +342,18 @@ private fun SlothRoot(
     // (1.62) Econometrics is reached from the calculator's tools; back from it, the tools are open again.
     var calcTools by rememberSaveable { mutableStateOf(false) }
 
+    // (1.99) Wikipedia: one for the whole app, so a place, a story's place, a word selected in
+    // another app or a chat's source opens there; its own reader, so the Reader keeps its text.
+    val wikiVm: app.localmind.assistant.ui.wiki.WikiViewModel = hiltViewModel()
+    val wikiReader: ReaderViewModel = hiltViewModel(key = "wiki")
+    val wikiFiles by wikiVm.files.collectAsStateWithLifecycle()
+    val lookUpWiki: (String) -> Unit = { text ->
+        wikiVm.lookUp(text)
+        navigate(Destination.WIKI)
+    }
+    // Offered from the Atlas and the Express only when there's a Wikipedia file to read.
+    val wikiOrNull: ((String) -> Unit)? = if (wikiFiles.isNullOrEmpty()) null else lookUpWiki
+
     // "Ask SlothLlama" from another app, or a home-screen shortcut.
     val pendingLaunch by askInbox.pending.collectAsStateWithLifecycle()
     LaunchedEffect(pendingLaunch) {
@@ -369,6 +385,7 @@ private fun SlothRoot(
                 request.notebook?.let(notesViewModel::pickNotebook)
                 request.noteId?.let(notesViewModel::open)
             }
+            is LaunchRequest.Wikipedia -> lookUpWiki(request.text)
             null -> Unit
         }
     }
@@ -423,6 +440,19 @@ private fun SlothRoot(
     val read: (ReaderSource, String) -> Unit = { source, ref ->
         reader.open(source, ref)
         navigate(Destination.READER)
+    }
+    // (1.99) A source under a reply opens: a Wikipedia article in Wikipedia, a document in the reader.
+    val openSource: (app.localmind.assistant.domain.attachments.LibraryPassage) -> Unit = { p ->
+        val wikiFile = wikiFiles.orEmpty().firstOrNull { it.title == p.where }
+        val doc = reader.libraryItems.value.orEmpty().firstOrNull {
+            it.kind == app.localmind.assistant.data.library.LibraryKind.DOCUMENT && it.name == p.title
+        }
+        if (wikiFile != null) {
+            wikiVm.lookUp(p.title, wikiFile.lang)
+            navigate(Destination.WIKI)
+        } else if (doc != null) {
+            read(ReaderSource.LIBRARY, doc.id.toString())
+        }
     }
     fun withCatch(fileName: String, action: (app.localmind.assistant.data.lobster.CaughtItem) -> Unit) {
         lobsterState.catch.firstOrNull { it.fileName == fileName }?.let(action)
@@ -601,7 +631,9 @@ private fun SlothRoot(
                                 lobster = lobsterState.takeIf { it.enabled },
                                 onSearch = openSearch
                             )
-                            Destination.CHAT -> ChatScreen(
+                            Destination.CHAT -> androidx.compose.runtime.CompositionLocalProvider(
+                                app.localmind.assistant.ui.chat.components.LocalOpenSource provides openSource
+                            ) { ChatScreen(
                                 viewModel = chatViewModel,
                                 onOpenPersonas = { navigate(Destination.PERSONAS) },
                                 onOpenModels = { navigate(Destination.MODELS) },
@@ -631,7 +663,7 @@ private fun SlothRoot(
                                         app.localmind.assistant.ui.common.AppMessages.show(projects.keep(reply))
                                     }
                                 }
-                            )
+                            ) }
                             Destination.PERSONAS -> PersonasScreen(
                                 viewModel = hiltViewModel<PersonasViewModel>(),
                                 onChatWith = { personaId ->
@@ -688,7 +720,11 @@ private fun SlothRoot(
                                     reads = {
                                         LibraryScreen(
                                             viewModel = reads, onBack = goHome, topBar = false,
-                                            onRead = { id -> read(ReaderSource.LIBRARY, id.toString()) }
+                                            onRead = { id -> read(ReaderSource.LIBRARY, id.toString()) },
+                                            onOpenWiki = { id ->
+                                                wikiVm.setOnly(id)
+                                                navigate(Destination.WIKI)
+                                            }
                                         )
                                     }
                                 )
@@ -727,9 +763,14 @@ private fun SlothRoot(
                                 onNewIdea = { st ->
                                     trading.newPathIdea(listOf(st.title, st.outlet).filter { it.isNotBlank() }.joinToString(" · "))
                                     navigate(Destination.DESK)
-                                }
+                                },
+                                onWikipedia = wikiOrNull
                             )
-                            Destination.ATLAS -> app.localmind.assistant.ui.atlas.AtlasScreen(viewModel = atlas, onBack = goHome)
+                            Destination.ATLAS -> app.localmind.assistant.ui.atlas.AtlasScreen(viewModel = atlas, onBack = goHome, onWikipedia = wikiOrNull)
+                            Destination.WIKI -> app.localmind.assistant.ui.wiki.WikiScreen(
+                                wiki = wikiVm, reader = wikiReader, onBack = goBack,
+                                onLibrary = { navigate(Destination.LIBRARY) }, onPlace = showPlace
+                            )
                             Destination.PROJECTS -> app.localmind.assistant.ui.projects.ProjectsScreen(viewModel = projects, onBack = goHome)
                             Destination.MUSIC -> app.localmind.assistant.ui.music.MusicScreen(viewModel = hiltViewModel(), onBack = goHome)
                             Destination.SPORTS -> app.localmind.assistant.ui.sports.SportsScreen(
