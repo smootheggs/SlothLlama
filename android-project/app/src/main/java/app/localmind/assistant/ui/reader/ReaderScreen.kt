@@ -519,6 +519,8 @@ private fun ReadingPage(
     // and four actions under the text, the rest under More.
     BoxWithConstraints(Modifier.fillMaxSize()) {
     val phone = maxWidth < PHONE_PANE
+    // (1.99) Wide enough for a Wikipedia article's contents beside it (read here: the Column below can't see this scope).
+    val roomForRail = maxWidth >= RAIL_PANE
     Column(Modifier.fillMaxSize()) {
         SlothTopBar(
             title = if (express) "Read clean" else if (wiki) "Wikipedia" else "Reader",
@@ -594,7 +596,7 @@ private fun ReadingPage(
         HorizontalDivider(color = P.Border)
 
         // (1.99) A Wikipedia article on a wide page keeps its contents beside it.
-        val rail = wiki && maxWidth >= RAIL_PANE && heads.size >= 3
+        val rail = wiki && roomForRail && heads.size >= 3
         Row(Modifier.weight(1f).fillMaxWidth()) {
         Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.TopCenter) {
             LazyColumn(

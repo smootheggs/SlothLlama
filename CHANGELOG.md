@@ -4,6 +4,17 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 1.99.1 — 2026-12-04
+
+**1.98–1.99 build fix**
+
+- 1.99 didn't compile, for three reasons. Highlighting a passage and keeping it in Notes each
+  ask where the text came from, in a list that must name every kind of text, and Wikipedia
+  wasn't in either: a Wikipedia passage is now highlighted as "Wikipedia" and kept in Notes
+  like a web page, with its address on Wikipedia. The width deciding whether an article's
+  contents sit beside it was read inside a column, which can't see the page's size: it is now
+  read with the page's other widths.
+
 ## SlothLlama 1.99.0 — 2026-12-04
 
 **Wikipedia, to read**

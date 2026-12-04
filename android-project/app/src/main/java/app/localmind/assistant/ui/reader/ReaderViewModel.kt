@@ -461,6 +461,7 @@ class ReaderViewModel @Inject constructor(
             ReaderSource.EXPRESS -> "The Sloth Express"
             ReaderSource.CATCH -> "The Lobster"
             ReaderSource.NOTE -> "Notes"
+            ReaderSource.WIKI -> "Wikipedia"
             null -> "Reader"
         }
         if (highlights.add(passage, d?.title ?: "Reader", where)) "Highlighted: it comes back in three days" else "Already highlighted"
@@ -473,7 +474,8 @@ class ReaderViewModel @Inject constructor(
             when (doc.source) {
                 ReaderSource.NOTE -> null
                 ReaderSource.LIBRARY -> NoteSource(SourceKind.BOOK, doc.title)
-                ReaderSource.LATER, ReaderSource.EXPRESS, ReaderSource.CATCH -> NoteSource(SourceKind.WEB, doc.title, url = link)
+                // (1.99) A Wikipedia article is kept with its address on Wikipedia, like a page.
+                ReaderSource.LATER, ReaderSource.EXPRESS, ReaderSource.CATCH, ReaderSource.WIKI -> NoteSource(SourceKind.WEB, doc.title, url = link)
             }
         }
         notes.add(text = "", quote = passage, source = source)
