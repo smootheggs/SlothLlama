@@ -82,7 +82,7 @@ class NoteActivity : ComponentActivity() {
         picked = selected?.takeIf { it.length <= LOOK_UP_MAX }
         if (savedInstanceState == null) selected?.let(notes::pasteQuote)
         val openNotes: (String?) -> Unit = { id ->
-            startActivity(ChatBubbles.openNotesIntent(this, id))
+            ChatBubbles.openApp(this, ChatBubbles.openNotesIntent(this, id))
             finish()
         }
         setContent {

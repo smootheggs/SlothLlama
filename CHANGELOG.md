@@ -4,6 +4,16 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 1.85.2 — 2026-12-03
+
+**The bubble's expand button opens SlothLlama again**
+
+- Fixed: the expand button (two arrows) in a bubble crashed SlothLlama on Android 16, since 1.76.
+  The crash report showed why: Android cancelled the app's start because it came from inside the
+  bubble's own window, and the app didn't catch that. The bubble now asks Android to open
+  SlothLlama on the app's behalf instead, with a second way in if that's refused, and it can no
+  longer crash the app. Opening a note from the bubble or the selection note goes the same way.
+
 ## SlothLlama 1.85.1 — 2026-12-03
 
 **1.85.0 builds**

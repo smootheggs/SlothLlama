@@ -22,7 +22,9 @@ the mark to it (`LocalRailShown`); only the app's frame pads for the navigation 
 by day); the top bar holds the chat's title, the model chip and ⋯; an empty chat shows the persona
 and things to try. (1.76) ⋯ → Float as a bubble puts a chat in an Android bubble over any app: the
 same chat screen in bubble mode (`ChatScreen(onOpenInApp = …)` in `BubbleActivity`), with the
-model resting until you send. (1.78) A bubble is a tutor's (`BubbleTarget.Tutor`): it opens the
+model resting until you send. (1.85.2) The bubble opens the app with `ChatBubbles.openApp`, from the application
+rather than the bubble's task (Android 16 cancelled that start), falling back to a PendingIntent;
+it never throws. (1.78) A bubble is a tutor's (`BubbleTarget.Tutor`): it opens the
 chat last had in it, or a new one, so it floats from any chat's ⋯ and from a tutor card's long
 press.
 

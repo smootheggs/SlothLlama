@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.app.ActivityOptions
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
@@ -13,6 +14,8 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Typeface
 import android.net.Uri
+import android.os.Build
+import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.Person
@@ -260,6 +263,38 @@ class ChatBubbles @Inject constructor(@ApplicationContext private val context: C
 
         /** Opens a tutor's bubble chat full size (or a new chat with it): from its notification or shortcut. */
         fun openTutorIntent(context: Context, personaId: String): Intent = mainIntent(context, BubbleRules.tutorShortcutIdFor(personaId))
+
+        /**
+         * (1.85.2) Opens the app from inside a bubble (or another small window of ours) without
+         * crashing. A start whose source is the bubble's own task was cancelled by Android 16
+         * (START_CANCELED, thrown as "Activity could not be started"), so the app is started from
+         * the application instead, with no bubble task to inherit; failing that, through a
+         * PendingIntent the bubble, being on screen, is allowed to send. Never throws.
+         */
+        fun openApp(context: Context, intent: Intent): Boolean {
+            try {
+                context.applicationContext.startActivity(intent)
+                return true
+            } catch (e: RuntimeException) {
+                Log.w(TAG, "Couldn't open the app directly; trying a pending intent", e)
+            }
+            return try {
+                val options = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                    ActivityOptions.makeBasic()
+                        .setPendingIntentBackgroundActivityStartMode(ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED)
+                        .toBundle()
+                } else null
+                PendingIntent.getActivity(context, OPEN_APP_REQUEST, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+                    .send(context, 0, null, null, null, null, options)
+                true
+            } catch (e: Exception) {
+                Log.e(TAG, "Couldn't open the app from the bubble", e)
+                false
+            }
+        }
+
+        private const val TAG = "ChatBubbles"
+        private const val OPEN_APP_REQUEST = 0x5107
 
         /** (1.82) Opens the Notes page, at [noteId] when given. */
         fun openNotesIntent(context: Context, noteId: String? = null): Intent =

@@ -84,9 +84,10 @@ class BubbleActivity : ComponentActivity() {
         val notes: QuickNoteViewModel by viewModels()
         val dictionary: DictionaryViewModel by viewModels()
         // Open in SlothLlama: the chat on screen, or a new chat with the tutor if none's started.
-        val openInApp = {
+        val openInApp: () -> Unit = {
             val open = chat.uiState.value.activeConversationId
-            startActivity(
+            ChatBubbles.openApp(
+                this,
                 when {
                     open != null -> ChatBubbles.openChatIntent(this, open)
                     tutorId != null -> ChatBubbles.openTutorIntent(this, tutorId)
@@ -94,7 +95,7 @@ class BubbleActivity : ComponentActivity() {
                 }
             )
         }
-        val openNotes: (String?) -> Unit = { noteId -> startActivity(ChatBubbles.openNotesIntent(this, noteId)) }
+        val openNotes: (String?) -> Unit = { noteId -> ChatBubbles.openApp(this, ChatBubbles.openNotesIntent(this, noteId)) }
         setContent {
             val mode by appearance.mode.collectAsStateWithLifecycle()
             val privacyScreen by appearance.privacyScreen.collectAsStateWithLifecycle()
