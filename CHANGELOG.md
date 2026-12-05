@@ -4,6 +4,15 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 2.1.1 — 2026-12-04
+
+**2.1 build fix**
+
+- 2.1.0 did not build: the release compile stopped at the highlights list. The new Ask helper for
+  highlights was placed between the passage card and the line that lets it use a wrapping row of
+  buttons, so the card lost that permission. The line is back on the card. Nothing else changed,
+  and every other screen touched in 2.1 was checked for the same slip.
+
 ## SlothLlama 2.1.0 — 2026-12-04
 
 **One Ask, and papers a tap away**

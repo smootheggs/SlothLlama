@@ -112,7 +112,6 @@ fun HighlightsList(modifier: Modifier = Modifier) {
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 /** (2.1) Ask about a highlight: answered beside it, by the Librarian unless you pick someone else. */
 private fun askAbout(h: Highlight) = AskSubject(
     place = "highlight", about = "the passage", suggested = BuiltInPersonas.LIBRARIAN.id, hint = "Ask about the passage…",
@@ -120,6 +119,7 @@ private fun askAbout(h: Highlight) = AskSubject(
     here = AskText("highlight:${h.id}", "A passage from ${h.title}".take(120)) { h.text }
 )
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Passage(h: Highlight, line: String, actions: @Composable () -> Unit) {
     val chinese = Highlights.isChinese(h.text)
