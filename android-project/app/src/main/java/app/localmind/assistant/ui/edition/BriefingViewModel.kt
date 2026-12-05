@@ -140,13 +140,18 @@ class BriefingViewModel @Inject constructor(
         }
     }
 
-    /** Opens the Trader with the story attached; the question waits in the box. */
-    fun askTrader(s: BriefStory, source: String) {
+    /** (2.1) What asking about a story for markets starts from. */
+    fun marketsPrompt(source: String): String =
+        "What could this mean for markets, if anything? Keep to what the story says: it's $source's account, unchecked."
+
+    /** (2.1) A chat about the story with whoever you picked in Ask (the Trader first); a question is sent at once. */
+    fun askAbout(s: BriefStory, source: String, personaId: String, prompt: String) {
         askInbox.post(
             LaunchRequest.Shared(
-                prompt = "What could this mean for markets, if anything? Keep to what the story says: it's $source's account, unchecked.",
+                prompt = prompt,
                 document = attachments.textDocument("Briefing · ${s.headline.take(60)}", Briefings.asText(s, source)),
-                personaId = BuiltInPersonas.TRADER.id
+                personaId = personaId,
+                send = prompt.isNotBlank()
             )
         )
     }

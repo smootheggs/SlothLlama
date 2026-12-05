@@ -575,7 +575,8 @@ private fun CountryPanel(
         Text(info.books.take(5).joinToString(" · "), color = P.Muted, fontSize = 14.sp, lineHeight = 20.sp)
     }
     FlowRow(Modifier.padding(top = 18.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        FilledButton(tutorBadge(AtlasFacts.tutor(c.a3))?.let { "Talk about it with $it" } ?: "Ask about it") { vm.talkAbout(info) }
+        val ask = app.localmind.assistant.ui.ask.LocalAsk.current
+        FilledButton("Ask about it") { ask.open(askAboutCountry(vm, info)) }
         if (info.subdivisionCount >= 4) QuietButton("Quiz its subdivisions", onClick = onQuiz)
         QuietButton("Open its page", onClick = onOpen)
     }

@@ -257,7 +257,7 @@ private fun SolveForm(onGraph: (List<String>) -> Unit, onAskTutor: ((String) -> 
                 is Tools.Solved.Problem -> ""
             }
             val what = text.lines().filter { it.isNotBlank() }.joinToString(" and ") { it.trim() }
-            Action("Ask the maths tutor") { onAskTutor("Help me solve $what by hand. $found Don't tell me the steps yet: ask me what to try first.") }
+            Action("Ask") { onAskTutor("Help me solve $what by hand. $found Don't tell me the steps yet: ask me what to try first.") }
         }
     }
 }

@@ -1,6 +1,12 @@
 package app.localmind.assistant.ui.reader
 
 import app.localmind.assistant.domain.edition.Editions
+import app.localmind.assistant.domain.persona.BuiltInPersonas
+import app.localmind.assistant.ui.ask.AskPane
+import app.localmind.assistant.ui.ask.AskSubject
+import app.localmind.assistant.ui.ask.AskText
+import app.localmind.assistant.ui.ask.LocalAsk
+import app.localmind.assistant.ui.ask.QuickAsk
 import app.localmind.assistant.ui.common.room
 import app.localmind.assistant.ui.theme.SlothChart
 import app.localmind.assistant.ui.theme.SlothFonts
@@ -210,7 +216,7 @@ fun ReaderScreen(
                         }
                         if (ultra && current != null) {
                             VerticalDivider(color = P.Border)
-                            AskBeside(current, Modifier.width(380.dp).fillMaxHeight())
+                            AskPane(askAbout(current, viewModel), Modifier.width(380.dp).fillMaxHeight())
                         }
                     }
                 } else if (current != null) {
@@ -435,6 +441,7 @@ private fun ReadingPage(
     initialFind: String
 ) {
     val context = LocalContext.current
+    val ask = LocalAsk.current
     val wiki = doc.source == ReaderSource.WIKI
     val scale by viewModel.scale.collectAsStateWithLifecycle()
     val places by viewModel.places.collectAsStateWithLifecycle()
@@ -736,8 +743,8 @@ private fun ReadingPage(
             }
         } else if (phone) {
             val main = buildList<Pair<String, () -> Unit>> {
-                add("Ask" to { viewModel.askAboutAll() })
-                if (wiki) add("Save" to { viewModel.saveWiki() }) else add("Trader" to { viewModel.askTrader() })
+                add("Ask" to { ask.open(askAbout(doc, viewModel)) })
+                if (wiki) add("Save" to { viewModel.saveWiki() })
                 if (laterItem != null && !laterItem.archived) add("Done" to { viewModel.finishLater(laterItem.id) })
                 if (doc.source == ReaderSource.CATCH) add("Library" to { onCatchToLibrary(doc.ref) })
             }
@@ -757,9 +764,8 @@ private fun ReadingPage(
                 Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Action("Ask about this") { viewModel.askAboutAll() }
+                Action("Ask") { ask.open(askAbout(doc, viewModel)) }
                 if (wiki) Action("Save for later") { viewModel.saveWiki() }
-                Action("Ask the trader", muted = true) { viewModel.askTrader() }
                 if (laterItem != null) {
                     if (!laterItem.archived) Action("Done") { viewModel.finishLater(laterItem.id) }
                     Action(if (laterItem.favourite) "★ Favourite" else "☆ Favourite", muted = !laterItem.favourite) {
@@ -806,11 +812,11 @@ private fun ReadingPage(
         Menu(
             title = passage.take(140) + if (passage.length > 140) "…" else "",
             onDismiss = { passageMenu = null },
-            hint = "Asking opens a new chat with this passage, ready to send or edit.",
+            hint = "Ask answers about this passage beside the text, with whoever you pick.",
             options = buildList<Pair<String, () -> Unit>> {
                 add("Highlight" to { viewModel.highlight(passage) })
                 add("Save to Notes" to { viewModel.highlightToNotes(passage) })
-                ParagraphAsk.entries.forEach { a -> add(a.label to { viewModel.ask(a, passage) }) }
+                add("Ask…" to { ask.open(askAboutPassage(doc, passage)) })
                 add("Copy" to { copy(context, "Passage", passage) })
             }
         )
@@ -1011,65 +1017,31 @@ private val ULTRA_PANE = 1360.dp
  * Ask about this, beside the text (1.54): questions answered by the local model, which reads the
  * text as reference material only. "Continue in a chat" carries it over to Chats.
  */
-@Composable
-private fun AskBeside(doc: ReaderDoc, modifier: Modifier) {
-    val vm: AskBesideViewModel = hiltViewModel()
-    val state by vm.state.collectAsStateWithLifecycle()
-    LaunchedEffect(doc.key, doc.text) { vm.show(doc.key, doc.title, doc.text) }
-    var question by rememberSaveable(doc.key) { mutableStateOf("") }
-    val list = rememberLazyListState()
-    LaunchedEffect(state.turns.size, state.turns.lastOrNull()?.answer?.length) {
-        if (state.turns.isNotEmpty()) list.animateScrollToItem(state.turns.lastIndex)
-    }
-    Column(modifier.background(P.Canvas).padding(horizontal = 16.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("ASK ABOUT THIS", color = P.Faint, fontSize = 11.sp, letterSpacing = 1.2.sp, fontWeight = FontWeight.Medium)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Chip("SlothLlama", selected = !state.trader) { vm.setTrader(false) }
-            Chip("Au · Trader", selected = state.trader) { vm.setTrader(true) }
-        }
-        LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = list, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            if (state.turns.isEmpty()) {
-                item {
-                    Text(
-                        "Ask what the text means, what it leaves out or how it bears on your desk. The answer comes from the model on this tablet, from this text.",
-                        color = P.Muted, fontSize = 14.sp, lineHeight = 20.sp
-                    )
-                }
-            }
-            items(state.turns.size) { i ->
-                val t = state.turns[i]
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(
-                        t.question, color = P.Text, fontSize = 15.sp, lineHeight = 21.sp,
-                        modifier = Modifier.align(Alignment.End).clip(RoundedCornerShape(16.dp)).background(P.AccentSoft).padding(horizontal = 12.dp, vertical = 8.dp)
-                    )
-                    val writing = state.busy && i == state.turns.lastIndex
-                    Text(
-                        t.answer.ifBlank { if (writing) "…" else "No answer." },
-                        color = P.Text, fontSize = 15.sp, lineHeight = 22.sp,
-                        modifier = Modifier.clip(RoundedCornerShape(16.dp)).background(P.Card).padding(horizontal = 12.dp, vertical = 8.dp)
-                    )
-                }
-            }
-        }
-        state.error?.let { Text(it, color = P.Warning, fontSize = 13.sp) }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Field(value = question, onChange = { question = it }, hint = "Ask about the text…", modifier = Modifier.weight(1f))
-            Spacer(Modifier.width(8.dp))
-            if (state.busy) {
-                TextButton(onClick = vm::stop) { Text("Stop", color = P.Muted) }
-            } else {
-                TextButton(onClick = { vm.ask(question); question = "" }, enabled = question.isNotBlank()) { Text("Ask", color = P.Accent) }
-            }
-        }
-        if (state.turns.isNotEmpty()) {
-            Text(
-                "Continue in a chat", color = P.Accent, fontSize = 13.sp,
-                modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button) { vm.continueInChat() }.padding(vertical = 6.dp)
-            )
-        }
-    }
-}
+/**
+ * (2.1) Ask about the open text: the answer comes beside it, with whoever you pick (it was
+ * "Ask about this" and "Ask the trader").
+ */
+private fun askAbout(doc: ReaderDoc, vm: ReaderViewModel) = AskSubject(
+    place = "reader", about = "this text", quick = READER_ASKS, hint = "Ask about the text…",
+    here = AskText(doc.key, doc.title) { vm.textForAsking(doc) }
+)
+
+/** (2.1) Ask about one passage (press and hold a paragraph): Explain, Simplify… are its quick asks. */
+private fun askAboutPassage(doc: ReaderDoc, passage: String) = AskSubject(
+    place = "passage", about = "the passage", hint = "Ask about the passage…",
+    quick = ParagraphAsk.entries.map { QuickAsk(it.label, it.prompt + ".") },
+    here = AskText("passage:${doc.key}:${passage.hashCode()}", "Passage from ${doc.title}") { passage.take(MAX_PASSAGE) }
+)
+
+/** (2.1) Ready-made asks about a text. */
+private val READER_ASKS = listOf(
+    QuickAsk("Five points", "Sum up the attached text in five short bullet points."),
+    QuickAsk("What's new here", "What does the attached text say that's new or surprising, and what does it leave out?"),
+    QuickAsk("Read it as a trader", BuiltInPersonas.READ_LIKE_A_TRADER)
+)
+
+/** (2.1) The longest passage asked about (a paragraph is far shorter). */
+private const val MAX_PASSAGE = 4_000
 
 /** A reading pane narrower than this is a phone's. */
 private val PHONE_PANE = 600.dp

@@ -32,7 +32,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.localmind.assistant.domain.persona.BuiltInPersonas
 import app.localmind.assistant.domain.reading.Highlight
+import app.localmind.assistant.ui.ask.AskSubject
+import app.localmind.assistant.ui.ask.AskText
+import app.localmind.assistant.ui.ask.LocalAsk
+import app.localmind.assistant.ui.ask.QuickAsk
 import app.localmind.assistant.domain.reading.Highlights
 import app.localmind.assistant.ui.common.AppMessages
 import app.localmind.assistant.ui.theme.SlothFonts
@@ -46,6 +51,7 @@ import app.localmind.assistant.ui.theme.SlothPalette as P
 @Composable
 fun FromYourReading(modifier: Modifier = Modifier) {
     val vm: HighlightsViewModel = hiltViewModel()
+    val ask = LocalAsk.current
     val due by vm.due.collectAsStateWithLifecycle()
     Messages(vm)
     if (due.isEmpty()) return
@@ -63,7 +69,7 @@ fun FromYourReading(modifier: Modifier = Modifier) {
                 Chip("Remembered") { vm.remembered(h) }
                 Chip("Again soon") { vm.again(h) }
                 if (Highlights.isChinese(h.text)) Chip("Make a card") { vm.makeCard(h) }
-                Chip("Ask the Librarian") { vm.askLibrarian(h) }
+                Chip("Ask") { ask.open(askAbout(h)) }
             }
         }
         Text(
@@ -77,6 +83,7 @@ fun FromYourReading(modifier: Modifier = Modifier) {
 @Composable
 fun HighlightsList(modifier: Modifier = Modifier) {
     val vm: HighlightsViewModel = hiltViewModel()
+    val ask = LocalAsk.current
     val all by vm.all.collectAsStateWithLifecycle()
     Messages(vm)
     val today = vm.today()
@@ -96,7 +103,7 @@ fun HighlightsList(modifier: Modifier = Modifier) {
         }
         items(all, key = { it.id }) { h ->
             Passage(h, Highlights.next(h, today)) {
-                Chip("Ask the Librarian") { vm.askLibrarian(h) }
+                Chip("Ask") { ask.open(askAbout(h)) }
                 if (Highlights.isChinese(h.text)) Chip("Make a card") { vm.makeCard(h) }
                 Chip("Remove", quiet = true) { vm.remove(h) }
             }
@@ -106,6 +113,13 @@ fun HighlightsList(modifier: Modifier = Modifier) {
 }
 
 @OptIn(ExperimentalLayoutApi::class)
+/** (2.1) Ask about a highlight: answered beside it, by the Librarian unless you pick someone else. */
+private fun askAbout(h: Highlight) = AskSubject(
+    place = "highlight", about = "the passage", suggested = BuiltInPersonas.LIBRARIAN.id, hint = "Ask about the passage…",
+    quick = listOf(QuickAsk("Why it matters", "What does this passage say, and why might it matter? Connect it to the book if you can.")),
+    here = AskText("highlight:${h.id}", "A passage from ${h.title}".take(120)) { h.text }
+)
+
 @Composable
 private fun Passage(h: Highlight, line: String, actions: @Composable () -> Unit) {
     val chinese = Highlights.isChinese(h.text)

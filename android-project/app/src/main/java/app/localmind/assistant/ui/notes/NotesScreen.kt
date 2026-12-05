@@ -498,7 +498,17 @@ private fun NoteEditor(note: Note, wide: Boolean, viewModel: NotesViewModel, onR
             Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 10.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            SlothButton("Ask about this note", enabled = !note.isEmpty) { viewModel.ask("") }
+            // (2.1) Answered beside the note, with whoever you pick.
+            val ask = app.localmind.assistant.ui.ask.LocalAsk.current
+            SlothButton("Ask about this note", enabled = !note.isEmpty) {
+                val title = note.source?.label?.takeIf { it.isNotBlank() } ?: "Note"
+                ask.open(
+                    app.localmind.assistant.ui.ask.AskSubject(
+                        place = "note", about = "this note", hint = "Ask about the note…",
+                        here = app.localmind.assistant.ui.ask.AskText("note:${note.id}:${note.updatedAt}", "Note: $title") { note.plain }
+                    )
+                )
+            }
             SlothButton("Make flashcards", enabled = !note.isEmpty) { viewModel.ask(NotesViewModel.FLASHCARDS) }
         }
     }

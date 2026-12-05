@@ -170,10 +170,23 @@ fun WikiScreen(
         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
     }
 
+    val ask = app.localmind.assistant.ui.ask.LocalAsk.current
     preview?.let { p ->
         LinkPreview(
             title = p.title, lead = p.lead,
-            onOpen = reader::openPreview, onAsk = reader::askPreview, onSave = reader::savePreview,
+            onOpen = reader::openPreview,
+            // (2.1) Answered beside the article you're in, with whoever you pick.
+            onAsk = {
+                reader.askPreview()?.let { (title, load) ->
+                    ask.open(
+                        app.localmind.assistant.ui.ask.AskSubject(
+                            place = "reader", about = title, hint = "Ask about $title…",
+                            here = app.localmind.assistant.ui.ask.AskText("wiki:${p.ref}", title, load)
+                        )
+                    )
+                }
+            },
+            onSave = reader::savePreview,
             onDismiss = reader::closeWikiPreview
         )
     }

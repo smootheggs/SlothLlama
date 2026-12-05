@@ -473,7 +473,7 @@ private fun Readout(plots: List<Plot>, pois: List<Poi>, picked: Picked?, tool: G
                     .clickable { onAsk?.invoke(ask) }.semantics { role = Role.Button }
                     .padding(horizontal = 18.dp),
                 contentAlignment = Alignment.Center
-            ) { Text("Ask the maths tutor about this", color = P.Accent, fontSize = 14.sp, fontWeight = FontWeight.Medium) }
+            ) { Text("Ask about this", color = P.Accent, fontSize = 14.sp, fontWeight = FontWeight.Medium) }
         }
     }
 }

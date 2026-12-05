@@ -658,7 +658,7 @@ class DeskViewModel @Inject constructor(
     }
 
     /** The week's facts for the Trader to talk through (the numbers are the Desk's). */
-    fun askAboutWeek(f: WeekFacts) {
+    fun askAboutWeek(f: WeekFacts, personaId: String = BuiltInPersonas.TRADER.id, prompt: String = WEEK_PROMPT) {
         val text = buildString {
             appendLine("SlothDesk, week of ${DeskPath.week(f.sunday).start} to ${f.sunday}")
             f.rules.forEach { w ->
@@ -674,10 +674,10 @@ class DeskViewModel @Inject constructor(
         }
         askInbox.post(
             LaunchRequest.Shared(
-                prompt = "Help me review my SlothDesk week in five minutes: does each idea still fit what happened, what did my slips cost " +
-                    "in habits, and what's one thing to do differently next week? Use only the numbers here; don't work out new ones.",
+                prompt = prompt,
                 document = attachments.textDocument("SlothDesk: the week to ${f.sunday}", text),
-                personaId = BuiltInPersonas.TRADER.id
+                personaId = personaId,
+                send = prompt.isNotBlank()
             )
         )
     }
@@ -1002,15 +1002,18 @@ class DeskViewModel @Inject constructor(
 
     // --- asking a chat ---
 
-    /** A new chat with the report attached. The chat explains; the numbers stay the Desk's. */
-    fun askAbout(rep: StrategyReport) {
+    /**
+     * A new chat with the report attached. The chat explains; the numbers stay the Desk's.
+     * (2.1) With whoever you picked in Ask; a question is sent at once.
+     */
+    fun askAbout(rep: StrategyReport, personaId: String = BuiltInPersonas.TRADER.id, prompt: String = REPORT_PROMPT) {
         val text = DeskText.report(rep, _ui.value.lastDate)
         askInbox.post(
             LaunchRequest.Shared(
-                prompt = "Explain this SlothDesk report in plain words: what the rule does, what the six questions say, " +
-                    "and what to watch. Use only the numbers in it; don't work out new ones.",
+                prompt = prompt,
                 document = attachments.textDocument("SlothDesk: ${rep.label}", text),
-                personaId = BuiltInPersonas.TRADER.id
+                personaId = personaId,
+                send = prompt.isNotBlank()
             )
         )
     }
@@ -1034,6 +1037,11 @@ class DeskViewModel @Inject constructor(
     }
 
     companion object {
+        /** (2.1) What Ask about a report and about the week start from. */
+        const val REPORT_PROMPT = "Explain this SlothDesk report in plain words: what the rule does, what the six questions say, " +
+            "and what to watch. Use only the numbers in it; don't work out new ones."
+        const val WEEK_PROMPT = "Help me review my SlothDesk week in five minutes: does each idea still fit what happened, what did my slips cost " +
+            "in habits, and what's one thing to do differently next week? Use only the numbers here; don't work out new ones."
         const val MINE = DeskReports.MINE
         const val PAPER_DAYS = DeskPath.PAPER_DAYS
 

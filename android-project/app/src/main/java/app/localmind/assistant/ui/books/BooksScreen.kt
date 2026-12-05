@@ -35,6 +35,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.MoreHoriz
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.StarOutline
@@ -95,6 +96,11 @@ import app.localmind.assistant.domain.books.Works
 import app.localmind.assistant.domain.notes.NoteRules
 import app.localmind.assistant.domain.notes.NoteSource
 import app.localmind.assistant.domain.notes.SourceKind
+import app.localmind.assistant.domain.persona.BuiltInPersonas
+import app.localmind.assistant.ui.ask.AskSubject
+import app.localmind.assistant.ui.ask.AskText
+import app.localmind.assistant.ui.ask.LocalAsk
+import app.localmind.assistant.ui.ask.QuickAsk
 import app.localmind.assistant.ui.common.SlothTopBar
 import app.localmind.assistant.ui.common.room
 import app.localmind.assistant.ui.home.WIDE
@@ -117,6 +123,14 @@ enum class BooksTab(val label: String) {
 
 private val SERIF = SlothFonts.Serif
 
+/** (2.1) Ready-made asks about a paper. */
+private val PAPER_ASKS = listOf(
+    QuickAsk("Main claim", "What is this paper's main claim, and what evidence does it rest on?"),
+    QuickAsk("Five points", "Sum up this paper in five short points."),
+    QuickAsk("The method", "Explain the paper's data and method in plain words, and its main limits."),
+    QuickAsk("Read it as a trader", BuiltInPersonas.READ_LIKE_A_TRADER)
+)
+
 /**
  * The Library (1.44): SlothBooks, your books and papers, with a card each for your reading, the
  * Librarian a tap away, and counts worked out on the tablet; and, as its last tab, what the llama
@@ -128,7 +142,8 @@ private val SERIF = SlothFonts.Serif
 fun BooksScreen(
     viewModel: BooksViewModel,
     onBack: () -> Unit,
-    start: BooksTab = BooksTab.SHELF,
+    /** The tab to open on; null (2.1): the one you were on last time. */
+    start: BooksTab? = null,
     reads: (@Composable () -> Unit)? = null
 ) {
     val books by viewModel.books.collectAsStateWithLifecycle()
@@ -142,12 +157,53 @@ fun BooksScreen(
     val group by viewModel.group.collectAsStateWithLifecycle()
     val view by viewModel.view.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
-    var tab by rememberSaveable(start) { mutableStateOf(start) }
+    var tab by rememberSaveable(start) {
+        mutableStateOf(
+            start ?: BooksTab.entries.firstOrNull { it.name == viewModel.lastTab() && (it != BooksTab.READS || reads != null) } ?: BooksTab.SHELF
+        )
+    }
+    LaunchedEffect(tab) { viewModel.rememberTab(tab.name) }
+    val ask = LocalAsk.current
+    val continuing by viewModel.continueReading.collectAsStateWithLifecycle()
+    // (2.1) Ask about a paper from its pages: the answer comes beside them, from the paper itself.
+    val askPaper: (Book) -> Unit = { b ->
+        ask.open(
+            AskSubject(
+                place = "pdf", about = "the paper", suggested = BuiltInPersonas.LIBRARIAN.id, quick = PAPER_ASKS,
+                hint = "Ask about the paper…", here = AskText("pdf:${b.id}", b.title) { viewModel.textOf(b) }
+            )
+        )
+    }
+    // (2.1) A book's card goes to a chat, with whoever you pick.
+    val askBook: (Book) -> Unit = { b ->
+        ask.open(
+            AskSubject(
+                place = "book", about = "its card", suggested = BuiltInPersonas.LIBRARIAN.id,
+                quick = listOf(QuickAsk("Quiz me", viewModel.quizPrompt(b))),
+                hint = "Ask about ${b.title}…",
+                toChat = { who, q -> viewModel.talk(b, q, personaId = who, send = q.isNotBlank()) }
+            )
+        )
+    }
+    val askShelf: () -> Unit = {
+        ask.open(
+            AskSubject(
+                place = "shelf", about = "your shelf", suggested = BuiltInPersonas.LIBRARIAN.id,
+                quick = listOf(QuickAsk("What to read next", BooksViewModel.NEXT_PROMPT)),
+                hint = "Ask about your shelf…",
+                toChat = { who, q -> viewModel.askShelf(q, personaId = who, send = q.isNotBlank()) }
+            )
+        )
+    }
     var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
     var editing by remember { mutableStateOf<Book?>(null) }
 
     val sheetPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let(viewModel::readSheet) }
-    val pdfPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let { viewModel.addFile(it, paper = true) } }
+    // (2.1) Many PDFs at once, or a whole folder.
+    val pdfPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris -> viewModel.addFiles(uris, paper = true) }
+    val folderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { tree -> tree?.let { viewModel.addFolder(it, paper = true) } }
+    val addPdfs = { pdfPicker.launch(arrayOf("application/pdf")) }
+    val addFolder = { folderPicker.launch(null) }
     val pickSheet = {
         sheetPicker.launch(arrayOf("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "text/csv", "text/comma-separated-values", "*/*"))
     }
@@ -169,7 +225,10 @@ fun BooksScreen(
     }
 
     reading?.let { book ->
-        PdfViewer(book, onClose = viewModel::closeViewer, onAsk = { viewModel.closeViewer(); viewModel.talk(book) })
+        PdfViewer(
+            book, onClose = viewModel::closeViewer, onAsk = { askPaper(book) },
+            startPage = viewModel.pageOf(book), onPage = { page, pages -> viewModel.readingAt(book, page, pages) }
+        )
         return
     }
 
@@ -192,10 +251,10 @@ fun BooksScreen(
                     actions = {
                         when (tab) {
                             BooksTab.READS, BooksTab.HIGHLIGHTS -> Unit
-                            BooksTab.PAPERS -> QuietButton("Add a PDF") { pdfPicker.launch(arrayOf("application/pdf")) }
+                            BooksTab.PAPERS -> AddPapers(onFiles = addPdfs, onFolder = addFolder)
                             else -> QuietButton("Add a book") { editing = viewModel.newBook() }
                         }
-                        if (tab != BooksTab.READS && tab != BooksTab.HIGHLIGHTS) ShelfMenu(onImport = pickSheet, onAskShelf = { viewModel.askShelf() }, onCovers = viewModel::fetchCovers)
+                        if (tab != BooksTab.READS && tab != BooksTab.HIGHLIGHTS) ShelfMenu(onImport = pickSheet, onAskShelf = askShelf, onCovers = viewModel::fetchCovers)
                     }
                 )
                 if (wide || selected == null) {
@@ -213,9 +272,10 @@ fun BooksScreen(
                             onImport = pickSheet, onAdd = { editing = viewModel.newBook() }
                         )
                         BooksTab.PAPERS -> PapersList(
-                            papers = inTab, picked = shown?.id, modifier = m,
-                            onPick = { selectedId = it.id; viewModel.seen(it) },
-                            onAdd = { pdfPicker.launch(arrayOf("application/pdf")) }
+                            papers = inTab, picked = shown?.id, modifier = m, continuing = continuing,
+                            onOpen = { p -> if (p.hasFile && !p.fileName.endsWith(".epub", ignoreCase = true)) viewModel.open(p) else { selectedId = p.id; viewModel.seen(p) } },
+                            onCard = { selectedId = it.id; viewModel.seen(it) },
+                            onAdd = addPdfs, onFolder = addFolder
                         )
                         BooksTab.INSIGHTS, BooksTab.READS, BooksTab.HIGHLIGHTS -> Unit
                     }
@@ -228,11 +288,11 @@ fun BooksScreen(
                         list(Modifier.weight(1f).fillMaxHeight())
                         Box(Modifier.padding(horizontal = 24.dp, vertical = 16.dp).width(1.dp).fillMaxHeight().background(P.Card))
                         Box(Modifier.weight(1f).fillMaxHeight()) {
-                            if (shown != null) BookCard(shown, books, viewModel, onEdit = { editing = it }, onPick = { selectedId = it.id }, shelves = shelves)
+                            if (shown != null) BookCard(shown, books, viewModel, onEdit = { editing = it }, onPick = { selectedId = it.id }, shelves = shelves, onAsk = askBook)
                             else EmptyCard(tab)
                         }
                     }
-                    selected != null -> BookCard(selected, books, viewModel, onEdit = { editing = it }, onPick = { selectedId = it.id }, modifier = Modifier.padding(horizontal = 24.dp), shelves = shelves)
+                    selected != null -> BookCard(selected, books, viewModel, onEdit = { editing = it }, onPick = { selectedId = it.id }, modifier = Modifier.padding(horizontal = 24.dp), shelves = shelves, onAsk = askBook)
                     else -> list(Modifier.fillMaxSize().padding(horizontal = 24.dp))
                 }
             }
@@ -256,7 +316,7 @@ private fun ShelfMenu(onImport: () -> Unit, onAskShelf: () -> Unit, onCovers: ()
         IconButton(onClick = { expanded = true }) { Icon(Icons.Outlined.MoreHoriz, contentDescription = "More", tint = P.Muted) }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }, modifier = Modifier.background(P.Elevated)) {
             DropdownMenuItem(text = { Text("Bring in a spreadsheet", color = P.Text) }, onClick = { expanded = false; onImport() })
-            DropdownMenuItem(text = { Text("Ask the Librarian about the shelf", color = P.Text) }, onClick = { expanded = false; onAskShelf() })
+            DropdownMenuItem(text = { Text("Ask about the shelf…", color = P.Text) }, onClick = { expanded = false; onAskShelf() })
             DropdownMenuItem(text = { Text("Find covers for the shelf (the Lobster)", color = P.Text) }, onClick = { expanded = false; onCovers() })
         }
     }
@@ -270,13 +330,67 @@ private fun BooksTabs(tab: BooksTab, onTab: (BooksTab) -> Unit, modifier: Modifi
 
 // --- papers ---
 
+/** (2.1) Papers → Add: several PDFs at once, or every PDF in a folder. */
 @Composable
-private fun PapersList(papers: List<Book>, picked: String?, modifier: Modifier, onPick: (Book) -> Unit, onAdd: () -> Unit) {
+private fun AddPapers(onFiles: () -> Unit, onFolder: () -> Unit) {
+    var menu by remember { mutableStateOf(false) }
+    Box {
+        QuietButton("Add") { menu = true }
+        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, modifier = Modifier.background(P.Elevated)) {
+            DropdownMenuItem(
+                text = { Column { Text("PDFs…", color = P.Text); Text("Pick one or many", color = P.Faint, style = SlothType.Small) } },
+                onClick = { menu = false; onFiles() }
+            )
+            DropdownMenuItem(
+                text = { Column { Text("A whole folder…", color = P.Text); Text("Its PDFs go on a shelf named after it", color = P.Faint, style = SlothType.Small) } },
+                onClick = { menu = false; onFolder() }
+            )
+        }
+    }
+}
+
+/** Papers: (2.1) what you were reading first, then every paper; a tap opens it, the round i its card. */
+@Composable
+private fun PapersList(
+    papers: List<Book>,
+    picked: String?,
+    modifier: Modifier,
+    continuing: List<Pair<Book, app.localmind.assistant.data.books.ReadingPlace>>,
+    onOpen: (Book) -> Unit,
+    onCard: (Book) -> Unit,
+    onAdd: () -> Unit,
+    onFolder: () -> Unit
+) {
     LazyColumn(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        val going = continuing.filter { (b, _) -> b.isPaper }
+        if (going.isNotEmpty()) {
+            item { Text("CONTINUE READING", color = P.Faint, style = SlothType.Label, modifier = Modifier.padding(top = 16.dp, bottom = 8.dp)) }
+            items(going, key = { "go-" + it.first.id }) { (p, at) ->
+                Row(
+                    Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(RoundedCornerShape(16.dp)).background(P.Card)
+                        .clickable(onClickLabel = "Continue reading ${p.title}") { onOpen(p) }.padding(horizontal = 10.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    BookCover(p, 26.dp)
+                    Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
+                        Text(p.title, color = P.Text, style = SlothType.Body, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text("Page ${at.page + 1} of ${at.pages}", color = P.Accent, style = SlothType.Small)
+                        androidx.compose.material3.LinearProgressIndicator(
+                            progress = { (at.page + 1).toFloat() / at.pages },
+                            color = P.Accent, trackColor = P.Elevated,
+                            modifier = Modifier.fillMaxWidth().padding(top = 6.dp)
+                        )
+                    }
+                }
+            }
+        }
         item {
             Text(
-                "PDFs you keep: the Lobster's fetches land here by themselves, and the files are in Documents/${PaperFiles.ROOT}/${PaperFiles.PAPERS} on the tablet.",
-                color = P.Faint, fontSize = 13.sp, lineHeight = 19.sp, modifier = Modifier.padding(top = 16.dp, bottom = 12.dp)
+                if (going.isEmpty()) "PDFs you keep: the Lobster's fetches land here by themselves, and the files are in Documents/${PaperFiles.ROOT}/${PaperFiles.PAPERS} on the tablet."
+                else "ALL PAPERS · ${papers.size}",
+                color = P.Faint, fontSize = if (going.isEmpty()) 13.sp else 11.sp, lineHeight = 19.sp,
+                letterSpacing = if (going.isEmpty()) 0.sp else 1.2.sp,
+                modifier = Modifier.padding(top = 16.dp, bottom = 12.dp)
             )
         }
         if (papers.isEmpty()) {
@@ -284,17 +398,21 @@ private fun PapersList(papers: List<Book>, picked: String?, modifier: Modifier, 
                 Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(P.Card).padding(20.dp)) {
                     Text("No papers yet", color = P.Text, fontSize = 19.sp, fontFamily = SERIF)
                     Text(
-                        "Ask the Lobster to fetch a PDF link, share one to SlothLlama, or add a PDF that's already on the tablet.",
+                        "Ask the Lobster to fetch a PDF link, share one to SlothLlama, or add PDFs that are already on the tablet: one, many, or a whole folder.",
                         color = P.Muted, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(top = 6.dp, bottom = 14.dp)
                     )
-                    FilledButton("Add a PDF", onClick = onAdd)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilledButton("Add PDFs", onClick = onAdd)
+                        QuietButton("A whole folder", onClick = onFolder)
+                    }
                 }
             }
         }
         items(papers.sortedByDescending { it.addedAt }, key = { it.id }) { p ->
             Row(
                 Modifier.fillMaxWidth().heightIn(min = 64.dp).clip(RoundedCornerShape(16.dp))
-                    .background(if (p.id == picked) P.Card else Color.Transparent).clickable { onPick(p) }.padding(horizontal = 10.dp, vertical = 8.dp),
+                    .background(if (p.id == picked) P.Card else Color.Transparent)
+                    .clickable(onClickLabel = "Open ${p.title}") { onOpen(p) }.padding(start = 10.dp, top = 8.dp, bottom = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 BookCover(p, 30.dp)
@@ -305,8 +423,11 @@ private fun PapersList(papers: List<Book>, picked: String?, modifier: Modifier, 
                         color = P.Muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis
                     )
                 }
-                if (p.fresh) Text("New", color = P.Accent, fontSize = 12.sp, modifier = Modifier.padding(end = 10.dp))
+                if (p.fresh) Text("New", color = P.Accent, fontSize = 12.sp, modifier = Modifier.padding(end = 6.dp))
                 StatusDot(p.status)
+                IconButton(onClick = { onCard(p) }) {
+                    Icon(Icons.Outlined.Info, contentDescription = "${p.title}: its card", tint = P.Muted, modifier = Modifier.size(20.dp))
+                }
             }
         }
         item { Spacer(Modifier.height(72.dp)) }
@@ -333,7 +454,8 @@ private fun EmptyCard(tab: BooksTab) {
 @Composable
 private fun BookCard(
     book: Book, all: List<Book>, vm: BooksViewModel, onEdit: (Book) -> Unit, onPick: (Book) -> Unit, modifier: Modifier = Modifier,
-    shelves: List<UserShelf> = emptyList()
+    shelves: List<UserShelf> = emptyList(),
+    onAsk: (Book) -> Unit = {}
 ) {
     val context = LocalContext.current
     var menu by remember { mutableStateOf(false) }
@@ -353,6 +475,11 @@ private fun BookCard(
                 Text(meta.joinToString(" · "), color = P.Muted, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(top = 6.dp))
                 if (book.about.isNotBlank()) Text(book.about, color = P.Faint, fontSize = 13.sp, lineHeight = 19.sp, modifier = Modifier.padding(top = 6.dp))
                 if (book.notes.isNotBlank()) Text(book.notes, color = P.Faint, fontSize = 13.sp, modifier = Modifier.padding(top = 2.dp))
+                // (2.1) What you came for, first: read it, or ask about it.
+                Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (book.hasFile && !book.fileName.endsWith(".epub", ignoreCase = true)) FilledButton("Read") { vm.open(book) }
+                    QuietButton("Ask") { onAsk(book) }
+                }
             }
             Box {
                 IconButton(onClick = { menu = true }) { Icon(Icons.Outlined.MoreHoriz, contentDescription = "More for this book", tint = P.Muted) }
@@ -521,9 +648,6 @@ private fun BookCard(
 
         HorizontalDivider(color = P.Border, modifier = Modifier.padding(top = 28.dp, bottom = 14.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            FilledButton("Talk it through") { vm.talk(book) }
-            Spacer(Modifier.width(8.dp))
-            if (book.hasFile && !book.fileName.endsWith(".epub", ignoreCase = true)) QuietButton("Open the PDF") { vm.open(book) }
             if (!book.isPaper) QuietButton("Change cover") { coverSheet = true }
             Spacer(Modifier.weight(1f))
             Text(

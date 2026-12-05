@@ -201,7 +201,7 @@ internal class SeriesSections(private val vm: EconViewModel, private val act: Se
             )
             Small(v.reading)
             Chips {
-                act.tutor?.let { Link("Ask the maths tutor", it) }
+                act.tutor?.let { Link("Ask", it) }
                 Link("Copy report", act.copyReport)
                 Link("Copy the forecast", act.copyForecast)
             }

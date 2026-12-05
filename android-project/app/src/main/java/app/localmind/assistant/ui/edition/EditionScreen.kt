@@ -180,12 +180,22 @@ fun EditionScreen(
             viewModel.say(problem)
         }
     }
+    val askSheet = app.localmind.assistant.ui.ask.LocalAsk.current
     val actions = StoryActions(
         tap = { st -> if (Editions.tapsClean(setup, st)) readClean(st) else openPage(st) },
         openPage = ::openPage,
         readClean = ::readClean,
         later = viewModel::keepForLater,
-        ask = viewModel::askAbout,
+        // (2.1) Answered beside the paper, with whoever you pick.
+        ask = { st ->
+            askSheet.open(
+                app.localmind.assistant.ui.ask.AskSubject(
+                    place = "express", about = "the story", hint = "Ask about the story…",
+                    quick = listOf(app.localmind.assistant.ui.ask.QuickAsk("What's behind it", "What's it saying, and what's worth knowing behind it?")),
+                    here = app.localmind.assistant.ui.ask.AskText("express:${Editions.storyKey(st)}", st.title) { viewModel.storyText(st) }
+                )
+            )
+        },
         setRead = { st, r -> viewModel.setRead(st, r) },
         setTap = { st, clean -> viewModel.setTap(st, clean) },
         place = { st -> viewModel.places.value[Editions.storyKey(st)]?.let { onPlace(it) } },

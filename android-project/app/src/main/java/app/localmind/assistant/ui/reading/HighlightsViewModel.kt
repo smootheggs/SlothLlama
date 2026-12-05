@@ -2,9 +2,6 @@ package app.localmind.assistant.ui.reading
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import app.localmind.assistant.data.ask.AskInbox
-import app.localmind.assistant.data.ask.LaunchRequest
-import app.localmind.assistant.data.attachments.AttachmentStore
 import app.localmind.assistant.data.dictionary.ChineseDictionary
 import app.localmind.assistant.data.reading.HighlightStore
 import app.localmind.assistant.data.study.FlashcardRepository
@@ -28,9 +25,7 @@ import javax.inject.Inject
 class HighlightsViewModel @Inject constructor(
     private val store: HighlightStore,
     private val dictionary: ChineseDictionary,
-    private val flashcards: FlashcardRepository,
-    private val attachments: AttachmentStore,
-    private val askInbox: AskInbox
+    private val flashcards: FlashcardRepository
 ) : ViewModel() {
 
     val all: StateFlow<List<Highlight>> = store.all
@@ -58,18 +53,6 @@ class HighlightsViewModel @Inject constructor(
             val added = flashcards.add(StudyLanguage.from(SpeechLanguage.MANDARIN), term, pinyin, "From ${h.title}".take(120), "")
             _message.value = if (added) "Added to flashcards" else "Already in your flashcards"
         }
-    }
-
-    /** A new chat with the Librarian, the passage attached as a document and a question in the box. */
-    fun askLibrarian(h: Highlight) {
-        val document = attachments.textDocument("A passage from ${h.title}".take(120), h.text)
-        askInbox.post(
-            LaunchRequest.Shared(
-                prompt = "What does this passage say, and why might it matter? Connect it to the book if you can.",
-                document = document,
-                personaId = "persona-librarian"
-            )
-        )
     }
 
     fun clearMessage() {

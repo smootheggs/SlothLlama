@@ -37,21 +37,19 @@ import app.localmind.assistant.ui.common.SlothTopBar
 import app.localmind.assistant.ui.common.room
 import app.localmind.assistant.ui.home.WIDE
 import app.localmind.assistant.ui.theme.SlothPalette as P
+import app.localmind.assistant.ui.ask.AskSubject
+import app.localmind.assistant.ui.ask.LocalAsk
+import app.localmind.assistant.ui.ask.QuickAsk
 import app.localmind.assistant.ui.trading.FilledButton
 import app.localmind.assistant.ui.trading.Pill
 import app.localmind.assistant.ui.trading.QuietButton
 
-/** Which tutor a country's chat goes to, by badge (null: the assistant). */
-internal fun tutorBadge(id: String?): String? = when (id) {
-    "persona-mandarin-partner" -> "普"
-    "persona-cantonese-partner" -> "粵"
-    "persona-japanese-partner" -> "日"
-    "persona-french-partner" -> "Fr"
-    "persona-german-partner" -> "De"
-    "persona-spanish-partner" -> "Es"
-    "persona-italian-partner" -> "It"
-    else -> null
-}
+/** (2.1) Ask about a country: the tutor of its language first, its card attached, whoever you pick. */
+internal fun askAboutCountry(vm: AtlasViewModel, info: CountryInfo) = AskSubject(
+    place = "atlas", about = info.country.english, suggested = AtlasFacts.tutor(info.country.a3),
+    quick = listOf(QuickAsk("Talk about it", vm.talkPrompt(info))), hint = "Ask about ${info.country.english}…",
+    toChat = { who, q -> vm.talkAbout(info, who, q) }
+)
 
 /**
  * A country: its flag and names (English first, then the tutors' languages), its subdivisions on a
@@ -139,9 +137,9 @@ internal fun CountryPage(
             }
             if (info.stories.isNotEmpty()) Fact("Today", "${info.stories.size} in the edition", info.stories.take(3).joinToString(" · "))
             if (info.books.isNotEmpty()) Fact("Your books", "${info.books.size} set here", info.books.take(5).joinToString(" · "))
-            val tutor = AtlasFacts.tutor(c.a3)
             Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                FilledButton(tutorBadge(tutor)?.let { "Talk about it with $it" } ?: "Ask about it") { vm.talkAbout(info) }
+                val ask = LocalAsk.current
+                FilledButton("Ask about it") { ask.open(askAboutCountry(vm, info)) }
                 if (subs.size >= 4) QuietButton("Quiz me on its ${subs.firstOrNull()?.type?.lowercase()?.let { if (it.isBlank()) "subdivisions" else it + "s" } ?: "subdivisions"}", onClick = onQuiz)
             }
             // (1.99) Read about it, offline: the country, its capital, the subdivision picked on the map.

@@ -5,10 +5,6 @@ import android.content.Context
 import android.content.SharedPreferences
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import app.localmind.assistant.data.ask.AskInbox
-import app.localmind.assistant.data.ask.LaunchRequest
-import app.localmind.assistant.domain.persona.BuiltInPersonas
-import app.localmind.assistant.data.attachments.AttachmentStore
 import app.localmind.assistant.data.later.LaterItem
 import app.localmind.assistant.data.later.ReadingList
 import app.localmind.assistant.data.library.LibraryItem
@@ -76,8 +72,6 @@ class ReaderViewModel @Inject constructor(
     private val mailbox: LobsterMailbox,
     private val library: LibraryStore,
     private val notes: NotesStore,
-    private val attachments: AttachmentStore,
-    private val askInbox: AskInbox,
     private val later: ReadingList,
     private val atlas: app.localmind.assistant.data.atlas.AtlasRepository,
     private val editions: app.localmind.assistant.data.edition.EditionStore,
@@ -239,16 +233,17 @@ class ReaderViewModel @Inject constructor(
         _wikiPreview.value?.let { openWiki(it.ref) }
     }
 
-    /** The previewed article to a new chat, without leaving the one being read. */
-    fun askPreview() {
-        val p = _wikiPreview.value ?: return
-        val id = p.ref.substringBefore('|').toLongOrNull() ?: return
+    /**
+     * (2.1) The previewed article, to ask about beside the one being read (the app's Ask): its
+     * title and text, read when the Ask sheet needs it. The preview closes.
+     */
+    fun askPreview(): Pair<String, suspend () -> String>? {
+        val p = _wikiPreview.value ?: return null
+        val id = p.ref.substringBefore('|').toLongOrNull() ?: return null
         val path = p.ref.substringAfter('|')
-        viewModelScope.launch {
-            val r = runCatching { wiki.read(id, path) }.getOrNull() ?: run { _message.value = "That article couldn't be read."; return@launch }
-            askInbox.post(LaunchRequest.Shared(prompt = "", document = attachments.textDocument(r.article.title, r.article.markdown.take(MAX_ASK_CHARS))))
-            _wikiPreview.value = null
-        }
+        _wikiPreview.value = null
+        val load: suspend () -> String = { runCatching { wiki.read(id, path) }.getOrNull()?.article?.markdown?.take(MAX_ASK_CHARS).orEmpty() }
+        return p.title to load
     }
 
     /** The previewed article to the Later shelf, without leaving the one being read. */
@@ -482,33 +477,8 @@ class ReaderViewModel @Inject constructor(
         "Saved to Notes 📝"
     }
 
-    /**
-     * A new chat with the request in the box and the passage attached as a document, so text
-     * from the web stays reference material for the model rather than becoming your message.
-     */
-    fun ask(what: ParagraphAsk, passage: String) {
-        val title = _doc.value?.title ?: "Reader"
-        val document = attachments.textDocument("Passage from $title", passage.trim().take(MAX_PASSAGE_CHARS))
-        askInbox.post(LaunchRequest.Shared(prompt = what.prompt + ".", document = document))
-    }
-
-    /** The whole text goes to a new chat as an attached document. */
-    fun askAboutAll() {
-        val d = _doc.value ?: return
-        askInbox.post(LaunchRequest.Shared(prompt = "", document = attachments.textDocument(d.title, withSources(d))))
-    }
-
-    /** The whole text to the trader, to read it the way a metals desk would. */
-    fun askTrader() {
-        val d = _doc.value ?: return
-        askInbox.post(
-            LaunchRequest.Shared(
-                prompt = BuiltInPersonas.READ_LIKE_A_TRADER,
-                document = attachments.textDocument(d.title, withSources(d)),
-                personaId = BuiltInPersonas.TRADER.id
-            )
-        )
-    }
+    /** (2.1) The open text as it's asked about (the app's Ask): the article and its sources. */
+    fun textForAsking(d: ReaderDoc): String = withSources(d)
 
     /** The text as Markdown, for Share. */
     fun markdown(): String? = _doc.value?.let { d -> "# ${d.title}\n\n${withSources(d)}" }
@@ -548,7 +518,6 @@ class ReaderViewModel @Inject constructor(
         const val MIN_SCALE = 0.8f
         const val MAX_SCALE = 1.8f
         private const val MAX_POSITIONS = 200
-        private const val MAX_PASSAGE_CHARS = 4_000
         /** (1.99) Articles Back goes through at most. */
         private const val MAX_TRAIL = 50
         /** (1.99) An article sent to a chat (the attachment fits it to the model after). */

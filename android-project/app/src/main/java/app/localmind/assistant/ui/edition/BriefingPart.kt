@@ -1,6 +1,10 @@
 package app.localmind.assistant.ui.edition
 
 import app.localmind.assistant.domain.forecasts.Forecasts
+import app.localmind.assistant.domain.persona.BuiltInPersonas
+import app.localmind.assistant.ui.ask.AskSubject
+import app.localmind.assistant.ui.ask.LocalAsk
+import app.localmind.assistant.ui.ask.QuickAsk
 import app.localmind.assistant.ui.common.AppMessages
 import app.localmind.assistant.ui.common.Preset
 import app.localmind.assistant.ui.common.CallItSheet
@@ -148,6 +152,7 @@ private fun BriefingBody(
     onNews: (String) -> Unit
 ) {
     var unfolded by remember(b.id) { mutableStateOf(b.stories.take(2).map { it.rank }.toSet()) }
+    val ask = LocalAsk.current
     var howShown by remember(b.id) { mutableStateOf(false) }
     var restShown by remember(b.id) { mutableStateOf(false) }
     Text(
@@ -166,7 +171,15 @@ private fun BriefingBody(
         StoryBlock(
             s, expanded = s.rank in unfolded, place = places["${b.id}:${s.rank}"],
             onToggle = { unfolded = if (s.rank in unfolded) unfolded - s.rank else unfolded + s.rank },
-            onPlace = onPlace, onCheck = { vm.check(s) }, onTrader = { vm.askTrader(s, b.source) }
+            onPlace = onPlace, onCheck = { vm.check(s) }, onTrader = {
+                ask.open(
+                    AskSubject(
+                        place = "briefing", about = "the story", suggested = BuiltInPersonas.TRADER.id, hint = "Ask about the story…",
+                        quick = listOf(QuickAsk("For markets", vm.marketsPrompt(b.source))),
+                        toChat = { who, q -> vm.askAbout(s, b.source, who, q) }
+                    )
+                )
+            }
         )
     }
     if (b.seen.isNotEmpty() || b.guess.isNotBlank()) {
@@ -252,7 +265,7 @@ private fun StoryBlock(
                 if (s.confidenceNote.isNotBlank()) Text("Its sources: ${s.confidenceNote}", color = P.Faint, fontSize = 12.sp, lineHeight = 17.sp)
                 Row {
                     TextButton(onClick = onCheck) { Text("Check with the Lobster", color = P.Lobster, fontSize = 13.sp) }
-                    TextButton(onClick = onTrader) { Text("Ask the Trader", color = P.Muted, fontSize = 13.sp) }
+                    TextButton(onClick = onTrader) { Text("Ask", color = P.Muted, fontSize = 13.sp) }
                 }
             }
         }

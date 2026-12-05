@@ -4,6 +4,7 @@ import android.content.ContentValues
 import android.content.Context
 import android.net.Uri
 import android.os.Environment
+import android.provider.DocumentsContract
 import android.provider.MediaStore
 import android.provider.OpenableColumns
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -57,6 +58,34 @@ class PaperFiles @Inject constructor(@ApplicationContext private val context: Co
         context.contentResolver.openFileDescriptor(Uri.parse(uri), "r")?.use { true } ?: false
     }.getOrDefault(false)
 
+    /**
+     * (2.1) The PDFs and EPUBs at the top of a folder picked with the system's folder picker
+     * (subfolders aren't looked in): the folder's name and the files' addresses, by name. Blocking.
+     */
+    fun listFolder(tree: Uri): Pair<String, List<Uri>> {
+        val root = DocumentsContract.getTreeDocumentId(tree)
+        val folderName = root.substringAfterLast(':').substringAfterLast('/').ifBlank { "Folder" }
+        val children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, root)
+        val found = ArrayList<Pair<String, Uri>>()
+        context.contentResolver.query(
+            children,
+            arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID, DocumentsContract.Document.COLUMN_DISPLAY_NAME, DocumentsContract.Document.COLUMN_MIME_TYPE),
+            null, null, null
+        )?.use { c ->
+            while (c.moveToNext() && found.size < MAX_IN_FOLDER) {
+                val id = c.getString(0) ?: continue
+                val name = c.getString(1).orEmpty()
+                val mime = c.getString(2).orEmpty()
+                if (mime == DocumentsContract.Document.MIME_TYPE_DIR) continue
+                val lower = name.lowercase()
+                if (mime == "application/pdf" || mime == "application/epub+zip" || lower.endsWith(".pdf") || lower.endsWith(".epub")) {
+                    found += name to DocumentsContract.buildDocumentUriUsingTree(tree, id)
+                }
+            }
+        }
+        return folderName to found.sortedBy { it.first.lowercase() }.map { it.second }
+    }
+
     fun displayName(uri: Uri): String = runCatching {
         context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
             if (c.moveToFirst()) c.getString(0) else null
@@ -68,6 +97,8 @@ class PaperFiles @Inject constructor(@ApplicationContext private val context: Co
         const val PAPERS = "Papers"
         const val BOOKS = "Books"
         private const val MAX_BYTES = 200L * 1024 * 1024
+        /** (2.1) Files taken from one folder. */
+        private const val MAX_IN_FOLDER = 500
 
         fun mimeOf(name: String): String = when {
             name.endsWith(".epub", ignoreCase = true) -> "application/epub+zip"

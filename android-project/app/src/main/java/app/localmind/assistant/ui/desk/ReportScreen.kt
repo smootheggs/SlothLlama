@@ -43,6 +43,10 @@ import androidx.compose.ui.unit.sp
 import app.localmind.assistant.domain.desk.Gate
 import app.localmind.assistant.domain.desk.RuleWords
 import app.localmind.assistant.domain.desk.StrategyReport
+import app.localmind.assistant.domain.persona.BuiltInPersonas
+import app.localmind.assistant.ui.ask.AskSubject
+import app.localmind.assistant.ui.ask.LocalAsk
+import app.localmind.assistant.ui.ask.QuickAsk
 import app.localmind.assistant.ui.common.SlothTopBar
 import app.localmind.assistant.ui.common.room
 import app.localmind.assistant.ui.home.WIDE
@@ -97,6 +101,7 @@ fun ReportScreen(r: StrategyReport, ui: DeskUi, vm: DeskViewModel, onBack: () ->
 @Composable
 private fun Summary(r: StrategyReport, ui: DeskUi, vm: DeskViewModel) {
     val (headline, line) = r.verdict
+    val ask = LocalAsk.current
     Card(padding = 20.dp) {
         EquityChart(r.chart, height = 190.dp)
         Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -123,7 +128,15 @@ private fun Summary(r: StrategyReport, ui: DeskUi, vm: DeskViewModel) {
             onPaper -> Button("On paper: tonight's ticket") { vm.closeReport(); vm.openPaper(r.key) }
             ready -> Button("Paper it") { vm.closeReport(); vm.paperIt(r.key) }
         }
-        OutlineButton("Ask the Trader about it") { vm.askAbout(r) }
+        OutlineButton("Ask about it") {
+            ask.open(
+                AskSubject(
+                    place = "desk", about = "this report", suggested = BuiltInPersonas.TRADER.id, hint = "Ask about the report…",
+                    quick = listOf(QuickAsk("Explain it", DeskViewModel.REPORT_PROMPT)),
+                    toChat = { who, q -> vm.askAbout(r, who, q) }
+                )
+            )
+        }
         if (!onPaper && !ready) OutlineButton("Paper it anyway") { vm.closeReport(); vm.paperIt(r.key) }
         if (r.gates.getOrNull(4)?.passed == null) OutlineButton("Check nearby settings") { vm.checkNearby(r.key) }
         if (r.mine) OutlineButton("Edit the rule") {

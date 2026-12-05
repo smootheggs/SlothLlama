@@ -4,6 +4,40 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 2.1.0 — 2026-12-04
+
+**One Ask, and papers a tap away**
+
+- Asking was a different button on every screen, each wired to one persona: "Ask the Trader" on
+  the Reader (a main button even for a novel), the Desk, Trading and the briefing; "Ask the
+  Librarian" in Books, Highlights and the PDF viewer; "Ask the maths tutor" in the calculator,
+  graphs and Econometrics; "Talk about it with…" on the Atlas. Now each is one **Ask** button, and
+  the same sheet everywhere asks **who answers**. The screen's suggestion comes first (the Trader
+  on the Desk, the Librarian on books, the country's tutor on the Atlas, the maths tutor on the
+  calculator), the person you picked on that kind of screen last time is selected, and More lists
+  everyone, your own personas too. Ready-made asks send at once; a typed question is sent too,
+  with no second tap in the chat.
+- On reading screens the answer stays with the text: in the PDF viewer, the Reader (the whole
+  text, or a paragraph you press and hold), a highlight, a note, an Express story and a Wikipedia
+  link's preview, the answer appears in the sheet, and **Continue in a chat** carries it on. On a
+  very wide screen the pane beside the Reader is the same Ask. Elsewhere (the Desk, Trading, the
+  Atlas, the calculator) a chat opens with the question sent, since those conversations run long.
+- Ask in the PDF viewer sent the Librarian the paper's catalogue card, not the paper, so answers
+  about what it says came from the model's memory. Now it sends the paper. A chat attachment holds
+  about 2,600 tokens, so a 40-page paper used to arrive as its first pages: a long text now sends
+  its opening and the paragraphs that share the most of the question's rarer words, each with its
+  section, in order; "five points" gets the opening, the conclusion and each section's start.
+- Papers open with one tap, at the page you left; the round i opens the card, which now starts
+  with **Read** and **Ask**. **Continue reading** heads Papers with your last three. The page
+  number in the viewer's bar is a button: a slider and a number take you to any page. The Library
+  opens on the tab you were on.
+- **Add** in Papers takes many PDFs at once, or a whole folder: every PDF at its top is kept, on
+  a shelf named after the folder, and a file already kept is skipped.
+- Changed after review: no hidden press-and-hold on Ask (it can't be found, or reached by a screen
+  reader); lessons (photo reading, core words, the teacher on Home) keep their own tutor buttons;
+  zoom waits for the next PDF engine.
+- Nothing new goes online; places in PDFs and who you asked are kept in app preferences.
+
 ## SlothLlama 2.0.0 — 2026-12-04
 
 **Wikipedia that answers**

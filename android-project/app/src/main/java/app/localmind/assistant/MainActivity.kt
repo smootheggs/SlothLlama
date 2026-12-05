@@ -196,23 +196,26 @@ class MainActivity : ComponentActivity() {
             SlothTheme(colors) {
                 // Chinese characters in replies are drawn at the size chosen in Settings → Chinese.
                 CompositionLocalProvider(LocalChineseScale provides chineseStyle.charScale) {
-                    SlothRoot(
-                        themeMode = mode,
-                        onThemeModeChange = appearance::set,
-                        privacyScreen = privacyScreen,
-                        onPrivacyScreenChange = appearance::setPrivacyScreen,
-                        fullScreen = fullScreen,
-                        onFullScreenChange = appearance::setFullScreen,
-                        chineseStyle = chineseStyle,
-                        onChineseScriptChange = chineseStyleStore::setScript,
-                        onRomanizationChange = chineseStyleStore::setRomanization,
-                        onCharScaleChange = chineseStyleStore::setCharScale,
-                        thinking = thinking,
-                        onThinkingChange = assistantSettings::setThinking,
-                        askInbox = askInbox,
-                        // Read once: the setting decides where a fresh start lands.
-                        startAtHome = assistantSettings.openToHome.value
-                    )
+                    // (2.1) One Ask sheet for every screen.
+                    app.localmind.assistant.ui.ask.AskHost {
+                        SlothRoot(
+                            themeMode = mode,
+                            onThemeModeChange = appearance::set,
+                            privacyScreen = privacyScreen,
+                            onPrivacyScreenChange = appearance::setPrivacyScreen,
+                            fullScreen = fullScreen,
+                            onFullScreenChange = appearance::setFullScreen,
+                            chineseStyle = chineseStyle,
+                            onChineseScriptChange = chineseStyleStore::setScript,
+                            onRomanizationChange = chineseStyleStore::setRomanization,
+                            onCharScaleChange = chineseStyleStore::setCharScale,
+                            thinking = thinking,
+                            onThinkingChange = assistantSettings::setThinking,
+                            askInbox = askInbox,
+                            // Read once: the setting decides where a fresh start lands.
+                            startAtHome = assistantSettings.openToHome.value
+                        )
+                    }
                 }
             }
         }
@@ -369,7 +372,7 @@ private fun SlothRoot(
             LaunchRequest.Flashcards -> navigate(Destination.FLASHCARDS)
             is LaunchRequest.Shared -> {
                 navigate(Destination.CHAT)
-                chatViewModel.receiveShare(request.prompt, request.photo, request.document, request.personaId)
+                chatViewModel.receiveShare(request.prompt, request.photo, request.document, request.personaId, send = request.send)
             }
             LaunchRequest.Lobster -> navigate(Destination.LOBSTER)
             is LaunchRequest.OpenChat -> {
@@ -405,10 +408,22 @@ private fun SlothRoot(
     // SlothDesk's ideas and calculators: one for the whole app, so a Trader card saved from a chat lands in its editor.
     val trading: TradingViewModel = hiltViewModel()
     // (1.59) A question about the graph, an equation or a regression, ready in the maths tutor's box.
+    // (2.1) The calculator's and Econometrics' questions, written from the app's own numbers, go
+    // through the one Ask: the maths tutor first, the question in the box to edit or send.
+    val askSheet = app.localmind.assistant.ui.ask.LocalAsk.current
     val askTutor: (String) -> Unit = { prompt ->
-        chatViewModel.startConversationWith(app.localmind.assistant.domain.persona.BuiltInPersonas.MATHS_TUTOR.id)
-        chatViewModel.onInputTextChanged(prompt)
-        goToChat()
+        askSheet.open(
+            app.localmind.assistant.ui.ask.AskSubject(
+                place = "maths", about = "the maths", draft = prompt,
+                suggested = app.localmind.assistant.domain.persona.BuiltInPersonas.MATHS_TUTOR.id,
+                toChat = { who, q ->
+                    chatViewModel.startConversationWith(who)
+                    chatViewModel.onInputTextChanged(q)
+                    if (q.isNotBlank()) chatViewModel.sendMessage()
+                    goToChat()
+                }
+            )
+        )
     }
     // SlothBooks: one for the whole app, so a gist saved from a Librarian chat finds its book.
     val books: app.localmind.assistant.ui.books.BooksViewModel = hiltViewModel()
@@ -715,8 +730,8 @@ private fun SlothRoot(
                                 val reads = hiltViewModel<LibraryViewModel>()
                                 app.localmind.assistant.ui.books.BooksScreen(
                                     viewModel = books, onBack = goHome,
-                                    start = if (screen == Destination.LIBRARY) app.localmind.assistant.ui.books.BooksTab.READS
-                                    else app.localmind.assistant.ui.books.BooksTab.SHELF,
+                                    // (2.1) From Home it opens on the tab you were on last.
+                                    start = if (screen == Destination.LIBRARY) app.localmind.assistant.ui.books.BooksTab.READS else null,
                                     reads = {
                                         LibraryScreen(
                                             viewModel = reads, onBack = goHome, topBar = false,

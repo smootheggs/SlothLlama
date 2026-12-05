@@ -227,7 +227,7 @@ private fun TheRule(idea: Idea, item: PathItem?, ui: DeskUi, vm: DeskViewModel, 
         }
         var shelf by remember { mutableStateOf(false) }
         FlowRow(Modifier.padding(top = if (draft == null) 12.dp else 0.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (draft == null) Button("Ask the Trader for a draft") { vm.askForDraft(idea.id) }
+            if (draft == null) Button("Ask for a draft") { vm.askForDraft(idea.id) }
             OutlineButton("Write it myself") { vm.writeRuleFor(idea.id) }
             Box {
                 OutlineButton("Start from the shelf") { shelf = true }

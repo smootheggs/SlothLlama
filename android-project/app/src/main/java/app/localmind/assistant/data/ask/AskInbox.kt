@@ -23,7 +23,12 @@ sealed interface LaunchRequest {
         val photo: String? = null,
         val document: app.localmind.assistant.domain.attachments.DocumentText? = null,
         /** Who answers; null keeps the open persona (or the general assistant over a tutor). */
-        val personaId: String? = null
+        val personaId: String? = null,
+        /**
+         * (2.1) Sent at once: a question you typed or picked in the app's Ask sheet. Something
+         * shared from another app is never sent by itself.
+         */
+        val send: Boolean = false
     ) : LaunchRequest
     /** Open the SlothLobster page. */
     data object Lobster : LaunchRequest

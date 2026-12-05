@@ -388,7 +388,7 @@ class ChatViewModel @Inject constructor(
      * Something shared from another app: a new chat (with the general assistant if a tutor was
      * open) with the photo or document attached and [prompt] in the box, ready to send or edit.
      */
-    fun receiveShare(prompt: String, photo: String?, document: DocumentText?, personaId: String? = null) {
+    fun receiveShare(prompt: String, photo: String?, document: DocumentText?, personaId: String? = null, send: Boolean = false) {
         if (_isGenerating.value) return
         val tutor = uiState.value.activePersona.speech != null
         createNewConversation(
@@ -396,6 +396,8 @@ class ChatViewModel @Inject constructor(
         )
         _attachments.value = PendingAttachments(photo = photo, document = document)
         _inputText.value = prompt
+        // (2.1) A question asked from the app's Ask sheet goes at once; the chat shows it being answered.
+        if (send && prompt.isNotBlank()) sendMessage()
     }
 
     /** Switching tutor starts a fresh chat, so lessons in different languages never mix. */

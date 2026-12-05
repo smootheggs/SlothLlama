@@ -183,7 +183,7 @@ the pictures to `app/build/outputs/roborazzi/`.
   for the camera the first time; choosing a photo still needs no permission.
 - **Trader.** A built-in persona: a senior precious-metals sales trader (gold, silver, PGMs;
   spot, forwards, leases and the FX swaps between currencies) who coaches. Send it news with
-  **Read it like a trader** (Share to SlothLlama, or **Ask the trader** in the reader): what
+  **Read it like a trader** (Share to SlothLlama, or **Ask** → Read it as a trader in the reader): what
   happened, why it matters, priced in or a surprise, which clients care and what you'd tell
   them, and the other side. It writes trade ideas as cards (entry, stop, target, horizon,
   thesis, wrong if) and plays clients for pitch practice, with feedback when the call ends.
@@ -197,14 +197,18 @@ the pictures to `app/build/outputs/roborazzi/`.
   to, the language you're reading it in, your copy, rating, mood and pace tags, why now, your
   verdict, quotes), a **gist** marked with where it came from (folded while you read a novel, so
   nothing is spoiled), the books on your shelf it goes with, and recall questions. Series and
-  cycles keep their order. **Talk it through** opens the **Librarian**, a built-in persona: a
+  cycles keep their order. **Ask** on a card opens the **Librarian** first, a built-in persona: a
   book-club partner that is told how far you are and keeps to it, drafts gists as cards you save
   to the book with one tap, quizzes you, and recommends from your own unread books first (the
   picks and every count are worked out in code). **Papers:** a PDF the Lobster fetches is kept
   by itself in Documents/SlothBooks/Papers on the tablet (an EPUB in Documents/SlothBooks/Books)
-  and gets a card; **Add a PDF** or Share → **Keep in SlothBooks** does the same for a file you
-  have. PDFs open in SlothBooks' own viewer, and their text goes into the Library so the book
-  button finds it. **Insights:** what you've read, series progress, when your books were
+  and gets a card; **Add** (PDFs, one or many, or a whole folder, whose papers go on a shelf named
+  after it) or Share → **Keep in SlothBooks** does the same for a file you have. (2.1) A tap on a
+  paper opens it at the page you left (the round i opens its card, which now starts with **Read**
+  and **Ask**); **Continue reading** heads Papers; the page number in the viewer's bar goes to any
+  page; and the Library opens on the tab you were on. PDFs open in SlothBooks' own viewer, and
+  their text goes into the Library so the book button finds it, and so **Ask** in the viewer
+  answers from the paper itself. **Insights:** what you've read, series progress, when your books were
   written, in what languages and where from, all counted on the tablet.
 - **The Sloth Express** (1.32, needs SlothLobster 1.8). Home → The Sloth Express: the morning
   paper the Lobster makes from the settings you send it. Mostly English news in sections (feeds,
@@ -386,7 +390,7 @@ the pictures to `app/build/outputs/roborazzi/`.
   Tenor buttons (1W–1Y) fill the days, the USD rate starts from the 3-month T-bill (and USD/JPY
   from its close) in SlothDesk's prices until you type your own, and inputs are kept between
   visits. On a wide screen the results sit beside the inputs.
-  **Ask the Trader** sends an idea (to be challenged or reviewed) or a calculator's numbers (to be
+  **Ask** sends an idea (to be challenged or reviewed) or a calculator's numbers (to be
   explained, never recalculated). In backups. Paper only.
 - **Voices.** Each language is read by a voice installed on the tablet (never one that sends the
   text online). Cantonese is only read by a real Cantonese voice: without one, it says so instead
@@ -518,6 +522,15 @@ the pictures to `app/build/outputs/roborazzi/`.
   opening, then the paragraphs about the rest of the question with their section. The approach
   follows ReAct (Search and Lookup), WikiChat and SPAGHETTI (infoboxes read as facts) and the
   openZIM MCP server (exact titles before search). `domain/wiki/WikiAnswer.kt`.
+- **One Ask** (2.1). Every screen has one **Ask** button instead of "Ask the Trader", "Ask the
+  Librarian" or "Ask the maths tutor". It opens the same sheet everywhere: what goes with the
+  question ("About: the paper"), **who answers** (the screen's suggestion first, the one you
+  picked there last time selected, More for everyone, your own personas too), ready-made asks
+  that send at once, and your question. On reading screens (the PDF viewer, the Reader, a
+  highlight, a note, the Express, a Wikipedia preview) the answer comes in the sheet, beside the
+  text, with **Continue in a chat**; elsewhere a chat opens with the question already sent. A long
+  text sends its opening and the passages that share the question's rarer words, not just its
+  first pages (`domain/reading/Passages.kt`). Lessons keep their own tutor buttons. `ui/ask/`.
 - **Memory of you.** Say "remember that I'm vegetarian" in any chat (or add it in Settings →
   Memory) and it goes with later messages as background. Only what you add is kept, in your
   words; "forget that …" or Settings → Memory removes it, and "what do you remember about me?"
@@ -580,8 +593,8 @@ the pictures to `app/build/outputs/roborazzi/`.
   working** (a chip under the box) checks each line of your working against the one before with the
   number engine (by trying values and comparing solutions, never by asking the model) and the tutor
   is told which line slips. Under any reply, the sums it writes out (12 × 7 = 84) are checked by
-  the calculator: ✓ when they're right, ⚠ with the right answer when not. **Ask the maths tutor**
-  in Graphing and Solve writes what you're looking at, with the app's numbers, into the tutor's box.
+  the calculator: ✓ when they're right, ⚠ with the right answer when not. **Ask** in Graphing
+  and Solve writes what you're looking at, with the app's numbers, into the Ask box (the maths tutor first).
   (1.61) **Calculus by number:** deriv(f, x, a) and f'(x) for slopes, integral(f, a, b) (±∞
   allowed) for areas, in the calculator, curves (f'(x) draws the slope of curve f) and chats; Check
   my working reads d/dx (…), f'(x) = …, dy/dx, ∫ f dx and ∫_a^b f dx lines.

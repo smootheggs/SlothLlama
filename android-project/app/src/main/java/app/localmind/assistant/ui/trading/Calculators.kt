@@ -46,7 +46,7 @@ private class Sheet(val title: String, val inputs: List<Pair<String, String>>, v
 }
 
 /**
- * The desk's sums. Every result is worked out in code; "Ask the Trader" sends them as they are.
+ * The desk's sums. Every result is worked out in code; Ask sends them as they are.
  * On a wide screen the inputs sit on the left and the results, live, on the right.
  */
 @Composable
@@ -100,7 +100,7 @@ private fun Results(sheet: Sheet?, onAsk: (String, String) -> Unit, first: Boole
     }
     sheet.results.forEach { (k, v) -> ResultRow(k, v) }
     if (sheet.note.isNotBlank()) Text(sheet.note, color = P.Faint, fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(top = 10.dp))
-    Row(Modifier.padding(top = 10.dp)) { QuietButton("Ask the Trader") { onAsk(sheet.title, sheet.text()) } }
+    Row(Modifier.padding(top = 10.dp)) { QuietButton("Ask") { onAsk(sheet.title, sheet.text()) } }
 }
 
 @Composable

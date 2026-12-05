@@ -56,7 +56,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.localmind.assistant.domain.persona.BuiltInPersonas
 import app.localmind.assistant.domain.trading.Idea
+import app.localmind.assistant.ui.ask.AskSubject
+import app.localmind.assistant.ui.ask.LocalAsk
+import app.localmind.assistant.ui.ask.QuickAsk
 import app.localmind.assistant.domain.trading.IdeaDraft
 import app.localmind.assistant.domain.trading.IdeaStats
 import app.localmind.assistant.domain.trading.MetalsMath
@@ -89,6 +93,17 @@ fun TradingPane(viewModel: TradingViewModel, tab: DeskTab, wide: Boolean, snackb
     val message by viewModel.message.collectAsStateWithLifecycle()
     val facts by viewModel.deskFacts.collectAsStateWithLifecycle()
     var shownId by rememberSaveable { mutableStateOf<String?>(null) }
+    val ask = LocalAsk.current
+    // (2.1) One Ask: the Trader first, whoever you pick.
+    val askNumbers: (String, String) -> Unit = { title, text ->
+        ask.open(
+            AskSubject(
+                place = "desk", about = "these numbers", suggested = BuiltInPersonas.TRADER.id, hint = "Ask about the numbers…",
+                quick = listOf(QuickAsk("Explain them", viewModel.numbersPrompt)),
+                toChat = { who, q -> viewModel.askNumbers(title, text, who, q) }
+            )
+        )
+    }
 
     LaunchedEffect(message) {
         message?.let {
@@ -106,7 +121,7 @@ fun TradingPane(viewModel: TradingViewModel, tab: DeskTab, wide: Boolean, snackb
                 .padding(horizontal = 24.dp)
         ) {
             when (tab) {
-                DeskTab.SUMS -> Calculators(viewModel.inputs, facts, wide, onAsk = viewModel::askAboutNumbers, onEconometrics = onEconometrics)
+                DeskTab.SUMS -> Calculators(viewModel.inputs, facts, wide, onAsk = askNumbers, onEconometrics = onEconometrics)
                 else -> IdeasTab(ideas, stats, onNew = viewModel::newIdea, onOpen = { shownId = it.id })
             }
             Spacer(Modifier.height(48.dp))
@@ -123,7 +138,15 @@ fun TradingPane(viewModel: TradingViewModel, tab: DeskTab, wide: Boolean, snackb
             onNote = { viewModel.addNote(idea, it) },
             onReviewOn = { viewModel.setReviewOn(idea, it) },
             onClose = { outcome, reason, exit, what, lesson -> viewModel.close(idea, outcome, reason, exit, what, lesson) },
-            onAsk = { viewModel.askTrader(idea) },
+            onAsk = {
+                ask.open(
+                    AskSubject(
+                        place = "desk", about = "the idea", suggested = BuiltInPersonas.TRADER.id, hint = "Ask about the idea…",
+                        quick = listOf(QuickAsk(if (idea.isOpen) "Challenge it" else "Review it", viewModel.ideaPrompt(idea))),
+                        toChat = { who, q -> viewModel.askIdea(idea, who, q) }
+                    )
+                )
+            },
             onDelete = {
                 viewModel.delete(idea)
                 shownId = null
@@ -386,7 +409,7 @@ private fun IdeaSheet(
 
             Row(Modifier.padding(top = 20.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (idea.isOpen && !reviewing) FilledButton("Review it") { reviewing = true }
-                QuietButton("Ask the Trader", onClick = onAsk)
+                QuietButton("Ask", onClick = onAsk)
                 Spacer(Modifier.weight(1f))
                 QuietButton(if (deleting) "Tap again to delete" else "Delete", muted = true) {
                     if (deleting) onDelete() else deleting = true

@@ -713,7 +713,7 @@ private class Sections(
     fun actions(small: Boolean) {
         if (ready == null) return
         Chips {
-            act.tutor?.let { Button("Ask the maths tutor", primary = true, small = small, onClick = it) }
+            act.tutor?.let { Button("Ask", primary = true, small = small, onClick = it) }
             Button("Test a restriction", small = small, onClick = act.test)
             Button("Copy report", small = small, onClick = act.copyReport)
         }

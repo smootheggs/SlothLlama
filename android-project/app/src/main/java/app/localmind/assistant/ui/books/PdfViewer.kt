@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Text
@@ -28,7 +29,10 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -44,11 +48,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.localmind.assistant.domain.books.Book
 import app.localmind.assistant.ui.common.SlothTopBar
+import app.localmind.assistant.ui.theme.SlothType
 import app.localmind.assistant.ui.theme.SlothPalette as P
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 
 /**
  * The pages of a PDF on the tablet, drawn by Android's own PDF renderer: nothing is sent
@@ -92,8 +100,19 @@ private class PdfPages(context: Context, uri: Uri) : AutoCloseable {
     }
 }
 
+/**
+ * A PDF's pages. (2.1) It opens at [startPage] (from 0), reports the page you're on through
+ * [onPage] as you read, takes you to any page from the page number in its bar, and [onAsk]
+ * opens the app's Ask about the paper.
+ */
 @Composable
-fun PdfViewer(book: Book, onClose: () -> Unit, onAsk: () -> Unit) {
+fun PdfViewer(
+    book: Book,
+    onClose: () -> Unit,
+    onAsk: () -> Unit,
+    startPage: Int = 0,
+    onPage: (page: Int, pages: Int) -> Unit = { _, _ -> }
+) {
     val context = LocalContext.current
     BackHandler(onBack = onClose)
     val pages: Result<PdfPages>? by produceState<Result<PdfPages>?>(null, book.file) {
@@ -106,15 +125,31 @@ fun PdfViewer(book: Book, onClose: () -> Unit, onAsk: () -> Unit) {
     DisposableEffect(opened) {
         onDispose { opened?.close() }
     }
-    val list = rememberLazyListState()
-    val current by remember { derivedStateOf { list.firstVisibleItemIndex + 1 } }
+    val list = rememberLazyListState(initialFirstVisibleItemIndex = startPage.coerceAtLeast(0))
+    val scope = rememberCoroutineScope()
+    val current by remember { derivedStateOf { list.firstVisibleItemIndex } }
+    var jumping by remember { mutableStateOf(false) }
+    // (2.1) Where you are, kept as you go: the paper opens here next time.
+    LaunchedEffect(opened) {
+        val doc = opened ?: return@LaunchedEffect
+        if (startPage >= doc.count) list.scrollToItem((doc.count - 1).coerceAtLeast(0))
+        snapshotFlow { list.firstVisibleItemIndex }.distinctUntilChanged().collect { onPage(it, doc.count) }
+    }
     Column(Modifier.fillMaxSize().background(P.Canvas)) {
         val doc = pages?.getOrNull()
         SlothTopBar(
             title = book.title,
-            subtitle = doc?.let { "Page $current of ${it.count} · on this tablet" } ?: book.fileName,
+            subtitle = if (doc == null) book.fileName else "on this tablet",
             onBack = onClose,
-            actions = { app.localmind.assistant.ui.trading.QuietButton("Ask the Librarian", onClick = onAsk) }
+            actions = {
+                if (doc != null && doc.count > 1) {
+                    androidx.compose.material3.TextButton(
+                        onClick = { jumping = true },
+                        modifier = Modifier.semantics { contentDescription = "Page ${current + 1} of ${doc.count}. Go to a page" }
+                    ) { Text("p. ${current + 1} / ${doc.count}", color = P.Text, style = SlothType.Body) }
+                }
+                app.localmind.assistant.ui.trading.QuietButton("Ask", onClick = onAsk)
+            }
         )
         when {
             pages == null -> Centered("Opening…")
@@ -135,6 +170,56 @@ fun PdfViewer(book: Book, onClose: () -> Unit, onAsk: () -> Unit) {
             }
         }
     }
+    val doc = pages?.getOrNull()
+    if (jumping && doc != null) {
+        GoToPage(current, doc.count, onDismiss = { jumping = false }) { page ->
+            jumping = false
+            scope.launch { list.scrollToItem(page) }
+        }
+    }
+}
+
+/** (2.1) A slider and a number: any page in two moves. [current] and the result count from 0. */
+@Composable
+private fun GoToPage(current: Int, count: Int, onDismiss: () -> Unit, onGo: (Int) -> Unit) {
+    var page by remember { mutableFloatStateOf((current + 1).toFloat()) }
+    var typed by remember { mutableStateOf((current + 1).toString()) }
+    val go = { onGo((typed.toIntOrNull() ?: page.roundToInt()).coerceIn(1, count) - 1) }
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = P.Elevated,
+        title = { Text("Go to page", color = P.Text) },
+        text = {
+            Column {
+                androidx.compose.material3.Slider(
+                    value = page,
+                    onValueChange = { page = it; typed = it.roundToInt().toString() },
+                    valueRange = 1f..count.toFloat(),
+                    colors = androidx.compose.material3.SliderDefaults.colors(thumbColor = P.Accent, activeTrackColor = P.Accent, inactiveTrackColor = P.Border),
+                    modifier = Modifier.semantics { contentDescription = "Page" }
+                )
+                androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically) {
+                    androidx.compose.foundation.text.BasicTextField(
+                        value = typed,
+                        onValueChange = { v -> typed = v.filter(Char::isDigit).take(6); typed.toIntOrNull()?.let { page = it.coerceIn(1, count).toFloat() } },
+                        singleLine = true,
+                        textStyle = SlothType.Title.copy(color = P.Text),
+                        cursorBrush = androidx.compose.ui.graphics.SolidColor(P.Accent),
+                        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                            keyboardType = androidx.compose.ui.text.input.KeyboardType.Number,
+                            imeAction = androidx.compose.ui.text.input.ImeAction.Go
+                        ),
+                        keyboardActions = androidx.compose.foundation.text.KeyboardActions(onGo = { go() }),
+                        modifier = Modifier.width(80.dp).background(P.Card).padding(horizontal = 12.dp, vertical = 10.dp)
+                            .semantics { contentDescription = "Page number" }
+                    )
+                    Text("of $count", color = P.Muted, style = SlothType.Body, modifier = Modifier.padding(start = 12.dp))
+                }
+            }
+        },
+        confirmButton = { androidx.compose.material3.TextButton(onClick = go) { Text("Go", color = P.Accent) } },
+        dismissButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { Text("Cancel", color = P.Muted) } }
+    )
 }
 
 @Composable

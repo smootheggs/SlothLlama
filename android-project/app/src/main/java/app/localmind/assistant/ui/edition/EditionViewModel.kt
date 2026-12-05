@@ -267,21 +267,13 @@ class EditionViewModel @Inject constructor(
         _message.value = message
     }
 
-    /** A chat about a story, its clean text (or its summary) attached. */
-    fun askAbout(story: EdStory) {
-        val text = buildString {
-            append(story.title).append("\n\n")
-            if (Editions.hasClean(story)) append(Editions.cleanText(story, asides = false)) else append(story.summary)
-            if (story.outlet.isNotBlank()) append("\n\n(").append(story.outlet).append(")")
-            if (story.url.isNotBlank()) append("\n").append(story.url)
-        }.trim()
-        askInbox.post(
-            LaunchRequest.Shared(
-                prompt = "Let's talk about this story from today's Sloth Express. What's it saying, and what's worth knowing behind it?",
-                document = attachments.textDocument("Express · ${story.title.take(40)}", text.take(MAX_ASK_CHARS))
-            )
-        )
-    }
+    /** (2.1) A story's text as it's asked about (the app's Ask): its clean text, or its summary. */
+    fun storyText(story: EdStory): String = buildString {
+        append(story.title).append("\n\n")
+        if (Editions.hasClean(story)) append(Editions.cleanText(story, asides = false)) else append(story.summary)
+        if (story.outlet.isNotBlank()) append("\n\n(").append(story.outlet).append(")")
+        if (story.url.isNotBlank()) append("\n").append(story.url)
+    }.trim().take(MAX_ASK_CHARS)
 
     /**
      * The story on the Later shelf: at once when its clean text came with the paper; otherwise the

@@ -61,8 +61,42 @@ class BooksViewModel @Inject constructor(
     private val askInbox: AskInbox,
     private val attachments: AttachmentStore,
     private val mailbox: app.localmind.assistant.data.lobster.LobsterMailbox,
-    private val notesStore: NotesStore
+    private val notesStore: NotesStore,
+    private val places: app.localmind.assistant.data.books.ReadingPlaces
 ) : ViewModel() {
+
+    /** (2.1) The Library's tab, remembered: it opens where you were. */
+    fun lastTab(): String? = context.getSharedPreferences("books", Context.MODE_PRIVATE).getString("tab", null)
+
+    fun rememberTab(name: String) {
+        context.getSharedPreferences("books", Context.MODE_PRIVATE).edit().putString("tab", name).apply()
+    }
+
+    /** (2.1) The PDFs you were reading lately, newest first, with where you stopped: "Continue reading". */
+    val continueReading: StateFlow<List<Pair<Book, app.localmind.assistant.data.books.ReadingPlace>>> =
+        kotlinx.coroutines.flow.combine(shelf.books, places.all) { books, at ->
+            val byId = books.associateBy { it.id }
+            at.mapNotNull { p -> byId[p.bookId]?.takeIf { it.hasFile && !it.fileName.endsWith(".epub", ignoreCase = true) }?.let { it to p } }
+                .take(CONTINUE)
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** (2.1) The page (from 0) to open [book] at. */
+    fun pageOf(book: Book): Int = places.of(book.id)?.page ?: 0
+
+    /** (2.1) You're on [page] of [pages] in [book]. */
+    fun readingAt(book: Book, page: Int, pages: Int) = places.at(book.id, page, pages)
+
+    /**
+     * (2.1) The text of [book]'s file, for asking about it: from the Library's index when it's
+     * there (papers are indexed when kept), else read from the file now. Empty when neither works.
+     */
+    suspend fun textOf(book: Book): String {
+        book.libraryId?.takeIf { it > 0 }?.let { id -> library.fullText(id)?.second?.takeIf { it.isNotBlank() }?.let { return it } }
+        if (!book.hasFile) return ""
+        return runCatching { attachments.extractText(Uri.parse(book.file)).text }
+            .onFailure { if (it is CancellationException) throw it }
+            .getOrDefault("")
+    }
 
     /** (1.85) Notes, for a book's own on its page. */
     val notes = notesStore.notes
@@ -301,8 +335,61 @@ class BooksViewModel @Inject constructor(
         "Kept in Documents/${PaperFiles.ROOT}/${if (paper) PaperFiles.PAPERS else PaperFiles.BOOKS} · ${book.title}"
     }
 
+    /**
+     * (2.1) Keeps several files at once. One already on the shelf (same file name) is skipped;
+     * [shelfName] puts them all on one of your shelves (a folder's name).
+     */
+    fun addFiles(uris: List<Uri>, paper: Boolean, shelfName: String? = null) = act("Keeping ${uris.size} file${if (uris.size == 1) "" else "s"}…") {
+        if (uris.isEmpty()) return@act null
+        val folder = if (paper) PaperFiles.PAPERS else PaperFiles.BOOKS
+        val onShelf = shelfName?.trim()?.takeIf { it.isNotEmpty() }?.let { shelf.createShelf(it) }
+        var kept = 0
+        var skipped = 0
+        val failed = ArrayList<String>()
+        for (uri in uris.take(MAX_AT_ONCE)) {
+            val name = withContext(Dispatchers.IO) { files.displayName(uri) }
+            val there = shelf.books.value.firstOrNull { it.hasFile && it.fileName.equals(name, ignoreCase = true) }
+            if (there != null) {
+                skipped++
+                onShelf?.let { shelf.setOnShelf(there.id, it.id, true) }
+                continue
+            }
+            try {
+                val book = withContext(Dispatchers.IO) {
+                    val (saved, savedName) = files.copyIn(uri, folder)
+                    shelf.addFileBlocking(PaperFiles.titleFrom(savedName), if (paper) Kinds.PAPER else Kinds.BOOK, saved.toString(), savedName, "", fresh = false)
+                }
+                onShelf?.let { shelf.setOnShelf(book.id, it.id, true) }
+                kept++
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                failed += name
+            }
+        }
+        indexFiles()
+        listOfNotNull(
+            "Kept $kept in Documents/${PaperFiles.ROOT}/$folder" + (onShelf?.let { " · on ${it.name}" } ?: ""),
+            if (skipped > 0) "$skipped already here" else null,
+            if (failed.isNotEmpty()) "couldn't keep ${failed.take(3).joinToString(", ")}${if (failed.size > 3) "…" else ""}" else null,
+            if (uris.size > MAX_AT_ONCE) "the first $MAX_AT_ONCE only" else null
+        ).joinToString(" · ")
+    }
+
+    /**
+     * (2.1) Keeps every PDF and EPUB at the top of a folder you picked (not its subfolders), on a
+     * shelf named after the folder.
+     */
+    fun addFolder(tree: Uri, paper: Boolean) = act {
+        val (name, found) = withContext(Dispatchers.IO) { files.listFolder(tree) }
+        if (found.isEmpty()) return@act "No PDFs or EPUBs at the top of $name."
+        addFiles(found, paper, shelfName = name)
+        null
+    }
+
     fun delete(book: Book) = act {
         shelf.delete(book.id)
+        places.forget(book.id)
         if (book.cover.isNotBlank()) withContext(Dispatchers.IO) { covers.delete(book.cover) }
         "${book.title} is off the shelf" + if (book.hasFile) " (the file stays in Documents/${PaperFiles.ROOT})" else ""
     }
@@ -357,33 +444,39 @@ class BooksViewModel @Inject constructor(
 
     // --- the Librarian ---
 
-    /** Opens a chat with the Librarian about [book], its card attached and the box left for you. */
-    fun talk(book: Book, prompt: String = "") {
+    /**
+     * Opens a chat about [book], its card attached. (2.1) [personaId] answers (the Librarian
+     * unless you picked someone else), and [send] sends [prompt] at once.
+     */
+    fun talk(book: Book, prompt: String = "", personaId: String = BuiltInPersonas.LIBRARIAN.id, send: Boolean = false) {
         lastBookId = book.id
         val text = LibrarianContext.forBook(book, shelf.books.value)
         askInbox.post(
             LaunchRequest.Shared(
                 prompt = prompt,
                 document = attachments.textDocument("${book.title} · your card", text),
-                personaId = BuiltInPersonas.LIBRARIAN.id
+                personaId = personaId,
+                send = send
             )
         )
     }
 
     fun draftGist(book: Book) = talk(book, LibrarianContext.gistPrompt(book))
 
-    fun quizMe(book: Book) = talk(
-        book,
+    /** (2.1) The words "Quiz me" asks with. */
+    fun quizPrompt(book: Book): String =
         "Quiz me on ${book.title}: one question at a time, starting with my recall questions if there are any. Wait for my answer each time."
-    )
 
-    /** The whole shelf, for "what should I read next?". */
-    fun askShelf(prompt: String = "What should I read next from my shelf, and why?") {
+    fun quizMe(book: Book) = talk(book, quizPrompt(book))
+
+    /** The whole shelf, for "what should I read next?". (2.1) With whoever you pick; [send] sends it at once. */
+    fun askShelf(prompt: String = NEXT_PROMPT, personaId: String = BuiltInPersonas.LIBRARIAN.id, send: Boolean = false) {
         askInbox.post(
             LaunchRequest.Shared(
                 prompt = prompt,
                 document = attachments.textDocument("Your shelf", LibrarianContext.forShelf(shelf.books.value, LocalDate.now())),
-                personaId = BuiltInPersonas.LIBRARIAN.id
+                personaId = personaId,
+                send = send
             )
         )
     }
@@ -454,5 +547,11 @@ class BooksViewModel @Inject constructor(
         private const val MAX_ORDER = 3_800
         /** Marks a file the Library couldn't read, so it isn't tried on every visit. */
         const val NOT_INDEXED = -1L
+        /** (2.1) Files kept in one go. */
+        private const val MAX_AT_ONCE = 200
+        /** (2.1) Papers under "Continue reading". */
+        private const val CONTINUE = 3
+        /** What asking about the shelf starts from. */
+        const val NEXT_PROMPT = "What should I read next from my shelf, and why?"
     }
 }

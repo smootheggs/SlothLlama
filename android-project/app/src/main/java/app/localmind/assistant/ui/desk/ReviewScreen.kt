@@ -24,6 +24,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.localmind.assistant.domain.desk.DeskPath
+import app.localmind.assistant.domain.persona.BuiltInPersonas
+import app.localmind.assistant.ui.ask.AskSubject
+import app.localmind.assistant.ui.ask.LocalAsk
+import app.localmind.assistant.ui.ask.QuickAsk
 import app.localmind.assistant.ui.common.SlothTopBar
 import app.localmind.assistant.ui.theme.SlothPalette as P
 import java.time.LocalDate
@@ -39,6 +43,7 @@ import java.util.Locale
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ReviewScreen(ui: DeskUi, vm: DeskViewModel, onBack: () -> Unit) {
+    val ask = LocalAsk.current
     val sunday = ui.reviewWaiting ?: DeskPath.sundayOf(LocalDate.now()).minusDays(7)
     val f = remember(sunday, ui.reports, ui.state.journal, ui.ideas) { vm.weekFacts(sunday) }
     val calls = remember(sunday) { mutableStateOf(f.done?.calls ?: emptyMap()) }
@@ -121,7 +126,15 @@ fun ReviewScreen(ui: DeskUi, vm: DeskViewModel, onBack: () -> Unit) {
                 TextInput("What you'll do differently, or keep doing", line, { line = it.take(300) }, hint = "Mark tickets the same evening")
                 FlowRow(Modifier.padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(if (f.done != null) "Save the review again" else "Done") { vm.saveReview(sunday, calls.value, line) }
-                    OutlineButton("Talk it through with the Trader") { vm.askAboutWeek(f) }
+                    OutlineButton("Ask about the week") {
+                        ask.open(
+                            AskSubject(
+                                place = "desk", about = "your week", suggested = BuiltInPersonas.TRADER.id, hint = "Ask about the week…",
+                                quick = listOf(QuickAsk("Talk it through", DeskViewModel.WEEK_PROMPT)),
+                                toChat = { who, q -> vm.askAboutWeek(f, who, q) }
+                            )
+                        )
+                    }
                 }
                 Text("About five minutes. It's the step that turns tickets into a record you can learn from.",
                     color = P.Faint, fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(top = 12.dp))

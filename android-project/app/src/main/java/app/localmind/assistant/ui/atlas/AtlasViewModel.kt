@@ -509,8 +509,11 @@ class AtlasViewModel @Inject constructor(
 
     // --- talk ---
 
-    /** A chat about the country with the tutor of its language (or the assistant), its card attached. */
-    fun talkAbout(info: CountryInfo) {
+    /**
+     * A chat about the country, its card attached: the tutor of its language first (or the
+     * assistant). (2.1) With whoever you picked in Ask; a question is sent at once.
+     */
+    fun talkAbout(info: CountryInfo, personaId: String? = AtlasFacts.tutor(info.country.a3), prompt: String = talkPrompt(info)) {
         val c = info.country
         val card = buildString {
             append(c.english).append(" (").append(c.type.lowercase()).append(")\n")
@@ -525,12 +528,17 @@ class AtlasViewModel @Inject constructor(
         }
         askInbox.post(
             LaunchRequest.Shared(
-                prompt = "Let's talk about ${c.english}. Tell me one thing worth knowing about it, then ask me a question about it.",
+                prompt = prompt,
                 document = attachments.textDocument("Atlas · ${c.english}", card),
-                personaId = AtlasFacts.tutor(c.a3)
+                personaId = personaId,
+                send = prompt.isNotBlank()
             )
         )
     }
+
+    /** (2.1) What talking about a country starts from. */
+    fun talkPrompt(info: CountryInfo): String =
+        "Let's talk about ${info.country.english}. Tell me one thing worth knowing about it, then ask me a question about it."
 
     companion object {
         /** Everyday Chinese names, for the reading (Natural Earth gives the formal ones). */

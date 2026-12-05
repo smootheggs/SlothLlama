@@ -126,30 +126,31 @@ class TradingViewModel @Inject constructor(
         viewModelScope.launch { book.delete(idea.id) }
     }
 
-    /** The Trader takes the other side of an idea, before or after. */
-    fun askTrader(idea: Idea) {
-        val prompt = if (idea.isOpen) {
-            "Challenge this idea as a senior trader would: is the thesis clear, is \"wrong if\" specific enough, " +
-                "do the levels fit the horizon, what am I missing, and how would I pitch it to a client? Use only the numbers in it."
-        } else {
-            "Review this closed idea with me: was I right for the reason I gave, what should I have seen earlier, " +
-                "and what's the one habit to keep or change? Use only the numbers in it."
-        }
-        ask(prompt, "Idea: ${idea.instrument}", idea.asText())
+    /** The Trader takes the other side of an idea, before or after: (2.1) the words it's asked with. */
+    fun ideaPrompt(idea: Idea): String = if (idea.isOpen) {
+        "Challenge this idea as a senior trader would: is the thesis clear, is \"wrong if\" specific enough, " +
+            "do the levels fit the horizon, what am I missing, and how would I pitch it to a client? Use only the numbers in it."
+    } else {
+        "Review this closed idea with me: was I right for the reason I gave, what should I have seen earlier, " +
+            "and what's the one habit to keep or change? Use only the numbers in it."
     }
 
-    /** A calculator's inputs and results, for the Trader to explain (the sums are already done). */
-    fun askAboutNumbers(title: String, text: String) {
-        ask(
-            "Explain these numbers the way you would to a client, and what a trader would watch in them. " +
-                "They're already worked out: use them as they are and don't calculate new ones.",
-            title, text
-        )
-    }
+    /** (2.1) A chat about [idea] with [personaId], [prompt] sent (an empty one waits in the box). */
+    fun askIdea(idea: Idea, personaId: String, prompt: String) = ask(prompt, "Idea: ${idea.instrument}", idea.asText(), personaId)
 
-    private fun ask(prompt: String, title: String, text: String) {
+    /** A calculator's inputs and results, to be explained (the sums are already done): the words it's asked with. */
+    val numbersPrompt: String =
+        "Explain these numbers the way you would to a client, and what a trader would watch in them. " +
+            "They're already worked out: use them as they are and don't calculate new ones."
+
+    /** (2.1) A chat about a calculator's numbers with [personaId]. */
+    fun askNumbers(title: String, text: String, personaId: String, prompt: String) = ask(prompt, title, text, personaId)
+
+    private fun ask(prompt: String, title: String, text: String, personaId: String = BuiltInPersonas.TRADER.id) {
         askInbox.post(
-            LaunchRequest.Shared(prompt = prompt, document = attachments.textDocument(title, text), personaId = BuiltInPersonas.TRADER.id)
+            LaunchRequest.Shared(
+                prompt = prompt, document = attachments.textDocument(title, text), personaId = personaId, send = prompt.isNotBlank()
+            )
         )
     }
 

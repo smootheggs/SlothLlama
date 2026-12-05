@@ -148,7 +148,7 @@ internal fun StoryMenu(
             enabled = !shelved, onClick = go(actions.later)
         )
     }
-    MenuRow(Icons.Outlined.ChatBubbleOutline, "Ask about it in a chat", if (clean) "Its text goes with it" else "Its summary goes with it", onClick = go(actions.ask))
+    MenuRow(Icons.Outlined.ChatBubbleOutline, "Ask about it", if (clean) "Its text goes with it" else "Its summary goes with it", onClick = go(actions.ask))
     actions.newIdea?.let { f -> MenuRow(Icons.Outlined.Lightbulb, "New idea from this story", "On SlothDesk, the headline with it", onClick = go(f)) }
     if (place != null) MenuRow(Icons.Outlined.Place, "Show it on the Atlas", place, onClick = go(actions.place))
     actions.wikipedia?.let { look ->
