@@ -190,5 +190,7 @@ data class Saved(
     val repeats: List<Repeat> = emptyList(),
     /** Headlines already sent in a brief (their links), so a brief never repeats one. */
     val sentHeadlines: List<String> = emptyList(),
-    val engines: Map<String, EngineHealth> = emptyMap()
+    val engines: Map<String, EngineHealth> = emptyMap(),
+    /** (1.20) Papers already brought (DOIs, arXiv numbers, OpenAlex ids, titles), so none comes twice. */
+    val sentPapers: List<String> = emptyList()
 )

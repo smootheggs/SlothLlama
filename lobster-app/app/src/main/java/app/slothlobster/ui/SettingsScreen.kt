@@ -72,6 +72,8 @@ fun SettingsScreen(
     onBriefNow: () -> Unit,
     dataKeySaved: Boolean,
     onDataKey: (String?) -> Boolean,
+    paperKeySaved: Boolean,
+    onPaperKey: (String?) -> Boolean,
     onStopEverything: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -80,6 +82,7 @@ fun SettingsScreen(
     var timing by rememberSaveable { mutableStateOf(false) }
     var feeds by rememberSaveable { mutableStateOf(false) }
     var dataKeyOpen by rememberSaveable { mutableStateOf(false) }
+    var paperKeyOpen by rememberSaveable { mutableStateOf(false) }
     var diagnosticsOpen by rememberSaveable { mutableStateOf(false) }
     var diagnosticsVersion by rememberSaveable { mutableStateOf(0) }
     val context = LocalContext.current
@@ -289,6 +292,24 @@ fun SettingsScreen(
                 )
             }
 
+            Section("Papers") {
+                Panel {
+                    ListRow(
+                        "OpenAlex key",
+                        if (paperKeySaved) "Saved, sealed by this phone's Keystore. Used only for Papers orders"
+                        else "Free from openalex.org (sign up, then Settings → API). Needed for papers ranked by citations",
+                        onClick = { paperKeyOpen = true },
+                        divider = false
+                    ) { Text(if (paperKeySaved) "Change" else "Add", color = Sea.Coral, fontSize = 14.sp, fontWeight = FontWeight.Medium) }
+                }
+                Text(
+                    "arXiv needs no key. The key is sent only to OpenAlex, in a header, and is never written to the Log " +
+                        "or the mailbox. PDFs come only from the links OpenAlex or arXiv give, and each must really be a PDF.",
+                    color = Sea.Faint,
+                    fontSize = 12.sp
+                )
+            }
+
             Section("Diagnostics") {
                 Panel {
                     ListRow(
@@ -361,9 +382,24 @@ fun SettingsScreen(
             onDismiss = { diagnosticsOpen = false }
         )
     }
-    if (dataKeyOpen) DataKeyDialog(saved = dataKeySaved, onDismiss = { dataKeyOpen = false }, onSave = { key ->
-        onDataKey(key).also { if (it) dataKeyOpen = false }
-    })
+    if (dataKeyOpen) DataKeyDialog(
+        title = "Tiingo key",
+        about = "The free plan is enough: SlothDesk asks for a few tickers once a day. Paste the key from " +
+            "tiingo.com → Account → API. It can't be read back once saved.",
+        wrongText = "That doesn't look like a Tiingo key (letters and numbers).",
+        saved = dataKeySaved, onDismiss = { dataKeyOpen = false }, onSave = { key ->
+            onDataKey(key).also { if (it) dataKeyOpen = false }
+        }
+    )
+    if (paperKeyOpen) DataKeyDialog(
+        title = "OpenAlex key",
+        about = "The free key covers about a thousand searches a day; a Papers order uses one or two. Paste it from " +
+            "openalex.org → Settings → API. It can't be read back once saved.",
+        wrongText = "That doesn't look like an OpenAlex key (one line, no spaces).",
+        saved = paperKeySaved, onDismiss = { paperKeyOpen = false }, onSave = { key ->
+            onPaperKey(key).also { if (it) paperKeyOpen = false }
+        }
+    )
     if (feeds) FeedsDialog(Feeds.formatList(s.feeds, s.feedGroups), onDismiss = { feeds = false }) { text ->
         onSetFeeds(text)
         feeds = false
@@ -446,29 +482,25 @@ private fun PairDialog(onDismiss: () -> Unit, onPair: (String) -> Boolean) {
 }
 
 @Composable
-private fun DataKeyDialog(saved: Boolean, onDismiss: () -> Unit, onSave: (String?) -> Boolean) {
-    var key by rememberSaveable { mutableStateOf("") }
+private fun DataKeyDialog(title: String, about: String, wrongText: String, saved: Boolean, onDismiss: () -> Unit, onSave: (String?) -> Boolean) {
+    // A key being typed stays in memory only: not in the saved state Android may keep for the app.
+    var key by remember { mutableStateOf("") }
     var wrong by rememberSaveable { mutableStateOf(false) }
     val clipboard = LocalClipboardManager.current
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = Sea.Card,
-        title = { Text("Tiingo key", color = Sea.Text) },
+        title = { Text(title, color = Sea.Text) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(
-                    "The free plan is enough: SlothDesk asks for a few tickers once a day. Paste the key from " +
-                        "tiingo.com → Account → API. It can't be read back once saved.",
-                    color = Sea.Muted,
-                    fontSize = 13.sp
-                )
+                Text(about, color = Sea.Muted, fontSize = 13.sp)
                 OutlinedTextField(
                     value = key,
                     onValueChange = { key = it.trim(); wrong = false },
                     label = { Text("API key") },
                     singleLine = true,
                     isError = wrong,
-                    supportingText = if (wrong) ({ Text("That doesn't look like a Tiingo key (letters and numbers).") }) else null,
+                    supportingText = if (wrong) ({ Text(wrongText) }) else null,
                     visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
                     textStyle = androidx.compose.ui.text.TextStyle(fontFamily = FontFamily.Monospace, fontSize = 14.sp, color = Sea.Text),
                     trailingIcon = {

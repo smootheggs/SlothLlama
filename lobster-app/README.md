@@ -14,6 +14,14 @@ goes out on the web, and brings back what it finds for SlothLlama to read offlin
 - **Covers** (sent from SlothBooks): looks each book up by title and author on Open Library, then
   Google Books, and sends back small covers (re-drawn as 300×450 JPEGs), a second between books.
   Only the titles and authors are searched.
+- **Papers** (1.20): free research papers for SlothBooks. Give a topic, a paper's title, a DOI or
+  an arXiv link, and choose where to look: **OpenAlex** (every field, the most cited first; needs
+  your own free key, Settings → Papers), **arXiv** (economics, physics, maths, CS, statistics and
+  quantitative finance preprints, the most relevant first; no key) or both. How many (1 to 20)
+  and since when are options. Each paper's free PDF comes back as it's found, with its title,
+  authors, year, citations and abstract for its card in Papers, and a summary ends the order (what
+  had no free copy, with its abstract and link). Papers brought before are skipped, so a weekly
+  order brings only new ones. A paper's arXiv or DOI link shared to the Lobster becomes a Papers order.
 - **The edition** (1.8, set in SlothLlama): the morning paper. Sections from feeds, news
   searches or a page that lists stories (sites without a feed, such as Easy Mandarin News); the
   stories several outlets carry pulled out as top stories; muted words left out and lifted ones
@@ -206,7 +214,12 @@ stories that went up to the top (`inTop`), so they reach Later too.
 - Orders older than 14 days, or taken before, are ignored, so old order files can't be replayed.
 - The pairing code is wiped from the clipboard once it's pasted (SlothLlama marks it sensitive).
 - The Tiingo key is sealed by its own Android Keystore key, sent only to api.tiingo.com in a
-  header (never in a link, so never in the Log), and wiped from the clipboard once saved.
+  header (never in a link, so never in the Log), and wiped from the clipboard once saved. The
+  OpenAlex key (1.20) is kept the same way and sent only to api.openalex.org; a key being typed
+  stays in memory, out of the state Android saves for the app.
+- Papers (1.20) downloads only the PDF links OpenAlex or arXiv give, over HTTPS to public sites,
+  at most 12 MB a paper and 150 MB an order, and keeps a file only if it really starts as a PDF.
+  Nothing it downloads is opened or run here. arXiv is asked as the Lobster, three seconds apart.
 - Builds only read the repo, and every third-party build step is pinned to an exact commit.
 - Install the **release** build (signed with your own key from GitHub Secrets). The "Dev" build
   is signed with the public debug key in this repo, so anyone could make an APK that installs

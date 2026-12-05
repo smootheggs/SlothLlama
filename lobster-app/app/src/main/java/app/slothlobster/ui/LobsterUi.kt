@@ -65,6 +65,7 @@ fun LobsterUi(vm: LobsterViewModel) {
     val saved by vm.saved.collectAsStateWithLifecycle()
     val live by vm.live.collectAsStateWithLifecycle()
     val dataKeySaved by vm.dataKey.collectAsStateWithLifecycle()
+    val paperKeySaved by vm.paperKey.collectAsStateWithLifecycle()
     val now by vm.now.collectAsStateWithLifecycle()
     val shared by vm.shared.collectAsStateWithLifecycle()
 
@@ -127,6 +128,8 @@ fun LobsterUi(vm: LobsterViewModel) {
                     onBriefNow = vm::briefNow,
                     dataKeySaved = dataKeySaved,
                     onDataKey = vm::setDataKey,
+                    paperKeySaved = paperKeySaved,
+                    onPaperKey = vm::setPaperKey,
                     onStopEverything = vm::stopEverything,
                     modifier = mod
                 )
@@ -181,6 +184,8 @@ fun LobsterUi(vm: LobsterViewModel) {
                                 saved, now, twoPane, selected, shared,
                                 onSharedUsed = vm::sharedUsed,
                                 onSend = vm::send,
+                                paperKey = paperKeySaved,
+                                onPaperKey = { settingsOpen = true },
                                 onOpenJob = { openJob = it },
                                 onRepeatOn = vm::setRepeatOn,
                                 onRepeatRemove = vm::removeRepeat,
@@ -196,6 +201,7 @@ fun LobsterUi(vm: LobsterViewModel) {
                                 onPause = vm::setPaused,
                                 onPair = { settingsOpen = true },
                                 onSend = { kind, text -> vm.send(kind, text, false, null) },
+                                paperKey = paperKeySaved,
                                 onSendNow = vm::sendNow,
                                 onWatches = { pickTab(Tab.WATCH) },
                                 onOrders = { pickTab(Tab.ORDERS) },

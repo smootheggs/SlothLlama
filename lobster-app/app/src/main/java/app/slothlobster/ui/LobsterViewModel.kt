@@ -87,6 +87,12 @@ class LobsterViewModel(app: Application) : AndroidViewModel(app) {
     val dataKey: StateFlow<Boolean> = _dataKey.asStateFlow()
 
     fun setDataKey(key: String?): Boolean = lobster.setTiingoKey(key).also { _dataKey.value = lobster.hasTiingoKey() }
+
+    private val _paperKey = MutableStateFlow(lobster.hasOpenAlexKey())
+    /** (1.20) An OpenAlex key is saved (Papers orders). */
+    val paperKey: StateFlow<Boolean> = _paperKey.asStateFlow()
+
+    fun setPaperKey(key: String?): Boolean = lobster.setOpenAlexKey(key).also { _paperKey.value = lobster.hasOpenAlexKey() }
     fun setFeeds(text: String) = lobster.setFeeds(text)
     fun importOpml(uri: Uri) = lobster.importOpml(uri)
 

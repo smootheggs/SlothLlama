@@ -45,7 +45,34 @@ data class LobsterCatch(
     val createdAt: Long = 0,
     /** An attached file (a PDF or EPUB it fetched), base64, at most a few MB. */
     val fileName: String? = null,
-    val fileBase64: String? = null
+    val fileBase64: String? = null,
+    /** (1.20) For a paper from a Papers order: its catalogue card, so SlothBooks can file it properly. */
+    val paper: PaperInfo? = null
+)
+
+/** (1.20) What a paper is, from OpenAlex or arXiv: SlothBooks fills the paper's card from it. */
+@Serializable
+data class PaperInfo(
+    val title: String,
+    val authors: List<String> = emptyList(),
+    val year: Int? = null,
+    /** The journal, or arXiv's journal reference ("" for a preprint without one). */
+    val venue: String = "",
+    /** Lower case, without "https://doi.org/". */
+    val doi: String = "",
+    /** The arXiv number, without a version ("2310.01234"). */
+    val arxiv: String = "",
+    /** Times cited, from OpenAlex; null from arXiv, which doesn't count them. */
+    val cites: Int? = null,
+    val abstract: String = "",
+    /** The paper's own page (doi.org or arXiv's abstract page). */
+    val link: String = "",
+    /** "OpenAlex" or "arXiv". */
+    val index: String = "",
+    /** arXiv's subject, such as "econ.GN". */
+    val category: String = "",
+    /** More catches follow for the same order (a summary ends it), so the order isn't done yet. */
+    val more: Boolean = false
 )
 
 /** The Lobster's heartbeat, rewritten every minute or so while it runs. */
@@ -93,7 +120,13 @@ enum class OrderKind(val id: String, val label: String, val hint: String) {
      * (or JSON). Downloaded on Wi-Fi into the mailbox's models folder, checked against the
      * SHA-256 Hugging Face publishes; a "model" catch says it's ready.
      */
-    MODEL("model", "Model", "A GGUF model from Hugging Face");
+    MODEL("model", "Model", "A GGUF model from Hugging Face"),
+    /**
+     * (1.20) Free papers from OpenAlex and/or arXiv: "a topic · 10 papers · since 2021 · OpenAlex
+     * and arXiv", a DOI, or an arXiv link. Each paper comes back as its own catch (the PDF and a
+     * [PaperInfo]); a summary catch ends the order.
+     */
+    PAPERS("papers", "Papers", "Free research papers, from OpenAlex and arXiv");
 
     companion object {
         fun of(id: String) = entries.firstOrNull { it.id == id } ?: ASK

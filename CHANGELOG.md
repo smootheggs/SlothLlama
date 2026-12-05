@@ -4,6 +4,31 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLobster 1.20.0 — 2026-12-04
+
+**Papers**
+
+- A new order, **Papers**: free research papers for SlothBooks. Give a topic, a paper's title, a
+  DOI or an arXiv link, then choose where to look, how many (1, 5, 10 or 20) and since when (any
+  year, or the last 5, 10 or 20). A line under the options says what the order will bring before
+  you send it. It's in the Deck's order box and on Orders (where it can repeat), and a shared
+  arXiv or DOI link becomes one.
+- **OpenAlex** covers every field and ranks by citations; it needs your own free key, added in
+  the new **Settings → Papers** and kept like the Tiingo key: sealed by the Keystore, sent only to
+  api.openalex.org in a header, never in the Log or the mailbox. **arXiv** has preprints in
+  economics, physics, maths, CS, statistics and quantitative finance, needs no key, and is asked
+  three seconds apart as it requests. Both take turns, and a paper found in both comes once.
+  Without a key, "Both" runs arXiv alone and says so.
+- Each paper's free PDF comes back as soon as it's found, with its title, authors, year,
+  citations and abstract for SlothBooks, so Papers fills in as the order runs. The job page lists
+  every paper tried, and one with no free copy is marked, not hidden: the summary that ends the
+  order gives its abstract and link. **Send what's done now** stops early.
+- Only the PDF links OpenAlex or arXiv give are fetched, over HTTPS to public sites, at most 12 MB
+  a paper and 150 MB an order, and a file is kept only if it really starts as a PDF. The Lobster
+  remembers what it has brought, so a weekly order brings only new papers.
+- A key typed into the Tiingo or OpenAlex box now stays in memory only, out of the state Android
+  saves for the app. Tests: PapersTests.
+
 ## SlothLlama 2.1.1 — 2026-12-04
 
 **2.1 build fix**

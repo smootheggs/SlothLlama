@@ -17,6 +17,7 @@ import app.slothlobster.mailbox.LobsterSource
 import app.slothlobster.mailbox.LobsterStatus
 import app.slothlobster.mailbox.FetchProgress
 import app.slothlobster.mailbox.OrderKind
+import app.slothlobster.mailbox.PaperInfo
 import app.slothlobster.run.EditionAlarm
 import app.slothlobster.run.LobsterService
 import app.slothlobster.run.Notifier
@@ -69,6 +70,8 @@ class Engine(private val lobster: Lobster) {
     @Volatile private var fetching: FetchProgress? = null
     /** Jobs that put themselves back this round (a model download's turn), left for the next one. */
     private val resting = java.util.Collections.synchronizedSet(HashSet<String>())
+    /** (1.20) When arXiv was last asked, for its 3-second gap. */
+    @Volatile private var lastArxivAt = 0L
 
     /** Something new to do: wakes the awake service, or runs a pass now if it isn't running. */
     fun poke() {
@@ -283,6 +286,7 @@ class Engine(private val lobster: Lobster) {
                 OrderKind.SPORTS -> sports(job)
                 OrderKind.WORLD -> worldOrder(job)
                 OrderKind.MODEL -> modelOrder(job)
+                OrderKind.PAPERS -> papers(job)
             }
             checkpoint(job.id)
             val catch = forLater(job, outcome.catch)
@@ -626,6 +630,167 @@ class Engine(private val lobster: Lobster) {
         setSources(job.id, listOf(SourceState("Open Library, then Google Books", "https://openlibrary.org", "${asks.size} books", "done")))
         val summary = "$foundAll covers found" + if (missingAll > 0) ", $missingAll not found" else ""
         return Outcome(batch(), summary, "$foundAll covers for SlothBooks")
+    }
+
+    /**
+     * (1.20) Papers: asks OpenAlex (with the user's key, in a header) and/or arXiv, then brings each
+     * paper's free PDF, one catch per paper so SlothBooks fills in as it goes, and a summary at the
+     * end. Only the PDF links an index gives are fetched, and a file is kept only if it really is a
+     * PDF. Papers brought before are skipped, unless the order names one paper.
+     */
+    private suspend fun papers(job: Job): Outcome {
+        val ask = Papers.parse(job.text)
+        val key = lobster.openAlexKey()
+        val plan = Papers.plan(ask, key != null)
+        plan.problem?.let { throw WebException(it) }
+        val label = if (ask.single) (ask.doi ?: "arXiv ${ask.arxivId}") else ask.topic
+        setSources(job.id, plan.use.map { SourceState(it.label, if (it == PaperIndex.OPENALEX) "https://openalex.org" else "https://arxiv.org", "Searching", "reading") })
+        // Enough candidates for papers without a free copy, but never a crawl.
+        val want = if (ask.single) 1 else minOf(50, maxOf(10, ask.count * 3))
+        val lists = plan.use.map { index ->
+            checkpoint(job.id)
+            when (index) {
+                PaperIndex.OPENALEX -> {
+                    val body = try {
+                        Web.get(Papers.openAlexUrl(ask, want), asBrowser = false, maxBytes = API_BYTES,
+                            headers = mapOf("Authorization" to "Bearer ${key.orEmpty()}", "Accept" to "application/json")).text
+                    } catch (e: WebException) {
+                        throw WebException(Papers.openAlexTrouble(e.message))
+                    }
+                    store.log("papers", "Asked OpenAlex", label.take(80))
+                    Papers.parseOpenAlex(body)
+                }
+                else -> {
+                    arxivTurn()
+                    val body = Web.get(Papers.arxivUrl(ask, want), asBrowser = false, maxBytes = API_BYTES).text
+                    store.log("papers", "Asked arXiv", label.take(80))
+                    try { Papers.parseArxiv(body) } catch (e: IllegalArgumentException) { throw WebException(e.message.orEmpty()) }
+                }
+            }
+        }
+        val all = Papers.merge(lists)
+        if (all.isEmpty()) {
+            val where = plan.use.joinToString(" or ") { it.label }
+            throw WebException(if (ask.single) "$where doesn't know $label" else "$where found no free papers on \"${ask.topic.take(80)}\". Fewer or broader words may find more.")
+        }
+        val sentBefore = store.value.sentPapers.toHashSet()
+        val (old, fresh) = if (ask.single) Pair(emptyList<FoundPaper>(), all) else all.partition { p -> Papers.keys(p).any { it in sentBefore } }
+        val brought = mutableListOf<FoundPaper>()
+        val missing = mutableListOf<Pair<FoundPaper, String>>()
+        var single: LobsterCatch? = null
+        setSources(job.id, emptyList())
+        // Tried in order until enough have come; papers without a free copy don't stop the rest.
+        val tries = if (ask.single) 1 else ask.count * 2 + 3
+        var bytes = 0L
+        for (p in fresh.take(tries)) {
+            checkpoint(job.id)
+            if (brought.size >= ask.count) break
+            // A ceiling for one order, whatever the papers weigh: the rest can come in another.
+            if (bytes >= MAX_ORDER_BYTES) break
+            if (store.value.jobs.find { it.id == job.id }?.sendNow == true) break
+            val where = Papers.line(p)
+            store.updateJob(job.id) { j -> j.copy(sources = j.sources + SourceState(p.title.take(200), p.landing, where, "reading")) }
+            val (file, why) = paperPdf(p)
+            if (file == null) {
+                missing += p to why
+                store.updateJob(job.id) { j -> j.copy(sources = j.sources.map { if (it.url == p.landing && it.state == "reading") it.copy(where = "$where · no free copy", state = "failed") else it }) }
+                continue
+            }
+            val catch = paperCatch(job, p, file, more = !ask.single)
+            bytes += file.second.size
+            brought += p
+            store.update { s -> s.copy(sentPapers = (s.sentPapers + Papers.keys(p)).distinct().takeLast(MAX_SENT_PAPERS)) }
+            store.updateJob(job.id) { j -> j.copy(sources = j.sources.map { if (it.url == p.landing && it.state == "reading") it.copy(where = "$where · ${size(file.second.size)}", state = "done") else it }) }
+            if (ask.single) single = catch else deliver(catch, job.id, "Paper · ${size(file.second.size)}")
+        }
+        if (ask.single) {
+            single?.let { return Outcome(it, it.text.take(1_500), "Paper · ${it.paper?.index.orEmpty()}") }
+            val (p, why) = missing.firstOrNull() ?: throw WebException("Stopped before the paper was fetched")
+            throw WebException("No free copy of \"${p.title.take(100)}\": $why. ${p.landing}")
+        }
+        val text = Papers.summary(ask, brought, missing.take(MAX_MISSING_LISTED), old.size, plan.note)
+        val nothing = brought.isEmpty() && missing.isEmpty()
+        val catch = LobsterCatch(
+            id = UUID.randomUUID().toString(),
+            orderId = job.orderId,
+            kind = if (nothing) "message" else "document",
+            title = (if (nothing) "No new papers · " else "Papers · ") + ask.topic.take(90),
+            text = text,
+            sources = (brought + missing.map { it.first }).map { LobsterSource(it.title.take(200), it.landing) },
+            createdAt = System.currentTimeMillis()
+        )
+        val subtitle = buildList {
+            add(if (brought.size == 1) "1 paper" else "${brought.size} papers")
+            if (missing.isNotEmpty()) add("${missing.size} with no free copy")
+            if (old.isNotEmpty() && brought.isEmpty()) add("${old.size} already brought")
+        }.joinToString(" · ")
+        return Outcome(catch, text, subtitle)
+    }
+
+    /**
+     * A paper's PDF: each link the index gave, in turn, until one is really a PDF under the size cap.
+     * arXiv is asked as the Lobster (it asks apps to say who they are, and to wait 3 seconds); other
+     * hosts as a browser, as Fetch does. Returns the link and the bytes, or why there's none.
+     */
+    private suspend fun paperPdf(p: FoundPaper): Pair<Pair<String, ByteArray>?, String> {
+        if (p.pdfLinks.isEmpty()) return null to "no free PDF is listed for it"
+        var why = "no free PDF is listed for it"
+        for (link in p.pdfLinks.take(3)) {
+            val url = Web.safeUrl(link) ?: continue
+            val arxiv = Web.site(url).endsWith("arxiv.org")
+            if (arxiv) arxivTurn() else kotlinx.coroutines.delay(PAPER_PAUSE_MS)
+            try {
+                val page = Web.get(url, asBrowser = !arxiv)
+                if (Papers.isPdf(page.bytes)) {
+                    store.log("papers", "Brought a paper", "${p.title.take(60)} · ${Web.site(page.url)}")
+                    return (page.url to page.bytes) to ""
+                }
+                why = "its link gives a web page, not the PDF (${Web.site(url)})"
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                why = friendly(e).replaceFirstChar { it.lowercase() }
+            }
+        }
+        return null to why
+    }
+
+    /** One paper as a catch: the PDF, a card in Markdown, and its catalogue details for SlothBooks. */
+    private fun paperCatch(job: Job, p: FoundPaper, file: Pair<String, ByteArray>, more: Boolean): LobsterCatch {
+        val (url, bytes) = file
+        val name = Papers.fileName(p)
+        return LobsterCatch(
+            id = UUID.randomUUID().toString(),
+            orderId = job.orderId,
+            kind = "document",
+            title = p.title.take(200),
+            text = Papers.card(p, url),
+            sources = listOf(LobsterSource(p.title.take(200), p.landing), LobsterSource(name, url)),
+            createdAt = System.currentTimeMillis(),
+            fileName = name,
+            fileBase64 = Base64.getEncoder().encodeToString(bytes),
+            paper = PaperInfo(
+                title = p.title.take(300),
+                authors = p.authors.take(30).map { it.take(100) },
+                year = p.year,
+                venue = p.venue.take(200),
+                doi = p.doi.orEmpty().take(200),
+                arxiv = p.arxivId.orEmpty().take(40),
+                cites = p.cites,
+                abstract = p.abstract,
+                link = p.landing.take(500),
+                index = p.index,
+                category = p.category.take(40),
+                more = more
+            )
+        )
+    }
+
+    /** arXiv asks for about 3 seconds between calls: waits for its turn. */
+    private suspend fun arxivTurn() {
+        val wait = lastArxivAt + ARXIV_GAP_MS - System.currentTimeMillis()
+        if (wait > 0) kotlinx.coroutines.delay(wait)
+        lastArxivAt = System.currentTimeMillis()
     }
 
     private suspend fun briefOrder(job: Job): Outcome {
@@ -1482,6 +1647,13 @@ class Engine(private val lobster: Lobster) {
         /** Books per covers catch: about 1 MB each. */
         private const val COVER_BATCH = 20
         private const val COVER_PAUSE_MS = 1_000L
+        /** (1.20) Papers: a second between other sites' PDFs, three for arXiv, as it asks. */
+        private const val PAPER_PAUSE_MS = 1_000L
+        private const val ARXIV_GAP_MS = 3_100L
+        private const val API_BYTES = 6L * 1024 * 1024
+        private const val MAX_SENT_PAPERS = 3_000
+        private const val MAX_MISSING_LISTED = 10
+        private const val MAX_ORDER_BYTES = 150L * 1024 * 1024
         private const val STORY_PAUSE_MS = 400L
         /** Reading the paper's stories clean stops after this long, and after this many pages. */
         private const val CLEAN_BUDGET_MS = 8L * 60 * 1000
@@ -1506,6 +1678,7 @@ class Engine(private val lobster: Lobster) {
             OrderKind.SPORTS -> "Fetching results"
             OrderKind.WORLD -> "Reading the markets"
             OrderKind.MODEL -> "Fetching a model"
+            OrderKind.PAPERS -> "Finding papers"
         }
     }
 }

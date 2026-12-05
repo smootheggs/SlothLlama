@@ -98,6 +98,19 @@ fun JobDetail(
                     }
                 }
             }
+            if (kind == OrderKind.PAPERS) {
+                Panel {
+                    Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(LobsterIcons.Info, null, tint = Sea.Muted, modifier = Modifier.size(20.dp))
+                        Text(
+                            "Only free copies, from the links OpenAlex or arXiv give. Each paper goes to SlothBooks → Papers " +
+                                "as it comes; the summary lists any without a free copy, with its abstract and link.",
+                            color = Sea.Muted,
+                            fontSize = 13.sp
+                        )
+                    }
+                }
+            }
             if (kind == OrderKind.RESEARCH || kind == OrderKind.FETCH) {
                 Panel {
                     Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -113,7 +126,7 @@ fun JobDetail(
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 when (job.state) {
                     JobState.WORKING -> {
-                        if (kind == OrderKind.RESEARCH && !job.sendNow) PrimaryButton("Send what's done now", { onSendNow(job.id) })
+                        if ((kind == OrderKind.RESEARCH || kind == OrderKind.PAPERS) && !job.sendNow) PrimaryButton("Send what's done now", { onSendNow(job.id) })
                         GhostButton("Cancel order", { onCancel(job.id) })
                     }
                     JobState.QUEUED -> GhostButton("Cancel order", { onCancel(job.id) })

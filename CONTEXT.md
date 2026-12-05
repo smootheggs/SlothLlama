@@ -19,7 +19,7 @@ Details live elsewhere: `android-project/README.md` (what each part does), `docs
   tab's "Read it clean" and "Save for later" come back. Guarded by the Lobster's signature-level
   permission, so only apps signed with your key can use it. Carries a link, never data.
   - **Order**: a file the Llama writes asking the Lobster for something. Kinds: research, fetch,
-    watch, brief, ask, prices, covers, edition. Avoid: "request", "job" (except in the Lobster's
+    watch, brief, ask, prices, covers, edition, papers. Avoid: "request", "job" (except in the Lobster's
     own UI, "takes the job").
   - **Catch**: a file the Lobster writes back with what it found. Filed (to the Library, Notes,
     a chat or Later) or dismissed by the user. Avoid: "result", "response".
@@ -83,6 +83,10 @@ Wed"), **Continue** and **New chat**, **Favourites**, then three pillars and a q
 - **SlothBooks**: what *you* read: books and papers on **shelves** (All, Reading, Up next, To
   read, Read, Reference, and your own), with the **Librarian** persona. Covers come through the
   Lobster.
+  - **Papers order** (Llama 2.2, Lobster 1.20): research papers the Lobster finds on **OpenAlex**
+    (every field, by citations; the user's own key) and/or **arXiv** (preprints), whose free PDFs
+    land in Papers with their cards filled in. "Papers" here are research papers; "the paper" on
+    its own is still the Sloth Express.
 - **Later**: the read-it-later shelf, read in the **Reader**.
 - **Notes**: plain notes.
 - **The Sloth Express** ("the edition", "the paper"): a newspaper the Lobster makes at set times

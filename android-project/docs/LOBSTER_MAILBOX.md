@@ -45,7 +45,7 @@ Because the type is authenticated, a catch can't be passed off as an order or th
   "deliver": "library", "createdAt": 1763452800000 }
 ```
 
-- `kind`: `research` (a question to look into), `fetch` (a link to bring back for offline
+- `kind`: `research` (a question to look into), `papers` (1.20: free research papers, see below), `fetch` (a link to bring back for offline
   reading), `watch` (something to keep an eye on), `brief` (a regular round-up), `ask` (anything else),
   `prices` (1.4: daily prices for SlothDesk; see below)
 - `depth`: `quick`, or `deep` (may run overnight)
@@ -72,6 +72,7 @@ remote" become the words to watch for.
   for later; when the page couldn't be read, its text says why and gives the link)
 - `orderId`: the order it answers; leave it out for things the Lobster sends on its own (a brief, an alert)
 - `fileName` / `fileBase64`: optional, for a fetched PDF, EPUB or HTML page (keep files under 15 MB)
+- `paper` (1.20): optional, with a paper's PDF from a Papers order: its catalogue card (see below)
 - Research should list its **sources**; claims should rest on at least three of them.
 
 ## Prices for SlothDesk (1.4)
@@ -266,6 +267,47 @@ unsloth/Qwen3.5-4B-GGUF Qwen3.5-4B-Q4_K_M.gguf mmproj-F16.gguf
   too.
 - While downloading, the status carries `fetch`: `{ "file": "m.gguf", "done": 2254857830,
   "total": 4939212390, "note": "" }`.
+
+## Papers for SlothBooks (SlothLlama 2.2, SlothLobster 1.20)
+
+Order kind `papers`. The text is plain words, as both apps' order boxes write them:
+
+```
+monetary policy and inflation expectations · 10 papers · since 2021 · OpenAlex and arXiv
+"rough volatility" · 5 papers · arXiv
+10.1257/aer.20131029 · OpenAlex
+https://arxiv.org/abs/2310.01234
+```
+
+- The topic is what's left once the options are taken out: `N papers` or `top N` (1 to 20, 10 if
+  not said; 1 means the best match), `since YYYY` or `YYYY-YYYY`, `newest first`, and where to look:
+  `OpenAlex`, `arXiv`, or `OpenAlex and arXiv` (neither said: OpenAlex if the Lobster has a key,
+  else arXiv). A phrase in double quotes is searched whole.
+- A DOI, an arXiv link, `arXiv:2310.01234` or a bare arXiv number means that one paper. An arXiv
+  DOI (`10.48550/arXiv.…`) is looked up on arXiv; any other DOI needs OpenAlex.
+- OpenAlex is asked for free copies only (`is_oa:true`), title and abstract matching the topic,
+  most cited first; it needs the user's own key, kept in the Lobster and sent only in a header.
+  arXiv is asked through its API, most relevant first (newest when asked), three seconds apart.
+- Only the PDF links the index gives are fetched, over HTTPS to public sites, at most 12 MB a
+  paper and 150 MB an order; a file is kept only if it starts as a PDF.
+- Each paper comes back as its own catch: kind `document`, the PDF in `fileName`/`fileBase64`, a
+  Markdown card in `text`, its page and its PDF link in `sources`, and `paper`:
+
+```json
+{ "title": "Monetary Policy According to HANK", "authors": ["Greg Kaplan", "Benjamin Moll", "Giovanni L. Violante"],
+  "year": 2018, "venue": "American Economic Review", "doi": "10.1257/aer.20160042", "arxiv": "",
+  "cites": 2310, "abstract": "…", "link": "https://doi.org/10.1257/aer.20160042", "index": "OpenAlex",
+  "category": "", "more": true }
+```
+
+  `more` is true when more catches follow for the same order; a topic order ends with a summary
+  catch (kind `document`, or `message` when nothing new was found) listing what came, what had no
+  free copy (with its abstract and link) and what was skipped. A one-paper order's only catch is
+  the paper.
+- SlothLlama keeps the PDF in Documents/SlothBooks/Papers and fills the paper's card from `paper`
+  (title, authors, year, the abstract as its About line, citations, venue and DOI as its Notes). A
+  paper already in Papers with its file isn't added again. The Lobster remembers what it has
+  brought (DOIs, arXiv numbers, OpenAlex ids, titles), so a repeating order brings only new papers.
 
 ## Status (Lobster → SlothLlama), JSON
 

@@ -285,6 +285,30 @@ class Lobster private constructor(val context: Context) {
         return true
     }
 
+    // --- OpenAlex key (Papers orders, 1.20) ---
+
+    /** Sealed by its own Android Keystore key, like the Tiingo key; sent only to api.openalex.org. */
+    private val paperKeys = KeyVault(prefs, alias = "slothlobster-data-openalex", name = "openalex_wrapped")
+
+    fun openAlexKey(): String? = runCatching { paperKeys.loadText() }.getOrNull()?.takeIf { it.isNotBlank() }
+
+    fun hasOpenAlexKey(): Boolean = openAlexKey() != null
+
+    /** Saves (or with null, removes) the OpenAlex key. False if it doesn't look like one. */
+    fun setOpenAlexKey(key: String?): Boolean {
+        val k = key?.trim().orEmpty()
+        if (k.isEmpty()) {
+            paperKeys.clear()
+            store.log("settings", "Removed the OpenAlex key")
+            return true
+        }
+        if (!OPENALEX_KEY.matches(k)) return false
+        paperKeys.saveText(k)
+        runCatching { context.getSystemService(ClipboardManager::class.java)?.clearPrimaryClip() }
+        store.log("settings", "Saved an OpenAlex key", "Ending …${k.takeLast(4)}")
+        return true
+    }
+
     fun unpair() {
         mailbox.unpair()
         store.log("mailbox", "Unpaired from SlothLlama")
@@ -357,6 +381,9 @@ class Lobster private constructor(val context: Context) {
     }
 
     companion object {
+        /** One line of letters, digits and a few signs: what OpenAlex keys look like, and safe in a header. */
+        private val OPENALEX_KEY = Regex("^[A-Za-z0-9._~+/=-]{12,200}$")
+
         @Volatile private var instance: Lobster? = null
 
         fun get(context: Context): Lobster =

@@ -19,7 +19,10 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.TextStyle
+import app.slothlobster.jobs.Papers
 import app.slothlobster.jobs.Plans
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import app.slothlobster.jobs.RepeatRule
 import app.slothlobster.jobs.Repeats
 import app.slothlobster.web.Search
@@ -88,6 +91,8 @@ fun DeckScreen(
     onPause: (Boolean) -> Unit,
     onPair: () -> Unit,
     onSend: (OrderKind, String) -> Unit,
+    /** (1.20) An OpenAlex key is saved, for Papers orders. */
+    paperKey: Boolean,
     onSendNow: (String) -> Unit,
     onWatches: () -> Unit,
     onOrders: () -> Unit,
@@ -110,7 +115,7 @@ fun DeckScreen(
                 StatusLine(saved, live, now, onPause)
             }
             if (!live.mailboxReady) SetupCard(live, onPair)
-            OrderBox(onSend)
+            OrderBox(onSend, paperKey, onSettings)
             TodayTiles(saved, live, now, tilesAcross, onSeeAll, onWatches, onSettings)
             val working = saved.jobs.find { it.id == live.workingId } ?: saved.jobs.find { it.state == JobState.WORKING }
             Section("Now") {
@@ -161,13 +166,19 @@ private fun StatusLine(saved: Saved, live: Live, now: Long, onPause: (Boolean) -
     }
 }
 
-/** New orders straight from the Deck; research shows the searches it will run as you type. */
+/**
+ * New orders straight from the Deck; research shows the searches it will run as you type, and
+ * papers (1.20) their options and what they'll bring.
+ */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun OrderBox(onSend: (OrderKind, String) -> Unit) {
+private fun OrderBox(onSend: (OrderKind, String) -> Unit, paperKey: Boolean, onSettings: () -> Unit) {
     var text by rememberSaveable { mutableStateOf("") }
     var kindId by rememberSaveable { mutableStateOf(OrderKind.RESEARCH.id) }
     val kind = OrderKind.of(kindId)
-    val ready = text.isNotBlank() && (kind != OrderKind.FETCH || Web.firstLink(text) != null)
+    val picks = rememberPaperPicks(paperKey)
+    val ready = text.isNotBlank() && (kind != OrderKind.FETCH || Web.firstLink(text) != null) &&
+        (kind != OrderKind.PAPERS || Papers.plan(Papers.parse(picks.order(text)), paperKey).problem == null)
     Column(
         Modifier
             .fillMaxWidth()
@@ -198,7 +209,7 @@ private fun OrderBox(onSend: (OrderKind, String) -> Unit) {
                     .clip(CircleShape)
                     .background(if (ready) Sea.Coral else Sea.Off)
                     .clickable(enabled = ready, role = Role.Button, onClickLabel = "Send the order") {
-                        onSend(kind, text.trim())
+                        onSend(kind, if (kind == OrderKind.PAPERS) picks.order(text.trim()) else text.trim())
                         text = ""
                     },
                 contentAlignment = Alignment.Center
@@ -213,11 +224,13 @@ private fun OrderBox(onSend: (OrderKind, String) -> Unit) {
                 color = Sea.Muted, fontSize = 12.sp, maxLines = 3, overflow = TextOverflow.Ellipsis
             )
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            listOf(OrderKind.RESEARCH, OrderKind.FETCH, OrderKind.WATCH, OrderKind.BRIEF).forEach { k ->
+        // Five kinds don't fit across a phone: they wrap.
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(OrderKind.RESEARCH, OrderKind.FETCH, OrderKind.WATCH, OrderKind.BRIEF, OrderKind.PAPERS).forEach { k ->
                 Chip(k.label, selected = kind == k, onClick = { kindId = k.id })
             }
         }
+        if (kind == OrderKind.PAPERS) PaperOptions(text, picks, paperKey, newest = false, onKey = onSettings)
     }
 }
 
@@ -226,6 +239,7 @@ private fun orderHint(kind: OrderKind) = when (kind) {
     OrderKind.FETCH -> "Paste a link to bring back for offline reading"
     OrderKind.WATCH -> "A link, or words for a news topic, to keep an eye on"
     OrderKind.BRIEF -> "A topic for a round-up of today's headlines"
+    OrderKind.PAPERS -> "A topic, a paper's title, a DOI or an arXiv link"
     else -> "What should the Lobster do?"
 }
 
@@ -472,16 +486,24 @@ private fun NowCard(job: Job, now: Long, selected: Boolean, onClick: () -> Unit,
     Panel(border = if (selected) Sea.Coral else Sea.Border) {
         Column(Modifier.fillMaxWidth()) {
             ListRow(jobTitle(job), null, onClick = onClick, divider = false, titleLines = 2) {
-                if (OrderKind.of(job.kind) == OrderKind.RESEARCH && !job.sendNow) {
+                if ((OrderKind.of(job.kind) == OrderKind.RESEARCH || OrderKind.of(job.kind) == OrderKind.PAPERS) && !job.sendNow) {
                     GhostButton("Send now", onSendNow)
                 }
             }
             Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 val total = job.sources.size
-                Progress(if (total == 0) 0.05f else job.doneCount.toFloat() / total)
+                val goal = if (OrderKind.of(job.kind) == OrderKind.PAPERS) Papers.parse(job.text).count else total
+                Progress(if (total == 0 || goal == 0) 0.05f else (job.doneCount.toFloat() / goal).coerceAtMost(1f))
                 val (_, searches) = Plans.searches(job.text, job.queries)
                 val line = buildList {
-                    add(if (total == 0) "${Engine.verb(job.kind)}…" else "Reading ${job.doneCount} of $total pages")
+                    val papers = OrderKind.of(job.kind) == OrderKind.PAPERS
+                    add(
+                        when {
+                            total == 0 -> "${Engine.verb(job.kind)}…"
+                            papers -> "${job.doneCount} of ${Papers.parse(job.text).count} brought"
+                            else -> "Reading ${job.doneCount} of $total pages"
+                        }
+                    )
                     if (OrderKind.of(job.kind) == OrderKind.RESEARCH) add(if (searches.size == 1) "1 search" else "${searches.size} searches")
                     job.startedAt?.let { add("started ${ago(it, now)}") }
                     if (job.sendNow) add("sending what it has")

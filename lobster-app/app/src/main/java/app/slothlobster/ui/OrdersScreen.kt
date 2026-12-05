@@ -30,6 +30,7 @@ import app.slothlobster.core.Job
 import app.slothlobster.core.JobState
 import app.slothlobster.core.Saved
 import app.slothlobster.jobs.RepeatRule
+import app.slothlobster.jobs.Papers
 import app.slothlobster.mailbox.OrderKind
 import androidx.compose.foundation.clickable
 import androidx.compose.material3.Icon
@@ -50,6 +51,9 @@ fun OrdersScreen(
     shared: String?,
     onSharedUsed: () -> Unit,
     onSend: (OrderKind, String, Boolean, RepeatRule?) -> Unit,
+    /** (1.20) An OpenAlex key is saved, for Papers orders. */
+    paperKey: Boolean,
+    onPaperKey: () -> Unit,
     onOpenJob: (String) -> Unit,
     onRepeatOn: (String, Boolean) -> Unit,
     onRepeatRemove: (String) -> Unit,
@@ -65,12 +69,19 @@ fun OrdersScreen(
     var hour by rememberSaveable { mutableStateOf(7) }
     var minute by rememberSaveable { mutableStateOf(0) }
     var timing by rememberSaveable { mutableStateOf(false) }
+    val picks = rememberPaperPicks(paperKey)
 
-    // Something shared from another app: a link becomes a Fetch, words a Research.
+    // Something shared from another app: a paper's arXiv or DOI link becomes Papers (1.20), any
+    // other link a Fetch, words a Research.
     LaunchedEffect(shared) {
         if (shared != null) {
             text = shared
-            kindId = if (Web.firstLink(shared) != null && shared.trim().split(Regex("\\s+")).size <= 3) OrderKind.FETCH.id else OrderKind.RESEARCH.id
+            val short = shared.trim().split(Regex("\\s+")).size <= 3
+            kindId = when {
+                short && Papers.parse(shared).single -> OrderKind.PAPERS.id
+                Web.firstLink(shared) != null && short -> OrderKind.FETCH.id
+                else -> OrderKind.RESEARCH.id
+            }
             onSharedUsed()
         }
     }
@@ -111,12 +122,14 @@ fun OrdersScreen(
                         )
                     )
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf(OrderKind.RESEARCH, OrderKind.FETCH, OrderKind.WATCH, OrderKind.BRIEF).forEach { k ->
+                        listOf(OrderKind.RESEARCH, OrderKind.FETCH, OrderKind.WATCH, OrderKind.BRIEF, OrderKind.PAPERS).forEach { k ->
                             Chip(k.label, selected = kind == k, onClick = { kindId = k.id })
                         }
                         Chip("Ask · needs a model", selected = false, onClick = {}, enabled = false)
                     }
-                    if (kind == OrderKind.RESEARCH || kind == OrderKind.BRIEF) {
+                    // A repeating Papers order brings the newest each time (and never one twice).
+                    if (kind == OrderKind.PAPERS) PaperOptions(text, picks, paperKey, newest = every != 0, onKey = onPaperKey)
+                    if (kind == OrderKind.RESEARCH || kind == OrderKind.BRIEF || kind == OrderKind.PAPERS) {
                         RepeatControls(
                             every = every, weekday = weekday, hour = hour, minute = minute,
                             onEvery = { every = it }, onWeekday = { weekday = it }, onTime = { timing = true }
@@ -141,13 +154,15 @@ fun OrdersScreen(
                         PrimaryButton(
                             "Send",
                             onClick = {
-                                val repeats = every != 0 && (kind == OrderKind.RESEARCH || kind == OrderKind.BRIEF)
-                                onSend(kind, text, deep && kind == OrderKind.RESEARCH, if (repeats) RepeatRule(every, weekday, hour, minute) else null)
+                                val repeats = every != 0 && (kind == OrderKind.RESEARCH || kind == OrderKind.BRIEF || kind == OrderKind.PAPERS)
+                                val words = if (kind == OrderKind.PAPERS) picks.order(text.trim(), newest = repeats) else text
+                                onSend(kind, words, deep && kind == OrderKind.RESEARCH, if (repeats) RepeatRule(every, weekday, hour, minute) else null)
                                 text = ""
                                 deep = false
                                 every = 0
                             },
-                            enabled = text.isNotBlank() && (kind != OrderKind.FETCH || Web.firstLink(text) != null),
+                            enabled = text.isNotBlank() && (kind != OrderKind.FETCH || Web.firstLink(text) != null) &&
+                                (kind != OrderKind.PAPERS || Papers.plan(Papers.parse(picks.order(text)), paperKey).problem == null),
                             icon = LobsterIcons.Send
                         )
                     }
@@ -263,6 +278,7 @@ private fun placeholder(kind: OrderKind) = when (kind) {
     OrderKind.SPORTS -> "nba nfl epl f1 from 2026-10-01"
     OrderKind.WORLD -> "polymarket:event-slug kalshi:EVENT-TICKER"
     OrderKind.MODEL -> "unsloth/Qwen3.5-4B-GGUF Qwen3.5-4B-Q4_K_M.gguf"
+    OrderKind.PAPERS -> "A topic, a paper's title, a DOI or an arXiv link"
 }
 
 private fun hint(kind: OrderKind) = when (kind) {
@@ -278,6 +294,7 @@ private fun hint(kind: OrderKind) = when (kind) {
     OrderKind.SPORTS -> "Results and fixtures for SlothLlama's Sports page, from ESPN's scoreboard and Jolpica-F1."
     OrderKind.WORLD -> "The crowd's prices for SlothLlama's World page, read from Polymarket and Kalshi. Nothing is traded."
     OrderKind.MODEL -> "Downloaded from huggingface.co on Wi-Fi only, checked against its published SHA-256, left in the mailbox's models folder for SlothLlama."
+    OrderKind.PAPERS -> "Free copies only, under 12 MB each. Each paper goes to SlothBooks → Papers as it comes."
 }
 
 private fun orderLine(job: Job, now: Long): String {
