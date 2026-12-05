@@ -335,6 +335,10 @@ class LobsterMailbox @Inject constructor(
      * A PDF or EPUB the Lobster fetched is kept as a file in Documents/SlothBooks (Papers for a
      * PDF, Books for an EPUB) and added to SlothBooks, then taken out of the mailbox. True when
      * [ci] was one and it's been kept.
+     *
+     * (2.2) A paper from a Papers order comes with its card (title, authors, year, abstract,
+     * citations), which fills the book's catalogue. One already in Papers with its file isn't
+     * added twice. Its order is done only with its last catch (a paper marked "more" isn't).
      */
     private fun keptAsFile(root: DocumentFile, ci: CaughtItem): Boolean {
         val c = ci.item ?: return false
@@ -349,20 +353,32 @@ class LobsterMailbox @Inject constructor(
                 dir(root, CATCH).findFile(ci.fileName)?.delete()
                 return@runCatching true
             }
-            val bytes = android.util.Base64.decode(b64, android.util.Base64.DEFAULT)
-            val folder = if (epub) app.localmind.assistant.data.books.PaperFiles.BOOKS else app.localmind.assistant.data.books.PaperFiles.PAPERS
-            val uri = files.save(name, bytes, folder)
-            books.addFileBlocking(
-                title = app.localmind.assistant.data.books.PaperFiles.titleFrom(name),
-                kind = if (epub) app.localmind.assistant.domain.books.Kinds.BOOK else app.localmind.assistant.domain.books.Kinds.PAPER,
-                uri = uri.toString(),
-                fileName = name,
-                source = c.sources.firstOrNull()?.url.orEmpty(),
-                fresh = true
-            )
+            val paper = c.paper?.takeIf { !epub }
+            val title = paper?.title?.trim()?.take(300)?.ifBlank { null }
+            val have = title != null && books.snapshotBlocking().any {
+                it.isPaper && it.hasFile && app.localmind.assistant.domain.books.PaperOrders.sameTitle(it.title, title)
+            }
+            if (!have) {
+                val bytes = android.util.Base64.decode(b64, android.util.Base64.DEFAULT)
+                val folder = if (epub) app.localmind.assistant.data.books.PaperFiles.BOOKS else app.localmind.assistant.data.books.PaperFiles.PAPERS
+                val uri = files.save(name, bytes, folder)
+                books.addFileBlocking(
+                    title = title ?: app.localmind.assistant.data.books.PaperFiles.titleFrom(name),
+                    kind = if (epub) app.localmind.assistant.domain.books.Kinds.BOOK else app.localmind.assistant.domain.books.Kinds.PAPER,
+                    uri = uri.toString(),
+                    fileName = name,
+                    // Where the PDF came from: a paper's second source is its PDF link.
+                    source = (if (paper != null) c.sources.getOrNull(1) else null)?.url ?: c.sources.firstOrNull()?.url.orEmpty(),
+                    fresh = true,
+                    author = paper?.let { app.localmind.assistant.domain.books.PaperOrders.author(it.authors).take(200) }.orEmpty(),
+                    year = paper?.year?.takeIf { it in 1500..2100 },
+                    about = paper?.let { app.localmind.assistant.domain.books.PaperOrders.about(it.abstract) }.orEmpty(),
+                    notes = paper?.let { app.localmind.assistant.domain.books.PaperOrders.notes(it.cites, it.venue, it.doi, it.arxiv, it.category) }.orEmpty()
+                )
+            }
             prefs.edit().putStringSet(KEY_KEPT, (kept + c.id).toList().takeLast(MAX_KEPT_IDS).toSet()).apply()
             dir(root, CATCH).findFile(ci.fileName)?.delete()
-            c.orderId?.let { id -> prefs.edit().putStringSet(KEY_DONE, (prefs.getStringSet(KEY_DONE, emptySet()).orEmpty() + id).toSet()).apply() }
+            if (paper?.more != true) c.orderId?.let { id -> prefs.edit().putStringSet(KEY_DONE, (prefs.getStringSet(KEY_DONE, emptySet()).orEmpty() + id).toSet()).apply() }
             true
         }.getOrElse { e ->
             Log.w(TAG, "Couldn't keep $name in SlothBooks", e)

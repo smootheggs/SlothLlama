@@ -44,7 +44,32 @@ data class LobsterCatch(
     val createdAt: Long = 0,
     /** An attached file (a PDF or EPUB it fetched), base64, at most a few MB. */
     val fileName: String? = null,
-    val fileBase64: String? = null
+    val fileBase64: String? = null,
+    /** (2.2, SlothLobster 1.20) A paper from a Papers order: its card, so SlothBooks files it properly. */
+    val paper: PaperInfo? = null
+)
+
+/** (2.2) What a paper is, from OpenAlex or arXiv, as the Lobster sends it with the PDF. */
+@Serializable
+data class PaperInfo(
+    val title: String,
+    val authors: List<String> = emptyList(),
+    val year: Int? = null,
+    /** The journal, or arXiv's journal reference. */
+    val venue: String = "",
+    val doi: String = "",
+    val arxiv: String = "",
+    /** Times cited, from OpenAlex (arXiv doesn't count them). */
+    val cites: Int? = null,
+    val abstract: String = "",
+    /** The paper's own page (doi.org or arXiv's abstract page). */
+    val link: String = "",
+    /** "OpenAlex" or "arXiv". */
+    val index: String = "",
+    /** arXiv's subject, such as "econ.GN". */
+    val category: String = "",
+    /** More catches follow for the same order (its summary ends it). */
+    val more: Boolean = false
 )
 
 /** The Lobster's heartbeat, rewritten every minute or so while it runs. */
@@ -102,7 +127,9 @@ enum class OrderKind(val id: String, val label: String, val hint: String) {
     /** (1.42) The crowd's prices for World (Polymarket, Kalshi; read only); sent from World, not the order box. Needs SlothLobster 1.10. */
     WORLD("world", "World", "The crowd's prices for World"),
     /** (1.67) A GGUF model from Hugging Face: "owner/repo file.gguf [mmproj.gguf]"; Lobster 1.15 or later. */
-    MODEL("model", "Model", "A GGUF model from Hugging Face");
+    MODEL("model", "Model", "A GGUF model from Hugging Face"),
+    /** (2.2) Free papers from OpenAlex and arXiv: a topic, a DOI or an arXiv link; SlothLobster 1.20 or later. */
+    PAPERS("papers", "Papers", "Free research papers, from OpenAlex and arXiv");
 
     companion object {
         fun of(id: String) = entries.firstOrNull { it.id == id } ?: ASK

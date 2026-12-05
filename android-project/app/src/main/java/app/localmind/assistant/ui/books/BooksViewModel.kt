@@ -197,6 +197,16 @@ class BooksViewModel @Inject constructor(
         "Asked the Lobster for ${want.size} covers 🦞 They arrive in batches of 20, a few minutes per batch."
     }
 
+    /**
+     * (2.2) A Papers order: the Lobster finds free papers on OpenAlex and/or arXiv and each one
+     * arrives in Papers with its card filled in. Needs SlothLobster 1.20.
+     */
+    fun findPapers(order: String) = act("Sending to the Lobster…") {
+        if (!mailbox.isReady) return@act "Switch the SlothLobster on first (Settings → SlothLobster). Papers need SlothLobster 1.20."
+        mailbox.send(app.localmind.assistant.data.lobster.OrderKind.PAPERS, order.trim().take(1_000), deliver = "library")
+        "Sent to the Lobster 🦞 Papers arrive here one by one as it finds them."
+    }
+
     /** Asks the Lobster for up to three covers to choose from for [book]. */
     fun findCovers(book: Book) = act("Asking the Lobster…") {
         if (!mailbox.isReady) return@act "Switch the SlothLobster on first (Settings → SlothLobster)."

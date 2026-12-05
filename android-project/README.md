@@ -203,7 +203,11 @@ the pictures to `app/build/outputs/roborazzi/`.
   picks and every count are worked out in code). **Papers:** a PDF the Lobster fetches is kept
   by itself in Documents/SlothBooks/Papers on the tablet (an EPUB in Documents/SlothBooks/Books)
   and gets a card; **Add** (PDFs, one or many, or a whole folder, whose papers go on a shelf named
-  after it) or Share → **Keep in SlothBooks** does the same for a file you have. (2.1) A tap on a
+  after it) or Share → **Keep in SlothBooks** does the same for a file you have. (2.2) **Add →
+  Find with the Lobster** (or Papers in the Lobster page's order box) sends a Papers order: a
+  topic, a title, a DOI or an arXiv link, from OpenAlex (most cited; the key lives in the Lobster)
+  and/or arXiv, how many and since when. Each free paper arrives in Papers with its authors, year,
+  abstract and citations on its card; one you already have isn't added twice. (2.1) A tap on a
   paper opens it at the page you left (the round i opens its card, which now starts with **Read**
   and **Ask**); **Continue reading** heads Papers; the page number in the viewer's bar goes to any
   page; and the Library opens on the tab you were on. PDFs open in SlothBooks' own viewer, and

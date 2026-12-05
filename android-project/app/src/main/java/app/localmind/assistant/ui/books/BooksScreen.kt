@@ -197,6 +197,8 @@ fun BooksScreen(
     }
     var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
     var editing by remember { mutableStateOf<Book?>(null) }
+    // (2.2) Papers → Add → Find with the Lobster.
+    var findingPapers by rememberSaveable { mutableStateOf(false) }
 
     val sheetPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let(viewModel::readSheet) }
     // (2.1) Many PDFs at once, or a whole folder.
@@ -251,7 +253,7 @@ fun BooksScreen(
                     actions = {
                         when (tab) {
                             BooksTab.READS, BooksTab.HIGHLIGHTS -> Unit
-                            BooksTab.PAPERS -> AddPapers(onFiles = addPdfs, onFolder = addFolder)
+                            BooksTab.PAPERS -> AddPapers(onFiles = addPdfs, onFolder = addFolder, onFind = { findingPapers = true })
                             else -> QuietButton("Add a book") { editing = viewModel.newBook() }
                         }
                         if (tab != BooksTab.READS && tab != BooksTab.HIGHLIGHTS) ShelfMenu(onImport = pickSheet, onAskShelf = askShelf, onCovers = viewModel::fetchCovers)
@@ -307,6 +309,7 @@ fun BooksScreen(
     preview?.let { p ->
         ImportSheet(p, onConfirm = viewModel::confirmImport, onDismiss = viewModel::cancelImport)
     }
+    if (findingPapers) FindPapersSheet(onSend = { order -> viewModel.findPapers(order); findingPapers = false }, onDismiss = { findingPapers = false })
 }
 
 @Composable
@@ -330,9 +333,9 @@ private fun BooksTabs(tab: BooksTab, onTab: (BooksTab) -> Unit, modifier: Modifi
 
 // --- papers ---
 
-/** (2.1) Papers → Add: several PDFs at once, or every PDF in a folder. */
+/** (2.1) Papers → Add: several PDFs at once, or every PDF in a folder; (2.2) or papers the Lobster finds. */
 @Composable
-private fun AddPapers(onFiles: () -> Unit, onFolder: () -> Unit) {
+private fun AddPapers(onFiles: () -> Unit, onFolder: () -> Unit, onFind: () -> Unit) {
     var menu by remember { mutableStateOf(false) }
     Box {
         QuietButton("Add") { menu = true }
@@ -345,6 +348,38 @@ private fun AddPapers(onFiles: () -> Unit, onFolder: () -> Unit) {
                 text = { Column { Text("A whole folder…", color = P.Text); Text("Its PDFs go on a shelf named after it", color = P.Faint, style = SlothType.Small) } },
                 onClick = { menu = false; onFolder() }
             )
+            HorizontalDivider(color = P.Border)
+            DropdownMenuItem(
+                text = { Column { Text("Find with the Lobster…", color = P.Lobster); Text("By topic, title, DOI or arXiv link", color = P.Faint, style = SlothType.Small) } },
+                onClick = { menu = false; onFind() }
+            )
+        }
+    }
+}
+
+/**
+ * (2.2) A Papers order for the Lobster, from the Papers tab: a topic, a title, a DOI or an arXiv
+ * link, with where to look, how many and since when. The papers come back into this list.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun FindPapersSheet(onSend: (String) -> Unit, onDismiss: () -> Unit) {
+    val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    var topic by rememberSaveable { mutableStateOf("") }
+    val picks = app.localmind.assistant.ui.lobster.rememberPaperPicks()
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet, containerColor = P.Card) {
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).padding(bottom = 28.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Find papers", color = P.Text, style = SlothType.Title, modifier = Modifier.weight(1f))
+                Text("the Lobster", color = P.Lobster, style = SlothType.Small)
+            }
+            Field("What to find", topic, "A topic, a paper's title, a DOI or an arXiv link") { topic = it }
+            app.localmind.assistant.ui.lobster.PaperOrderOptions(topic, picks, Modifier.padding(top = 14.dp))
+            Row(Modifier.padding(top = 18.dp), verticalAlignment = Alignment.CenterVertically) {
+                FilledButton("Send to the Lobster", enabled = topic.isNotBlank()) { onSend(picks.order(topic)) }
+                Spacer(Modifier.width(12.dp))
+                QuietButton("Cancel", onClick = onDismiss)
+            }
         }
     }
 }

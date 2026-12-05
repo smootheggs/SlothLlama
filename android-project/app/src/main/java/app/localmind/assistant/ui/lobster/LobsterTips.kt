@@ -45,6 +45,20 @@ object LobsterTips {
                 "Add \"every morning at 7\" to make it daily.",
             listOf("gold silver prices every morning at 7", "Hong Kong economy", "Formula 1")
         )
+        OrderKind.PAPERS -> Tip(
+            "A topic, a paper's title, a DOI or an arXiv link. OpenAlex ranks every field by citations (it needs your free " +
+                "key in the Lobster: Settings → Papers); arXiv has economics, physics, maths and CS preprints. Only free " +
+                "copies come, straight into SlothBooks → Papers.",
+            listOf(
+                "monetary policy and inflation expectations",
+                "\"rough volatility\" options pricing",
+                "https://arxiv.org/abs/1706.03762"
+            )
+        )
+        OrderKind.MODEL -> Tip(
+            "A Hugging Face repository, then the GGUF file. The Lobster downloads it on Wi-Fi and checks it before it's offered here.",
+            listOf("unsloth/Qwen3.5-4B-GGUF Qwen3.5-4B-Q4_K_M.gguf")
+        )
         else -> Tip("", emptyList())
     }
 
@@ -58,6 +72,8 @@ object LobsterTips {
                     "(3 to 7 key words) from a different angle: sources, years, names, the opposing view\n"
                 OrderKind.BRIEF -> "- one line: 2 to 4 key words for the news search (no \"updates\" or \"news\")\n"
                 OrderKind.WATCH -> "- one line: the page's link, then the words to look for; or 2 to 5 key words for a news topic\n"
+                OrderKind.PAPERS -> "- one line: 2 to 6 key words a paper's title or abstract would use (a phrase in double quotes stays whole), " +
+                    "or one paper's DOI or arXiv link\n"
                 else -> "- one line\n"
             } +
             "\nWhat I want: " + idea.trim().ifBlank { "(describe it here)" }

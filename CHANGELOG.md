@@ -4,6 +4,23 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 2.2.0 — 2026-12-04
+
+**Papers from the Lobster**
+
+- Papers → **Add → Find with the Lobster…** sends a Papers order (SlothLobster 1.20): a topic, a
+  paper's title, a DOI or an arXiv link, with where to look (OpenAlex, arXiv or both), how many
+  and since when. A line says what the Lobster will bring before you send. The same Papers kind
+  is in the Lobster page's order box, with tips and examples.
+- Each free paper arrives in Papers as the Lobster finds it, its card already filled in: title,
+  authors, year, the abstract as its About line, and citations, journal and DOI as its Notes
+  (a fetched PDF used to get only its file name for a title). A paper already in Papers with its
+  file isn't added twice, and the order shows as done only when its summary arrives.
+- OpenAlex needs your free key, kept in the Lobster only (Settings → Papers); arXiv needs none.
+  SlothLlama still has no internet permission.
+- The Lobster page's tips now cover Model orders too, so every kind in the order box has one.
+  Tests: PaperOrdersUnitTests.
+
 ## SlothLobster 1.20.0 — 2026-12-04
 
 **Papers**

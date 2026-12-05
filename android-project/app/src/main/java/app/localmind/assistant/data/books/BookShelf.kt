@@ -171,11 +171,20 @@ class BookShelf @Inject constructor(@ApplicationContext context: Context) {
     }
 
     /** Adds a file kept on the tablet (from the Lobster or opened here) as a paper or a book. Blocking. */
-    fun addFileBlocking(title: String, kind: String, uri: String, fileName: String, source: String, fresh: Boolean, now: Long = System.currentTimeMillis()): Book {
+    fun addFileBlocking(
+        title: String, kind: String, uri: String, fileName: String, source: String, fresh: Boolean,
+        now: Long = System.currentTimeMillis(),
+        /** (2.2) A paper's catalogue from the Lobster (OpenAlex or arXiv), when it brought one. */
+        author: String = "", year: Int? = null, about: String = "", notes: String = ""
+    ): Book {
         val book = Book(
             id = UUID.randomUUID().toString(),
             kind = kind,
             title = title,
+            author = author,
+            year = year,
+            about = about,
+            notes = notes,
             form = if (kind == Kinds.PAPER) "Paper" else "",
             file = uri,
             fileName = fileName,

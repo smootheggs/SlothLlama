@@ -322,6 +322,7 @@ private fun OrderBox(enabled: Boolean, onSend: (OrderKind, String, Boolean, Stri
     var deliver by rememberSaveable { mutableStateOf("library") }
     val kind = OrderKind.of(kindId)
     var tips by rememberSaveable { mutableStateOf(false) }
+    val picks = rememberPaperPicks()
     Card(Modifier.padding(top = 16.dp), padding = 18.dp) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             OrderKind.forOrderBox.forEach { k -> Chip(k.label, k == kind) { kindId = k.id } }
@@ -342,6 +343,7 @@ private fun OrderBox(enabled: Boolean, onSend: (OrderKind, String, Boolean, Stri
                         OrderKind.FETCH -> "Paste a link"
                         OrderKind.WATCH -> "e.g. new roles on a company's careers page"
                         OrderKind.BRIEF -> "e.g. markets and tech news, every morning"
+                        OrderKind.PAPERS -> "A topic, a paper's title, a DOI or an arXiv link"
                         else -> "What should it find out?"
                     },
                     color = P.Faint, fontSize = 15.sp
@@ -357,7 +359,9 @@ private fun OrderBox(enabled: Boolean, onSend: (OrderKind, String, Boolean, Stri
             )
         }
         Text(kind.hint, color = P.Faint, fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(top = 8.dp))
-        FlowRow(
+        // (2.2) Papers go to SlothBooks → Papers, so they take options instead of a place to file.
+        if (kind == OrderKind.PAPERS) PaperOrderOptions(text, picks, Modifier.padding(top = 10.dp))
+        else FlowRow(
             Modifier.padding(top = 10.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -394,7 +398,8 @@ private fun OrderBox(enabled: Boolean, onSend: (OrderKind, String, Boolean, Stri
             Link("Draft it in a chat") { onDraft(LobsterTips.draftPrompt(kind, text)) }
             Spacer(Modifier.weight(1f))
             SendButton(enabled = enabled && text.isNotBlank()) {
-                onSend(kind, text, deep && kind == OrderKind.RESEARCH, if (deliver == "later" && kind != OrderKind.FETCH) "library" else deliver)
+                val words = if (kind == OrderKind.PAPERS) picks.order(text) else text
+                onSend(kind, words, deep && kind == OrderKind.RESEARCH, if (kind == OrderKind.PAPERS || (deliver == "later" && kind != OrderKind.FETCH)) "library" else deliver)
                 text = ""
             }
         }
@@ -726,7 +731,7 @@ private fun Label(text: String) {
 private val LobsterSoft: androidx.compose.ui.graphics.Color @Composable get() = P.Lobster.copy(alpha = 0.12f)
 
 @Composable
-private fun Chip(label: String, selected: Boolean, small: Boolean = false, onClick: () -> Unit) {
+internal fun Chip(label: String, selected: Boolean, small: Boolean = false, onClick: () -> Unit) {
     val shape = RoundedCornerShape(18.dp)
     Text(
         label,
