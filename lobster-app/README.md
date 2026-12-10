@@ -20,7 +20,7 @@ goes out on the web, and brings back what it finds for SlothLlama to read offlin
   stations that stream over HTTPS are offered, and the list says how many it left out. Stars make
   favourites (a long press moves one or takes it out); a station can also be added by its link
   or playlist. It plays on with the screen off, from the notification, the lock screen and
-  headphones, where ⏮ ⏭ move through your favourites. "Now on air" comes from the stream; a
+  headphones, where ⏮ ⏭ move through your favourites. "Now on air" comes from the stream, as artist and title (tracking fields some stations add are dropped); a
   dropped stream is tried again (2 s, then longer, ten times). A sleep timer fades out; **Wake me
   with the radio** plays a favourite on the alarm volume at a set time and days, and rings a
   notification instead if the station can't play. A strip at the bottom of every tab shows

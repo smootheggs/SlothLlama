@@ -176,7 +176,7 @@ class RadioService : MediaSessionService() {
         override fun onMetadata(metadata: Metadata) {
             for (i in 0 until metadata.length()) {
                 val icy = metadata.get(i) as? IcyInfo ?: continue
-                val on = RadioBook.clean(icy.title)
+                val on = RadioBook.onAir(icy.title)
                 val station = RadioLive.now.value.station
                 // Some streams send their own name as "now playing": not worth showing twice.
                 RadioLive.set { it.copy(onAir = if (station != null && on.equals(station.name, ignoreCase = true)) "" else on) }

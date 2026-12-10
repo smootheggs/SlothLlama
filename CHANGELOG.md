@@ -4,6 +4,17 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLobster 1.21.2 — 2026-12-10
+
+**Cleaner "On air"**
+
+- iHeartMedia stations (94.5 The Buzz, for one) put tracking fields into their "now playing"
+  text, so the player showed `Chevelle - text="Send The Pain Below" song_spot="M" MediaBaseId=…`.
+  It now shows **Chevelle - Send The Pain Below**: the artist is the part before the fields,
+  the title is the `text` (or `title`) field, and the rest is dropped. Their "Spot Block End"
+  marker after adverts is hidden. Ordinary titles, even with a quoted word in them, are
+  unchanged.
+
 ## SlothLobster 1.21.1 — 2026-12-10
 
 **Build fix: the first release with Listen**

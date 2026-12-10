@@ -135,7 +135,29 @@ object RadioBook {
         return if (t.length <= max) t else t.take(max - 1).trimEnd() + "…"
     }
 
-    private val PLACEHOLDERS = setOf("unknown", "unknown - unknown", "-", "n/a", "null", "live", "stream", "untitled")
+    private val PLACEHOLDERS = setOf("unknown", "unknown - unknown", "-", "n/a", "null", "live", "stream", "untitled", "spot block end")
+
+    /**
+     * (1.21.2) What's on air, from a stream's title. iHeartMedia stations (and a few others) pack
+     * tracking fields into it: `Chevelle - text="Send The Pain Below" song_spot="M" MediaBaseId="1240860" …`.
+     * Then the artist is the part before the first field and the title is `text` (or `title`); every
+     * other field is dropped, as is a last one cut off without its closing quote. A title with
+     * one quoted word in it isn't touched: two or more fields, or a `text`/`title` field, are needed.
+     */
+    fun onAir(raw: String?): String {
+        val t = raw.orEmpty()
+        val fields = FIELD.findAll(t).toList()
+        val named = fields.associate { it.groupValues[1].lowercase(Locale.ROOT) to it.groupValues[2] }
+        if (fields.size < 2 && "text" !in named && "title" !in named) return clean(t)
+        val before = if (fields.isEmpty()) t else t.substring(0, fields.first().range.first)
+        val artist = before.replace(CUT_FIELD, "").trim().trim('-', '|', '·', ' ').ifBlank { named["artist"].orEmpty() }
+        val title = named["text"] ?: named["title"] ?: ""
+        val shown = listOf(clean(artist), clean(title)).filter { it.isNotEmpty() }.distinct()
+        return clean(shown.joinToString(" - "))
+    }
+
+    private val FIELD = Regex("""\b([A-Za-z_][A-Za-z0-9_]*)="([^"]*)"""")
+    private val CUT_FIELD = Regex("""\s[A-Za-z_][A-Za-z0-9_]*="[^"]*$""")
 
     /** "CNR" for "CNR China Voice", "DLF" for "Deutschlandfunk Kultur", "RT" for "RTHK Radio 1". */
     fun initials(name: String): String {

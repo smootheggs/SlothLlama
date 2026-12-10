@@ -211,4 +211,21 @@ class RadioTests {
         assertEquals(RadioBook.linkId("https://a"), RadioBook.linkId("https://a"))
         assertTrue(RadioBook.linkId("https://a").matches(Regex("^link:[0-9a-f]{12}$")))
     }
+
+    @Test fun onAirDropsTrackingFields() {
+        // As sent by 94.5 The Buzz (iHeartMedia), cut off at the end as it arrives.
+        val raw = "Chevelle - text=\"Send The Pain Below\" song_spot=\"M\" MediaBaseId=\"1240860\" itunesTrackId=\"0\" " +
+            "amgTrackId=\"-1\" amgArtistId=\"0\" TAID=\"26382\" TPID=\"2019345\" cartcutId=\"07"
+        assertEquals("Chevelle - Send The Pain Below", RadioBook.onAir(raw))
+        assertEquals("Send The Pain Below", RadioBook.onAir("text=\"Send The Pain Below\" song_spot=\"M\""))
+        assertEquals("Muse - Uprising", RadioBook.onAir("title=\"Uprising\" artist=\"Muse\" length=\"00:05:03\""))
+        assertEquals("", RadioBook.onAir("text=\"Spot Block End\" amgTrackId=\"-1\""))
+    }
+
+    @Test fun onAirLeavesOrdinaryTitlesAlone() {
+        assertEquals("Chevelle - Send The Pain Below", RadioBook.onAir("Chevelle - Send The Pain Below"))
+        assertEquals("Prince - Song called \"Purple\"", RadioBook.onAir("Prince - Song called \"Purple\""))
+        assertEquals("a=\"b\" style", RadioBook.onAir("a=\"b\" style"))
+        assertEquals("", RadioBook.onAir(null))
+    }
 }
