@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.util.Log
 import app.slothlobster.core.Lobster
+import app.slothlobster.radio.RadioAlarm
 import kotlinx.coroutines.launch
 
 /**
@@ -33,7 +34,7 @@ class BootReceiver : BroadcastReceiver() {
             }
             // (1.21) The radio alarm too: a restart clears it, and a new time zone moves it.
             try {
-                app.slothlobster.radio.RadioAlarm.arm(app)
+                RadioAlarm.arm(app)
             } catch (e: Exception) {
                 Log.w("BootReceiver", "Couldn't set the radio alarm", e)
             } finally {

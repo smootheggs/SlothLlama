@@ -59,7 +59,7 @@ enum class Tab(val label: String, val icon: ImageVector) {
 }
 
 /**
- * The whole app. On a phone: one screen at a time with a bar of four tabs at the bottom. On a
+ * The whole app. On a phone: one screen at a time with a bar of five tabs at the bottom. On a
  * tablet (or a phone sideways): a rail on the left, and on wide screens the Deck and Orders
  * show the chosen job beside the list.
  */

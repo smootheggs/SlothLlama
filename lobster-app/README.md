@@ -14,7 +14,7 @@ goes out on the web, and brings back what it finds for SlothLlama to read offlin
 - **Covers** (sent from SlothBooks): looks each book up by title and author on Open Library, then
   Google Books, and sends back small covers (re-drawn as 300×450 JPEGs), a second between books.
   Only the titles and authors are searched.
-- **Listen** (1.21): live radio, from Radio Browser (the free, community-kept directory RadioDroid
+- **Listen** (1.21.1; 1.21.0 didn't build, so this is the first release with it): live radio, from Radio Browser (the free, community-kept directory RadioDroid
   and Transistor use). Search by name, or start from a language (Mandarin, Cantonese, Japanese,
   German, French, Spanish, Italian, English) or a kind (news, talk, jazz, classical). Only
   stations that stream over HTTPS are offered, and the list says how many it left out. Stars make

@@ -4,6 +4,17 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLobster 1.21.1 — 2026-12-10
+
+**Build fix: the first release with Listen**
+
+- 1.21.0 didn't build, so it was never released. In the code that sets the radio alarm again
+  after a restart, the full name `app.slothlobster.radio.RadioAlarm` was written inside a
+  function that also has a variable called `app` (the app's context). Kotlin read `app.` as that
+  variable rather than the start of the package name, and stopped with "Unresolved reference
+  'slothlobster'". The class is now imported and called by its short name. Nothing else
+  changes: everything listed under 1.21.0 arrives with this release.
+
 ## SlothLobster 1.21.0 — 2026-12-10
 
 **Listen: live radio**
