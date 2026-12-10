@@ -4,6 +4,35 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLobster 1.21.0 — 2026-12-10
+
+**Listen: live radio**
+
+- A new **Listen** tab plays radio from Radio Browser, the free, community-kept directory that
+  RadioDroid and Transistor use too. Search by name, or tap a language (Mandarin, Cantonese,
+  Japanese, German, French, Spanish, Italian, English) or a kind (news, talk, jazz, classical).
+  Only stations that stream over HTTPS are offered; the list says how many it left out. The
+  servers come from Radio Browser's own list, are tried in turn, and are told who's asking, as
+  the project asks.
+- **Favourites** with a star, in your order (a long press moves one or takes it out). A station
+  can also be added by its https:// link, or a .pls or .m3u playlist that names one.
+- It **plays on with the screen off**, with a notification and lock-screen controls; headphone
+  and Bluetooth buttons work, and ⏮ ⏭ move through your favourites. What's on air comes from the
+  stream. A dropped stream is tried again after 2, 4, 8, 15, 30 and then 60 seconds (ten tries);
+  one that can't be read or decoded says why. Unplugging headphones pauses it.
+- **Sleep** for 15, 30, 60 or 90 minutes, fading out over the last ten seconds.
+- **Wake me with the radio**: a time and days, and a favourite that plays on the alarm volume,
+  rising over a minute. Android shows it as your next alarm. If the station can't play, a
+  notification rings instead, with a button to try again. It's set again after a restart or a
+  change of time zone.
+- A strip at the bottom of every tab shows what's playing, to pause or open the player.
+- Safety: Media3 1.5.1 plays the streams through the Lobster's own connection (public addresses
+  only, never unencrypted). The radio's service isn't exported; Android's media controls may
+  only press its buttons, and it plays only stations picked in the Lobster, never an address it's
+  sent. Logos aren't fetched. Radio Browser learns which station you play unless you switch that
+  off in Settings → Listen. One new permission: the media-playback foreground service.
+  Tests: RadioTests.
+
 ## SlothLlama 2.2.0 — 2026-12-04
 
 **Papers from the Lobster**

@@ -192,5 +192,55 @@ data class Saved(
     val sentHeadlines: List<String> = emptyList(),
     val engines: Map<String, EngineHealth> = emptyMap(),
     /** (1.20) Papers already brought (DOIs, arXiv numbers, OpenAlex ids, titles), so none comes twice. */
-    val sentPapers: List<String> = emptyList()
+    val sentPapers: List<String> = emptyList(),
+    /** (1.21) Radio: favourite and recent stations, and the radio alarm. */
+    val radio: Radio = Radio()
+)
+
+/**
+ * (1.21) A radio station: from Radio Browser (its station id), or one added by its link
+ * ("link:" and a short hash). Only HTTPS streams are ever kept.
+ */
+@Serializable
+data class Station(
+    val id: String,
+    val name: String,
+    /** The stream itself (Radio Browser's url_resolved): always https://. */
+    val stream: String,
+    val homepage: String = "",
+    /** "MP3", "AAC", "OGG"…; "" when not known. */
+    val codec: String = "",
+    /** kbps; 0 when not known. */
+    val bitrate: Int = 0,
+    /** As Radio Browser has it: "german", "chinese,mandarin". */
+    val language: String = "",
+    /** Two letters, upper case ("DE"); "" when not known. */
+    val country: String = "",
+    /** Radio Browser's tags, comma-separated ("news,talk"). */
+    val tags: String = "",
+    /** An HLS stream (.m3u8), played as one. */
+    val hls: Boolean = false
+)
+
+/** (1.21) Wake me with the radio: a time, the days, the station. */
+@Serializable
+data class RadioWake(
+    val on: Boolean = false,
+    val hour: Int = 7,
+    val minute: Int = 0,
+    /** java.util.Calendar days (1 = Sunday … 7 = Saturday). */
+    val days: Set<Int> = setOf(2, 3, 4, 5, 6),
+    val stationId: String = ""
+)
+
+/** (1.21) The radio's own corner of what the Lobster keeps. */
+@Serializable
+data class Radio(
+    /** In your order; ⏮ ⏭ move through these. At most 60. */
+    val favourites: List<Station> = emptyList(),
+    /** The last stations played, newest first. At most 20. */
+    val recent: List<Station> = emptyList(),
+    /** Tell Radio Browser which station you play (it ranks stations by these clicks, and asks apps to). */
+    val countClicks: Boolean = true,
+    val wake: RadioWake = RadioWake()
 )

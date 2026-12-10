@@ -30,6 +30,12 @@ class BootReceiver : BroadcastReceiver() {
                 EditionAlarm.arm(app)
             } catch (e: Exception) {
                 Log.w("BootReceiver", "Couldn't set the edition's alarm", e)
+            }
+            // (1.21) The radio alarm too: a restart clears it, and a new time zone moves it.
+            try {
+                app.slothlobster.radio.RadioAlarm.arm(app)
+            } catch (e: Exception) {
+                Log.w("BootReceiver", "Couldn't set the radio alarm", e)
             } finally {
                 pending.finish()
             }

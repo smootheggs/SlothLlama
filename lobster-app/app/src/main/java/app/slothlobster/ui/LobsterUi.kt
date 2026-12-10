@@ -43,6 +43,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import app.slothlobster.R
 import app.slothlobster.core.Job
 import app.slothlobster.core.JobState
@@ -52,6 +53,8 @@ enum class Tab(val label: String, val icon: ImageVector) {
     DECK("Deck", LobsterIcons.Deck),
     ORDERS("Orders", LobsterIcons.Orders),
     WATCH("Watch", LobsterIcons.Watch),
+    // (1.21) The radio.
+    LISTEN("Listen", LobsterIcons.Radio),
     LOG("Log", LobsterIcons.Log)
 }
 
@@ -68,12 +71,29 @@ fun LobsterUi(vm: LobsterViewModel) {
     val paperKeySaved by vm.paperKey.collectAsStateWithLifecycle()
     val now by vm.now.collectAsStateWithLifecycle()
     val shared by vm.shared.collectAsStateWithLifecycle()
+    val listenAsked by vm.listenAsked.collectAsStateWithLifecycle()
+    val listen: ListenViewModel = viewModel()
+    val radioNow by listen.now.collectAsStateWithLifecycle()
 
     var tab by rememberSaveable { mutableStateOf(Tab.DECK) }
     var settingsOpen by rememberSaveable { mutableStateOf(false) }
     var openJob by rememberSaveable { mutableStateOf<String?>(null) }
     var readerId by rememberSaveable { mutableStateOf<String?>(null) }
     var listOpen by rememberSaveable { mutableStateOf(false) }
+    // (1.21) The player, open over the station list (upright).
+    var nowOpen by rememberSaveable { mutableStateOf(false) }
+
+    // The radio's notification (or its alarm) opens the player.
+    LaunchedEffect(listenAsked) {
+        if (listenAsked > 0) {
+            tab = Tab.LISTEN
+            nowOpen = true
+            settingsOpen = false
+            readerId = null
+            listOpen = false
+            vm.listenUsed()
+        }
+    }
 
     // Something shared from another app goes to the order box.
     LaunchedEffect(shared) {
@@ -100,6 +120,7 @@ fun LobsterUi(vm: LobsterViewModel) {
                 settingsOpen -> settingsOpen = false
                 readerId != null -> readerId = null
                 listOpen -> listOpen = false
+                tab == Tab.LISTEN && nowOpen && !twoPane -> nowOpen = false
                 !twoPane && openJob != null -> openJob = null
                 else -> tab = Tab.DECK
             }
@@ -130,6 +151,7 @@ fun LobsterUi(vm: LobsterViewModel) {
                     onDataKey = vm::setDataKey,
                     paperKeySaved = paperKeySaved,
                     onPaperKey = vm::setPaperKey,
+                    onCountClicks = listen::setCountClicks,
                     onStopEverything = vm::stopEverything,
                     modifier = mod
                 )
@@ -162,6 +184,12 @@ fun LobsterUi(vm: LobsterViewModel) {
                     onCheckNow = vm::checkWatchNow, onRemove = vm::removeWatch, modifier = mod
                 )
                 tab == Tab.LOG -> LogScreen(saved, now, mod)
+                tab == Tab.LISTEN -> ListenScreen(
+                    saved.radio, listen, twoPane, nowOpen,
+                    onOpenNow = { nowOpen = true },
+                    onCloseNow = { nowOpen = false },
+                    modifier = mod
+                )
                 else -> {
                     val selected = selectedJob(saved, openJob, live.workingId, tab)
                     val detail: @Composable (Modifier, (() -> Unit)?) -> Unit = { m, back ->
@@ -222,15 +250,37 @@ fun LobsterUi(vm: LobsterViewModel) {
             }
         }
 
+        // (1.21) While the radio plays, a strip at the bottom of every other screen.
+        val playerShown = tab == Tab.LISTEN && !settingsOpen && readerId == null && !listOpen && (nowOpen || twoPane)
+        val mini: @Composable () -> Unit = {
+            if (!playerShown && radioNow.shown) {
+                MiniPlayer(
+                    radioNow,
+                    onOpen = {
+                        tab = Tab.LISTEN
+                        nowOpen = true
+                        settingsOpen = false
+                        readerId = null
+                        listOpen = false
+                    },
+                    onToggle = listen::toggle
+                )
+            }
+        }
+
         if (railed) {
             Row(Modifier.fillMaxSize()) {
                 Rail(tab, settingsOpen, onTab = pickTab, onSettings = { settingsOpen = true })
                 Box(Modifier.width(1.dp).fillMaxHeight().background(Sea.Divider))
-                content(Modifier.weight(1f).fillMaxHeight())
+                Column(Modifier.weight(1f).fillMaxHeight()) {
+                    content(Modifier.weight(1f).fillMaxWidth())
+                    mini()
+                }
             }
         } else {
             Column(Modifier.fillMaxSize()) {
                 content(Modifier.weight(1f).fillMaxWidth())
+                mini()
                 BottomBar(if (settingsOpen) null else tab, onTab = pickTab)
             }
         }

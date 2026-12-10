@@ -74,6 +74,21 @@ object Web {
     }
 
     /**
+     * (1.21) For the radio: a stream never ends, so no overall time limit, but 20 seconds without
+     * a byte counts as a drop. Same rules as every other request: public addresses only, and
+     * redirects stay on HTTPS (unencrypted traffic is off for the whole app).
+     */
+    fun streaming(): OkHttpClient = streamClient
+
+    private val streamClient: OkHttpClient by lazy {
+        client.newBuilder()
+            .callTimeout(0, TimeUnit.SECONDS)
+            .readTimeout(20, TimeUnit.SECONDS)
+            .retryOnConnectionFailure(true)
+            .build()
+    }
+
+    /**
      * (1.13.1) The same client over HTTP/1.1 only, for a second try when a site's front door
      * resets an app's HTTP/2 stream (FRED's did: "stream was reset: INTERNAL_ERROR").
      */

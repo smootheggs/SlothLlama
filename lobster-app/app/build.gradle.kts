@@ -13,8 +13,8 @@ android {
         applicationId = "app.slothlobster"
         minSdk = 29
         targetSdk = 35
-        versionCode = 29
-        versionName = "1.20.0"
+        versionCode = 30
+        versionName = "1.21.0"
         manifestPlaceholders["appLabel"] = "SlothLobster"
     }
 
@@ -100,6 +100,11 @@ dependencies {
     implementation(libs.jsoup)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.kotlinx.coroutines.android)
+    // (1.21) The radio. Streams go through the OkHttp client above, with its rules.
+    implementation(libs.media3.exoplayer)
+    implementation(libs.media3.exoplayer.hls)
+    implementation(libs.media3.session)
+    implementation(libs.media3.datasource.okhttp)
 
     testImplementation(libs.junit)
     debugImplementation(libs.androidx.ui.tooling)

@@ -9,6 +9,8 @@
     <!-- Staying awake to check the mailbox, with a quiet notification while it does. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <!-- (1.21) The radio plays on with the screen off, with its notification. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- (1.14) Holding the tablet awake while a round runs, so an edition isn't cut off halfway. -->
     <uses-permission android:name="android.permission.WAKE_LOCK" />
@@ -117,6 +119,23 @@
                 <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
             </intent-filter>
         </receiver>
+
+        <!-- (1.21) The radio. Not exported: only this app binds to it. The system's media controls,
+             the lock screen and headphones reach it through Android's own media session, and
+             may only press its buttons (RadioService decides; it never plays an address it's sent). -->
+        <service
+            android:name=".radio.RadioService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback">
+            <intent-filter>
+                <action android:name="androidx.media3.session.MediaSessionService" />
+            </intent-filter>
+        </service>
+
+        <!-- (1.21) The radio alarm. Reached only by this app's own immutable alarm intent. -->
+        <receiver
+            android:name=".radio.RadioAlarmReceiver"
+            android:exported="false" />
 
         <!-- (1.14) The edition's alarm. Reached only by this app's own immutable alarm intent. -->
         <receiver

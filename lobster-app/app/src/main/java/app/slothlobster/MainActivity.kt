@@ -33,7 +33,10 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.dark(Color.BLACK)
         )
         super.onCreate(savedInstanceState)
-        if (savedInstanceState == null) takeShared(intent)
+        if (savedInstanceState == null) {
+            takeShared(intent)
+            takeListen(intent)
+        }
         askForNotifications()
         setContent {
             val saved by vm.saved.collectAsStateWithLifecycle()
@@ -63,6 +66,16 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         takeShared(intent)
+        takeListen(intent)
+    }
+
+    /** (1.21) The radio's notification or alarm: the player opens. Only this app's own intents carry it. */
+    private fun takeListen(intent: Intent?) {
+        if (intent?.action == ACTION_LISTEN) vm.openListen()
+    }
+
+    companion object {
+        const val ACTION_LISTEN = "app.slothlobster.action.LISTEN"
     }
 
     override fun onResume() {

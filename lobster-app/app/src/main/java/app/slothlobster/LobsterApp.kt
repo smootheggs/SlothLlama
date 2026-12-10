@@ -10,6 +10,7 @@ class LobsterApp : Application() {
         // Crashes are noted in private storage for Settings → Diagnostics (nothing is sent).
         app.slothlobster.core.Diagnostics.install(this)
         Notifier.channels(this)
+        app.slothlobster.radio.RadioAlarm.channel(this)
         LobsterWorker.schedule(this)
     }
 }

@@ -74,6 +74,8 @@ fun SettingsScreen(
     onDataKey: (String?) -> Boolean,
     paperKeySaved: Boolean,
     onPaperKey: (String?) -> Boolean,
+    /** (1.21) Tell Radio Browser which stations are played. */
+    onCountClicks: (Boolean) -> Unit,
     onStopEverything: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -305,6 +307,24 @@ fun SettingsScreen(
                 Text(
                     "arXiv needs no key. The key is sent only to OpenAlex, in a header, and is never written to the Log " +
                         "or the mailbox. PDFs come only from the links OpenAlex or arXiv give, and each must really be a PDF.",
+                    color = Sea.Faint,
+                    fontSize = 12.sp
+                )
+            }
+
+            Section("Listen") {
+                Panel {
+                    SwitchRow(
+                        "Count my plays at Radio Browser",
+                        "Radio Browser ranks stations by plays and asks apps to report them. It learns only the station, from the Lobster",
+                        checked = saved.radio.countClicks,
+                        onChange = onCountClicks,
+                        divider = false
+                    )
+                }
+                Text(
+                    "Only stations that stream over HTTPS are offered. Streams go through the Lobster's own connection " +
+                        "(public sites only, never unencrypted), and logos aren't fetched.",
                     color = Sea.Faint,
                     fontSize = 12.sp
                 )

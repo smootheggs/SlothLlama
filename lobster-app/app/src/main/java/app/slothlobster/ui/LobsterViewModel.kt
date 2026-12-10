@@ -30,6 +30,12 @@ class LobsterViewModel(app: Application) : AndroidViewModel(app) {
     private val _now = MutableStateFlow(System.currentTimeMillis())
     val now: StateFlow<Long> = _now.asStateFlow()
 
+    /** (1.21) Counts up each time the radio's notification or alarm asks for the player. */
+    private val _listenAsked = MutableStateFlow(0)
+    val listenAsked: StateFlow<Int> = _listenAsked.asStateFlow()
+    fun openListen() { _listenAsked.value += 1 }
+    fun listenUsed() { _listenAsked.value = 0 }
+
     /** Text shared to the Lobster from another app, waiting in the order box. */
     private val _shared = MutableStateFlow<String?>(null)
     val shared: StateFlow<String?> = _shared.asStateFlow()

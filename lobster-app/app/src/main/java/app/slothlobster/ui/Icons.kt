@@ -25,6 +25,14 @@ object LobsterIcons {
         return builder.build()
     }
 
+    /** A filled shape, for a chosen state (a favourite's star). */
+    private fun solid(name: String, path: String): ImageVector =
+        ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f)
+            .addPath(pathData = PathParser().parsePathString(path).toNodes(), fill = SolidColor(Color.Black))
+            .build()
+
+    private const val STAR = "M12 4l2.4 5 5.4.6-4 3.7 1.1 5.4L12 16l-4.9 2.7 1.1-5.4-4-3.7 5.4-.6z"
+
     private const val RING3 = "M9,12a3,3 0 1,0 6,0a3,3 0 1,0 -6,0"
 
     val Deck = line("deck", "M3 18h18M5 18l2-8h10l2 8M9 10V6h6v4")
@@ -56,5 +64,15 @@ object LobsterIcons {
     val Folder = line("folder", "M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z")
     val Paste = line("paste", "M9 4h6v3H9z", "M15 5h2a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2")
     val Send = line("send", "M4 12l16-8-6 16-2.5-6.5z", "M11.5 13.5L20 4")
+    // (1.21) The radio.
+    val Radio = line("radio", "M4 9h16a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1z", "M7 9l10-5", "M7,14.5a2,2 0 1,0 4,0a2,2 0 1,0 -4,0", "M15 13h3M15 16h3")
+    val Play = line("play", "M8 5.5v13l10.5-6.5z", width = 1.9f)
+    val Next = line("next", "M6 6v12l8.5-6z", "M18 6v12", width = 1.8f)
+    val Previous = line("previous", "M18 6v12l-8.5-6z", "M6 6v12", width = 1.8f)
+    val Stop = line("stop", "M7 7h10v10H7z", width = 1.8f)
+    val Star = line("star", STAR)
+    val StarFilled = solid("star-filled", STAR)
+    val Moon = line("moon", "M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z")
+    val Alarm = line("alarm", "M5,13a7,7 0 1,0 14,0a7,7 0 1,0 -14,0", "M12 9.5V13l2.5 2", "M4 5l3-2M20 5l-3-2")
     val Link = line("link", "M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1", "M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1")
 }

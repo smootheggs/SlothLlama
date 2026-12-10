@@ -14,6 +14,17 @@ goes out on the web, and brings back what it finds for SlothLlama to read offlin
 - **Covers** (sent from SlothBooks): looks each book up by title and author on Open Library, then
   Google Books, and sends back small covers (re-drawn as 300×450 JPEGs), a second between books.
   Only the titles and authors are searched.
+- **Listen** (1.21): live radio, from Radio Browser (the free, community-kept directory RadioDroid
+  and Transistor use). Search by name, or start from a language (Mandarin, Cantonese, Japanese,
+  German, French, Spanish, Italian, English) or a kind (news, talk, jazz, classical). Only
+  stations that stream over HTTPS are offered, and the list says how many it left out. Stars make
+  favourites (a long press moves one or takes it out); a station can also be added by its link
+  or playlist. It plays on with the screen off, from the notification, the lock screen and
+  headphones, where ⏮ ⏭ move through your favourites. "Now on air" comes from the stream; a
+  dropped stream is tried again (2 s, then longer, ten times). A sleep timer fades out; **Wake me
+  with the radio** plays a favourite on the alarm volume at a set time and days, and rings a
+  notification instead if the station can't play. A strip at the bottom of every tab shows
+  what's playing.
 - **Papers** (1.20): free research papers for SlothBooks. Give a topic, a paper's title, a DOI or
   an arXiv link, and choose where to look: **OpenAlex** (every field, the most cited first; needs
   your own free key, Settings → Papers), **arXiv** (economics, physics, maths, CS, statistics and
@@ -179,6 +190,12 @@ stories that went up to the top (`inTop`), so they reach Later too.
   the Android Keystore. The format is in `android-project/docs/LOBSTER_MAILBOX.md`.
 - HTTPS only. It refuses addresses on your own network (router, other apps on the device).
 - Pages are read as text only. Nothing in a page or an order is ever run as a command.
+- The radio (1.21) plays only HTTPS streams, through the same connection as everything else
+  (public addresses only, redirects stay on HTTPS), with Media3's own players. Its service isn't
+  exported; the notification, lock screen and headphones may only press its buttons, and it
+  only ever plays stations you picked in the Lobster (a request from outside can't name an
+  address). Station logos aren't fetched. Radio Browser learns which station you play unless you
+  switch that off (Settings → Listen).
 - Covers are decoded and re-drawn as plain JPEGs before they're sent on; anything that isn't a
   picture of a sane size is dropped. So are the papers' lead pictures (and SlothLlama draws them
   again before keeping them).

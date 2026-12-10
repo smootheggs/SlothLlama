@@ -12,6 +12,9 @@ Details live elsewhere: `android-project/README.md` (what each part does), `docs
   checks that. Package `app.localmind.assistant`, folder `android-project/`.
 - **SlothLobster** ("the Lobster"): the online sister app. It researches, fetches, watches and
   makes the edition, and brings results back. Package `app.slothlobster`, folder `lobster-app/`.
+  - **Listen** (Lobster 1.21): the Lobster's live radio tab (Radio Browser stations, HTTPS only),
+    with **favourites**, a **sleep** timer and **Wake me with the radio** (the radio alarm). It
+    plays in the Lobster only; nothing goes through the mailbox. Avoid: "streaming app", "player app".
 - **The mailbox**: the link between them for everything they exchange. A shared folder (same
   tablet, or synced with Syncthing) of encrypted files. Avoid: "API", "sync", "server".
 - **The hand-off** (Llama 1.43, Lobster 1.11): the one other link, on the same tablet only. The
