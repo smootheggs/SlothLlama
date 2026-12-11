@@ -46,6 +46,15 @@ tabs, chips or tiles is one line or ends in "…", never a word broken over two 
 own tabs are `SlothTabs`, which scroll sideways when the names don't fit. Upright, Home's places
 are a labelled bar pinned along the bottom on every device. (1.72.1) A row that scrolls sideways fades at the
 edge that has more (`Modifier.fadeEdges`), and device previews include Android's large text.
+(2.3) **One look with the SlothLobster**, after Claude's new design: the greys live in
+`ui/theme/SharedLook.kt`, the same file in both apps (`scripts/check-shared-look.sh` flags any
+drift), neutral rather than green, with moss the Llama's one colour and coral the Lobster's.
+Beside the rail, a page sits in a rounded sheet (28 dp corners, an 8 dp gap); inside it the
+theme's canvas is the sheet, so pages need no change. The rail has no edge mark and no line: the
+place you're on has a soft moss pill, a white + starts a new chat, Search sits under it and
+Settings at the foot; Settings → Look → **Compact rail** shows the icons without their names.
+The bar on a phone has the same pills and no line above it. The main action (Send, Stop, the
+Lobster's Send) is white on OLED black, black on White.
 
 **Guarantees, checked on every build.** The APK has no network permissions (CI fails if one
 appears). Unit tests cover the tools' pattern matching, the message format and the mailbox

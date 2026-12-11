@@ -759,21 +759,21 @@ private fun Link(label: String, onClick: () -> Unit) {
     )
 }
 
-/** The order box's one filled button, in the Lobster's coral. */
+/** The order box's one filled button: white on OLED black, black on White (2.3), as the Lobster's own Send. */
 @Composable
 private fun SendButton(enabled: Boolean, onClick: () -> Unit) {
     Row(
         Modifier
             .heightIn(min = 44.dp)
             .clip(RoundedCornerShape(22.dp))
-            .background(if (enabled) P.Lobster else P.Elevated)
+            .background(if (enabled) P.Inverse else P.Elevated)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(horizontal = 20.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(Icons.Outlined.Sailing, contentDescription = null, tint = if (enabled) OnCoral else P.Faint, modifier = Modifier.size(18.dp))
+        Icon(Icons.Outlined.Sailing, contentDescription = null, tint = if (enabled) P.OnInverse else P.Faint, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(8.dp))
-        Text("Send", color = if (enabled) OnCoral else P.Faint, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+        Text("Send", color = if (enabled) P.OnInverse else P.Faint, fontSize = 15.sp, fontWeight = FontWeight.Medium)
     }
 }
 
@@ -795,8 +795,6 @@ private fun SoftButton(label: String, icon: androidx.compose.ui.graphics.vector.
     }
 }
 
-/** Text on coral: near-black reads well on it in both themes. */
-private val OnCoral = androidx.compose.ui.graphics.Color(0xFF1C0F0C)
 
 @Composable
 private fun Action(label: String, muted: Boolean = false, onClick: () -> Unit) {

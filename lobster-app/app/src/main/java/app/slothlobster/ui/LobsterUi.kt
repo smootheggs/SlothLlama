@@ -2,6 +2,10 @@ package app.slothlobster.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -60,8 +64,9 @@ enum class Tab(val label: String, val icon: ImageVector) {
 
 /**
  * The whole app. On a phone: one screen at a time with a bar of five tabs at the bottom. On a
- * tablet (or a phone sideways): a rail on the left, and on wide screens the Deck and Orders
- * show the chosen job beside the list.
+ * tablet (or a phone sideways): a rail on the left, and the page in a rounded sheet beside it
+ * (1.22); on wide screens the Deck and Orders show the chosen job in a second sheet beside the
+ * list, and Listen the player beside the stations.
  */
 @Composable
 fun LobsterUi(vm: LobsterViewModel) {
@@ -72,6 +77,7 @@ fun LobsterUi(vm: LobsterViewModel) {
     val now by vm.now.collectAsStateWithLifecycle()
     val shared by vm.shared.collectAsStateWithLifecycle()
     val listenAsked by vm.listenAsked.collectAsStateWithLifecycle()
+    val orderAsked by vm.orderAsked.collectAsStateWithLifecycle()
     val listen: ListenViewModel = viewModel()
     val radioNow by listen.now.collectAsStateWithLifecycle()
 
@@ -233,15 +239,17 @@ fun LobsterUi(vm: LobsterViewModel) {
                                 onSendNow = vm::sendNow,
                                 onWatches = { pickTab(Tab.WATCH) },
                                 onOrders = { pickTab(Tab.ORDERS) },
+                                orderAsked = orderAsked,
+                                onOrderFocused = vm::orderUsed,
                                 modifier = m
                             )
                         }
                     }
                     when {
-                        twoPane -> Row(mod) {
-                            list(Modifier.width(500.dp).fillMaxHeight())
-                            Box(Modifier.width(1.dp).fillMaxHeight().background(Sea.Divider))
-                            detail(Modifier.weight(1f), null)
+                        // (1.22) Two sheets side by side, with a gap rather than a line between them.
+                        twoPane -> Row(mod, horizontalArrangement = Arrangement.spacedBy(SharedLook.SheetGap)) {
+                            Sheet(Modifier.width(500.dp).fillMaxHeight()) { list(Modifier.fillMaxSize()) }
+                            Sheet(Modifier.weight(1f).fillMaxHeight()) { detail(Modifier.fillMaxSize(), null) }
                         }
                         openJob != null && saved.jobs.any { it.id == openJob } -> detail(mod, { openJob = null })
                         else -> list(mod)
@@ -268,12 +276,25 @@ fun LobsterUi(vm: LobsterViewModel) {
             }
         }
 
+        // (1.22) Beside the rail, the page sits in a rounded sheet; the screens that already split
+        // into two (list and detail, stations and player) make their own two sheets instead.
+        val paired = twoPane && !settingsOpen && readerId == null && !listOpen && tab != Tab.WATCH && tab != Tab.LOG
         if (railed) {
             Row(Modifier.fillMaxSize()) {
-                Rail(tab, settingsOpen, onTab = pickTab, onSettings = { settingsOpen = true })
-                Box(Modifier.width(1.dp).fillMaxHeight().background(Sea.Divider))
-                Column(Modifier.weight(1f).fillMaxHeight()) {
-                    content(Modifier.weight(1f).fillMaxWidth())
+                Rail(
+                    tab, settingsOpen, compact = saved.settings.compactRail,
+                    onTab = pickTab, onSettings = { settingsOpen = true },
+                    onNewOrder = {
+                        pickTab(Tab.DECK)
+                        vm.askOrder()
+                    }
+                )
+                Column(Modifier.weight(1f).fillMaxHeight().padding(top = 4.dp, end = SharedLook.SheetGap, bottom = SharedLook.SheetGap)) {
+                    if (paired) {
+                        content(Modifier.weight(1f).fillMaxWidth())
+                    } else {
+                        Sheet(Modifier.weight(1f).fillMaxWidth()) { content(Modifier.fillMaxSize()) }
+                    }
                     mini()
                 }
             }
@@ -295,79 +316,102 @@ private fun selectedJob(saved: Saved, picked: String?, working: String?, tab: Ta
     return (candidates.firstOrNull() ?: saved.jobs.firstOrNull())?.id
 }
 
+/**
+ * The tabs along the bottom of a phone held upright: an icon in a pill over its name; the tab
+ * you're on has the coral pill (1.22, as SlothLlama's bar). No line above it.
+ */
 @Composable
 private fun BottomBar(tab: Tab?, onTab: (Tab) -> Unit) {
-    Column {
-        Divider()
-        Row(Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 6.dp, bottom = 8.dp)) {
-            Tab.entries.forEach { t ->
-                val on = t == tab
-                Column(
-                    Modifier
-                        .weight(1f)
-                        .height(56.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                        .clickable(role = Role.Tab) { onTab(t) }
-                        .semantics { selected = on },
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically)
-                ) {
-                    Icon(t.icon, contentDescription = null, tint = if (on) Sea.Coral else Sea.Muted, modifier = Modifier.size(22.dp))
-                    Text(t.label, color = if (on) Sea.Coral else Sea.Muted, fontSize = 12.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal)
-                }
+    Row(Modifier.fillMaxWidth().padding(start = 6.dp, end = 6.dp, top = 6.dp, bottom = 8.dp)) {
+        Tab.entries.forEach { t ->
+            val on = t == tab
+            Column(
+                Modifier
+                    .weight(1f)
+                    .heightIn(min = 60.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .clickable(role = Role.Tab) { onTab(t) }
+                    .semantics { selected = on },
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically)
+            ) {
+                PlacePill(t.icon, on)
+                Text(t.label, color = if (on) Sea.Text else Sea.Muted, fontSize = 12.sp, fontWeight = if (on) FontWeight.Medium else FontWeight.Normal, maxLines = 1)
             }
         }
     }
 }
 
+/** (1.22) A place's icon in its pill: coral on the place you're on, bare otherwise. */
 @Composable
-private fun Rail(tab: Tab, settingsOpen: Boolean, onTab: (Tab) -> Unit, onSettings: () -> Unit) {
-    Column(
+private fun PlacePill(icon: ImageVector, on: Boolean) {
+    Box(
         Modifier
-            .width(96.dp)
-            .fillMaxHeight()
-            .padding(vertical = 16.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(6.dp)
+            .size(width = SharedLook.PillWidth, height = SharedLook.PillHeight)
+            .clip(RoundedCornerShape(SharedLook.PillHeight / 2))
+            .background(if (on) Sea.CoralSoft else Color.Transparent),
+        contentAlignment = Alignment.Center
     ) {
-        Image(
-            painterResource(R.drawable.sloth_lobster),
-            contentDescription = "SlothLobster: a sloth riding a lobster",
-            modifier = Modifier.size(width = 64.dp, height = 56.dp)
-        )
-        Spacer(Modifier.height(14.dp))
-        Tab.entries.forEach { t ->
-            RailItem(t.icon, t.label, selected = t == tab && !settingsOpen) { onTab(t) }
-        }
-        Spacer(Modifier.weight(1f))
-        RailItem(LobsterIcons.Settings, "Settings", selected = settingsOpen, onClick = onSettings)
+        Icon(icon, contentDescription = null, tint = if (on) Sea.Coral else Sea.Muted, modifier = Modifier.size(22.dp))
     }
 }
 
-/** A rail entry: icon over label; the chosen one gets a coral mark at the edge. */
+/**
+ * The rail, as SlothLlama's (1.22): the SlothLobster mark, a white + for a new order, the five
+ * tabs and Settings at the foot. The tab you're on has a coral pill; nothing marks the rail's edge
+ * and no line divides it from the page. [compact] (Settings → Look) shows the icons without their
+ * names. A screen too short for it all (a phone on its side) scrolls the rail rather than lose
+ * Settings.
+ */
 @Composable
-private fun RailItem(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, selected: Boolean, onClick: () -> Unit) {
-    Box(
-        Modifier
-            .width(96.dp)
-            .heightIn(min = 64.dp)
-            .clickable(role = Role.Tab, onClick = onClick)
-            .semantics { this.selected = selected },
-        contentAlignment = Alignment.Center
-    ) {
-        if (selected) {
-            Box(
-                Modifier
-                    .align(Alignment.CenterStart)
-                    .width(3.dp)
-                    .height(36.dp)
-                    .clip(RoundedCornerShape(topEnd = 3.dp, bottomEnd = 3.dp))
-                    .background(Sea.Coral)
+private fun Rail(tab: Tab, settingsOpen: Boolean, compact: Boolean, onTab: (Tab) -> Unit, onSettings: () -> Unit, onNewOrder: () -> Unit) {
+    val item = if (compact) 48.dp else 60.dp
+    val needs = 52.dp + 12.dp + SharedLook.CircleButton + 12.dp + item * Tab.entries.size + 6.dp * Tab.entries.size + SharedLook.CircleButton + 32.dp
+    BoxWithConstraints(Modifier.width(if (compact) SharedLook.RailCompactWidth else SharedLook.RailWidth).fillMaxHeight()) {
+        val fits = maxHeight >= needs
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .then(if (fits) Modifier.fillMaxHeight() else Modifier.verticalScroll(rememberScrollState()))
+                .padding(vertical = 12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Image(
+                painterResource(R.drawable.sloth_lobster),
+                contentDescription = "SlothLobster: a sloth riding a lobster",
+                modifier = Modifier.size(width = 60.dp, height = 52.dp)
             )
+            Spacer(Modifier.height(6.dp))
+            CircleButton(LobsterIcons.Plus, "New order", onClick = onNewOrder, main = true)
+            Spacer(Modifier.height(6.dp))
+            Tab.entries.forEach { t ->
+                RailItem(t.icon, t.label, selected = t == tab && !settingsOpen, compact = compact, height = item) { onTab(t) }
+            }
+            if (fits) Spacer(Modifier.weight(1f)) else Spacer(Modifier.height(12.dp))
+            CircleButton(LobsterIcons.Settings, "Settings", onClick = onSettings, selected = settingsOpen)
         }
-        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Icon(icon, contentDescription = null, tint = if (selected) Sea.Coral else Sea.Muted, modifier = Modifier.size(24.dp))
-            Text(label, color = if (selected) Sea.Text else Sea.Muted, fontSize = 13.sp, fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal)
+    }
+}
+
+/** A rail entry: the icon in its pill, its name under it unless the rail is compact. */
+@Composable
+private fun RailItem(icon: ImageVector, label: String, selected: Boolean, compact: Boolean, height: androidx.compose.ui.unit.Dp, onClick: () -> Unit) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = height)
+            .clickable(role = Role.Tab, onClick = onClick)
+            .semantics {
+                this.selected = selected
+                if (compact) contentDescription = label
+            },
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically)
+    ) {
+        PlacePill(icon, selected)
+        if (!compact) {
+            Text(label, color = if (selected) Sea.Text else Sea.Muted, fontSize = 12.sp, fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal, maxLines = 1)
         }
     }
 }

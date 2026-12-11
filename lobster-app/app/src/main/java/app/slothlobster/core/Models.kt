@@ -161,6 +161,8 @@ data class Settings(
     val theme: String = "oled",
     /** Settings → Look: hide the status bar and the taskbar (a swipe from the edge shows them). */
     val fullScreen: Boolean = false,
+    /** (1.22) Settings → Look: the rail shows icons alone, without their names. */
+    val compactRail: Boolean = false,
     /** (1.8) SlothLlama's plan for the edition; while it's on, the edition replaces the daily brief. */
     val edition: app.slothlobster.jobs.EditionPlan? = null,
     /** Editions already made ("2026-11-20|Morning"), so each is made once. */

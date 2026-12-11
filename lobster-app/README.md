@@ -129,6 +129,12 @@ New in 1.4:
 New in 1.3:
 
 - **White or OLED black**: Settings → Look (or match the tablet). Same coral, readable in both.
+  (1.22) **One look with SlothLlama**: the same greys (`ui/SharedLook.kt`, the same file in
+  both apps), a page in a rounded sheet beside the rail instead of a line, the tab you're on in
+  a soft coral pill, a white + for a new order (the Deck, with the cursor in the order box) and
+  Settings at the rail's foot. On wide screens the Deck, Orders and Listen show two sheets side
+  by side. **Compact rail** (Settings → Look) shows the icons without their names. Send, the
+  main buttons and the radio's play button are white on OLED black, black on White.
 - **A Deck that does more on one page**: give orders right there (research shows the searches it
   will run as you type), Today in numbers (brought back, watches, the next brief, search
   engines answering), the job in hand with Send now, and what's coming up.

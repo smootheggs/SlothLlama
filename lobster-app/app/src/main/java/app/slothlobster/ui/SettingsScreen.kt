@@ -207,7 +207,13 @@ fun SettingsScreen(
                         "Full screen",
                         "Hide the status bar and the taskbar. Swipe in from the edge to show them for a moment.",
                         s.fullScreen,
-                        { on -> onSettings { it.copy(fullScreen = on) } },
+                        { on -> onSettings { it.copy(fullScreen = on) } }
+                    )
+                    SwitchRow(
+                        "Compact rail",
+                        "On a tablet or a phone on its side, show the places' icons without their names.",
+                        s.compactRail,
+                        { on -> onSettings { it.copy(compactRail = on) } },
                         divider = false
                     )
                 }

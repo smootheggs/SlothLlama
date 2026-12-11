@@ -23,14 +23,17 @@ enum class ThemeChoice(val id: String, val label: String) {
 }
 
 /**
- * Every colour the Lobster's screens use. Coral is kept for Send, new things and progress; sea
- * teal says it's awake; problems are a soft red. Neutrals lean very slightly to the sea.
- * Text contrast is at least 4.5:1 in both themes.
+ * Every colour the Lobster's screens use. The greys come from [SharedLook], the same as
+ * SlothLlama's (1.22); coral is the Lobster's own: the chosen tab, new things and progress. Sea
+ * teal says it's awake; problems are a soft red. The main action (Send) is [inverse]: white on
+ * OLED black, black on White. Text contrast is at least 4.5:1 in both themes.
  */
 @Immutable
 data class SeaColors(
     val isDark: Boolean,
     val canvas: Color,
+    /** (1.22) The rounded sheet a page sits in beside the rail; inside it, [canvas] is this. */
+    val sheet: Color,
     val card: Color,
     val raised: Color,
     val border: Color,
@@ -48,55 +51,37 @@ data class SeaColors(
     val dangerSoft: Color,
     val dangerLine: Color,
     val bubble: Color,
-    val awake: Color
+    val awake: Color,
+    /** (1.22) Send and the other main actions. */
+    val inverse: Color,
+    val onInverse: Color
+) {
+    /** (1.22) The colours inside the sheet: the sheet is the page's background. */
+    fun inSheet(): SeaColors = copy(canvas = sheet)
+}
+
+private fun sea(isDark: Boolean, g: SharedLook.Shade, coral: Color, onCoral: Color, coralSoft: Color, danger: Color,
+                dangerSoft: Color, dangerLine: Color, bubble: Color, awake: Color) = SeaColors(
+    isDark = isDark, canvas = g.canvas, sheet = g.sheet, card = g.card, raised = g.raised, border = g.border,
+    borderStrong = g.borderStrong, divider = g.divider, text = g.text, soft = g.soft, muted = g.muted, faint = g.faint,
+    coral = coral, onCoral = onCoral, coralSoft = coralSoft, off = g.off, danger = danger, dangerSoft = dangerSoft,
+    dangerLine = dangerLine, bubble = bubble, awake = awake, inverse = g.inverse, onInverse = g.onInverse
 )
 
-/** OLED black: on black, text 19:1, muted 9.3:1, faint 6.0:1, coral 8.5:1, teal 10.3:1. */
-val OledSea = SeaColors(
-    isDark = true,
-    canvas = Color(0xFF000000),
-    card = Color(0xFF111314),
-    raised = Color(0xFF171B1C),
-    border = Color(0xFF232829),
-    borderStrong = Color(0xFF2E3536),
-    divider = Color(0xFF1C2021),
-    text = Color(0xFFF2F4F3),
-    soft = Color(0xFFD3D8D7),
-    muted = Color(0xFFA8AEAD),
-    faint = Color(0xFF848B8A),
-    coral = Color(0xFFFF7F66),
-    onCoral = Color(0xFF1A0A06),
-    coralSoft = Color(0xFF2A1714),
-    off = Color(0xFF3A4243),
-    danger = Color(0xFFF59B9B),
-    dangerSoft = Color(0xFF2A1416),
-    dangerLine = Color(0xFF7F1D1D),
-    bubble = Color(0xFF7DD3FC),
-    awake = Color(0xFF5FC7B8)
+/** OLED black: coral 6.4:1 and sea teal 7.8:1 even on a raised box. */
+val OledSea = sea(
+    isDark = true, g = SharedLook.Oled,
+    coral = Color(0xFFFF7F66), onCoral = Color(0xFF1A0A06), coralSoft = Color(0xFF2B1814),
+    danger = Color(0xFFF59B9B), dangerSoft = Color(0xFF2A1416), dangerLine = Color(0xFF7F1D1D),
+    bubble = Color(0xFF7DD3FC), awake = Color(0xFF5FC7B8)
 )
 
-/** White: a deeper coral (5.6:1 on white) and darker greys so everything still reads. */
-val WhiteSea = SeaColors(
-    isDark = false,
-    canvas = Color(0xFFFFFFFF),
-    card = Color(0xFFF6F7F7),
-    raised = Color(0xFFEFF1F1),
-    border = Color(0xFFE1E5E5),
-    borderStrong = Color(0xFFC9CFCF),
-    divider = Color(0xFFE8ECEC),
-    text = Color(0xFF121516),
-    soft = Color(0xFF2E3436),
-    muted = Color(0xFF5A6264),
-    faint = Color(0xFF646C6E),
-    coral = Color(0xFFB83F27),
-    onCoral = Color(0xFFFFFFFF),
-    coralSoft = Color(0xFFFCEEEA),
-    off = Color(0xFFC9CFCF),
-    danger = Color(0xFFB42318),
-    dangerSoft = Color(0xFFFDECEA),
-    dangerLine = Color(0xFFF3B5AE),
-    bubble = Color(0xFF0369A1),
-    awake = Color(0xFF0F766E)
+/** White: a deeper coral (4.8:1 even on a raised box) so everything still reads. */
+val WhiteSea = sea(
+    isDark = false, g = SharedLook.White,
+    coral = Color(0xFFB83F27), onCoral = Color(0xFFFFFFFF), coralSoft = Color(0xFFFAE6E0),
+    danger = Color(0xFFB42318), dangerSoft = Color(0xFFFDECEA), dangerLine = Color(0xFFF3B5AE),
+    bubble = Color(0xFF0369A1), awake = Color(0xFF0F766E)
 )
 
 val LocalSea = staticCompositionLocalOf { OledSea }
@@ -122,6 +107,9 @@ object Sea {
     val DangerLine: Color @Composable @ReadOnlyComposable get() = LocalSea.current.dangerLine
     val Bubble: Color @Composable @ReadOnlyComposable get() = LocalSea.current.bubble
     val Awake: Color @Composable @ReadOnlyComposable get() = LocalSea.current.awake
+    val Sheet: Color @Composable @ReadOnlyComposable get() = LocalSea.current.sheet
+    val Inverse: Color @Composable @ReadOnlyComposable get() = LocalSea.current.inverse
+    val OnInverse: Color @Composable @ReadOnlyComposable get() = LocalSea.current.onInverse
 }
 
 @Composable

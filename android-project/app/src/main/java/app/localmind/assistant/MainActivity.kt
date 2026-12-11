@@ -1,5 +1,8 @@
 package app.localmind.assistant
 
+import androidx.compose.foundation.shape.RoundedCornerShape
+import app.localmind.assistant.ui.theme.LocalSlothColors
+import app.localmind.assistant.ui.theme.SharedLook
 import android.app.Application
 import android.content.Intent
 import android.os.Bundle
@@ -160,6 +163,7 @@ class MainActivity : ComponentActivity() {
             val mode by appearance.mode.collectAsStateWithLifecycle()
             val privacyScreen by appearance.privacyScreen.collectAsStateWithLifecycle()
             val fullScreen by appearance.fullScreen.collectAsStateWithLifecycle()
+            val compactRail by appearance.compactRail.collectAsStateWithLifecycle()
             val chineseStyle by chineseStyleStore.style.collectAsStateWithLifecycle()
             val thinking by assistantSettings.thinking.collectAsStateWithLifecycle()
             val colors = resolveColors(mode)
@@ -205,6 +209,8 @@ class MainActivity : ComponentActivity() {
                             onPrivacyScreenChange = appearance::setPrivacyScreen,
                             fullScreen = fullScreen,
                             onFullScreenChange = appearance::setFullScreen,
+                            compactRail = compactRail,
+                            onCompactRailChange = appearance::setCompactRail,
                             chineseStyle = chineseStyle,
                             onChineseScriptChange = chineseStyleStore::setScript,
                             onRomanizationChange = chineseStyleStore::setRomanization,
@@ -301,6 +307,8 @@ private fun SlothRoot(
     onPrivacyScreenChange: (Boolean) -> Unit,
     fullScreen: Boolean,
     onFullScreenChange: (Boolean) -> Unit,
+    compactRail: Boolean,
+    onCompactRailChange: (Boolean) -> Unit,
     chineseStyle: ChineseStyle,
     onChineseScriptChange: (ChineseScript) -> Unit,
     onRomanizationChange: (Boolean) -> Unit,
@@ -593,14 +601,36 @@ private fun SlothRoot(
                     slot = slot.takeIf { chosen != BarSlot.SETTINGS && chosen != BarSlot.SEARCH },
                     onPlace = openPlace, onSearch = openSearch, onSettings = openSettings,
                     modifier = Modifier.statusBarsPadding(),
-                    searchOpen = destination == Destination.SEARCH
+                    searchOpen = destination == Destination.SEARCH,
+                    labels = !compactRail,
+                    onNewChat = {
+                        chatViewModel.createNewConversation()
+                        goToChat()
+                    }
                 )
-                Box(Modifier.width(1.dp).fillMaxHeight().background(P.Border))
             }
+            // (2.3) Beside the rail, the page sits in a rounded sheet, as in SlothLobster: the gap,
+            // not a line, divides them. Inside the sheet the theme's canvas is the sheet, so every
+            // page painting "the background" paints the sheet. The theme is provided either way (on
+            // a phone with its own colours), so turning the phone doesn't rebuild the page.
+            val sheeted = railed && navShown
+            val pageColors = LocalSlothColors.current
             Column(Modifier.weight(1f).fillMaxHeight()) {
                 // (1.73.1) Clipped to its own bounds: the chat's drawer waits just off this area's
                 // left edge, and unclipped it was drawn over the rail.
-                Box(Modifier.weight(1f).fillMaxWidth().clipToBounds()) {
+                Box(
+                    Modifier.weight(1f).fillMaxWidth().then(
+                        if (sheeted) {
+                            Modifier.statusBarsPadding()
+                                .padding(top = 4.dp, end = SharedLook.SheetGap, bottom = SharedLook.SheetGap)
+                                .clip(RoundedCornerShape(SharedLook.SheetCorner))
+                                .background(P.Sheet)
+                        } else {
+                            Modifier.clipToBounds()
+                        }
+                    )
+                ) {
+                    SlothTheme(if (sheeted) pageColors.inSheet() else pageColors) {
                     CompositionLocalProvider(LocalRailShown provides (railed && navShown)) {
                     Crossfade(targetState = destination, animationSpec = tween(180), label = "destination") { screen ->
                         // (1.69) Every screen but the chat (which places its composer over the keyboard
@@ -827,6 +857,8 @@ private fun SlothRoot(
                                 onPrivacyScreenChange = onPrivacyScreenChange,
                                 fullScreen = fullScreen,
                                 onFullScreenChange = onFullScreenChange,
+                                compactRail = compactRail,
+                                onCompactRailChange = onCompactRailChange,
                                 chineseStyle = chineseStyle,
                                 onChineseScriptChange = onChineseScriptChange,
                                 onRomanizationChange = onRomanizationChange,
@@ -842,6 +874,7 @@ private fun SlothRoot(
                         }
                         }
                         }
+                    }
                     }
                     }
                 }

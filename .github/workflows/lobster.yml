@@ -65,6 +65,18 @@ jobs:
             exit 1
           fi
 
+      # The look shared with SlothLlama: flagged like the tests, never holding back the APK.
+      - name: Check the look shared with SlothLlama (SharedLook.kt the same in both apps)
+        continue-on-error: true
+        run: |
+          if scripts/check-shared-look.sh; then
+            echo "### ✅ SharedLook.kt matches SlothLlama's" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "### ⚠️ SharedLook.kt differs from SlothLlama's (see the log)" >> "$GITHUB_STEP_SUMMARY"
+            echo "::warning::SharedLook.kt differs between the apps"
+            exit 1
+          fi
+
       - name: Build APK
         id: apk
         working-directory: lobster-app

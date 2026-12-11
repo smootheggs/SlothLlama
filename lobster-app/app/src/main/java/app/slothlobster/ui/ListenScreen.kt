@@ -89,10 +89,14 @@ fun ListenScreen(
     val note by vm.note.collectAsStateWithLifecycle()
     var adding by rememberSaveable { mutableStateOf(false) }
     when {
-        twoPane -> Row(modifier) {
-            StationList(radio, vm, now, onPlayed = {}, onAdd = { adding = true }, modifier = Modifier.width(460.dp).fillMaxHeight())
-            Box(Modifier.width(1.dp).fillMaxHeight().background(Sea.Divider))
-            NowPlaying(radio, now, vm, onBack = null, modifier = Modifier.weight(1f).fillMaxHeight())
+        // (1.22) Two sheets side by side, with a gap rather than a line between them.
+        twoPane -> Row(modifier, horizontalArrangement = Arrangement.spacedBy(SharedLook.SheetGap)) {
+            Sheet(Modifier.width(460.dp).fillMaxHeight()) {
+                StationList(radio, vm, now, onPlayed = {}, onAdd = { adding = true }, modifier = Modifier.fillMaxSize())
+            }
+            Sheet(Modifier.weight(1f).fillMaxHeight()) {
+                NowPlaying(radio, now, vm, onBack = null, modifier = Modifier.fillMaxSize())
+            }
         }
         nowOpen -> NowPlaying(radio, now, vm, onBack = onCloseNow, modifier = modifier)
         else -> StationList(radio, vm, now, onPlayed = onOpenNow, onAdd = { adding = true }, modifier = modifier)
@@ -387,11 +391,12 @@ private fun NowPlaying(radio: Radio, now: RadioLive.Now, vm: ListenViewModel, on
                     Modifier
                         .size(68.dp)
                         .clip(CircleShape)
-                        .background(Sea.Coral)
+                        .background(Sea.Inverse)
                         .clickable(role = Role.Button, onClickLabel = if (on) "Pause" else "Play", onClick = vm::toggle),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(if (on) LobsterIcons.Pause else LobsterIcons.Play, contentDescription = if (on) "Pause" else "Play", tint = Sea.OnCoral, modifier = Modifier.size(28.dp))
+                    // (1.22) The main action in white (black on White), as Send is.
+                    Icon(if (on) LobsterIcons.Pause else LobsterIcons.Play, contentDescription = if (on) "Pause" else "Play", tint = Sea.OnInverse, modifier = Modifier.size(28.dp))
                 }
                 IconButton(onClick = vm::next) { Icon(LobsterIcons.Next, contentDescription = "Next favourite", tint = Sea.Soft, modifier = Modifier.size(26.dp)) }
             }
@@ -543,9 +548,9 @@ fun MiniPlayer(now: RadioLive.Now, onOpen: () -> Unit, onToggle: () -> Unit, mod
         modifier
             .fillMaxWidth()
             .padding(horizontal = 12.dp, vertical = 6.dp)
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(28.dp))
             .background(Sea.Raised)
-            .border(1.dp, Sea.BorderStrong, RoundedCornerShape(16.dp))
+            .border(1.dp, Sea.BorderStrong, RoundedCornerShape(28.dp))
             .clickable(onClickLabel = "Open the player", onClick = onOpen)
             .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -557,8 +562,16 @@ fun MiniPlayer(now: RadioLive.Now, onOpen: () -> Unit, onToggle: () -> Unit, mod
             Text(status(now), color = Sea.Muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         val on = now.playing || now.buffering || now.retryIn > 0
-        IconButton(onClick = onToggle) {
-            Icon(if (on) LobsterIcons.Pause else LobsterIcons.Play, contentDescription = if (on) "Pause" else "Play", tint = Sea.Coral)
+        // (1.22) A white circle, as the player's own button is.
+        Box(
+            Modifier
+                .size(44.dp)
+                .clip(CircleShape)
+                .background(Sea.Inverse)
+                .clickable(role = Role.Button, onClickLabel = if (on) "Pause" else "Play", onClick = onToggle),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(if (on) LobsterIcons.Pause else LobsterIcons.Play, contentDescription = if (on) "Pause" else "Play", tint = Sea.OnInverse, modifier = Modifier.size(20.dp))
         }
     }
 }

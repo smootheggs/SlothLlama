@@ -48,6 +48,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -96,6 +101,9 @@ fun DeckScreen(
     onSendNow: (String) -> Unit,
     onWatches: () -> Unit,
     onOrders: () -> Unit,
+    /** (1.22) More than 0: the rail's + asked for a new order, so the order box takes the cursor. */
+    orderAsked: Int = 0,
+    onOrderFocused: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     // One page: the parts spread over the height, scrolling only when they can't fit.
@@ -115,7 +123,7 @@ fun DeckScreen(
                 StatusLine(saved, live, now, onPause)
             }
             if (!live.mailboxReady) SetupCard(live, onPair)
-            OrderBox(onSend, paperKey, onSettings)
+            OrderBox(onSend, paperKey, onSettings, orderAsked, onOrderFocused)
             TodayTiles(saved, live, now, tilesAcross, onSeeAll, onWatches, onSettings)
             val working = saved.jobs.find { it.id == live.workingId } ?: saved.jobs.find { it.state == JobState.WORKING }
             Section("Now") {
@@ -172,8 +180,17 @@ private fun StatusLine(saved: Saved, live: Live, now: Long, onPause: (Boolean) -
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun OrderBox(onSend: (OrderKind, String) -> Unit, paperKey: Boolean, onSettings: () -> Unit) {
+private fun OrderBox(onSend: (OrderKind, String) -> Unit, paperKey: Boolean, onSettings: () -> Unit, orderAsked: Int, onOrderFocused: () -> Unit) {
     var text by rememberSaveable { mutableStateOf("") }
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(orderAsked) {
+        if (orderAsked > 0) {
+            // A frame first, so the box is laid out before it's asked to take the cursor.
+            withFrameNanos { }
+            runCatching { focus.requestFocus() }
+            onOrderFocused()
+        }
+    }
     var kindId by rememberSaveable { mutableStateOf(OrderKind.RESEARCH.id) }
     val kind = OrderKind.of(kindId)
     val picks = rememberPaperPicks(paperKey)
@@ -192,7 +209,7 @@ private fun OrderBox(onSend: (OrderKind, String) -> Unit, paperKey: Boolean, onS
             BasicTextField(
                 value = text,
                 onValueChange = { text = it },
-                modifier = Modifier.weight(1f).heightIn(min = 52.dp).semantics { contentDescription = "New order" },
+                modifier = Modifier.weight(1f).heightIn(min = 52.dp).focusRequester(focus).semantics { contentDescription = "New order" },
                 textStyle = TextStyle(color = Sea.Text, fontSize = 17.sp, lineHeight = 24.sp),
                 cursorBrush = SolidColor(Sea.Coral),
                 maxLines = 5,
@@ -207,14 +224,14 @@ private fun OrderBox(onSend: (OrderKind, String) -> Unit, paperKey: Boolean, onS
                 Modifier
                     .size(52.dp)
                     .clip(CircleShape)
-                    .background(if (ready) Sea.Coral else Sea.Off)
+                    .background(if (ready) Sea.Inverse else Sea.Off)
                     .clickable(enabled = ready, role = Role.Button, onClickLabel = "Send the order") {
                         onSend(kind, if (kind == OrderKind.PAPERS) picks.order(text.trim()) else text.trim())
                         text = ""
                     },
                 contentAlignment = Alignment.Center
             ) {
-                Icon(LobsterIcons.Send, contentDescription = "Send the order", tint = if (ready) Sea.OnCoral else Sea.Muted, modifier = Modifier.size(22.dp))
+                Icon(LobsterIcons.Send, contentDescription = "Send the order", tint = if (ready) Sea.OnInverse else Sea.Muted, modifier = Modifier.size(22.dp))
             }
         }
         if (kind == OrderKind.RESEARCH && text.isNotBlank()) {

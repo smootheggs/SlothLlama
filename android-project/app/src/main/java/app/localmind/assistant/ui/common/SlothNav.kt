@@ -21,6 +21,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import app.localmind.assistant.ui.theme.SharedLook
+import androidx.compose.ui.graphics.Color
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AutoStories
 import androidx.compose.material.icons.outlined.Calculate
@@ -32,7 +36,6 @@ import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.School
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -88,12 +91,14 @@ fun slotIcon(slot: BarSlot): ImageVector = when (slot) {
 val LocalRailShown = staticCompositionLocalOf { false }
 
 /**
- * The rail, built like SlothLobster's: the SlothLlama mark at the top, the places, your fifth, and Search
- * and Settings at the foot. The place you're on is moss, with a mark at the rail's edge. Used on
- * every screen but a phone held upright (the Y700 either way, the Ultra, a phone on its side).
- * A count rides on its place ("9" on Learn for cards due). [compact] (a phone on its side) packs
- * it into 80 dp and 48 dp rows; a screen too short even for that scrolls the rail rather than lose
- * Settings.
+ * The rail, the same as SlothLobster's (2.3): the SlothLlama mark, a white + for a new chat and
+ * Search under it, the places, your fifth, and Settings at the foot. The place you're on has a
+ * soft moss pill behind its icon; nothing marks the rail's edge and no line divides it from the
+ * page (the page sits in its own rounded sheet). Used on every screen but a phone held upright
+ * (the Y700 either way, the Ultra, a phone on its side). A count rides on its place ("9" on Learn
+ * for cards due). [labels] off (Settings → Look → Compact rail) shows the icons alone. [compact]
+ * (a phone on its side) packs it into shorter rows; a screen too short even for that scrolls the
+ * rail rather than lose Settings.
  */
 @Composable
 fun SlothRail(
@@ -101,73 +106,113 @@ fun SlothRail(
     settingsOpen: Boolean,
     counts: Map<Place, Int>,
     compact: Boolean,
-    /** Your fifth place, when it isn't already at the rail's foot (Search, Settings). */
+    /** Your fifth place, when it isn't already on the rail (Search, Settings). */
     slot: NavSlot?,
     onPlace: (Place) -> Unit,
     onSearch: () -> Unit,
     onSettings: () -> Unit,
     modifier: Modifier = Modifier,
     /** (1.86) Search everything is open. */
-    searchOpen: Boolean = false
+    searchOpen: Boolean = false,
+    /** (2.3) The places' names under their icons; off, the rail is narrower. */
+    labels: Boolean = true,
+    /** (2.3) The rail's white +. */
+    onNewChat: () -> Unit = {}
 ) {
-    val item = if (compact) 48.dp else 64.dp
-    val mark = if (compact) 36.dp else 56.dp
+    val item = when {
+        !labels -> 48.dp
+        compact -> 52.dp
+        else -> 60.dp
+    }
+    val mark = if (compact) 36.dp else 52.dp
+    val gap = if (compact) 4.dp else 6.dp
+    val places = Place.entries.size + (if (slot != null) 1 else 0)
     // Everything stacked, gaps included; a shorter screen scrolls the rail rather than lose Settings.
-    val needs = mark + (if (compact) 4.dp else 14.dp) + item * (Place.entries.size + 2 + (if (slot != null) 1 else 0)) + (if (compact) 16.dp else 32.dp) +
-        (if (compact) 0.dp else 6.dp * (Place.entries.size + 3))
-    BoxWithConstraints(modifier.width(if (compact) 80.dp else 96.dp).fillMaxHeight()) {
+    val needs = mark + 12.dp + SharedLook.CircleButton * 3 + item * places + gap * (places + 6) + 32.dp
+    BoxWithConstraints(modifier.width(if (labels) SharedLook.RailWidth else SharedLook.RailCompactWidth).fillMaxHeight()) {
         val fits = maxHeight >= needs
         Column(
             Modifier
                 .fillMaxWidth()
                 .then(if (fits) Modifier.fillMaxHeight() else Modifier.verticalScroll(rememberScrollState()))
-                .padding(vertical = if (compact) 8.dp else 16.dp),
+                .padding(vertical = if (compact) 8.dp else 12.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(if (compact) 0.dp else 6.dp)
+            verticalArrangement = Arrangement.spacedBy(gap)
         ) {
             Image(
                 painterResource(R.drawable.sloth_llama),
                 contentDescription = "SlothLlama: a sloth riding a llama",
                 modifier = Modifier.size(width = mark * 8 / 7, height = mark)
             )
-            Spacer(Modifier.height(if (compact) 4.dp else 14.dp))
+            Spacer(Modifier.height(if (compact) 2.dp else 6.dp))
+            RailCircle(Icons.Outlined.Add, "New chat", onClick = onNewChat, main = true)
+            RailCircle(Icons.Outlined.Search, "Search", onClick = onSearch, selected = searchOpen)
+            Spacer(Modifier.height(if (compact) 2.dp else 6.dp))
             Place.entries.forEach { p ->
-                RailItem(p.icon, p.label, selected = p == current && !settingsOpen, count = counts[p], height = item) { onPlace(p) }
+                RailItem(p.icon, p.label, selected = p == current && !settingsOpen, count = counts[p], height = item, labels = labels) { onPlace(p) }
             }
-            slot?.let { RailItem(it.icon, it.label, selected = it.selected, count = null, height = item, onClick = it.onClick) }
-            if (fits) Spacer(Modifier.weight(1f))
-            RailItem(Icons.Outlined.Search, "Search", selected = searchOpen, count = null, height = item, onClick = onSearch)
-            RailItem(Icons.Outlined.Settings, "Settings", selected = settingsOpen, count = null, height = item, onClick = onSettings)
+            slot?.let { RailItem(it.icon, it.label, selected = it.selected, count = null, height = item, labels = labels, onClick = it.onClick) }
+            if (fits) Spacer(Modifier.weight(1f)) else Spacer(Modifier.height(12.dp))
+            RailCircle(Icons.Outlined.Settings, "Settings", onClick = onSettings, selected = settingsOpen)
         }
     }
 }
 
-/** A rail entry: icon over label; the chosen one is moss with a mark at the edge. */
+/**
+ * (2.3) A round button on the rail: [main] is the one main action, white on OLED black (New
+ * chat); [selected] wears the moss pill's colours (Search or Settings while open).
+ */
 @Composable
-private fun RailItem(icon: ImageVector, label: String, selected: Boolean, count: Int?, height: Dp, onClick: () -> Unit) {
+private fun RailCircle(icon: ImageVector, label: String, onClick: () -> Unit, main: Boolean = false, selected: Boolean = false) {
     Box(
+        Modifier
+            .size(SharedLook.CircleButton)
+            .clip(CircleShape)
+            .background(
+                when {
+                    main -> P.Inverse
+                    selected -> P.AccentSoft
+                    else -> P.Elevated
+                }
+            )
+            .clickable(role = Role.Button, onClickLabel = label, onClick = onClick)
+            .semantics {
+                contentDescription = label
+                this.selected = selected
+            },
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            icon, contentDescription = null, modifier = Modifier.size(22.dp),
+            tint = when {
+                main -> P.OnInverse
+                selected -> P.Accent
+                else -> P.Text
+            }
+        )
+    }
+}
+
+/** A rail entry: the icon in its pill (moss on the place you're on), its name under it unless the rail is compact. */
+@Composable
+private fun RailItem(icon: ImageVector, label: String, selected: Boolean, count: Int?, height: Dp, labels: Boolean, onClick: () -> Unit) {
+    Column(
         Modifier
             .fillMaxWidth()
             .heightIn(min = height)
             .clickable(role = Role.Tab, onClick = onClick)
             .semantics {
                 this.selected = selected
-                if (count != null && count > 0) contentDescription = "$label, $count"
+                when {
+                    count != null && count > 0 -> contentDescription = "$label, $count"
+                    !labels -> contentDescription = label
+                }
             },
-        contentAlignment = Alignment.Center
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically)
     ) {
-        if (selected) {
-            Box(
-                Modifier
-                    .align(Alignment.CenterStart)
-                    .width(3.dp)
-                    .height(36.dp)
-                    .clip(RoundedCornerShape(topEnd = 3.dp, bottomEnd = 3.dp))
-                    .background(P.Accent)
-            )
-        }
-        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(if (height < 56.dp) 2.dp else 4.dp)) {
-            CountedIcon(icon, if (selected) P.Accent else P.Muted, count)
+        PlacePill(icon, selected, count)
+        if (labels) {
             Text(
                 label, color = if (selected) P.Text else P.Muted, maxLines = 1, softWrap = false,
                 style = SlothType.Small.copy(fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal)
@@ -176,46 +221,50 @@ private fun RailItem(icon: ImageVector, label: String, selected: Boolean, count:
     }
 }
 
+/** (2.3) A place's icon in its pill, as SlothLobster's: moss on the place you're on, bare otherwise. */
+@Composable
+private fun PlacePill(icon: ImageVector, on: Boolean, count: Int?) {
+    Box(
+        Modifier
+            .size(width = SharedLook.PillWidth, height = SharedLook.PillHeight)
+            .clip(RoundedCornerShape(SharedLook.PillHeight / 2))
+            .background(if (on) P.AccentSoft else Color.Transparent),
+        contentAlignment = Alignment.Center
+    ) {
+        CountedIcon(icon, if (on) P.Accent else P.Muted, count)
+    }
+}
+
 /**
  * The same places along the bottom of a phone held upright, with your fifth (1.74), as SlothLobster's bar: an icon
- * over its name, moss on the place you're on, with a short mark above it. Hidden while the
- * keyboard is up, so a chat's box keeps the room.
+ * in a pill over its name, the moss pill on the place you're on (2.3, without the line above the
+ * bar). Hidden while the keyboard is up, so a chat's box keeps the room.
  */
 @Composable
 fun SlothBar(current: Place?, counts: Map<Place, Int>, slot: NavSlot, onPlace: (Place) -> Unit, modifier: Modifier = Modifier) {
-    Column(modifier.fillMaxWidth().background(P.Canvas)) {
-        HorizontalDivider(color = P.Border)
-        Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp)) {
-            // The four places, then your fifth.
-            val items = Place.entries.map { p -> NavSlot(p.label, p.icon, p == current) { onPlace(p) } to counts[p] } + (slot to null)
-            items.forEach { (item, count) ->
-                val on = item.selected
-                Box(
-                    Modifier
-                        .weight(1f)
-                        .heightIn(min = 60.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                        .clickable(role = Role.Tab, onClick = item.onClick)
-                        .semantics {
-                            selected = on
-                            count?.takeIf { it > 0 }?.let { contentDescription = "${item.label}, $it" }
-                        },
-                    contentAlignment = Alignment.Center
-                ) {
-                    if (on) {
-                        Box(
-                            Modifier.align(Alignment.TopCenter).width(32.dp).height(3.dp)
-                                .clip(RoundedCornerShape(bottomStart = 3.dp, bottomEnd = 3.dp)).background(P.Accent)
-                        )
-                    }
-                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        CountedIcon(item.icon, if (on) P.Accent else P.Muted, count)
-                        Text(
-                            item.label, color = if (on) P.Text else P.Muted, maxLines = 1, softWrap = false,
-                            style = SlothType.Small.copy(fontWeight = if (on) FontWeight.Medium else FontWeight.Normal)
-                        )
-                    }
-                }
+    Row(modifier.fillMaxWidth().background(P.Canvas).padding(start = 4.dp, end = 4.dp, top = 6.dp, bottom = 6.dp)) {
+        // The four places, then your fifth.
+        val items = Place.entries.map { p -> NavSlot(p.label, p.icon, p == current) { onPlace(p) } to counts[p] } + (slot to null)
+        items.forEach { (item, count) ->
+            val on = item.selected
+            Column(
+                Modifier
+                    .weight(1f)
+                    .heightIn(min = 60.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .clickable(role = Role.Tab, onClick = item.onClick)
+                    .semantics {
+                        selected = on
+                        count?.takeIf { it > 0 }?.let { contentDescription = "${item.label}, $it" }
+                    },
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically)
+            ) {
+                PlacePill(item.icon, on, count)
+                Text(
+                    item.label, color = if (on) P.Text else P.Muted, maxLines = 1, softWrap = false,
+                    style = SlothType.Small.copy(fontWeight = if (on) FontWeight.Medium else FontWeight.Normal)
+                )
             }
         }
     }

@@ -15,6 +15,11 @@ Details live elsewhere: `android-project/README.md` (what each part does), `docs
   - **Listen** (Lobster 1.21): the Lobster's live radio tab (Radio Browser stations, HTTPS only),
     with **favourites**, a **sleep** timer and **Wake me with the radio** (the radio alarm). It
     plays in the Lobster only; nothing goes through the mailbox. Avoid: "streaming app", "player app".
+- **The shared look** (Llama 2.3, Lobster 1.22): one design for both apps, after Claude's.
+  **SharedLook** is the file of greys and sizes, the same in both (`scripts/check-shared-look.sh`);
+  the **sheet** is the rounded panel a page sits in beside the rail; the **pill** marks the place
+  you're on; **compact rail** is the rail without names. Moss is the Llama's one colour, coral the
+  Lobster's; the main action is white ("inverse"). Avoid: "card" for the sheet, "tab bar" for the rail.
 - **The mailbox**: the link between them for everything they exchange. A shared folder (same
   tablet, or synced with Syncthing) of encrypted files. Avoid: "API", "sync", "server".
 - **The hand-off** (Llama 1.43, Lobster 1.11): the one other link, on the same tablet only. The

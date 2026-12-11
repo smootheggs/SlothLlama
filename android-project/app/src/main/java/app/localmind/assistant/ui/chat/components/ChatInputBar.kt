@@ -407,11 +407,12 @@ private fun RoundAction(
         Modifier
             .size(36.dp)
             .clip(CircleShape)
-            .background(if (filled) P.Accent else P.Border)
+            // (2.3) Send and Stop in white on OLED black (black on White), as in SlothLobster.
+            .background(if (filled) P.Inverse else P.Border)
             .clickable(enabled = enabled, onClickLabel = contentDescription, onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
-        icon(if (filled) P.OnAccent else P.Faint)
+        icon(if (filled) P.OnInverse else P.Faint)
     }
 }
 

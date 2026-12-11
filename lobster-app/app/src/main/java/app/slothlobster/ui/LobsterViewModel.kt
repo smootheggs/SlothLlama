@@ -36,6 +36,12 @@ class LobsterViewModel(app: Application) : AndroidViewModel(app) {
     fun openListen() { _listenAsked.value += 1 }
     fun listenUsed() { _listenAsked.value = 0 }
 
+    /** (1.22) The rail's + asks for a new order: the Deck puts the cursor in its order box. */
+    private val _orderAsked = MutableStateFlow(0)
+    val orderAsked: StateFlow<Int> = _orderAsked.asStateFlow()
+    fun askOrder() { _orderAsked.value += 1 }
+    fun orderUsed() { _orderAsked.value = 0 }
+
     /** Text shared to the Lobster from another app, waiting in the order box. */
     private val _shared = MutableStateFlow<String?>(null)
     val shared: StateFlow<String?> = _shared.asStateFlow()

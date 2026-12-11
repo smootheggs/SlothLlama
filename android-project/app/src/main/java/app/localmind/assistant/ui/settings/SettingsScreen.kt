@@ -93,6 +93,9 @@ fun SettingsScreen(
     onPrivacyScreenChange: (Boolean) -> Unit,
     fullScreen: Boolean,
     onFullScreenChange: (Boolean) -> Unit,
+    /** (2.3) The rail without the places' names. */
+    compactRail: Boolean,
+    onCompactRailChange: (Boolean) -> Unit,
     chineseStyle: ChineseStyle,
     onChineseScriptChange: (ChineseScript) -> Unit,
     onRomanizationChange: (Boolean) -> Unit,
@@ -202,6 +205,13 @@ fun SettingsScreen(
                         detail = "Hide the status bar and the taskbar. Swipe in from the bottom or top edge to show them for a moment.",
                         checked = fullScreen,
                         onCheckedChange = onFullScreenChange
+                    )
+                    HorizontalDivider(color = P.Border)
+                    ToggleRow(
+                        title = "Compact rail",
+                        detail = "On the tablet or a phone on its side, show the places' icons without their names.",
+                        checked = compactRail,
+                        onCheckedChange = onCompactRailChange
                     )
                     HorizontalDivider(color = P.Border)
                     ToggleRow(

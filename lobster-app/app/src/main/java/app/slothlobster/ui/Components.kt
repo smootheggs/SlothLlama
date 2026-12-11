@@ -32,6 +32,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -165,14 +166,15 @@ fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifi
         modifier
             .defaultMinSize(minHeight = 48.dp)
             .clip(RoundedCornerShape(14.dp))
-            .background(if (enabled) Sea.Coral else Sea.Off)
+            .background(if (enabled) Sea.Inverse else Sea.Off)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(horizontal = 18.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)
     ) {
-        if (icon != null) Icon(icon, null, tint = if (enabled) Sea.OnCoral else Sea.Muted, modifier = Modifier.size(18.dp))
-        Text(text, color = if (enabled) Sea.OnCoral else Sea.Muted, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+        // (1.22) White on OLED black, black on White: the one main action, as in SlothLlama.
+        if (icon != null) Icon(icon, null, tint = if (enabled) Sea.OnInverse else Sea.Muted, modifier = Modifier.size(18.dp))
+        Text(text, color = if (enabled) Sea.OnInverse else Sea.Muted, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
     }
 }
 
@@ -330,4 +332,56 @@ fun dayLabel(at: Long, now: Long): String = when (dayOf(now) - dayOf(at)) {
     0 -> "Today"
     1 -> "Yesterday"
     else -> SimpleDateFormat("EEEE d MMMM", Locale.ENGLISH).format(Date(at))
+}
+
+/**
+ * (1.22) A page's rounded sheet beside the rail, as in SlothLlama: the gap around it separates it
+ * from the rail, so there's no line between them. Inside, the sheet is the page's background, so
+ * a page painting [Sea.Canvas] paints the sheet.
+ */
+@Composable
+fun Sheet(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    val colors = LocalSea.current
+    Box(modifier.clip(RoundedCornerShape(SharedLook.SheetCorner)).background(colors.sheet)) {
+        LobsterTheme(colors.inSheet(), content)
+    }
+}
+
+/**
+ * (1.22) A round button: [main] is the one main action, filled with [Sea.Inverse] (New order);
+ * [selected] wears the coral pill (Settings while it's open).
+ */
+@Composable
+fun CircleButton(
+    icon: ImageVector,
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    main: Boolean = false,
+    selected: Boolean = false
+) {
+    val fill = when {
+        main -> Sea.Inverse
+        selected -> Sea.CoralSoft
+        else -> Sea.Raised
+    }
+    val tint = when {
+        main -> Sea.OnInverse
+        selected -> Sea.Coral
+        else -> Sea.Soft
+    }
+    Box(
+        modifier
+            .size(SharedLook.CircleButton)
+            .clip(CircleShape)
+            .background(fill)
+            .clickable(role = Role.Button, onClickLabel = label, onClick = onClick)
+            .semantics {
+                contentDescription = label
+                this.selected = selected
+            },
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(22.dp))
+    }
 }

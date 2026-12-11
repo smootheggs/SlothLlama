@@ -35,6 +35,11 @@ enum class ThemeMode(val label: String) {
 data class SlothColors(
     val isDark: Boolean,
     val canvas: Color,        // app background
+    /**
+     * (2.3) The rounded sheet a page sits in beside the rail; inside it, [canvas] is this. A theme
+     * of its own (the Atlas's Paper) can leave it out: its page is then the sheet's colour.
+     */
+    val sheet: Color = canvas,
     val surface: Color,       // cards, drawer
     val elevated: Color,      // composer, user bubble, inputs
     val border: Color,        // hairlines
@@ -55,61 +60,83 @@ data class SlothColors(
     val codeText: Color,
     val scrim: Color,
     /** SlothLobster's coral, used only for Lobster things (it's the sister app's own colour). */
-    val lobster: Color
-)
+    val lobster: Color,
+    /** (2.3) Send, Stop and New chat: the text colour as a fill, white on OLED black. */
+    val inverse: Color = text,
+    val onInverse: Color = canvas
+) {
+    /** (2.3) The colours inside the sheet: the sheet is the page's background. */
+    fun inSheet(): SlothColors = copy(canvas = sheet)
+}
 
 /**
  * OLED black with a moss-green accent: the sloth's moss, calm and warm next to the mascot, and a
- * land-and-forest twin to SlothLobster's sea coral. Neutrals lean slightly green to match.
- * Contrast on black: text 18.7:1, muted 9.2:1, faint 6.0:1, accent 11.1:1.
+ * land-and-forest twin to SlothLobster's sea coral. (2.3) The greys are [SharedLook]'s, the same
+ * as SlothLobster's, neutral rather than green. Lowest contrast over canvas, sheet, surface and
+ * elevated: text 14.2:1, muted 6.3:1, faint 5.0:1, accent 8.4:1; controls 3.1:1.
  */
-val OledColors = SlothColors(
-    isDark = true,
-    canvas = Color(0xFF000000),
-    surface = Color(0xFF0C0E0D),
-    elevated = Color(0xFF161917),
-    border = Color(0xFF222624),
-    borderStrong = Color(0xFF333833),
-    control = Color(0xFF636A62),      // 3.8:1 on black, 3.2:1 on elevated
-    text = Color(0xFFF2F2EF),
-    muted = Color(0xFFA9ADA7),
-    faint = Color(0xFF858A83),
-    accent = Color(0xFF9CC98A),
-    onAccent = Color(0xFF10200B),
-    accentSoft = Color(0xFF1A2416),
-    success = Color(0xFF9CC98A),      // (1.70) moss: one green, not a second one
-    warning = Color(0xFFFBBF24),
-    danger = Color(0xFFF87171),
-    dangerSoft = Color(0xFF2A1517),
-    codeBackground = Color(0xFF0E1014),
-    codeText = Color(0xFFE4E7EC),
-    scrim = Color(0x99000000),
-    lobster = Color(0xFFF0937A)
-)
+val OledColors = SharedLook.Oled.let { g ->
+    SlothColors(
+        isDark = true,
+        canvas = g.canvas,
+        sheet = g.sheet,
+        surface = g.card,
+        elevated = g.raised,
+        border = g.border,
+        borderStrong = g.borderStrong,
+        control = g.control,
+        text = g.text,
+        muted = g.muted,
+        faint = g.faint,
+        accent = Color(0xFF9CC98A),
+        onAccent = Color(0xFF10200B),
+        accentSoft = Color(0xFF1A2416),
+        success = Color(0xFF9CC98A),      // (1.70) moss: one green, not a second one
+        warning = Color(0xFFFBBF24),
+        danger = Color(0xFFF87171),
+        dangerSoft = Color(0xFF2A1517),
+        codeBackground = Color(0xFF171719),
+        codeText = Color(0xFFE4E7EC),
+        scrim = Color(0x99000000),
+        lobster = Color(0xFFF0937A),
+        inverse = g.inverse,
+        onInverse = g.onInverse
+    )
+}
 
-val LightColors = SlothColors(
-    isDark = false,
-    canvas = Color(0xFFFFFFFF),
-    surface = Color(0xFFF7F7F8),
-    elevated = Color(0xFFF1F2F4),
-    border = Color(0xFFE3E5E8),
-    borderStrong = Color(0xFFCDD1D6),
-    control = Color(0xFF7E847C),      // 3.8:1 on white, 3.6:1 on surface
-    text = Color(0xFF131418),
-    muted = Color(0xFF5A6058),
-    faint = Color(0xFF646962),        // 5.0:1 on elevated (was 4.3:1)
-    accent = Color(0xFF3D6B2C),       // deep moss: 6.3:1 on white (the dark theme's moss is too pale)
-    onAccent = Color(0xFFFFFFFF),
-    accentSoft = Color(0xFFEEF4EA),
-    success = Color(0xFF3D6B2C),      // (1.70) moss
-    warning = Color(0xFFB45309),
-    danger = Color(0xFFB91C1C),       // 5.8:1 on elevated (was 4.3:1)
-    dangerSoft = Color(0xFFFDECEC),
-    codeBackground = Color(0xFFF5F6F8),
-    codeText = Color(0xFF1F2328),
-    scrim = Color(0x66000000),
-    lobster = Color(0xFFB4492E)
-)
+/**
+ * White, with a deep moss (5.4:1 even on elevated: the dark theme's moss is too pale on white).
+ * Lowest contrast over canvas, sheet, surface and elevated: text 15.9:1, muted 5.9:1, faint
+ * 5.0:1; controls 3.5:1.
+ */
+val LightColors = SharedLook.White.let { g ->
+    SlothColors(
+        isDark = false,
+        canvas = g.canvas,
+        sheet = g.sheet,
+        surface = g.card,
+        elevated = g.raised,
+        border = g.border,
+        borderStrong = g.borderStrong,
+        control = g.control,
+        text = g.text,
+        muted = g.muted,
+        faint = g.faint,
+        accent = Color(0xFF3D6B2C),
+        onAccent = Color(0xFFFFFFFF),
+        accentSoft = Color(0xFFEEF4EA),
+        success = Color(0xFF3D6B2C),      // (1.70) moss
+        warning = Color(0xFFA24A07),      // (2.3) a shade deeper: 5.1:1 on the new elevated
+        danger = Color(0xFFB91C1C),
+        dangerSoft = Color(0xFFFDECEC),
+        codeBackground = Color(0xFFF0F0EE),
+        codeText = Color(0xFF1F2328),
+        scrim = Color(0x66000000),
+        lobster = Color(0xFFB4492E),
+        inverse = g.inverse,
+        onInverse = g.onInverse
+    )
+}
 
 val LocalSlothColors = staticCompositionLocalOf { OledColors }
 
@@ -231,9 +258,19 @@ class AppearanceStore @Inject constructor(@ApplicationContext context: Context) 
         _fullScreen.value = enabled
     }
 
+    private val _compactRail = MutableStateFlow(prefs.getBoolean(KEY_COMPACT_RAIL, false))
+    /** (2.3) The rail shows the places' icons without their names. */
+    val compactRail: StateFlow<Boolean> = _compactRail.asStateFlow()
+
+    fun setCompactRail(on: Boolean) {
+        prefs.edit().putBoolean(KEY_COMPACT_RAIL, on).apply()
+        _compactRail.value = on
+    }
+
     private companion object {
         const val KEY = "theme_mode"
         const val KEY_PRIVACY = "privacy_screen"
         const val KEY_FULL_SCREEN = "full_screen"
+        const val KEY_COMPACT_RAIL = "compact_rail"
     }
 }

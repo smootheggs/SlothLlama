@@ -4,6 +4,41 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 2.3.0 — 2026-12-11
+
+**One look with the SlothLobster (part 1 of 3)**
+
+- **The page sits in a rounded sheet** beside the rail, set off by a gap instead of the line
+  that used to run down the rail's edge. Every page shows in it as it was; only the background
+  is the sheet's.
+- **The rail**: the place you're on has a soft moss pill behind its icon, where it had a mark at
+  the rail's edge. A white **+** at the top starts a new chat, with **Search** under it, and
+  **Settings** is a round button at the foot. Your fifth place stays with the others.
+- **Compact rail** (Settings → Look): the icons without their names, for a narrower rail.
+- **The bar on a phone** has the same pills, and no line above it.
+- **Send in white**: the chat box's Send and Stop, and Send on the Lobster page, are white on
+  OLED black (black on White). Moss stays for where you are, counts and what's on.
+- **Greys shared with the SlothLobster** and neutral rather than green; cards and boxes sit a
+  step lighter so they read on the sheet. All text is still 4.5:1 or better in both themes
+  (White's amber warning is a shade deeper to stay there).
+
+## SlothLobster 1.22.0 — 2026-12-11
+
+**One look with SlothLlama (part 1 of 3)**
+
+- **The page sits in a rounded sheet** beside the rail, with a gap instead of the line. On wide
+  screens the Deck, Orders and Listen show two sheets side by side.
+- **The rail**: the tab you're on has a soft coral pill instead of the mark at the rail's edge;
+  a white **+** at the top opens the Deck with the cursor in the order box; **Settings** is a
+  round button at the foot.
+- **Compact rail** (Settings → Look): the icons without their names.
+- **The bar on a phone** has the same pills, and no line above it.
+- **Send in white**: the order box's Send, the main buttons (Send now, Pair…) and the radio's
+  play button are white on OLED black, black on White. Coral stays for where you are, new
+  things and progress.
+- **Greys shared with SlothLlama** (one file, the same in both apps; the build flags it if the
+  two drift apart). All text is still 4.5:1 or better in both themes.
+
 ## SlothLobster 1.21.2 — 2026-12-10
 
 **Cleaner "On air"**

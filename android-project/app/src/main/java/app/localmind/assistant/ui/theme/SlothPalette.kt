@@ -29,6 +29,11 @@ object SlothPalette {
     val CodeBackground: Color @Composable @ReadOnlyComposable get() = LocalSlothColors.current.codeBackground
     val CodeText: Color @Composable @ReadOnlyComposable get() = LocalSlothColors.current.codeText
     val Lobster: Color @Composable @ReadOnlyComposable get() = LocalSlothColors.current.lobster
+    /** (2.3) The sheet a page sits in beside the rail. */
+    val Sheet: Color @Composable @ReadOnlyComposable get() = LocalSlothColors.current.sheet
+    /** (2.3) Send, Stop, New chat: white on OLED black, black on White. */
+    val Inverse: Color @Composable @ReadOnlyComposable get() = LocalSlothColors.current.inverse
+    val OnInverse: Color @Composable @ReadOnlyComposable get() = LocalSlothColors.current.onInverse
 }
 
 /** (1.75) The Trader's Au, in gold, wherever its badge shows (Home, the chat list, the edition). */

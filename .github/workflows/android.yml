@@ -221,6 +221,16 @@ jobs:
             exit 1
           fi
 
+      - name: Check the look shared with SlothLobster (SharedLook.kt the same in both apps)
+        if: success() || failure()
+        run: |
+          if scripts/check-shared-look.sh; then
+            echo "### ✅ SharedLook.kt matches SlothLobster's" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "### ⚠️ SharedLook.kt differs from SlothLobster's (see the log)" >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+
   # Android lint, as a report to read (the lint-report artifact). It runs beside the build and never
   # holds up the APK or a release: what it finds is fixed in later changes, on purpose.
   lint:
