@@ -15,6 +15,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import app.localmind.assistant.ui.common.LocalRailShown
 import app.localmind.assistant.ui.common.windowRoom

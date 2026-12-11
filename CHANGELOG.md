@@ -4,6 +4,15 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 2.3.1 — 2026-12-11
+
+**Build fix: the first release with the shared look**
+
+- 2.3.0 didn't build, so it was never released. The new rounded sheet beside the rail clips the
+  page to its corners, and the code that does it was missing one import (`clip`). The check that
+  should have caught it took `import …draw.clipToBounds` for `import …draw.clip`, because one
+  begins with the other. Nothing else changes: everything under 2.3.0 arrives with this release.
+
 ## SlothLlama 2.3.0 — 2026-12-11
 
 **One look with the SlothLobster (part 1 of 3)**
