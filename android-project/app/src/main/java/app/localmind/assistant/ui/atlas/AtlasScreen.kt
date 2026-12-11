@@ -433,7 +433,7 @@ private fun PlacePanel(a: Arrival, vm: AtlasViewModel) {
             Modifier.padding(top = 16.dp).fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(P.Elevated).padding(horizontal = 14.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            Text("WHY HERE", color = P.Faint, fontSize = 11.sp, letterSpacing = 1.2.sp, fontWeight = FontWeight.Medium)
+            Text("Why here", color = P.Muted, style = app.localmind.assistant.ui.theme.SlothType.Section)
             Text(a.why, color = P.Muted, fontSize = 13.sp, lineHeight = 19.sp)
         }
     }
@@ -496,7 +496,7 @@ private fun FactTile(name: String, value: String, note: String, modifier: Modifi
 
 @Composable
 private fun PanelLabel(text: String) {
-    Text(text.uppercase(), color = P.Faint, fontSize = 11.sp, letterSpacing = 1.2.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(top = 18.dp, bottom = 8.dp))
+    Text(text, color = P.Muted, style = app.localmind.assistant.ui.theme.SlothType.Section, modifier = Modifier.padding(top = 18.dp, bottom = 8.dp))
 }
 
 /**

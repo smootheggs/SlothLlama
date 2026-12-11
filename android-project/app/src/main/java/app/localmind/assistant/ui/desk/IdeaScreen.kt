@@ -127,7 +127,7 @@ fun IdeaScreen(ideaId: String, ui: DeskUi, vm: DeskViewModel, onBack: () -> Unit
 @Composable
 private fun YourWords(idea: Idea, vm: DeskViewModel) {
     var note by remember { mutableStateOf("") }
-    Label("THE IDEA, IN YOUR WORDS")
+    Label("The idea, in your words")
     Card(padding = 20.dp) {
         Text(idea.thesis, color = P.Text, fontSize = 20.sp, lineHeight = 28.sp)
         if (idea.why.isNotBlank()) Fact("Why you think so", idea.why)
@@ -150,7 +150,7 @@ private fun YourWords(idea: Idea, vm: DeskViewModel) {
         )
     }
     if (idea.notes.isNotEmpty()) {
-        Label("NOTES")
+        Label("Notes")
         idea.notes.forEach { n ->
             Text("${day(n.at)} · ${n.text}", color = P.Muted, fontSize = 13.sp, lineHeight = 19.sp, modifier = Modifier.padding(bottom = 6.dp))
         }
@@ -175,7 +175,7 @@ private fun day(at: Long): String = Instant.ofEpochMilli(at).atZone(ZoneId.syste
 private fun TheRule(idea: Idea, item: PathItem?, ui: DeskUi, vm: DeskViewModel, onReview: () -> Unit) {
     val saved = ui.rules.firstOrNull { it.id == idea.ruleId }
     if (saved != null) {
-        Label("THE RULE")
+        Label("The rule")
         Card(padding = 20.dp) {
             Text(saved.name, color = P.Text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
             item?.line?.let { Text(it, color = P.Faint, fontSize = 12.sp, modifier = Modifier.padding(top = 2.dp)) }
@@ -197,7 +197,7 @@ private fun TheRule(idea: Idea, item: PathItem?, ui: DeskUi, vm: DeskViewModel, 
     }
     val draft = remember(idea.draftCard, ui.tickers) { vm.draftFor(idea) }
     if (draft != null) {
-        Label("THE TRADER'S DRAFT")
+        Label("The trader's draft")
         Card(padding = 20.dp) {
             val r = draft.rule
             if (r != null) {

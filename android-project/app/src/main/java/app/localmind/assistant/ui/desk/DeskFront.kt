@@ -63,20 +63,20 @@ import java.time.LocalDate
 internal fun DeskFront(ui: DeskUi, vm: DeskViewModel, trading: TradingViewModel, wide: Boolean, prices: @Composable () -> Unit) {
     val ideas: @Composable () -> Unit = {
         PathChips(null, counts(ui))
-        Label("YOUR IDEAS")
+        Label("Your ideas")
         YourIdeas(ui, vm, trading)
-        Label("FROM THE SHELF")
+        Label("From the shelf")
         Shelf(ui, vm)
     }
     val tonight: @Composable () -> Unit = {
         prices()
         if (ui.hasData && ui.tonight.isNotEmpty()) {
-            Label("TONIGHT")
+            Label("Tonight")
             ui.tonight.forEach { t -> TonightCard(t, vm, compact = true) }
         }
         if (ui.ready) {
             // (1.72) The label only when a review is waiting; otherwise the card is one quiet line.
-            if (ui.reviewWaiting != null) Label("SUNDAY'S REVIEW") else Spacer(Modifier.height(16.dp))
+            if (ui.reviewWaiting != null) Label("Sunday's review") else Spacer(Modifier.height(16.dp))
             SundayCard(ui, vm)
         }
         ui.waiting.forEach { (name, missing) ->

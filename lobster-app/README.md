@@ -145,6 +145,9 @@ New in 1.3:
   (1.23.1) The Deck's parts spread over a tall screen but stay at least 20 dp apart on a phone.
   (1.23.2) Like SlothLlama, the app keeps clear of the system bars and the keyboard but not of
   the camera's cutout at the side, so a phone on its side uses its full width.
+  (1.24) Orders' form is the writing box too (`ui/WritingBox.kt`, shared with the Deck); the
+  player's sleep timer is one segmented choice in a quiet card; the Log has no lines between
+  entries.
 - **A Deck that does more on one page**: give orders right there (research shows the searches it
   will run as you type), Today in numbers (brought back, watches, the next brief, search
   engines answering), the job in hand with Send now, and what's coming up.

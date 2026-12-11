@@ -409,7 +409,7 @@ internal fun Card(modifier: Modifier = Modifier, padding: androidx.compose.ui.un
 @Composable
 internal fun Label(text: String) {
     Text(
-        text, color = P.Faint, fontSize = 12.sp, letterSpacing = 1.4.sp, fontWeight = FontWeight.Medium,
+        text, color = P.Muted, style = app.localmind.assistant.ui.theme.SlothType.Section,
         modifier = Modifier.padding(top = 24.dp, bottom = 10.dp).semantics { heading() }
     )
 }
@@ -432,7 +432,7 @@ internal fun OutlineButton(label: String, onClick: () -> Unit) {
 
 @Composable
 internal fun SubLabel(text: String) {
-    Text(text, color = P.Faint, fontSize = 10.sp, letterSpacing = 1.1.sp, modifier = Modifier.padding(top = 12.dp, bottom = 4.dp))
+    Text(text, color = P.Faint, style = app.localmind.assistant.ui.theme.SlothType.Small, modifier = Modifier.padding(top = 12.dp, bottom = 4.dp))
 }
 
 @Composable

@@ -1,5 +1,6 @@
 package app.slothlobster.ui
 
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -384,5 +385,39 @@ fun CircleButton(
         contentAlignment = Alignment.Center
     ) {
         Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(22.dp))
+    }
+}
+
+/**
+ * (1.24) A segmented choice, as in the mockups: one rounded track with the chosen option lifted.
+ * Each option reads as a radio button; [label] says what it means aloud ("Sleep in 30 minutes").
+ */
+@Composable
+fun Segmented(options: List<String>, selected: Int, label: (Int) -> String = { options[it] }, onPick: (Int) -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .background(Sea.Raised)
+            .padding(3.dp)
+    ) {
+        options.forEachIndexed { i, option ->
+            val on = i == selected
+            Box(
+                Modifier
+                    .weight(1f)
+                    .heightIn(min = 40.dp)
+                    .clip(RoundedCornerShape(15.dp))
+                    .background(if (on) Sea.Card else Color.Transparent)
+                    .clickable(role = Role.RadioButton, onClickLabel = label(i)) { onPick(i) }
+                    .semantics {
+                        this.selected = on
+                        contentDescription = label(i)
+                    },
+                contentAlignment = Alignment.Center
+            ) {
+                Text(option, color = if (on) Sea.Text else Sea.Muted, fontSize = 14.sp, fontWeight = if (on) FontWeight.Medium else FontWeight.Normal)
+            }
+        }
     }
 }

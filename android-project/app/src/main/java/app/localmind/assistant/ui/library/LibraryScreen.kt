@@ -334,7 +334,7 @@ private fun TestSearch(
 ) {
     var query by rememberSaveable { mutableStateOf("") }
     Column(modifier.padding(top = 12.dp)) {
-        Text("TRY A QUESTION", color = P.Faint, fontSize = 11.sp, letterSpacing = 1.2.sp)
+        Text("Try a question", color = P.Muted, style = app.localmind.assistant.ui.theme.SlothType.Section)
         Text(
             "See which passages a question would bring along to the chat.",
             color = P.Muted, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp, bottom = 10.dp)

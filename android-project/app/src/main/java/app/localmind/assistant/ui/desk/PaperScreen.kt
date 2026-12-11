@@ -69,7 +69,7 @@ fun PaperScreen(key: String, ui: DeskUi, vm: DeskViewModel, onBack: () -> Unit) 
             val wide = room().wide
             val left: @Composable () -> Unit = {
                 PathChips(if (t.progress.done) DeskPath.Stage.REVIEW else DeskPath.Stage.PAPER)
-                Label("TONIGHT'S TICKET · DATA FROM ${dayName(t.report.ticket.dataDate).uppercase()}'S CLOSE")
+                Label("Tonight's ticket · data from ${dayName(t.report.ticket.dataDate)}'s close")
                 TonightCard(t, vm, compact = false)
                 Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlineButton("See the test") { vm.openReport(key) }
@@ -80,9 +80,9 @@ fun PaperScreen(key: String, ui: DeskUi, vm: DeskViewModel, onBack: () -> Unit) 
                     color = P.Faint, fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(top = 12.dp))
             }
             val right: @Composable () -> Unit = {
-                Label("YOUR ${DeskPath.PAPER_DAYS} DAYS")
+                Label("Your ${DeskPath.PAPER_DAYS} days")
                 Days(t)
-                Label("THE TICKETS SO FAR")
+                Label("The tickets so far")
                 Past(key, ui, vm, t.progress.since)
             }
             if (wide) {

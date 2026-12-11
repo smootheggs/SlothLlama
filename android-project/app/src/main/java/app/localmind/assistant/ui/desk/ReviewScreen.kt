@@ -58,7 +58,7 @@ fun ReviewScreen(ui: DeskUi, vm: DeskViewModel, onBack: () -> Unit) {
                 PathChips(DeskPath.Stage.REVIEW)
 
                 if (f.rules.isEmpty()) {
-                    Label("THE TICKETS")
+                    Label("The tickets")
                     Card { Text("Nothing was on paper this week.", color = P.Muted, fontSize = 14.sp) }
                 }
                 f.rules.forEach { w ->
@@ -88,7 +88,7 @@ fun ReviewScreen(ui: DeskUi, vm: DeskViewModel, onBack: () -> Unit) {
                 }
 
                 if (f.ideas.isNotEmpty()) {
-                    Label("YOUR OTHER IDEAS")
+                    Label("Your other ideas")
                     Card {
                         f.ideas.forEach { i ->
                             val item = ui.path.firstOrNull { it.ideaId == i.id }
@@ -100,7 +100,7 @@ fun ReviewScreen(ui: DeskUi, vm: DeskViewModel, onBack: () -> Unit) {
                     }
                 }
                 if (f.tradeIdeasDue.isNotEmpty()) {
-                    Label("TRADE IDEAS TO REVIEW")
+                    Label("Trade ideas to review")
                     Card {
                         f.tradeIdeasDue.forEach { i ->
                             Text("${i.instrument} ${i.direction}: ${i.thesis.lineSequence().first().take(140)}", color = P.Text, fontSize = 14.sp,
@@ -110,7 +110,7 @@ fun ReviewScreen(ui: DeskUi, vm: DeskViewModel, onBack: () -> Unit) {
                     }
                 }
                 if (f.callsSettled.isNotEmpty() || f.callsOpen.isNotEmpty()) {
-                    Label("PRICE CALLS")
+                    Label("Price calls")
                     Card {
                         f.callsSettled.forEach { c ->
                             val happened = c.happened?.let { c.outcomes.getOrNull(it) } ?: "–"
@@ -122,7 +122,7 @@ fun ReviewScreen(ui: DeskUi, vm: DeskViewModel, onBack: () -> Unit) {
                     }
                 }
 
-                Label("ONE LINE FOR NEXT WEEK")
+                Label("One line for next week")
                 TextInput("What you'll do differently, or keep doing", line, { line = it.take(300) }, hint = "Mark tickets the same evening")
                 FlowRow(Modifier.padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(if (f.done != null) "Save the review again" else "Done") { vm.saveReview(sunday, calls.value, line) }

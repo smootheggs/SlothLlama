@@ -257,7 +257,7 @@ private fun SearchPane(wiki: WikiViewModel, onBack: () -> Unit, onLibrary: () ->
                 if (recent.isNotEmpty()) {
                     item(key = "recent-head") {
                         Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text("RECENTLY READ", color = P.Faint, style = SlothType.Label, modifier = Modifier.weight(1f))
+                            Text("Recently read", color = P.Muted, style = SlothType.Section, modifier = Modifier.weight(1f))
                             QuietButton("Clear", muted = true, onClick = wiki::clearRecent)
                         }
                     }
@@ -393,7 +393,7 @@ private fun LinkPreview(title: String, lead: String, onOpen: () -> Unit, onAsk: 
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Outlined.Language, contentDescription = null, tint = P.Faint, modifier = Modifier.size(14.dp))
                 Spacer(Modifier.width(6.dp))
-                Text("PREVIEW · WIKIPEDIA", color = P.Faint, style = SlothType.Label)
+                Text("Preview · Wikipedia", color = P.Muted, style = SlothType.Section)
             }
             Text(title, color = P.Text, fontFamily = SlothFonts.Serif, style = SlothType.Display)
             Text(

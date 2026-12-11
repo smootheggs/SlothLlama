@@ -638,8 +638,8 @@ fun SettingsScreen(
 internal fun Section(title: String, content: @Composable () -> Unit) {
     Column {
         Text(
-            title.uppercase(), color = P.Faint, fontSize = 11.sp, letterSpacing = 1.2.sp,
-            fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(bottom = 10.dp, start = 2.dp)
+            title, color = P.Muted, style = app.localmind.assistant.ui.theme.SlothType.Section,
+            modifier = Modifier.padding(bottom = 10.dp, start = 2.dp)
         )
         content()
     }

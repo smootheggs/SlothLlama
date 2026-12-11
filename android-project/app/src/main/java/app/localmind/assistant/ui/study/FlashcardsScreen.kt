@@ -216,7 +216,7 @@ private fun StartPane(state: FlashcardsUiState, vm: FlashcardsViewModel) {
                     )
                 }
                 if (state.byLanguage.size > 1 || s.languages.isNotEmpty()) {
-                    Section("LANGUAGES") {
+                    Section("Languages") {
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Pill("All ${state.byLanguage.sumOf { it.second }}", s.languages.isEmpty()) { vm.setLanguages(emptyList()) }
                             state.byLanguage.forEach { (lang, n) ->
@@ -225,7 +225,7 @@ private fun StartPane(state: FlashcardsUiState, vm: FlashcardsViewModel) {
                         }
                     }
                 }
-                Section("ASK WITH") {
+                Section("Ask with") {
                     Row(
                         Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).border(1.dp, P.BorderStrong, RoundedCornerShape(26.dp)).padding(4.dp),
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
@@ -259,7 +259,7 @@ private fun nextDue(cards: List<Flashcard>, now: Long): String {
 @Composable
 private fun Section(label: String, content: @Composable ColumnScope.() -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text(label, color = P.Faint, fontSize = 11.sp, letterSpacing = 1.2.sp, fontWeight = FontWeight.Medium)
+        Text(label, color = P.Muted, style = app.localmind.assistant.ui.theme.SlothType.Section)
         content()
     }
 }

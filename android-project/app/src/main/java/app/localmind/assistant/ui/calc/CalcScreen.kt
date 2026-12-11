@@ -421,7 +421,7 @@ private fun History(lines: List<CalcLine>, onUse: (CalcLine) -> Unit, onClear: (
     Column(modifier) {
         if (lines.isNotEmpty() && !compact) {
             Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("HISTORY", color = P.Faint, fontSize = 11.sp, letterSpacing = 1.2.sp, modifier = Modifier.weight(1f))
+                Text("History", color = P.Muted, style = app.localmind.assistant.ui.theme.SlothType.Section, modifier = Modifier.weight(1f))
                 SmallAction("Clear", onClear)
             }
         }

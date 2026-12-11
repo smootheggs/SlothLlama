@@ -122,7 +122,7 @@ private fun PickRow(icon: ImageVector, title: String, kind: String, detail: Stri
 
 @Composable
 internal fun Caption(text: String, modifier: Modifier = Modifier) {
-    Text(text.uppercase(), color = P.Faint, style = SlothType.Label, modifier = modifier.padding(top = 14.dp, bottom = 4.dp))
+    Text(text, color = P.Muted, style = SlothType.Section, modifier = modifier.padding(top = 14.dp, bottom = 4.dp))
 }
 
 /** A new section: what's it about, or a starter. Picking one opens the editor. */

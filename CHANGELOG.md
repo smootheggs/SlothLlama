@@ -4,6 +4,32 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 2.5.0 — 2026-12-11
+
+**One look with the SlothLobster (part 3 of 3)**
+
+- **New chat on Home is the writing box**: "Ask anything" waiting in a raised box with the white
+  + at its corner, as the chat's own box, instead of a big moss card. A tap anywhere on it
+  starts the chat.
+- **The order box on the Lobster page** is the writing box too: your words first, then the kind
+  of order, its options, and Send.
+- **Section names in plain words everywhere**: Settings, SlothBooks and the shelves, Library,
+  Wiki, the reader's Contents and Sources, Personas, flashcards, the calculator, the chat's
+  "Try asking" and "Suggested", the Atlas, the edition editor, core words and all of SlothDesk
+  ("Your ideas", "The rule", "Recent positions"…). The edition's own newspaper headings keep
+  their capitals; tags such as a language's code stay as they are.
+
+## SlothLobster 1.24.0 — 2026-12-11
+
+**One look with SlothLlama (part 3 of 3)**
+
+- **Orders' form is the writing box**, the same piece as the Deck's: your words first, then
+  what this kind of order can do (repeat, dig deeper, papers' options) and its hint, then
+  Paste, the kind chip and the white Send.
+- **Sleep, on the player**, is one segmented choice (Off · 15 · 30 · 60 · 90) in a quiet card,
+  beside the alarm's; the length you picked stays lit while it runs.
+- **The Log** has no lines between entries, and its text sits closer.
+
 ## SlothLobster 1.23.2 — 2026-12-11
 
 **The full width on a phone on its side**

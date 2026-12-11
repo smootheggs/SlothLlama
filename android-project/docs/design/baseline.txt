@@ -1,3 +1,3 @@
-text_sizes=1409
+text_sizes=1389
 hex_colours=74
 toasts=1

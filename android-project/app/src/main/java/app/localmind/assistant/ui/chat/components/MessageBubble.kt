@@ -402,7 +402,7 @@ private fun Suggestion(p: app.localmind.assistant.domain.tools.Proposal, enabled
             .padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        Text("SUGGESTED", color = P.Faint, fontSize = 11.sp, letterSpacing = 1.sp)
+        Text("Suggested", color = P.Muted, style = app.localmind.assistant.ui.theme.SlothType.Section)
         Text(p.label, color = P.Text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
         when (p.state) {
             app.localmind.assistant.domain.tools.Proposal.SAVED -> Text("Saved", color = P.Accent, fontSize = 13.sp)

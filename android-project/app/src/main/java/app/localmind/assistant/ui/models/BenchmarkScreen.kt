@@ -168,7 +168,7 @@ private fun Card(content: @Composable () -> Unit) {
 
 @Composable
 private fun Label(text: String) {
-    Text(text.uppercase(), color = P.Muted, fontSize = 12.sp, letterSpacing = 1.2.sp)
+    Text(text, color = P.Muted, style = app.localmind.assistant.ui.theme.SlothType.Section)
 }
 
 @Composable

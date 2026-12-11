@@ -12,8 +12,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -104,72 +102,38 @@ fun OrdersScreen(
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item { ScreenHeader("Orders", "From SlothLlama and from you") }
+        // (1.24) The writing box, as the Deck's and SlothLlama's chat box: the words first, then
+        // what this kind of order can do, then Paste, the kind and Send.
         item {
-            Panel(Modifier.padding(horizontal = 16.dp)) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    OutlinedTextField(
-                        value = text,
-                        onValueChange = { text = it },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 72.dp),
-                        label = { Text("New order") },
-                        placeholder = { Text(placeholder(kind), color = Sea.Faint) },
-                        shape = RoundedCornerShape(12.dp),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = Sea.Coral,
-                            unfocusedBorderColor = Sea.BorderStrong,
-                            focusedLabelColor = Sea.Coral,
-                            cursorColor = Sea.Coral,
-                            focusedContainerColor = Sea.Canvas,
-                            unfocusedContainerColor = Sea.Canvas
-                        )
+            val ready = text.isNotBlank() && (kind != OrderKind.FETCH || Web.firstLink(text) != null) &&
+                (kind != OrderKind.PAPERS || Papers.plan(Papers.parse(picks.order(text)), paperKey).problem == null)
+            WritingBox(Modifier.padding(horizontal = 16.dp)) {
+                WritingField(text, { text = it }, placeholder(kind))
+                // A repeating Papers order brings the newest each time (and never one twice).
+                if (kind == OrderKind.PAPERS) PaperOptions(text, picks, paperKey, newest = every != 0, onKey = onPaperKey)
+                if (kind == OrderKind.RESEARCH || kind == OrderKind.BRIEF || kind == OrderKind.PAPERS) {
+                    RepeatControls(
+                        every = every, weekday = weekday, hour = hour, minute = minute,
+                        onEvery = { every = it }, onWeekday = { weekday = it }, onTime = { timing = true }
                     )
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf(OrderKind.RESEARCH, OrderKind.FETCH, OrderKind.WATCH, OrderKind.BRIEF, OrderKind.PAPERS).forEach { k ->
-                            Chip(k.label, selected = kind == k, onClick = { kindId = k.id })
+                }
+                if (kind == OrderKind.RESEARCH) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Dig deeper", color = Sea.Soft, fontSize = 14.sp, lineHeight = 20.sp)
+                            Text("About 9 sources instead of 5", color = Sea.Faint, fontSize = 12.sp, lineHeight = 16.sp)
                         }
-                        Chip("Ask · needs a model", selected = false, onClick = {}, enabled = false)
+                        CoralSwitch(deep, { deep = it }, "Dig deeper")
                     }
-                    // A repeating Papers order brings the newest each time (and never one twice).
-                    if (kind == OrderKind.PAPERS) PaperOptions(text, picks, paperKey, newest = every != 0, onKey = onPaperKey)
-                    if (kind == OrderKind.RESEARCH || kind == OrderKind.BRIEF || kind == OrderKind.PAPERS) {
-                        RepeatControls(
-                            every = every, weekday = weekday, hour = hour, minute = minute,
-                            onEvery = { every = it }, onWeekday = { weekday = it }, onTime = { timing = true }
-                        )
-                    }
-                    if (kind == OrderKind.RESEARCH) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) {
-                                Text("Dig deeper", color = Sea.Soft, fontSize = 14.sp)
-                                Text("About 9 sources instead of 5", color = Sea.Faint, fontSize = 12.sp)
-                            }
-                            CoralSwitch(deep, { deep = it }, "Dig deeper")
-                        }
-                    }
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text(
-                            hint(kind),
-                            color = Sea.Muted,
-                            fontSize = 12.sp,
-                            modifier = Modifier.weight(1f)
-                        )
-                        PrimaryButton(
-                            "Send",
-                            onClick = {
-                                val repeats = every != 0 && (kind == OrderKind.RESEARCH || kind == OrderKind.BRIEF || kind == OrderKind.PAPERS)
-                                val words = if (kind == OrderKind.PAPERS) picks.order(text.trim(), newest = repeats) else text
-                                onSend(kind, words, deep && kind == OrderKind.RESEARCH, if (repeats) RepeatRule(every, weekday, hour, minute) else null)
-                                text = ""
-                                deep = false
-                                every = 0
-                            },
-                            enabled = text.isNotBlank() && (kind != OrderKind.FETCH || Web.firstLink(text) != null) &&
-                                (kind != OrderKind.PAPERS || Papers.plan(Papers.parse(picks.order(text)), paperKey).problem == null),
-                            icon = LobsterIcons.Send
-                        )
-                    }
+                }
+                Text(hint(kind), color = Sea.Muted, fontSize = 12.sp, lineHeight = 16.sp, modifier = Modifier.padding(end = 6.dp))
+                WritingRow(text, { text = it }, kind, { kindId = it.id }, ready) {
+                    val repeats = every != 0 && (kind == OrderKind.RESEARCH || kind == OrderKind.BRIEF || kind == OrderKind.PAPERS)
+                    val words = if (kind == OrderKind.PAPERS) picks.order(text.trim(), newest = repeats) else text
+                    onSend(kind, words, deep && kind == OrderKind.RESEARCH, if (repeats) RepeatRule(every, weekday, hour, minute) else null)
+                    text = ""
+                    deep = false
+                    every = 0
                 }
             }
         }

@@ -404,14 +404,27 @@ private fun NowPlaying(radio: Radio, now: RadioLive.Now, vm: ListenViewModel, on
             GhostButton("Stop", onClick = vm::stop, icon = LobsterIcons.Stop)
         }
         Spacer(Modifier.height(12.dp))
-        Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Icon(LobsterIcons.Moon, null, tint = Sea.Faint, modifier = Modifier.size(18.dp))
-                Text(if (now.sleepAt > 0) "Sleep: stops at ${clockTime(now.sleepAt)}" else "Sleep", color = Sea.Muted, fontSize = 13.sp)
-            }
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Chip("Off", selected = now.sleepAt == 0L, onClick = { vm.sleep(0) })
-                listOf(15, 30, 60, 90).forEach { m -> Chip("$m min", selected = false, onClick = { vm.sleep(m) }) }
+        // (1.24) Sleep as one quiet card with a segmented choice, as the alarm under it. The choice
+        // stays lit while it runs; it goes back to Off when the radio has faded out.
+        var sleepPick by rememberSaveable { mutableStateOf(0) }
+        Panel(Modifier.padding(horizontal = 20.dp)) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Icon(LobsterIcons.Moon, null, tint = Sea.Muted, modifier = Modifier.size(20.dp))
+                    Text(
+                        if (now.sleepAt > 0) "Sleep · stops at ${clockTime(now.sleepAt)}" else "Sleep",
+                        color = Sea.Text, fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium
+                    )
+                }
+                val minutes = listOf(0, 15, 30, 60, 90)
+                Segmented(
+                    options = minutes.map { if (it == 0) "Off" else "$it" },
+                    selected = minutes.indexOf(if (now.sleepAt == 0L) 0 else sleepPick).coerceAtLeast(0),
+                    label = { i -> if (minutes[i] == 0) "Sleep off" else "Sleep in ${minutes[i]} minutes" }
+                ) { i ->
+                    sleepPick = minutes[i]
+                    vm.sleep(minutes[i])
+                }
             }
         }
         Spacer(Modifier.height(12.dp))

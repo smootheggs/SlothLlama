@@ -413,7 +413,7 @@ private fun ViewSwitch(view: BookView, onView: (BookView) -> Unit) {
 @Composable
 private fun Header(s: Section) {
     Row(Modifier.fillMaxWidth().background(P.Canvas).padding(top = 14.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(s.title.uppercase(), color = P.Faint, fontSize = 12.sp, letterSpacing = 1.4.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(s.title, color = P.Muted, style = app.localmind.assistant.ui.theme.SlothType.Section, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text("${s.count}", color = P.Faint, fontSize = 12.sp, modifier = Modifier.padding(start = 10.dp))
     }
 }

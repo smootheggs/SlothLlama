@@ -1,6 +1,7 @@
 package app.localmind.assistant.ui.home
 
 
+import app.localmind.assistant.ui.theme.SharedLook
 import app.localmind.assistant.ui.theme.TraderGold
 import app.localmind.assistant.ui.common.SlothLink
 import app.localmind.assistant.ui.common.SlothButton
@@ -866,24 +867,32 @@ private class Spread(private val min: Dp, private val max: Dp) : Arrangement.Ver
     }
 }
 
-/** The page's one filled action. */
+/**
+ * (2.5) New chat as the writing box, as in Claude and the chat itself: "Ask anything" waiting in a
+ * raised box, the white + at its corner. A tap anywhere on it starts the chat.
+ */
 @Composable
 private fun NewChatCard(modifier: Modifier, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(20.dp)
+    val shape = RoundedCornerShape(SharedLook.WritingBoxCorner)
     Column(
         modifier
             .heightIn(min = 124.dp)
             .clip(shape)
-            .background(P.Accent)
-            .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 20.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp)
+            .background(P.Elevated)
+            .border(1.dp, P.Border, shape)
+            .clickable(role = Role.Button, onClickLabel = "New chat", onClick = onClick)
+            .semantics { contentDescription = "New chat: ask anything, private, on this device" }
+            .padding(start = 20.dp, end = 12.dp, top = 18.dp, bottom = 12.dp),
+        verticalArrangement = Arrangement.SpaceBetween
     ) {
-        Box(Modifier.size(36.dp).clip(CircleShape).background(P.OnAccent), contentAlignment = Alignment.Center) {
-            Icon(Icons.Outlined.Add, contentDescription = null, tint = P.Accent, modifier = Modifier.size(24.dp))
+        Text("Ask anything", color = P.Muted, style = SlothType.Title.copy(fontWeight = FontWeight.Normal), modifier = Modifier.padding(end = 8.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("New chat · private, on this device", color = P.Faint, style = SlothType.Small, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            Spacer(Modifier.width(12.dp))
+            Box(Modifier.size(44.dp).clip(CircleShape).background(P.Inverse), contentAlignment = Alignment.Center) {
+                Icon(Icons.Outlined.Add, contentDescription = null, tint = P.OnInverse, modifier = Modifier.size(22.dp))
+            }
         }
-        Text("New chat", color = P.OnAccent, fontSize = 22.sp, fontWeight = FontWeight.Medium)
-        Text("Ask anything · private, on this device", color = P.OnAccent, fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
 

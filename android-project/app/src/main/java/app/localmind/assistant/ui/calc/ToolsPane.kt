@@ -420,7 +420,7 @@ private fun UnitsForm() {
             if (r == null) Note("Write an amount, a unit and the unit to change it to: 5 miles in km.", P.Warning) else Text(r.label, color = P.Text, fontSize = 16.sp, fontFamily = SlothFonts.Mono)
         }
     }
-    Text("CONSTANTS", color = P.Faint, fontSize = 11.sp, letterSpacing = 1.2.sp, modifier = Modifier.padding(top = 8.dp))
+    Text("Constants", color = P.Muted, style = app.localmind.assistant.ui.theme.SlothType.Section, modifier = Modifier.padding(top = 8.dp))
     Card {
         Tools.CONSTANTS.forEach { (name, value, unit) ->
             Column(Modifier.padding(vertical = 4.dp)) {

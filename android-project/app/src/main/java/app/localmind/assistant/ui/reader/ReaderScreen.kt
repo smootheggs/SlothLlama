@@ -683,7 +683,7 @@ private fun ReadingPage(
                 if (extraSources.isNotEmpty() && !express) {
                     item(key = "sources") {
                         Column(Modifier.padding(top = 8.dp)) {
-                            Text("SOURCES", color = P.Faint, fontSize = 11.sp, letterSpacing = 1.2.sp)
+                            Text("Sources", color = P.Muted, style = app.localmind.assistant.ui.theme.SlothType.Section)
                             extraSources.forEachIndexed { n, s ->
                                 Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                                     Text(
@@ -1052,7 +1052,7 @@ private val RAIL_PANE = 860.dp
 @Composable
 private fun ContentsRail(heads: List<Triple<Int, Int, String>>, here: Int?, onGo: (Int) -> Unit, modifier: Modifier) {
     Column(modifier.verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 16.dp)) {
-        Text("CONTENTS", color = P.Faint, style = app.localmind.assistant.ui.theme.SlothType.Label, modifier = Modifier.padding(start = 8.dp, bottom = 8.dp))
+        Text("Contents", color = P.Muted, style = app.localmind.assistant.ui.theme.SlothType.Section, modifier = Modifier.padding(start = 8.dp, bottom = 8.dp))
         heads.forEach { (i, level, text) ->
             val on = i == here
             Text(

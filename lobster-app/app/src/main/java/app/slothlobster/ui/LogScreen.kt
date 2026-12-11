@@ -44,14 +44,15 @@ fun LogScreen(saved: Saved, now: Long, modifier: Modifier = Modifier) {
         if (saved.log.isEmpty()) {
             item {
                 Panel(Modifier.padding(horizontal = 16.dp)) {
-                    Text("Nothing yet. Every page, search and feed the Lobster opens shows up here.", Modifier.padding(16.dp), color = Sea.Muted, fontSize = 14.sp)
+                    Text("Nothing yet. Every page, search and feed the Lobster opens shows up here.", Modifier.padding(16.dp), color = Sea.Muted, fontSize = 14.sp, lineHeight = 20.sp)
                 }
             }
         }
         items(days, key = { it.first }) { (_, entries) ->
             Section(dayLabel(entries.first().at, now), Modifier.padding(horizontal = 16.dp)) {
                 Panel {
-                    entries.take(150).forEachIndexed { i, e -> LogRow(e, divider = i < minOf(entries.size, 150) - 1) }
+                    // (1.24) Quiet rows: no line between entries, as the other lists.
+                    entries.take(150).forEach { e -> LogRow(e) }
                 }
             }
         }
@@ -68,17 +69,14 @@ fun LogScreen(saved: Saved, now: Long, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun LogRow(e: LogEntry, divider: Boolean) {
-    Column {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 11.dp)) {
-            Text(clockTime(e.at), color = Sea.Faint, fontSize = 13.sp, modifier = Modifier.width(52.dp))
-            Column(Modifier.weight(1f)) {
-                Text(e.what, color = if (e.kind == "problem") Sea.Danger else Sea.Text, fontSize = 14.sp)
-                if (e.detail.isNotBlank()) {
-                    Text(e.detail, color = Sea.Muted, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                }
+private fun LogRow(e: LogEntry) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 9.dp)) {
+        Text(clockTime(e.at), color = Sea.Faint, fontSize = 13.sp, lineHeight = 20.sp, modifier = Modifier.width(52.dp))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(e.what, color = if (e.kind == "problem") Sea.Danger else Sea.Text, fontSize = 14.sp, lineHeight = 20.sp)
+            if (e.detail.isNotBlank()) {
+                Text(e.detail, color = Sea.Muted, fontSize = 12.sp, lineHeight = 16.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
         }
-        if (divider) Divider()
     }
 }

@@ -157,7 +157,7 @@ private fun credit(language: CoreLanguage): String = when (language) {
 @Composable
 private fun Section(label: String) {
     HorizontalDivider(color = P.Border, modifier = Modifier.padding(top = 24.dp, bottom = 14.dp))
-    Text(label.uppercase(), color = P.Faint, fontSize = 12.sp, letterSpacing = 1.4.sp, modifier = Modifier.padding(bottom = 10.dp))
+    Text(label, color = P.Muted, style = app.localmind.assistant.ui.theme.SlothType.Section, modifier = Modifier.padding(bottom = 10.dp))
 }
 
 @Composable

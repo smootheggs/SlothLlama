@@ -1,5 +1,6 @@
 package app.localmind.assistant.ui.lobster
 
+import app.localmind.assistant.ui.theme.SharedLook
 import android.Manifest
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -323,20 +324,19 @@ private fun OrderBox(enabled: Boolean, onSend: (OrderKind, String, Boolean, Stri
     val kind = OrderKind.of(kindId)
     var tips by rememberSaveable { mutableStateOf(false) }
     val picks = rememberPaperPicks()
-    Card(Modifier.padding(top = 16.dp), padding = 18.dp) {
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            OrderKind.forOrderBox.forEach { k -> Chip(k.label, k == kind) { kindId = k.id } }
-        }
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .padding(top = 14.dp)
-                .heightIn(min = 88.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .background(P.Canvas)
-                .border(1.dp, P.Border, RoundedCornerShape(12.dp))
-                .padding(14.dp)
-        ) {
+    // (2.5) The writing box, as the chat's and SlothLobster's own: the words first in a raised
+    // box, then what kind of order, its options and Send.
+    val box = RoundedCornerShape(SharedLook.WritingBoxCorner)
+    Column(
+        Modifier
+            .padding(top = 16.dp)
+            .fillMaxWidth()
+            .clip(box)
+            .background(P.Elevated)
+            .border(1.dp, P.Border, box)
+            .padding(start = 18.dp, end = 14.dp, top = 16.dp, bottom = 12.dp)
+    ) {
+        Box(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(end = 4.dp)) {
             if (text.isEmpty()) {
                 Text(
                     when (kind) {
@@ -357,6 +357,9 @@ private fun OrderBox(enabled: Boolean, onSend: (OrderKind, String, Boolean, Stri
                 maxLines = 8,
                 modifier = Modifier.fillMaxWidth()
             )
+        }
+        FlowRow(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            OrderKind.forOrderBox.forEach { k -> Chip(k.label, k == kind) { kindId = k.id } }
         }
         Text(kind.hint, color = P.Faint, fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(top = 8.dp))
         // (2.2) Papers go to SlothBooks → Papers, so they take options instead of a place to file.
@@ -413,7 +416,7 @@ private fun Orders(orders: List<OrderView>, onCancel: (app.localmind.assistant.d
     val now = System.currentTimeMillis()
     // Brought back more than a day ago: folded away, so the catch stays near the top.
     val (recent, old) = orders.partition { it.state != OrderState.DONE || now - it.sent.order.createdAt < DAY_MS }
-    Label("ORDERS")
+    Label("Orders")
     if (recent.isEmpty()) Text("Nothing in progress.", color = P.Muted, fontSize = 13.sp)
     (if (showDone) recent + old else recent).take(20).forEach { o ->
         Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -667,7 +670,7 @@ private fun Pairing(
 ) {
     var shownCode by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
-    Label("MAILBOX AND PAIRING")
+    Label("Mailbox and pairing")
     Card {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
@@ -722,7 +725,7 @@ private fun Card(modifier: Modifier = Modifier, padding: androidx.compose.ui.uni
 @Composable
 private fun Label(text: String) {
     Text(
-        text, color = P.Faint, fontSize = 12.sp, letterSpacing = 1.4.sp, fontWeight = FontWeight.Medium,
+        text, color = P.Muted, style = app.localmind.assistant.ui.theme.SlothType.Section,
         modifier = Modifier.padding(top = 24.dp, bottom = 12.dp).semantics { heading() }
     )
 }

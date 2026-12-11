@@ -53,7 +53,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.DropdownMenu
-import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.LaunchedEffect
@@ -210,108 +209,23 @@ private fun OrderBox(onSend: (OrderKind, String) -> Unit, paperKey: Boolean, onS
     val picks = rememberPaperPicks(paperKey)
     val ready = text.isNotBlank() && (kind != OrderKind.FETCH || Web.firstLink(text) != null) &&
         (kind != OrderKind.PAPERS || Papers.plan(Papers.parse(picks.order(text)), paperKey).problem == null)
-    val clipboard = LocalClipboardManager.current
-    // (1.23) The writing box, the same piece as SlothLlama's chat box: the words on top, then a
-    // row with paste, the kind of order, and Send.
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .clip(WritingBoxShape)
-            .background(Sea.Raised)
-            .border(1.dp, Sea.Border, WritingBoxShape)
-            .padding(start = 16.dp, end = 10.dp, top = 14.dp, bottom = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
-        BasicTextField(
-            value = text,
-            onValueChange = { text = it },
-            modifier = Modifier.fillMaxWidth().padding(end = 6.dp).heightIn(min = 48.dp).focusRequester(focus).semantics { contentDescription = "New order" },
-            textStyle = TextStyle(color = Sea.Text, fontSize = 17.sp, lineHeight = 24.sp),
-            cursorBrush = SolidColor(Sea.Coral),
-            maxLines = 6,
-            decorationBox = { field ->
-                Box {
-                    if (text.isEmpty()) Text(orderHint(kind), color = Sea.Faint, fontSize = 17.sp, lineHeight = 24.sp)
-                    field()
-                }
-            }
-        )
+    // (1.23) The writing box, the same piece as SlothLlama's chat box (1.24: shared with Orders).
+    WritingBox {
+        WritingField(text, { text = it }, orderHint(kind), Modifier.focusRequester(focus))
         if (kind == OrderKind.RESEARCH && text.isNotBlank()) {
             val (_, searches) = Plans.searches(text, emptyList())
             Text(
                 "Will read Wikipedia, then search: " + searches.joinToString(" · ") { "“${it.take(60)}”" },
-                color = Sea.Muted, fontSize = 12.sp, maxLines = 3, overflow = TextOverflow.Ellipsis
+                color = Sea.Muted, fontSize = 12.sp, lineHeight = 16.sp, maxLines = 3, overflow = TextOverflow.Ellipsis
             )
         }
         if (kind == OrderKind.PAPERS) PaperOptions(text, picks, paperKey, newest = false, onKey = onSettings)
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            IconButton(
-                onClick = {
-                    val pasted = clipboard.getText()?.text.orEmpty().trim()
-                    if (pasted.isNotEmpty()) text = if (text.isBlank()) pasted else text.trimEnd() + " " + pasted
-                },
-                modifier = Modifier.size(40.dp)
-            ) {
-                Icon(LobsterIcons.Paste, contentDescription = "Paste", tint = Sea.Muted, modifier = Modifier.size(20.dp))
-            }
-            KindChip(kind) { kindId = it.id }
-            Spacer(Modifier.weight(1f))
-            Box(
-                Modifier
-                    .size(44.dp)
-                    .clip(CircleShape)
-                    .background(if (ready) Sea.Inverse else Sea.Off)
-                    .clickable(enabled = ready, role = Role.Button, onClickLabel = "Send the order") {
-                        onSend(kind, if (kind == OrderKind.PAPERS) picks.order(text.trim()) else text.trim())
-                        text = ""
-                    },
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(LobsterIcons.Send, contentDescription = "Send the order", tint = if (ready) Sea.OnInverse else Sea.Muted, modifier = Modifier.size(20.dp))
-            }
+        WritingRow(text, { text = it }, kind, { kindId = it.id }, ready) {
+            onSend(kind, if (kind == OrderKind.PAPERS) picks.order(text.trim()) else text.trim())
+            text = ""
         }
     }
 }
-
-/** (1.23) The writing box's corners, as SlothLlama's chat box. */
-private val WritingBoxShape = RoundedCornerShape(24.dp)
-
-/** (1.23) The kind of order, as a chip that opens the five kinds (as the model chip in SlothLlama's box). */
-@Composable
-private fun KindChip(kind: OrderKind, onPick: (OrderKind) -> Unit) {
-    var menuOpen by remember { mutableStateOf(false) }
-    Box {
-        Row(
-            Modifier
-                .heightIn(min = 36.dp)
-                .clip(RoundedCornerShape(18.dp))
-                .background(Sea.Card)
-                .clickable(role = Role.DropdownList, onClickLabel = "Choose the kind of order") { menuOpen = true }
-                .padding(horizontal = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            Text(kind.label, color = Sea.Text, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-            Icon(LobsterIcons.Chevron, contentDescription = null, tint = Sea.Muted, modifier = Modifier.size(14.dp).rotate(90f))
-        }
-        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-            ORDER_KINDS.forEach { k ->
-                DropdownMenuItem(
-                    text = {
-                        Column {
-                            Text(k.label, color = Sea.Text, fontSize = 15.sp)
-                            Text(k.hint, color = Sea.Faint, fontSize = 12.sp)
-                        }
-                    },
-                    trailingIcon = if (k == kind) ({ Icon(LobsterIcons.Check, contentDescription = "Chosen", tint = Sea.Coral, modifier = Modifier.size(18.dp)) }) else null,
-                    onClick = { menuOpen = false; onPick(k) }
-                )
-            }
-        }
-    }
-}
-
-private val ORDER_KINDS = listOf(OrderKind.RESEARCH, OrderKind.FETCH, OrderKind.WATCH, OrderKind.BRIEF, OrderKind.PAPERS)
 
 private fun orderHint(kind: OrderKind) = when (kind) {
     OrderKind.RESEARCH -> "Ask the Lobster to look into something (extra searches on new lines)"

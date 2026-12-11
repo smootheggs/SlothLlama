@@ -88,7 +88,7 @@ fun StartPage(
             }
             if (shown.isNotEmpty()) {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("TRY ASKING", color = P.Faint, style = SlothType.Label, modifier = Modifier.semantics { heading() })
+                    Text("Try asking", color = P.Muted, style = SlothType.Section, modifier = Modifier.semantics { heading() })
                     shown.chunked(perRow).forEach { row ->
                         Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             row.forEach { prompt -> Starter(prompt, Modifier.weight(1f).fillMaxHeight()) { onSuggestion(prompt) } }

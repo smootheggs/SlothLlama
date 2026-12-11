@@ -59,7 +59,10 @@ a sheet** over the page (`FloatingSheet`), and the **gear opens a menu**: Settin
 Compact rail, Models and Personas. Section names are plain words in grey (`SlothType.Section`,
 13/18 medium), not spaced capitals; the open chat in the list is a filled grey block.
 (2.4.1) The place pill draws its tint behind the icon rather than clipping to it, so a count's
-badge, which reaches past the pill's corner, shows whole.
+badge, which reaches past the pill's corner, shows whole. (2.5) Home's New chat and the order
+box on the Lobster page are the writing box too (`SharedLook.WritingBoxCorner`), and every
+section name across the app is plain words in `SlothType.Section`, SlothDesk's and the readers'
+included (the edition keeps its newspaper capitals).
 
 **Guarantees, checked on every build.** The APK has no network permissions (CI fails if one
 appears). Unit tests cover the tools' pattern matching, the message format and the mailbox

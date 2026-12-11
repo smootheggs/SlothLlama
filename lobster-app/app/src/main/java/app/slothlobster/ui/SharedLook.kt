@@ -89,4 +89,6 @@ object SharedLook {
     val PillHeight = 32.dp
     /** Round buttons: New chat or New order and Search at the rail's top, Settings at its foot. */
     val CircleButton = 44.dp
+    /** (Llama 2.5, Lobster 1.24) The writing box's corners: the chat box, the order boxes, New chat. */
+    val WritingBoxCorner = 24.dp
 }

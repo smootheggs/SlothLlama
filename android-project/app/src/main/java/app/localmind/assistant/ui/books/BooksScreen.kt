@@ -717,7 +717,7 @@ private fun ShelfChips(book: Book, shelves: List<UserShelf>, vm: BooksViewModel)
 @Composable
 private fun Label(text: String, right: String? = null) {
     Row(Modifier.padding(top = 30.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(text.uppercase(), color = P.Faint, fontSize = 12.sp, letterSpacing = 1.4.sp)
+        Text(text, color = P.Muted, style = app.localmind.assistant.ui.theme.SlothType.Section)
         if (right != null) {
             Text(
                 right, color = P.Faint, fontSize = 12.sp,

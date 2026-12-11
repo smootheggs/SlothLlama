@@ -320,7 +320,7 @@ private fun ModelStrip(name: String, onModels: () -> Unit) {
 private fun SectionHeader(title: String, native: String?) {
     Row(Modifier.padding(top = 18.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(
-            title.uppercase(), color = P.Faint, fontSize = 12.sp, letterSpacing = 1.4.sp, fontWeight = FontWeight.Medium,
+            title, color = P.Muted, style = app.localmind.assistant.ui.theme.SlothType.Section,
             modifier = Modifier.semantics { heading() }
         )
         native?.let {

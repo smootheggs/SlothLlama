@@ -190,14 +190,14 @@ private val RAIL_FROM = 1100.dp
 @Composable
 private fun Rail(ui: DeskUi, current: String, vm: DeskViewModel, modifier: Modifier) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        RailLabel("YOUR RULES")
+        RailLabel("Your rules")
         ui.rules.forEach { m ->
             RailItem(m.name, (if (m.from.startsWith("shelf:")) "from the shelf" else "your rule") + " · " +
                 (if (m.tries == 1) "1 try" else "${m.tries} tries"), selected = m.id == current) { vm.openRule(m.id) }
         }
         Action("New rule") { vm.newRule() }
         Spacer(Modifier.height(10.dp))
-        RailLabel("START FROM THE SHELF")
+        RailLabel("Start from the shelf")
         DeskStrategies.templates.forEach { t ->
             RailItem(t.label.substringBefore(" with ").substringBefore(" ("), "copy it to change it", selected = false) { vm.copyShelf(t.key) }
         }
@@ -206,7 +206,7 @@ private fun Rail(ui: DeskUi, current: String, vm: DeskViewModel, modifier: Modif
 
 @Composable
 private fun RailLabel(text: String) {
-    Text(text, color = P.Faint, fontSize = 11.sp, letterSpacing = 1.3.sp, fontWeight = FontWeight.Medium,
+    Text(text, color = P.Muted, style = SlothType.Section,
         modifier = Modifier.padding(vertical = 6.dp).semantics { heading() })
 }
 
@@ -245,7 +245,7 @@ private fun newBranch(r: Rule, ui: DeskUi): Branch {
 @Composable
 private fun RuleBody(rule: Rule, change: (Rule) -> Unit, ui: DeskUi) {
     val locked = rule.overlay != null
-    SectionLabel("TRADES")
+    SectionLabel("Trades")
     Text(RuleEngine.traded(rule).joinToString(", ").ifBlank { "nothing yet" } + " · cash earns T-bills",
         color = P.Text, fontSize = 15.sp)
 
@@ -258,10 +258,10 @@ private fun RuleBody(rule: Rule, change: (Rule) -> Unit, ui: DeskUi) {
         }
     }
 
-    SectionLabel("OTHERWISE")
+    SectionLabel("Otherwise")
     Weights(rule.otherwise, allowEmpty = true, ui = ui) { change(rule.copy(otherwise = it)) }
 
-    SectionLabel("LEAVE WHEN")
+    SectionLabel("Leave when")
     if (rule.exits.isEmpty()) Words("the conditions stop holding", faint = true)
     rule.exits.forEachIndexed { ei, e ->
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -282,7 +282,7 @@ private fun RuleBody(rule: Rule, change: (Rule) -> Unit, ui: DeskUi) {
         ), muted = true)
     }
 
-    SectionLabel("DRAWDOWN BRAKE")
+    SectionLabel("Drawdown brake")
     val brake = rule.brake
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         if (brake == null) {
@@ -300,7 +300,7 @@ private fun RuleBody(rule: Rule, change: (Rule) -> Unit, ui: DeskUi) {
     }
 
     (rule.overlay as? Overlay.CoveredCall)?.let { o ->
-        SectionLabel("OPTIONS, MODELLED")
+        SectionLabel("Options, modelled")
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Words("Sell a")
             NumberChip("The call's delta", o.delta, NumSpec(0.05, 0.6, percent = true), label = "${RuleWords.num(o.delta * 100)}-delta") {

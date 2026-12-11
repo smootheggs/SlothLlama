@@ -211,33 +211,33 @@ private fun Details(r: StrategyReport) {
     }
     if (!unfolded) return
     Card {
-        SubLabel("HELD-BACK YEARS, FROM ${r.splitDate} · GROWTH A YEAR · SHARPE · WORST FALL")
+        SubLabel("Held-back years, from ${r.splitDate} · growth a year · Sharpe · worst fall")
         MetricRow("The rule", r.heldOut, P.Text)
         MetricRow("Holding ${r.benchLabel}", r.benchHeldOut, P.Muted)
         MetricRow("Same risk", r.volMatchedHeldOut, P.Muted)
         MetricRow("Costs ×2", r.costsDoubledHeldOut, P.Muted)
-        SubLabel("THE YEARS IT WAS BUILT ON")
+        SubLabel("The years it was built on")
         MetricRow("The rule", r.inSample, P.Text)
-        SubLabel("WHOLE PERIOD")
+        SubLabel("Whole period")
         MetricRow("The rule", r.full, P.Text)
         MetricRow("Holding ${r.benchLabel}", r.benchFull, P.Muted)
         Text("${r.entries} entries · ${r.orders} orders · in the market ${DeskText.plainPct(r.exposure, 0)} of days · " +
             "costs ${DeskText.num(r.costsPaid, 0)} on 100,000", color = P.Faint, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
         r.bootstrap?.let { b ->
-            SubLabel("RESHUFFLED HISTORY, ${b.sims} RUNS")
+            SubLabel("Reshuffled history, ${b.sims} runs")
             Text("Sharpe ${DeskText.num(b.sharpe.first)} to ${DeskText.num(b.sharpe.third)}, below zero in ${DeskText.num(b.sharpeBelowZeroPct, 0)}% of runs; " +
                 "worst fall ${DeskText.plainPct(abs(b.maxDrawdown.third))} to ${DeskText.plainPct(abs(b.maxDrawdown.first))}",
                 color = P.Muted, fontSize = 12.sp, lineHeight = 17.sp)
         }
         if (r.exitReasons.isNotEmpty()) {
-            SubLabel("WHY POSITIONS CLOSED (THE YEARS IT WAS BUILT ON)")
+            SubLabel("Why positions closed (the years it was built on)")
             r.exitReasons.take(6).forEach { e ->
                 Text("${e.code}: ${e.count} · average ${DeskText.num(e.avgReturnPct)}% · ${DeskText.num(e.wonPct, 0)}% made money",
                     color = P.Muted, fontSize = 12.sp)
             }
         }
         if (r.recent.isNotEmpty()) {
-            SubLabel("RECENT POSITIONS")
+            SubLabel("Recent positions")
             r.recent.take(6).forEach { e ->
                 Text("${e.entry} → ${e.exit ?: "open"} · ${DeskText.num(e.returnPct)}% · ${e.exitReason.substringBefore(":")}",
                     color = P.Muted, fontSize = 12.sp)
