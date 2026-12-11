@@ -4,6 +4,16 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLobster 1.23.2 — 2026-12-11
+
+**The full width on a phone on its side**
+
+- On a phone held sideways the rail and the page sat about 35 dp in from the left, leaving a
+  black strip SlothLlama doesn't have. The Lobster kept clear of the whole "safe drawing" area,
+  which includes the camera's cutout at the side; SlothLlama keeps clear of the system bars only.
+  The Lobster now does the same (with the keyboard, and the cutout's top for full screen held
+  upright), so both apps start their rail at the same place.
+
 ## SlothLlama 2.4.1 — 2026-12-11
 
 **Touch-ups to the new look**

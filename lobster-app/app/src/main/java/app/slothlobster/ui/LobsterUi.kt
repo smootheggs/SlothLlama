@@ -1,5 +1,11 @@
 package app.slothlobster.ui
 
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.systemBars
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import app.slothlobster.core.Find
@@ -25,7 +31,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -122,7 +127,14 @@ fun LobsterUi(vm: LobsterViewModel) {
         Modifier
             .fillMaxSize()
             .background(Sea.Canvas)
-            .windowInsetsPadding(WindowInsets.safeDrawing)
+            // (1.23.2) The system bars and the keyboard, as SlothLlama: not the camera's cutout at the
+            // side, which on a phone on its side pushed the rail and sheet in by its width.
+            // The cutout's top stays, for full screen held upright.
+            .windowInsetsPadding(
+                WindowInsets.systemBars
+                    .union(WindowInsets.ime)
+                    .union(WindowInsets.displayCutout.only(WindowInsetsSides.Top))
+            )
     ) {
         val railed = maxWidth >= 600.dp
         val twoPane = maxWidth >= 840.dp
