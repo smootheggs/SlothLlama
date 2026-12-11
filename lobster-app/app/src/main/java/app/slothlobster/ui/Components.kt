@@ -58,15 +58,16 @@ fun Panel(modifier: Modifier = Modifier, border: Color = Sea.Border, content: @C
     )
 }
 
+/** (1.23) A section's name in plain words ("Brought back today"), quiet grey, as in SlothLlama. */
 @Composable
 fun SectionLabel(text: String, modifier: Modifier = Modifier) {
     Text(
-        text.uppercase(),
+        text,
         modifier = modifier.semantics { heading() },
-        color = Sea.Faint,
-        fontSize = 12.sp,
-        fontWeight = FontWeight.SemiBold,
-        letterSpacing = 1.2.sp
+        color = Sea.Muted,
+        fontSize = 13.sp,
+        lineHeight = 18.sp,
+        fontWeight = FontWeight.Medium
     )
 }
 

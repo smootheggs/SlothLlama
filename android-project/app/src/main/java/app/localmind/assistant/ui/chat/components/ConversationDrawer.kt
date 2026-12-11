@@ -146,7 +146,7 @@ fun ConversationDrawerContent(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            "ARCHIVED · ${archivedConversations.size}", color = P.Faint, style = SlothType.Label,
+                            "Archived · ${archivedConversations.size}", color = P.Muted, style = SlothType.Section,
                             modifier = Modifier.weight(1f)
                         )
                         Icon(
@@ -193,28 +193,28 @@ fun ConversationDrawerContent(
     }
 }
 
-/** The list's one filled button. */
+/** The list's one filled button: white on OLED black, black on White (2.4), the main action. */
 @Composable
 private fun NewChatButton(onClick: () -> Unit) {
     Row(
         Modifier
             .heightIn(min = 44.dp)
             .clip(RoundedCornerShape(22.dp))
-            .background(P.Accent)
+            .background(P.Inverse)
             .clickable(role = Role.Button, onClick = onClick)
             .padding(start = 12.dp, end = 16.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(Icons.Outlined.Add, contentDescription = null, tint = P.OnAccent, modifier = Modifier.size(18.dp))
+        Icon(Icons.Outlined.Add, contentDescription = null, tint = P.OnInverse, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(6.dp))
-        Text("New chat", color = P.OnAccent, style = SlothType.Body.copy(fontWeight = FontWeight.Medium), maxLines = 1)
+        Text("New chat", color = P.OnInverse, style = SlothType.Body.copy(fontWeight = FontWeight.Medium), maxLines = 1)
     }
 }
 
 @Composable
 private fun GroupLabel(text: String) {
     Text(
-        text.uppercase(), color = P.Faint, style = SlothType.Label,
+        text, color = P.Muted, style = SlothType.Section,
         modifier = Modifier.padding(start = 10.dp, top = 16.dp, bottom = 6.dp).semantics { heading() }
     )
 }
@@ -278,13 +278,14 @@ fun ConversationDrawerItem(
                 .fillMaxWidth()
                 .heightIn(min = 60.dp)
                 .clip(RoundedCornerShape(12.dp))
-                .background(if (isActive) P.AccentSoft else Color.Transparent)
+                // (2.4) The open chat is a filled grey block, as in SlothLobster's lists.
+                .background(if (isActive) P.Elevated else Color.Transparent)
                 .clickable(onClick = onSelect)
                 .semantics { selected = isActive }
                 .padding(start = 10.dp, end = 2.dp, top = 6.dp, bottom = 6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Box(Modifier.size(36.dp).clip(CircleShape).background(P.Elevated), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(36.dp).clip(CircleShape).background(if (isActive) P.Card else P.Elevated), contentAlignment = Alignment.Center) {
                 Text(
                     persona?.badge.orEmpty().ifBlank { "·" }, color = if (persona?.badge == "Au") TraderGold else P.Accent,
                     style = SlothType.Small.copy(fontWeight = FontWeight.Medium), maxLines = 1

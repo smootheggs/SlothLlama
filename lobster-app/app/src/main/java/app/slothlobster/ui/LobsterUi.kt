@@ -2,6 +2,10 @@ package app.slothlobster.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
+import app.slothlobster.core.Find
+import androidx.compose.runtime.remember
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenu
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.verticalScroll
@@ -88,6 +92,8 @@ fun LobsterUi(vm: LobsterViewModel) {
     var listOpen by rememberSaveable { mutableStateOf(false) }
     // (1.21) The player, open over the station list (upright).
     var nowOpen by rememberSaveable { mutableStateOf(false) }
+    // (1.23) Search everything, as a sheet over the page.
+    var searchOpen by rememberSaveable { mutableStateOf(false) }
 
     // The radio's notification (or its alarm) opens the player.
     LaunchedEffect(listenAsked) {
@@ -239,6 +245,7 @@ fun LobsterUi(vm: LobsterViewModel) {
                                 onSendNow = vm::sendNow,
                                 onWatches = { pickTab(Tab.WATCH) },
                                 onOrders = { pickTab(Tab.ORDERS) },
+                                onSearch = if (railed) null else ({ searchOpen = true }),
                                 orderAsked = orderAsked,
                                 onOrderFocused = vm::orderUsed,
                                 modifier = m
@@ -287,7 +294,17 @@ fun LobsterUi(vm: LobsterViewModel) {
                     onNewOrder = {
                         pickTab(Tab.DECK)
                         vm.askOrder()
-                    }
+                    },
+                    searchOpen = searchOpen,
+                    onSearch = { searchOpen = true },
+                    gear = GearChoices(
+                        theme = ThemeChoice.of(saved.settings.theme),
+                        onTheme = { choice -> vm.settings { it.copy(theme = choice.id) } },
+                        compact = saved.settings.compactRail,
+                        onCompact = { on -> vm.settings { it.copy(compactRail = on) } },
+                        paused = live.paused,
+                        onPause = vm::setPaused
+                    )
                 )
                 Column(Modifier.weight(1f).fillMaxHeight().padding(top = 4.dp, end = SharedLook.SheetGap, bottom = SharedLook.SheetGap)) {
                     if (paired) {
@@ -304,6 +321,37 @@ fun LobsterUi(vm: LobsterViewModel) {
                 mini()
                 BottomBar(if (settingsOpen) null else tab, onTab = pickTab)
             }
+        }
+
+        // (1.23) Over everything, rail included: a hit opens where it lives.
+        if (searchOpen) {
+            SearchSheet(
+                saved,
+                onClose = { searchOpen = false },
+                onOpen = { hit ->
+                    searchOpen = false
+                    settingsOpen = false
+                    listOpen = false
+                    when (hit.kind) {
+                        Find.Kind.CATCH -> readerId = hit.id
+                        Find.Kind.ORDER -> {
+                            readerId = null
+                            tab = Tab.ORDERS
+                            openJob = hit.id
+                        }
+                        Find.Kind.WATCH -> {
+                            readerId = null
+                            tab = Tab.WATCH
+                        }
+                        Find.Kind.STATION -> {
+                            readerId = null
+                            (saved.radio.favourites + saved.radio.recent).firstOrNull { it.id == hit.id }?.let(listen::play)
+                            tab = Tab.LISTEN
+                            nowOpen = true
+                        }
+                    }
+                }
+            )
         }
     }
 }
@@ -364,9 +412,19 @@ private fun PlacePill(icon: ImageVector, on: Boolean) {
  * Settings.
  */
 @Composable
-private fun Rail(tab: Tab, settingsOpen: Boolean, compact: Boolean, onTab: (Tab) -> Unit, onSettings: () -> Unit, onNewOrder: () -> Unit) {
+private fun Rail(
+    tab: Tab,
+    settingsOpen: Boolean,
+    compact: Boolean,
+    onTab: (Tab) -> Unit,
+    onSettings: () -> Unit,
+    onNewOrder: () -> Unit,
+    searchOpen: Boolean,
+    onSearch: () -> Unit,
+    gear: GearChoices
+) {
     val item = if (compact) 48.dp else 60.dp
-    val needs = 52.dp + 12.dp + SharedLook.CircleButton + 12.dp + item * Tab.entries.size + 6.dp * Tab.entries.size + SharedLook.CircleButton + 32.dp
+    val needs = 52.dp + 12.dp + SharedLook.CircleButton * 2 + 18.dp + item * Tab.entries.size + 6.dp * Tab.entries.size + SharedLook.CircleButton + 32.dp
     BoxWithConstraints(Modifier.width(if (compact) SharedLook.RailCompactWidth else SharedLook.RailWidth).fillMaxHeight()) {
         val fits = maxHeight >= needs
         Column(
@@ -384,12 +442,62 @@ private fun Rail(tab: Tab, settingsOpen: Boolean, compact: Boolean, onTab: (Tab)
             )
             Spacer(Modifier.height(6.dp))
             CircleButton(LobsterIcons.Plus, "New order", onClick = onNewOrder, main = true)
+            CircleButton(LobsterIcons.Search, "Search", onClick = onSearch, selected = searchOpen)
             Spacer(Modifier.height(6.dp))
             Tab.entries.forEach { t ->
                 RailItem(t.icon, t.label, selected = t == tab && !settingsOpen, compact = compact, height = item) { onTab(t) }
             }
             if (fits) Spacer(Modifier.weight(1f)) else Spacer(Modifier.height(12.dp))
-            CircleButton(LobsterIcons.Settings, "Settings", onClick = onSettings, selected = settingsOpen)
+            GearMenu(settingsOpen, onSettings, gear)
+        }
+    }
+}
+
+/** (1.23) What the gear's menu changes in place, without opening Settings. */
+class GearChoices(
+    val theme: ThemeChoice,
+    val onTheme: (ThemeChoice) -> Unit,
+    val compact: Boolean,
+    val onCompact: (Boolean) -> Unit,
+    val paused: Boolean,
+    val onPause: (Boolean) -> Unit
+)
+
+/**
+ * (1.23) The gear at the rail's foot opens a small menu, as Claude's does: Settings, the look,
+ * the compact rail, and pausing the Lobster, each a tap away.
+ */
+@Composable
+private fun GearMenu(settingsOpen: Boolean, onSettings: () -> Unit, gear: GearChoices) {
+    var menuOpen by remember { mutableStateOf(false) }
+    Box {
+        CircleButton(LobsterIcons.Settings, "Settings and look", onClick = { menuOpen = true }, selected = settingsOpen || menuOpen)
+        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+            DropdownMenuItem(
+                text = { Text("Settings") },
+                leadingIcon = { Icon(LobsterIcons.Settings, contentDescription = null, tint = Sea.Muted, modifier = Modifier.size(20.dp)) },
+                onClick = { menuOpen = false; onSettings() }
+            )
+            Divider()
+            Text("Look", color = Sea.Faint, fontSize = 12.sp, modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 2.dp))
+            ThemeChoice.entries.forEach { choice ->
+                DropdownMenuItem(
+                    text = { Text(choice.label) },
+                    trailingIcon = if (gear.theme == choice) ({ Icon(LobsterIcons.Check, contentDescription = "Chosen", tint = Sea.Coral, modifier = Modifier.size(18.dp)) }) else null,
+                    onClick = { menuOpen = false; gear.onTheme(choice) }
+                )
+            }
+            DropdownMenuItem(
+                text = { Text("Compact rail") },
+                trailingIcon = if (gear.compact) ({ Icon(LobsterIcons.Check, contentDescription = "On", tint = Sea.Coral, modifier = Modifier.size(18.dp)) }) else null,
+                onClick = { menuOpen = false; gear.onCompact(!gear.compact) }
+            )
+            Divider()
+            DropdownMenuItem(
+                text = { Text(if (gear.paused) "Resume the Lobster" else "Pause the Lobster") },
+                leadingIcon = { Icon(if (gear.paused) LobsterIcons.Play else LobsterIcons.Pause, contentDescription = null, tint = Sea.Muted, modifier = Modifier.size(20.dp)) },
+                onClick = { menuOpen = false; gear.onPause(!gear.paused) }
+            )
         }
     }
 }

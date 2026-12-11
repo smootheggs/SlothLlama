@@ -4,6 +4,37 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 2.4.0 — 2026-12-11
+
+**One look with the SlothLobster (part 2 of 3)**
+
+- **Search opens as a sheet** over the page you're on, on the tablet and a phone on its side, as
+  in Claude: the app dims behind it, a tap outside or Back closes it, and you're left where you
+  were. Upright on a phone it's still a page.
+- **The gear's menu**: the gear at the rail's foot opens Settings, the look (OLED black, White,
+  match the tablet), Compact rail, Models and Personas, without a trip through Settings.
+- **Section names in plain words**, quiet grey ("Today", "Pinned"), instead of small spaced
+  capitals, on Home, in Settings, the chat list, SlothDesk and the rule editor.
+- **The chat list**: the open chat is a filled grey block rather than moss, and New chat is
+  white, the main action, as Send is.
+
+## SlothLobster 1.23.0 — 2026-12-11
+
+**One look with SlothLlama (part 2 of 3)**
+
+- **Search everything**: the rail's new search (on a phone, the Deck's) opens a sheet over the
+  page that finds what the Lobster brought back, your orders, your watches and your stations.
+  Every word counts, in any order, and accents don't matter ("zurich" finds Zürich). With
+  nothing typed it shows the latest catches and orders. A tap opens the thing where it lives (a
+  station starts playing).
+- **The gear's menu**: Settings, the look, Compact rail, and Pause or Resume, in place.
+- **The Deck's order box** is the same piece as SlothLlama's chat box: the words on top, then a
+  row with Paste, the kind of order (a chip that opens the five, each with what it does) and
+  Send.
+- **Quiet lists**: no lines between the rows on the Deck, and on Orders no card around each
+  order; the one shown beside the list is a filled block instead of a coral outline.
+- **Section names in plain words**, quiet grey, instead of spaced capitals.
+
 ## SlothLlama 2.3.1 — 2026-12-11
 
 **Build fix: the first release with the shared look**

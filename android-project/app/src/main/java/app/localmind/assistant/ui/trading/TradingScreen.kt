@@ -1,5 +1,6 @@
 package app.localmind.assistant.ui.trading
 
+import androidx.compose.ui.semantics.heading
 import app.localmind.assistant.ui.common.SlothTabs
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -469,8 +470,8 @@ internal fun String.num(): Double? = trim().replace(",", "").toDoubleOrNull()
 @Composable
 internal fun SectionLabel(label: String) {
     Text(
-        label.uppercase(), color = P.Faint, fontSize = 12.sp, letterSpacing = 1.4.sp,
-        modifier = Modifier.padding(top = 24.dp, bottom = 12.dp)
+        label, color = P.Muted, style = app.localmind.assistant.ui.theme.SlothType.Section,
+        modifier = Modifier.padding(top = 24.dp, bottom = 12.dp).semantics { heading() }
     )
 }
 

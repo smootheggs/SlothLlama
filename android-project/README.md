@@ -54,7 +54,10 @@ theme's canvas is the sheet, so pages need no change. The rail has no edge mark 
 place you're on has a soft moss pill, a white + starts a new chat, Search sits under it and
 Settings at the foot; Settings → Look → **Compact rail** shows the icons without their names.
 The bar on a phone has the same pills and no line above it. The main action (Send, Stop, the
-Lobster's Send) is white on OLED black, black on White.
+Lobster's Send) is white on OLED black, black on White. (2.4) Beside the rail, **Search opens as
+a sheet** over the page (`FloatingSheet`), and the **gear opens a menu**: Settings, the look,
+Compact rail, Models and Personas. Section names are plain words in grey (`SlothType.Section`,
+13/18 medium), not spaced capitals; the open chat in the list is a filled grey block.
 
 **Guarantees, checked on every build.** The APK has no network permissions (CI fails if one
 appears). Unit tests cover the tools' pattern matching, the message format and the mailbox

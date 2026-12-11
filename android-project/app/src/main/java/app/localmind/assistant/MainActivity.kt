@@ -1,5 +1,6 @@
 package app.localmind.assistant
 
+import app.localmind.assistant.ui.common.RailMenuItem
 import androidx.compose.foundation.shape.RoundedCornerShape
 import app.localmind.assistant.ui.theme.LocalSlothColors
 import app.localmind.assistant.ui.theme.SharedLook
@@ -508,8 +509,19 @@ private fun SlothRoot(
             setStack(listOfNotNull(Destination.HOME.name, to?.name))
         }
     }
-    // (1.86) Search everything, over Home: Back returns there.
-    val openSearch: () -> Unit = { setStack(listOf(Destination.HOME.name, Destination.SEARCH.name)) }
+    // (1.86) Search everything, over Home: Back returns there. (2.4) Beside the rail it opens as a
+    // sheet over the page you're on instead, and closing it leaves you there.
+    var searchSheet by rememberSaveable { mutableStateOf(false) }
+    val openSearch: () -> Unit = {
+        if (railed) searchSheet = true else setStack(listOf(Destination.HOME.name, Destination.SEARCH.name))
+    }
+    // Turned upright with the sheet open: the search carries on as a page.
+    LaunchedEffect(railed) {
+        if (!railed && searchSheet) {
+            searchSheet = false
+            setStack(listOf(Destination.HOME.name, Destination.SEARCH.name))
+        }
+    }
     val searchVm: app.localmind.assistant.ui.search.SearchViewModel = hiltViewModel()
     val dictionaryVm: DictionaryViewModel = hiltViewModel()
     // A result opens where it lives, over Search, so Back returns to the results.
@@ -602,8 +614,17 @@ private fun SlothRoot(
                     slot = slot.takeIf { chosen != BarSlot.SETTINGS && chosen != BarSlot.SEARCH },
                     onPlace = openPlace, onSearch = openSearch, onSettings = openSettings,
                     modifier = Modifier.statusBarsPadding(),
-                    searchOpen = destination == Destination.SEARCH,
+                    searchOpen = destination == Destination.SEARCH || searchSheet,
                     labels = !compactRail,
+                    settingsMenu = buildList {
+                        add(RailMenuItem("Settings", openSettings))
+                        ThemeMode.entries.forEachIndexed { i, mode ->
+                            add(RailMenuItem(mode.label, { onThemeModeChange(mode) }, checked = themeMode == mode, section = if (i == 0) "Look" else null))
+                        }
+                        add(RailMenuItem("Compact rail", { onCompactRailChange(!compactRail) }, checked = compactRail))
+                        add(RailMenuItem("Models", { navigate(Destination.MODELS) }, section = "Behind Settings"))
+                        add(RailMenuItem("Personas", { navigate(Destination.PERSONAS) }))
+                    },
                     onNewChat = {
                         chatViewModel.createNewConversation()
                         goToChat()
@@ -880,6 +901,23 @@ private fun SlothRoot(
                     }
                 }
                 if (barShown) SlothBar(current, counts, slot, openPlace)
+            }
+        }
+        // (2.4) Search everything as a sheet over the app, beside the rail.
+        if (railed && searchSheet) {
+            app.localmind.assistant.ui.common.FloatingSheet(onClose = { searchSheet = false }) {
+                app.localmind.assistant.ui.search.SearchScreen(
+                    viewModel = searchVm,
+                    onBack = { searchSheet = false },
+                    onOpen = { hit ->
+                        searchSheet = false
+                        openHit(hit)
+                    },
+                    onSeeAll = { kind, q ->
+                        searchSheet = false
+                        seeAll(kind, q)
+                    }
+                )
             }
         }
         // (1.69) The app's messages ("Copied", "Kept on the desk"), over the keyboard and clear of

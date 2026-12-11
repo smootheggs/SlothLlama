@@ -135,6 +135,13 @@ New in 1.3:
   Settings at the rail's foot. On wide screens the Deck, Orders and Listen show two sheets side
   by side. **Compact rail** (Settings → Look) shows the icons without their names. Send, the
   main buttons and the radio's play button are white on OLED black, black on White.
+- **Search everything** (1.23): the rail's search (on a phone, the Deck's) opens a sheet over the
+  page that finds what the Lobster brought back, your orders, watches and stations, every word
+  in any order, accents ignored; with nothing typed it shows the latest. A tap opens it where it
+  lives. **The gear's menu** changes the look, the compact rail and pauses the Lobster in place.
+  The Deck's order box is SlothLlama's writing box: the words on top, then paste, the kind of
+  order (a chip that opens the five) and Send. Lists are quiet: no lines between rows, and the
+  order shown beside the list is a filled block. Section names are plain words in grey.
 - **A Deck that does more on one page**: give orders right there (research shows the searches it
   will run as you type), Today in numbers (brought back, watches, the next brief, search
   engines answering), the job in hand with Send now, and what's coming up.

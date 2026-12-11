@@ -46,7 +46,8 @@ object SlothFonts {
  * - [Heading] 16/22 medium: a card's or a section's title.
  * - [Body] 15/22: everything you read.
  * - [Small] 13/18: details, readings under a result.
- * - [Label] 11/14, caps, 1.0 tracking: the small headings over sections.
+ * - [Label] 11/14, 1.0 tracking: small tags and badges.
+ * - [Section] 13/18 medium (2.4): a section's name in plain words, over its rows ("Today").
  * - [Data] 14 mono: numbers that line up in tables and figures.
  */
 object SlothType {
@@ -56,6 +57,7 @@ object SlothType {
     val Body = TextStyle(fontFamily = SlothFonts.Sans, fontSize = 15.sp, lineHeight = 22.sp)
     val Small = TextStyle(fontFamily = SlothFonts.Sans, fontSize = 13.sp, lineHeight = 18.sp)
     val Label = TextStyle(fontFamily = SlothFonts.Sans, fontSize = 11.sp, lineHeight = 14.sp, letterSpacing = 1.sp, fontWeight = FontWeight.Medium)
+    val Section = TextStyle(fontFamily = SlothFonts.Sans, fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.Medium)
     val Data = TextStyle(fontFamily = SlothFonts.Mono, fontSize = 14.sp, lineHeight = 20.sp)
 
     /** Formula terms and axis names: Noto Serif italic, at the size of the text around them. */

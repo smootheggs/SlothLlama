@@ -840,7 +840,7 @@ private fun toneColor(tone: Tone): Color = when (tone) {
 @Composable
 private fun SectionLabel(text: String, gap: Dp = SECTION_LABEL_GAP) {
     Text(
-        text.uppercase(), color = P.Faint, fontSize = 12.sp, letterSpacing = 1.4.sp, fontWeight = FontWeight.Medium,
+        text, color = P.Muted, style = SlothType.Section,
         modifier = Modifier.padding(bottom = gap).semantics { heading() }
     )
 }

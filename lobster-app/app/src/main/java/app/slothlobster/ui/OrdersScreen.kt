@@ -23,6 +23,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.slothlobster.core.From
@@ -208,8 +212,15 @@ fun OrdersScreen(
                 }
             }
         }
+        // (1.23) Quiet rows, as in SlothLlama's chat list: no card or line around each; the one
+        // shown beside the list is a filled block.
         items(jobs, key = { it.id }) { job ->
-            Panel(Modifier.padding(horizontal = 16.dp), border = if (wide && selectedJob == job.id) Sea.Coral else Sea.Border) {
+            Box(
+                Modifier
+                    .padding(horizontal = 10.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(if (wide && selectedJob == job.id) Sea.Raised else Color.Transparent)
+            ) {
                 ListRow(jobTitle(job), orderLine(job, now), onClick = { onOpenJob(job.id) }, divider = false, titleLines = 2) {
                     StatePill(job)
                 }

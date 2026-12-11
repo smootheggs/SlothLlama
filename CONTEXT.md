@@ -19,7 +19,10 @@ Details live elsewhere: `android-project/README.md` (what each part does), `docs
   **SharedLook** is the file of greys and sizes, the same in both (`scripts/check-shared-look.sh`);
   the **sheet** is the rounded panel a page sits in beside the rail; the **pill** marks the place
   you're on; **compact rail** is the rail without names. Moss is the Llama's one colour, coral the
-  Lobster's; the main action is white ("inverse"). Avoid: "card" for the sheet, "tab bar" for the rail.
+  Lobster's; the main action is white ("inverse"). (Llama 2.4, Lobster 1.23) The **search sheet**
+  floats over the app (Search everything); the **gear's menu** opens from the rail's foot; the
+  **writing box** is the chat box and the Deck's order box, one design. Avoid: "card" for the
+  sheet, "tab bar" for the rail, "modal" or "palette" for the search sheet.
 - **The mailbox**: the link between them for everything they exchange. A shared folder (same
   tablet, or synced with Syncthing) of encrypted files. Avoid: "API", "sync", "server".
 - **The hand-off** (Llama 1.43, Lobster 1.11): the one other link, on the same tablet only. The

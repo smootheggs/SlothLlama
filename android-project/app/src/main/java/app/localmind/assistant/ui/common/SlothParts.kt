@@ -89,8 +89,9 @@ fun SlothPanel(modifier: Modifier = Modifier, gap: Dp = 10.dp, content: @Composa
 
 /** The small capitals over a section ("DOES IT WANDER?"), read as a heading by TalkBack. */
 @Composable
-fun SectionLabel(text: String, modifier: Modifier = Modifier, color: Color = P.Faint) =
-    Text(text.uppercase(), color = color, style = SlothType.Label, modifier = modifier.semantics { heading() })
+fun SectionLabel(text: String, modifier: Modifier = Modifier, color: Color = P.Muted) =
+    // (2.4) Plain words in quiet grey ("Today"), as in SlothLobster, not spaced capitals.
+    Text(text, color = color, style = SlothType.Section, modifier = modifier.semantics { heading() })
 
 /** A choice: the chosen one in moss (a soft fill and outline), the rest outlined in Control. */
 @Composable

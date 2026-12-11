@@ -1,5 +1,6 @@
 package app.localmind.assistant.ui.desk
 
+import app.localmind.assistant.ui.theme.SlothType
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -314,7 +315,7 @@ private fun RuleBody(rule: Rule, change: (Rule) -> Unit, ui: DeskUi) {
 
 @Composable
 private fun SectionLabel(text: String) {
-    Text(text, color = P.Faint, fontSize = 11.sp, letterSpacing = 1.3.sp, fontWeight = FontWeight.Medium,
+    Text(text, color = P.Muted, style = SlothType.Section,
         modifier = Modifier.padding(top = 22.dp, bottom = 6.dp).semantics { heading() })
 }
 

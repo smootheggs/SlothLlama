@@ -1,5 +1,13 @@
 package app.localmind.assistant.ui.common
 
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenu
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -117,7 +125,9 @@ fun SlothRail(
     /** (2.3) The places' names under their icons; off, the rail is narrower. */
     labels: Boolean = true,
     /** (2.3) The rail's white +. */
-    onNewChat: () -> Unit = {}
+    onNewChat: () -> Unit = {},
+    /** (2.4) The gear's menu; empty, the gear opens Settings. */
+    settingsMenu: List<RailMenuItem> = emptyList()
 ) {
     val item = when {
         !labels -> 48.dp
@@ -153,7 +163,45 @@ fun SlothRail(
             }
             slot?.let { RailItem(it.icon, it.label, selected = it.selected, count = null, height = item, labels = labels, onClick = it.onClick) }
             if (fits) Spacer(Modifier.weight(1f)) else Spacer(Modifier.height(12.dp))
-            RailCircle(Icons.Outlined.Settings, "Settings", onClick = onSettings, selected = settingsOpen)
+            if (settingsMenu.isEmpty()) {
+                RailCircle(Icons.Outlined.Settings, "Settings", onClick = onSettings, selected = settingsOpen)
+            } else {
+                GearMenu(settingsOpen, settingsMenu)
+            }
+        }
+    }
+}
+
+/**
+ * (2.4) A line in the gear's menu. [checked] shows a tick when true (a choice that's on), nothing
+ * when false, and leaves room for none when null; [section] starts a new group under that name.
+ */
+class RailMenuItem(val label: String, val onClick: () -> Unit, val checked: Boolean? = null, val section: String? = null)
+
+/**
+ * (2.4) The gear at the rail's foot opens a small menu, as Claude's and SlothLobster's do:
+ * Settings, the look, the compact rail, and the pages that live behind Settings.
+ */
+@Composable
+private fun GearMenu(settingsOpen: Boolean, items: List<RailMenuItem>) {
+    var menuOpen by remember { mutableStateOf(false) }
+    Box {
+        RailCircle(Icons.Outlined.Settings, "Settings and look", onClick = { menuOpen = true }, selected = settingsOpen || menuOpen)
+        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+            items.forEach { item ->
+                if (item.section != null) {
+                    HorizontalDivider(color = P.Border)
+                    Text(item.section, color = P.Faint, style = SlothType.Small, modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 2.dp))
+                }
+                DropdownMenuItem(
+                    text = { Text(item.label, color = P.Text, style = SlothType.Body) },
+                    trailingIcon = if (item.checked == true) ({ Icon(Icons.Outlined.Check, contentDescription = "On", tint = P.Accent, modifier = Modifier.size(18.dp)) }) else null,
+                    onClick = {
+                        menuOpen = false
+                        item.onClick()
+                    }
+                )
+            }
         }
     }
 }
