@@ -58,6 +58,8 @@ Lobster's Send) is white on OLED black, black on White. (2.4) Beside the rail, *
 a sheet** over the page (`FloatingSheet`), and the **gear opens a menu**: Settings, the look,
 Compact rail, Models and Personas. Section names are plain words in grey (`SlothType.Section`,
 13/18 medium), not spaced capitals; the open chat in the list is a filled grey block.
+(2.4.1) The place pill draws its tint behind the icon rather than clipping to it, so a count's
+badge, which reaches past the pill's corner, shows whole.
 
 **Guarantees, checked on every build.** The APK has no network permissions (CI fails if one
 appears). Unit tests cover the tools' pattern matching, the message format and the mailbox

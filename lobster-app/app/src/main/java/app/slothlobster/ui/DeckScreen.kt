@@ -1,5 +1,7 @@
 package app.slothlobster.ui
 
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -122,7 +124,9 @@ fun DeckScreen(
                 .verticalScroll(rememberScrollState())
                 .heightIn(min = screen)
                 .padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 20.dp),
-            verticalArrangement = Arrangement.SpaceBetween
+            // (1.23.1) Spread over a tall screen, but never closer than 20 dp: on a phone the page
+            // is taller than the screen, and "space between" left no gap at all.
+            verticalArrangement = SpreadAtLeast(20.dp)
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 DeckHeader(showMark = !wide, onSettings = if (wide) null else onSettings, onSearch = onSearch)
@@ -144,7 +148,8 @@ fun DeckScreen(
                             },
                             modifier = Modifier.padding(16.dp),
                             color = Sea.Muted,
-                            fontSize = 14.sp
+                            fontSize = 14.sp,
+                            lineHeight = 20.sp
                         )
                     }
                 } else {
@@ -168,14 +173,17 @@ private fun StatusLine(saved: Saved, live: Live, now: Long, onPause: (Boolean) -
         }
         if (live.mailboxReady) add("mailbox synced ${ago(live.lastSync, now)}")
     }.joinToString(" · ")
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        StatusDot(on)
-        Column(Modifier.weight(1f)) {
-            Text(word, color = Sea.Text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
-            if (details.isNotEmpty()) Text(details, color = Sea.Faint, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    // (1.23.1) The dot sits by "Awake", in line with it; the details sit close under it.
+    Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        StatusDot(on, Modifier.padding(top = 5.dp))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(word, color = Sea.Text, fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium)
+            if (details.isNotEmpty()) Text(details, color = Sea.Faint, fontSize = 13.sp, lineHeight = 18.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
         if (live.mailboxReady) {
-            GhostButton(if (live.paused) "Resume" else "Pause", { onPause(!live.paused) }, icon = if (live.paused) null else LobsterIcons.Pause)
+            Box(Modifier.align(Alignment.CenterVertically)) {
+                GhostButton(if (live.paused) "Resume" else "Pause", { onPause(!live.paused) }, icon = if (live.paused) null else LobsterIcons.Pause)
+            }
         }
     }
 }
@@ -583,6 +591,24 @@ private fun NowCard(job: Job, now: Long, selected: Boolean, onClick: () -> Unit,
                 }.joinToString(" · ")
                 Text(line, color = Sea.Muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
+        }
+    }
+}
+
+/**
+ * (1.23.1) The parts of a page spread evenly over its height, but at least [gap] apart: "space
+ * between" alone puts them edge to edge once the page is taller than the screen.
+ */
+private class SpreadAtLeast(private val gap: Dp) : Arrangement.Vertical {
+    override val spacing: Dp get() = gap
+
+    override fun Density.arrange(totalSize: Int, sizes: IntArray, outPositions: IntArray) {
+        val least = gap.roundToPx()
+        val between = if (sizes.size > 1) maxOf(least, (totalSize - sizes.sum()) / (sizes.size - 1)) else 0
+        var y = 0
+        sizes.forEachIndexed { i, size ->
+            outPositions[i] = y
+            y += size + between
         }
     }
 }

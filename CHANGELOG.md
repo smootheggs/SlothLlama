@@ -4,6 +4,29 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 2.4.1 — 2026-12-11
+
+**Touch-ups to the new look**
+
+- **Counts show whole**: the 5 on Learn and the 24 on Know were cut by the pill behind each
+  place's icon, which clipped everything to its rounded shape, the badge's corner included. The
+  pill now only paints behind the icon, in the rail and the bar on a phone.
+- **The line under the hello** ("Nothing new from the Lobster · weekly backup off") sits close
+  when it wraps, rather than 24 sp apart, and its dot lines up with the first line instead of
+  floating between the two.
+
+## SlothLobster 1.23.1 — 2026-12-11
+
+**Touch-ups to the new look**
+
+- **The Deck breathes on a phone**: its parts spread over a tall screen, but on a phone the
+  page is taller than the screen and they ran edge to edge (the order box against the status
+  line, "Today" and "Now" squeezed between blocks). They now stay at least 20 dp apart.
+- **The status line**: the dot lines up with "Awake", the details sit close under it, and Pause
+  stays centred beside them.
+- The note under "Now" and the pills behind the tabs got the same care as SlothLlama's: closer
+  lines, nothing clipped.
+
 ## SlothLlama 2.4.0 — 2026-12-11
 
 **One look with the SlothLobster (part 2 of 3)**

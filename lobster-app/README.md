@@ -142,6 +142,7 @@ New in 1.3:
   The Deck's order box is SlothLlama's writing box: the words on top, then paste, the kind of
   order (a chip that opens the five) and Send. Lists are quiet: no lines between rows, and the
   order shown beside the list is a filled block. Section names are plain words in grey.
+  (1.23.1) The Deck's parts spread over a tall screen but stay at least 20 dp apart on a phone.
 - **A Deck that does more on one page**: give orders right there (research shows the searches it
   will run as you type), Today in numbers (brought back, watches, the next brief, search
   engines answering), the job in hand with Send now, and what's coming up.

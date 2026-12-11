@@ -908,11 +908,12 @@ private fun StatusLine(notes: List<StatusNote>) {
             .clip(RoundedCornerShape(12.dp))
             .clickable(role = Role.Button) { ordered.first().onClick() }
             .padding(vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically
+        // (2.4.1) The dot sits by the first line, and two lines sit close, not 24 sp apart.
+        verticalAlignment = Alignment.Top
     ) {
-        Box(Modifier.size(7.dp).clip(CircleShape).background(if (problem) P.Danger else P.Success))
+        Box(Modifier.padding(top = 6.5.dp).size(7.dp).clip(CircleShape).background(if (problem) P.Danger else P.Success))
         Spacer(Modifier.width(10.dp))
-        Text(text, color = P.Muted, fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(text, color = P.Muted, fontSize = 14.sp, lineHeight = 20.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
 

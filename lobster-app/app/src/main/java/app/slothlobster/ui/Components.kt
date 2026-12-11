@@ -245,9 +245,9 @@ fun StatTile(value: String, label: String, modifier: Modifier = Modifier, accent
 }
 
 @Composable
-fun StatusDot(on: Boolean) {
+fun StatusDot(on: Boolean, modifier: Modifier = Modifier) {
     Box(
-        Modifier
+        modifier
             .size(10.dp)
             .clip(CircleShape)
             .background(if (on) Sea.Awake else Sea.Faint)

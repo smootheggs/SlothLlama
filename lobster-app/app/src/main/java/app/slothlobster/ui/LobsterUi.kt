@@ -396,8 +396,8 @@ private fun PlacePill(icon: ImageVector, on: Boolean) {
     Box(
         Modifier
             .size(width = SharedLook.PillWidth, height = SharedLook.PillHeight)
-            .clip(RoundedCornerShape(SharedLook.PillHeight / 2))
-            .background(if (on) Sea.CoralSoft else Color.Transparent),
+            // (1.23.1) Drawn behind, not clipped, as SlothLlama's (where a count's badge reaches past the corner).
+            .background(if (on) Sea.CoralSoft else Color.Transparent, RoundedCornerShape(SharedLook.PillHeight / 2)),
         contentAlignment = Alignment.Center
     ) {
         Icon(icon, contentDescription = null, tint = if (on) Sea.Coral else Sea.Muted, modifier = Modifier.size(22.dp))

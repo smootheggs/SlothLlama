@@ -275,8 +275,8 @@ private fun PlacePill(icon: ImageVector, on: Boolean, count: Int?) {
     Box(
         Modifier
             .size(width = SharedLook.PillWidth, height = SharedLook.PillHeight)
-            .clip(RoundedCornerShape(SharedLook.PillHeight / 2))
-            .background(if (on) P.AccentSoft else Color.Transparent),
+            // (2.4.1) Drawn behind, not clipped: a count's badge reaches past the pill's corner.
+            .background(if (on) P.AccentSoft else Color.Transparent, RoundedCornerShape(SharedLook.PillHeight / 2)),
         contentAlignment = Alignment.Center
     ) {
         CountedIcon(icon, if (on) P.Accent else P.Muted, count)
