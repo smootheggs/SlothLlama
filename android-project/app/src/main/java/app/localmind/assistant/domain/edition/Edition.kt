@@ -83,6 +83,15 @@ data class EditionPlan(
     /** (1.95) Outlets left out of every section. */
     val muteOutlets: List<String> = emptyList(),
     /**
+     * (2.6, Lobster 1.25) How many different outlets a top story needs (2 to 5). [top] keeps the
+     * Lobster's default of 3 here, so a plan that leaves it out means the same to both.
+     */
+    val topAtLeast: Int = 2,
+    /** (2.6) Sent only, worked out from your outlet table: outlets whose stories stay headlines. */
+    val headlineOnly: List<String> = emptyList(),
+    /** (2.6) Sent only, worked out from your source packs: feeds for each section, by name. */
+    val pool: List<PoolFeed> = emptyList(),
+    /**
      * (1.96, Lobster 1.18) Keep the plan but make no timed editions (and no daily brief): another
      * device prints the paper. An edition asked for with [now] is still made.
      */
@@ -233,7 +242,15 @@ data class EditionSetup(
      * (1.96) The device whose Lobster prints the paper for all your devices (its devices-in-step id);
      * "" when each device's Lobster prints its own.
      */
-    val press: String = ""
+    val press: String = "",
+    /** (2.6) Your outlet table: what you've said about outlets, over the built-in notes (Outlets). */
+    val outlets: List<OutletNote> = emptyList(),
+    /** (2.6) Source packs: feeds for your sections, yours or imported (Packs). */
+    val packs: List<SourcePack> = emptyList(),
+    /** (2.6) How long papers, and the clean copies in them, are kept (days). Later keeps what you save. */
+    val keepDays: Int = Editions.KEEP_DAYS,
+    /** (2.6) SlothDesk's series on the markets strip, in order. */
+    val strip: List<String> = Editions.DEFAULT_STRIP
 ) {
     /** Changed since the Lobster last took it. */
     val unsent: Boolean get() = changedAt > sentAt
@@ -328,6 +345,16 @@ object Editions {
      */
     const val MAX_PLAN_CHARS = 15_900
     const val OLD_LOBSTER_PLAN_CHARS = 3_900
+    /** (2.6) SlothLobster 1.25 takes a plan up to 64,000 characters: room for your pack feeds. */
+    const val BIG_PLAN_CHARS = 63_900
+
+    /** (2.6) Top stories: up to eight (SlothLobster 1.24 and older make six at most). */
+    const val MAX_TOP = 8
+    const val DEFAULT_TOP = 7
+
+    /** (2.6) How long papers are kept: the choices, and the default. */
+    val KEEP_CHOICES = listOf(7, 14, 30, 90)
+    const val KEEP_DAYS = 30
 
     /**
      * (1.95) Whether the Lobster's version (as its status says, "1.17.0") is at least [major].[minor].
@@ -416,6 +443,44 @@ object Editions {
     fun encodeSetup(s: EditionSetup): String = json.encodeToString(EditionSetup.serializer(), s)
     fun parseSetup(text: String): EditionSetup = json.decodeFromString(EditionSetup.serializer(), text)
 
+    /**
+     * (2.6) Settings from outside this device (another device in step, or a settings file) within the
+     * bounds this device keeps its own to, so nothing that arrives can swamp the page or the plan.
+     * The Lobster checks the plan again when it takes it.
+     */
+    fun bounded(s: EditionSetup): EditionSetup = s.copy(
+        plan = s.plan.copy(
+            sections = s.plan.sections.take(12), corners = s.plan.corners.take(10), times = s.plan.times.take(4),
+            top = s.plan.top.coerceIn(0, MAX_TOP), topAtLeast = s.plan.topAtLeast.coerceIn(2, 5),
+            lift = s.plan.lift.take(30), mute = s.plan.mute.take(30), muteOutlets = s.plan.muteOutlets.take(60),
+            headlineOnly = emptyList(), pool = emptyList()
+        ),
+        starters = s.starters.take(20),
+        desk = s.desk.take(10),
+        tapPage = s.tapPage.take(100),
+        outlets = s.outlets.take(Outlets.MAX_TABLE).mapNotNull(Outlets::clean),
+        packs = s.packs.take(Packs.MAX_PACKS).map(Packs::clean),
+        keepDays = s.keepDays.takeIf { it in KEEP_CHOICES } ?: KEEP_DAYS,
+        strip = s.strip.map { it.trim().take(20) }.filter { STRIP_NAME.matches(it) }.distinct().take(MAX_STRIP)
+    )
+
+    private val STRIP_NAME = Regex("^[A-Za-z0-9._^-]{1,20}$")
+
+    /** (2.6) The Express's settings as a file of their own, to keep or move to another tablet. */
+    const val SETTINGS_FORMAT = "slothexpress-settings"
+
+    fun settingsFile(s: EditionSetup): String =
+        withFormat(SETTINGS_FORMAT, kotlinx.serialization.json.JsonObject(mapOf("setup" to json.encodeToJsonElement(EditionSetup.serializer(), s))))
+
+    /** A settings file, read and kept within bounds; what was sent and when is left behind. Throws if it isn't one. */
+    fun parseSettingsFile(text: String): EditionSetup {
+        require(text.length <= Packs.MAX_FILE_CHARS) { "That file is too big to be the Express's settings" }
+        val o = json.parseToJsonElement(text) as? kotlinx.serialization.json.JsonObject ?: error("Not the Express's settings")
+        require((o["format"] as? kotlinx.serialization.json.JsonPrimitive)?.content == SETTINGS_FORMAT) { "Not the Express's settings" }
+        val setup = json.decodeFromJsonElement(EditionSetup.serializer(), o["setup"] ?: error("Not the Express's settings"))
+        return bounded(setup).copy(sentAt = 0, acceptedAt = 0)
+    }
+
     /** The plan as sent: only what differs from the defaults, so sections that say a lot still fit. */
     private val wire = Json { ignoreUnknownKeys = true; encodeDefaults = false }
 
@@ -424,11 +489,16 @@ object Editions {
      * that has ended, or what only the tablet needs (what a section is about, your own changes to its
      * words, its key). Null when it's longer than [max] characters.
      */
-    fun planOrder(setup: EditionSetup, now: Boolean, at: Long, max: Int = MAX_PLAN_CHARS, quiet: Boolean = false): String? {
+    fun planOrder(setup: EditionSetup, now: Boolean, at: Long, max: Int = MAX_PLAN_CHARS, quiet: Boolean = false, packs: Boolean = false): String? {
+        val live = setup.plan.sections.filter { it.until == 0L || it.until > at }
         val plan = setup.plan.copy(
             quiet = quiet,
-            sections = setup.plan.sections.filter { it.until == 0L || it.until > at }.map(::wireSection),
+            sections = live.map(::wireSection),
             corners = setup.plan.corners.filter { it.on }.map { it.copy(on = true) },
+            // (2.6) Worked out as it's sent: your outlet table's headline-only outlets, and (for a
+            // Lobster that reads them) your packs' feeds for the sections being sent.
+            headlineOnly = Outlets.headlineOnly(setup),
+            pool = if (packs) Packs.pool(setup.copy(plan = setup.plan.copy(sections = live))).feeds else emptyList(),
             now = now,
             sentAt = at
         )
@@ -562,7 +632,7 @@ object Editions {
 
     fun defaultPlan(): EditionPlan = EditionPlan(
         times = listOf(EditionTime("Morning", 7, 0)),
-        top = 3,
+        top = DEFAULT_TOP,
         // (1.95) Markets and Asia say what they're about; their words are worked out from the
         // Atlas when the settings are first read (Sections.upgrade).
         sections = listOf(
@@ -588,9 +658,9 @@ object Editions {
         EditionCorner("it", "Italian", listOf("https://www.ansa.it/sito/ansait_rss.xml", "top"), 1, on = false)
     )
 
-    /** Every section set to the length's size. */
+    /** Every section set to the length's size. (2.6) The top stories keep their own number. */
     fun withLength(plan: EditionPlan, length: String): EditionPlan =
-        plan.copy(sections = plan.sections.map { it.copy(count = sizes(length)) }, top = if (length == "quick") 2 else 3)
+        plan.copy(sections = plan.sections.map { it.copy(count = sizes(length)) })
 
     /**
      * A source as typed: a link, "search: words", "top", or plain words (taken as a search).
@@ -714,16 +784,25 @@ object Editions {
 
     // --- the markets strip ---
 
-    /** Name, how to show the value, and its label, for the series the strip shows (in order). */
-    private val STRIP = listOf("GLD" to "GLD", "SLV" to "SLV", "USDJPY" to "USDJPY", "DTB3" to "US 3M", "GVZ" to "Gold vol")
+    /** (2.6) The strip's series to start with; you choose and order them in the Express's settings. */
+    val DEFAULT_STRIP = listOf("GLD", "SLV", "USDJPY", "DTB3")
+    const val MAX_STRIP = 6
+
+    /** A series' name on the strip: SlothDesk's own, or a plainer one for the rates and the gold volatility index. */
+    fun stripLabel(name: String): String = when (name) {
+        "DTB3" -> "US 3M"
+        "JP3M" -> "JP 3M"
+        "GVZ" -> "Gold vol"
+        else -> name
+    }
 
     /**
-     * Up to four tiles from SlothDesk's price series: the last close and the move since the
-     * close before (percent for prices, basis points for rates, points for volatility). [series] maps a
-     * name to (kind, dates, closes or values).
+     * Tiles from SlothDesk's price series, those in [names] in order (up to [MAX_STRIP]): the last
+     * close and the move since the close before (percent for prices, basis points for rates, points
+     * for volatility). [series] maps a name to (kind, dates, closes or values).
      */
-    fun marketTiles(series: Map<String, Triple<String, List<String>, List<Double>>>): List<MarketTile> =
-        STRIP.mapNotNull { (name, label) ->
+    fun marketTiles(series: Map<String, Triple<String, List<String>, List<Double>>>, names: List<String> = DEFAULT_STRIP): List<MarketTile> =
+        names.distinct().take(MAX_STRIP).map { it to stripLabel(it) }.mapNotNull { (name, label) ->
             val (kind, dates, values) = series[name] ?: return@mapNotNull null
             if (values.size < 2 || dates.size != values.size) return@mapNotNull null
             val last = values.last()
@@ -753,7 +832,7 @@ object Editions {
                     )
                 }
             }
-        }.take(4)
+        }
 
     // --- key words ---
 

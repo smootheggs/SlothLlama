@@ -53,6 +53,12 @@ goes out on the web, and brings back what it finds for SlothLlama to read offlin
   their topic. The same story from several outlets is told once, one outlet's share can be capped,
   and each section sends back what it left out and why. **Try it** (an `edition-try` order) makes
   one section now, without reading the stories or remembering them.
+  Since 1.25 the plan also carries feeds from SlothLlama's **source packs**, each for a section
+  by name (16 a section, 240 in all, after the section's own links), the outlets to keep as
+  **headlines only**, and how many outlets a **top story** needs (up to eight top stories). Every
+  link of a paper is read four at a time. **Test a feed** (a `feed-test` order) reads one link
+  now and says what it is, how many stories it has, the newest, and whether its first story reads
+  clean; nothing is kept.
 - **Opening a story for SlothLlama** (1.11): SlothLlama hands over a story's link and the Lobster
   opens it in Chrome's in-app view (Custom Tabs), with Save for later and Read it clean in
   SlothLlama added to the tab's menu. Each visit is in the Log, with the browser that opened it.
@@ -231,6 +237,9 @@ stories that went up to the top (`inTop`), so they reach Later too.
   site; nothing on it is run. (1.17) A section's words are only matched, never run: each is checked
   to be letters, digits and a few marks (a stem's `*` at the end), at most 40 characters, and a
   Google News edition must be plain language and country codes before it goes into a link.
+  (1.25) Pack feeds go through the same https and public-host check as every source, are kept
+  only for sections the plan has, and are capped per section and in all; a feed test reads one
+  such link and sends back only its name, counts and a few titles.
 - The edition's alarm (1.14) reaches only the Lobster's own receiver, which no other app can call
   (not exported), through an immutable intent that carries nothing: the plan is read from the
   Lobster's own storage. The exact alarm is Android's "Alarms & reminders" switch, yours to turn

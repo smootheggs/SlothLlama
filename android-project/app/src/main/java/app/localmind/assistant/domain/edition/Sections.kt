@@ -77,7 +77,7 @@ data class SectionHealth(val text: String, val lookBack: Boolean = false)
 
 object Sections {
 
-    const val SHAPE = 1
+    const val SHAPE = 2
     const val ENGLISH_US = "en-US|US|en"
     const val MAX_SEARCH = 16
     const val MAX_MATCH = 200
@@ -334,6 +334,13 @@ object Sections {
      */
     fun upgrade(setup: EditionSetup, book: PlaceBook, newId: () -> String): EditionSetup {
         if (setup.shape >= SHAPE) return setup
+        val one = if (setup.shape >= 1) setup else upgradeToOne(setup, book, newId)
+        // (2.6) Shape 2: the top stories become a top seven, unless you'd set your own number.
+        val top = if (one.plan.top in 2..3) Editions.DEFAULT_TOP else one.plan.top
+        return withIds(one, newId).let { it.copy(plan = it.plan.copy(top = top), shape = SHAPE) }
+    }
+
+    private fun upgradeToOne(setup: EditionSetup, book: PlaceBook, newId: () -> String): EditionSetup {
         val sections = withIds(setup, newId).plan.sections.map { withId ->
             when {
                 withId.sources == OLD_MARKETS && withId.about.isEmpty() -> {
@@ -354,7 +361,7 @@ object Sections {
                 else -> withId
             }
         }.map { if (it.about.isNotEmpty() || it.added.isNotEmpty()) recompile(it, book) else it }
-        return setup.copy(plan = setup.plan.copy(sections = sections), shape = SHAPE)
+        return setup.copy(plan = setup.plan.copy(sections = sections), shape = 1)
     }
 
     // --- in the paper ---

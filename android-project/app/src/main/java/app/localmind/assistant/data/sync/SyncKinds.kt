@@ -240,10 +240,6 @@ internal class ExpressKind(private val store: app.localmind.assistant.data.editi
     }
 
     /** Settings from another device within the same bounds as this device's own. */
-    private fun sane(s: app.localmind.assistant.domain.edition.EditionSetup) = s.copy(
-        plan = s.plan.copy(sections = s.plan.sections.take(12), corners = s.plan.corners.take(10), times = s.plan.times.take(4)),
-        starters = s.starters.take(20),
-        desk = s.desk.take(10),
-        press = s.press.takeIf(SyncRules::isDeviceId).orEmpty()
-    )
+    private fun sane(s: app.localmind.assistant.domain.edition.EditionSetup) =
+        app.localmind.assistant.domain.edition.Editions.bounded(s).copy(press = s.press.takeIf(SyncRules::isDeviceId).orEmpty())
 }

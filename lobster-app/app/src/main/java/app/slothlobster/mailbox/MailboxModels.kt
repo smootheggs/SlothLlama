@@ -111,6 +111,8 @@ enum class OrderKind(val id: String, val label: String, val hint: String) {
     EDITION("edition", "Edition", "The morning edition's settings"),
     /** (1.17) One section of the edition to try now (JSON); an "edition-try" catch comes back. */
     EDITION_TRY("edition-try", "Try a section", "One of the edition's sections, made now to check it"),
+    /** (1.25) A feed link to read now and describe, from the Express's sources page; a "feed-test" catch comes back. */
+    FEED_TEST("feed-test", "Test a feed", "A feed read now, to see that it works"),
     /** (1.9) Results and fixtures for SlothLlama's Sports page; a "sports" catch comes back. */
     SPORTS("sports", "Sports", "Results and fixtures for Sports"),
     /** (1.10) The crowd's prices for SlothLlama's World page (Polymarket, Kalshi; read only); a "world" catch comes back. */

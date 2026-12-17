@@ -32,7 +32,8 @@ data class EditionEntry(
 )
 
 /**
- * The editions the Lobster brought (editions/<made>-<id>.json, kept 30 days), what you've read in
+ * The editions the Lobster brought (editions/<made>-<id>.json, kept 30 days, or (2.6) as long as the
+ * settings say), what you've read in
  * each, the desk's notes, and the edition's settings (editions/setup.json). Private storage; the
  * settings are in backups, the papers aren't (they're news, and the Lobster can make more).
  *
@@ -110,6 +111,29 @@ class EditionStore @Inject constructor(@ApplicationContext context: Context) {
         return true
     }
 
+    /**
+     * (2.6) Feeds tested from the sources page: the Lobster's newest answer for each link, and when
+     * each was asked and not yet answered. Kept while the app runs.
+     */
+    private val _feedTests = MutableStateFlow<Map<String, app.localmind.assistant.domain.edition.FeedTest>>(emptyMap())
+    val feedTests: StateFlow<Map<String, app.localmind.assistant.domain.edition.FeedTest>> = _feedTests.asStateFlow()
+    private val _testing = MutableStateFlow<Map<String, Long>>(emptyMap())
+    val testing: StateFlow<Map<String, Long>> = _testing.asStateFlow()
+
+    fun askedFeedTest(url: String) {
+        _testing.value = _testing.value + (url to System.currentTimeMillis())
+    }
+
+    /** Keeps a feed test's answer (the catch's text). False if it isn't one. */
+    fun keepFeedTestBlocking(text: String): Boolean {
+        val t = app.localmind.assistant.domain.edition.Packs.parseTest(text) ?: return false
+        // The Lobster answers with the link it read (https), which may differ from the one typed.
+        val asked = _testing.value.keys.firstOrNull { it == t.url || app.localmind.assistant.domain.edition.Packs.feedUrl(it) == t.url } ?: t.url
+        _feedTests.value = (_feedTests.value + (asked to t)).entries.toList().takeLast(30).associate { it.key to it.value }
+        _testing.value = _testing.value - asked
+        return true
+    }
+
     /** A desk persona asked for notes from a chat: (edition id, persona id), until the notes are kept. */
     private val _pendingDesk = MutableStateFlow<Pair<String, String>?>(null)
     val pendingDesk: StateFlow<Pair<String, String>?> = _pendingDesk.asStateFlow()
@@ -175,9 +199,13 @@ class EditionStore @Inject constructor(@ApplicationContext context: Context) {
         _latest.value = latest
     }
 
-    /** Papers made over 30 days ago go (by the time in their name), and never more than 60 are kept. */
+    /**
+     * Papers made longer ago than the settings keep them (30 days unless you chose otherwise) go, by
+     * the time in their name, and never more than [MAX_KEPT] are kept.
+     */
     private fun prune() {
-        val cutoff = System.currentTimeMillis() - KEEP_DAYS * 24L * 60 * 60 * 1000
+        val days = _setup.value.keepDays.takeIf { it in Editions.KEEP_CHOICES } ?: Editions.KEEP_DAYS
+        val cutoff = System.currentTimeMillis() - days * 24L * 60 * 60 * 1000
         paperFiles().forEachIndexed { i, f ->
             val made = f.name.take(13).toLongOrNull() ?: f.lastModified()
             if (i >= MAX_KEPT || made < cutoff) f.delete()
@@ -428,9 +456,15 @@ class EditionStore @Inject constructor(@ApplicationContext context: Context) {
     suspend fun saveSetup(edit: (EditionSetup) -> EditionSetup) = withContext(Dispatchers.IO) {
         loadBlocking()
         synchronized(lock) {
+            val before = _setup.value.keepDays
             val next = edit(_setup.value)
             write(setupFile, Editions.encodeSetup(next))
             _setup.value = next
+            // (2.6) Keeping papers for less time takes the older ones away now.
+            if (next.keepDays < before) {
+                prune()
+                refresh()
+            }
         }
     }
 
@@ -451,7 +485,7 @@ class EditionStore @Inject constructor(@ApplicationContext context: Context) {
     }
 
     suspend fun mergeBackup(text: String) = withContext(Dispatchers.IO) {
-        val restored = runCatching { Editions.parseSetup(text) }.getOrNull() ?: return@withContext
+        val restored = runCatching { Editions.bounded(Editions.parseSetup(text)) }.getOrNull() ?: return@withContext
         loadBlocking()
         synchronized(lock) {
             // A restored plan hasn't been sent from this tablet yet.
@@ -472,8 +506,8 @@ class EditionStore @Inject constructor(@ApplicationContext context: Context) {
 
     companion object {
         private const val TAG = "EditionStore"
-        private const val KEEP_DAYS = 30
-        private const val MAX_KEPT = 60
+        /** (2.6) Two papers a day for 90 days, at most. */
+        private const val MAX_KEPT = 200
         private const val MAX_NOTE = 2_000
         private const val MAX_PICS = 60
         private const val MAX_DESK = 8

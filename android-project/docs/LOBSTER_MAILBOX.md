@@ -176,7 +176,8 @@ refuses to send a longer one rather than cut it short):
   "notes": ["Couldn't read rthk.hk: …"] }
 ```
 
-- SlothLlama keeps the paper in its private storage (30 days), removes the catch, and checks it
+- SlothLlama keeps the paper in its private storage (30 days; from 2.6, 7, 14, 30 or 90 as you
+  choose), removes the catch, and checks it
   on the way in: known format, sizes capped, links only https. Nothing in it is run.
 - A top story read clean carries its article in `paras`. A paragraph with `"aside": true` (1.13.3)
   is a line the page put around the article: a byline, a date, a caption, a link to another
@@ -238,6 +239,49 @@ a catch of kind `edition-try` whose file `sloth-try.json` is `{ "format": "sloth
 "ref", "name", "made", "stories", "left", "looked", "folded", "spare", "notes" }`. SlothLlama shows
 it on the section's page and keeps it only while it runs; `ref` (letters, digits and `-`) says which
 section asked.
+
+### The Express as data: packs, outlets, the top stories (SlothLlama 2.6, SlothLobster 1.25)
+
+Sources, outlets and the rules for the top stories are settings, sent in the plan, so none of
+them needs a new build. Three plan fields are new; an older Lobster ignores them:
+
+```json
+{ "top": 7, "topAtLeast": 2,
+  "headlineOnly": ["Financial Times"],
+  "pool": [ { "u": "https://hongkongfp.com/feed/", "s": "Hong Kong and China" } ] }
+```
+
+- `top` may be up to 8 (6 before 1.25). `topAtLeast` (2–5) is how many different outlets a top
+  story needs.
+- `headlineOnly` (60 at most): outlets whose stories are never read clean. They stay a headline
+  and a link, with `pageOnly` saying why. SlothLlama sends it from your outlet table, which also
+  keeps where an outlet is from and its language (built in for well-known outlets, and never a
+  rating). What a tap opens and the outlets left out stay where they were (`tapPage`,
+  `muteOutlets`).
+- `pool`: feeds from your source packs, each for one section by its name. The Lobster keeps
+  those whose section is in the plan and whose link passes its https check, each once a section,
+  16 a section and 240 in all; a section with only pack feeds is kept. It reads them after the
+  section's own links (which keep their own allowance of 8), and judges their stories by the
+  section's rules like any other. Every link of the paper is now read four at a time.
+- With pack feeds the plan may be up to 64,000 characters for SlothLobster 1.25. SlothLlama sends
+  `pool` only once the Lobster has said it is 1.25 or newer, and keeps an older one to 16,000.
+- A pack is kept on the tablet in the Express's settings (and travels with devices in step). It
+  comes from feeds you add one at a time ("Your feeds"), an OPML file, Kagi News's community list
+  (`kite_feeds.json`, MIT licence, credited with the pack) or a pack saved as a file:
+  `{ "format": "slothexpress-pack", "v": 1, "name", "credit", "categories": [ { "name", "lang",
+  "feeds": [ { "u", "n" } ] } ] }`. A file's categories are sent to your sections by you; only
+  those feeds are kept (400 a pack, 12 packs). Files are read as text and JSON within bounds (4 MB);
+  OPML is read by its outline tags alone, with no DTD or entities beyond XML's own.
+
+**Test a feed.** A `feed-test` order (never offered in the order box) carries one link. The
+Lobster reads it now, reads its first story as a paper would, keeps nothing, and answers with a
+catch of kind `feed-test` whose text is `{ "format": "slothexpress-feedtest", "v": 1, "url",
+"name", "kind" ("feed" or "page"), "items", "newest", "titles" (3), "outlets" (6), "clean", "why",
+"problem" }`. A link it couldn't read comes back with `problem`, so SlothLlama stops waiting.
+
+**The settings as a file.** SlothLlama can save the Express's settings as `{ "format":
+"slothexpress-settings", "v": 1, "setup": { … } }` and open one again: it's kept within the same
+bounds as settings from another device, and counts as not sent yet.
 
 ## Models for SlothLlama (SlothLlama 1.67, SlothLobster 1.15)
 

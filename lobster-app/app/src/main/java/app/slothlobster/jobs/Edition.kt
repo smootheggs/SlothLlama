@@ -71,6 +71,13 @@ data class EditionCorner(
     val topic: String = ""
 )
 
+/**
+ * (1.25) A feed from one of your source packs, for the section named [s]: read with the section's
+ * own sources and judged by its rules. Kept short ("u", "s"): a plan may carry a couple of hundred.
+ */
+@Serializable
+data class PoolFeed(val u: String, val s: String)
+
 /** What SlothLlama asks for. */
 @Serializable
 data class EditionPlan(
@@ -79,7 +86,7 @@ data class EditionPlan(
     val on: Boolean = true,
     val times: List<EditionTime> = listOf(EditionTime()),
     val weekends: Boolean = true,
-    /** How many top stories: those carried by two or more outlets. */
+    /** How many top stories: those carried by [topAtLeast] or more outlets. (1.25) Up to eight. */
     val top: Int = 3,
     val sections: List<EditionSection> = emptyList(),
     val corners: List<EditionCorner> = emptyList(),
@@ -89,6 +96,12 @@ data class EditionPlan(
     val mute: List<String> = emptyList(),
     /** (1.17) Outlets left out of every section. */
     val muteOutlets: List<String> = emptyList(),
+    /** (1.25) How many different outlets a top story needs (2 to 5). */
+    val topAtLeast: Int = 2,
+    /** (1.25) Outlets whose stories stay headlines: never read clean (your outlet table says so). */
+    val headlineOnly: List<String> = emptyList(),
+    /** (1.25) Feeds from your source packs, each for one section by name. */
+    val pool: List<PoolFeed> = emptyList(),
     /**
      * (1.18) Another of your devices prints the paper: keep the plan, but make no edition at its
      * times (and no daily brief). One asked for ([now], or Make one from the Lobster) is still made.
@@ -183,6 +196,28 @@ data class TryOrder(
     val muteOutlets: List<String> = emptyList()
 )
 
+/**
+ * (1.25) A feed tested now, for SlothLlama's sources page: what it is, how many stories it has and
+ * the newest, a few titles and outlets, and whether its first story reads clean ([why] if not).
+ * [problem] says what went wrong when it couldn't be read at all.
+ */
+@Serializable
+data class FeedTestResult(
+    val format: String = Editions.FEED_TEST_FORMAT,
+    val v: Int = 1,
+    val url: String,
+    val name: String = "",
+    /** "feed", or "page" for a page that lists stories. */
+    val kind: String = "",
+    val items: Int = 0,
+    val newest: Long = 0,
+    val titles: List<String> = emptyList(),
+    val outlets: List<String> = emptyList(),
+    val clean: Boolean = false,
+    val why: String = "",
+    val problem: String = ""
+)
+
 @Serializable
 data class EdCorner(val lang: String, val name: String, val source: String = "", val stories: List<EdStory> = emptyList())
 
@@ -218,8 +253,16 @@ object Editions {
     const val FILE_NAME = "sloth-express.json"
     const val TRY_FORMAT = "slothexpress-try"
     const val TRY_FILE = "sloth-try.json"
-    /** (1.17) A plan or a try may be this long: sections that say what they're about take room. */
-    const val MAX_PLAN_CHARS = 16_000
+    const val FEED_TEST_FORMAT = "slothexpress-feedtest"
+    /**
+     * (1.17) A plan or a try may be this long: sections that say what they're about take room.
+     * (1.25) Pack feeds take more: up to 64,000 characters.
+     */
+    const val MAX_PLAN_CHARS = 64_000
+    /** (1.25) Pack feeds a section reads (besides its own links), and in the whole plan. */
+    const val MAX_POOL_PER_SECTION = 16
+    const val MAX_POOL = 240
+    const val MAX_TOP = 8
 
     val LANGS = setOf("zh", "yue", "ja", "fr", "de", "es", "it", "en")
     private const val MAX_TIMES = 4
@@ -244,15 +287,53 @@ object Editions {
             times = p.times.take(MAX_TIMES).map {
                 EditionTime(name(it.name, "Edition"), it.h.coerceIn(0, 23), it.m.coerceIn(0, 59))
             }.distinctBy { it.name }.ifEmpty { listOf(EditionTime()) },
-            top = p.top.coerceIn(0, 6),
-            sections = p.sections.take(MAX_SECTIONS).map(::section).filter { it.sources.isNotEmpty() || it.search.isNotEmpty() },
+            top = p.top.coerceIn(0, MAX_TOP),
+            sections = p.sections.take(MAX_SECTIONS).map(::section).filter { it.sources.isNotEmpty() || it.search.isNotEmpty() || p.pool.any { f -> Sift.fold(f.s).trim() == Sift.fold(name(it.name, "News")).trim() } },
             corners = p.corners.take(MAX_CORNERS).filter { it.lang in LANGS }.map {
                 EditionCorner(it.lang, name(it.name, it.lang), sources(it.sources), it.count.coerceIn(1, 4), it.topic.trim().take(80))
             }.filter { it.sources.isNotEmpty() },
             lift = words(p.lift),
             mute = words(p.mute),
-            muteOutlets = outlets(p.muteOutlets)
+            muteOutlets = outlets(p.muteOutlets),
+            topAtLeast = p.topAtLeast.coerceIn(2, 5),
+            headlineOnly = outlets(p.headlineOnly),
+            pool = pool(p.pool, p.sections.take(MAX_SECTIONS).map { name(it.name, "News") })
         )
+    }
+
+    /**
+     * (1.25) Pack feeds within bounds: https links the Lobster may read, each for a section the plan
+     * has (by name), each once a section, at most [MAX_POOL_PER_SECTION] a section and [MAX_POOL] in all.
+     */
+    fun pool(list: List<PoolFeed>, sectionNames: List<String>): List<PoolFeed> {
+        val names = sectionNames.associateBy { Sift.fold(it).trim() }
+        val perSection = HashMap<String, Int>()
+        val seen = HashSet<String>()
+        val out = ArrayList<PoolFeed>()
+        for (f in list) {
+            if (out.size >= MAX_POOL) break
+            val key = Sift.fold(f.s.replace(Regex("[\\p{Cntrl}]"), "")).trim().take(40)
+            val section = names[key] ?: continue
+            val url = Web.safeUrl(f.u.trim()) ?: continue
+            if (!seen.add(key + " " + url)) continue
+            val n = perSection[key] ?: 0
+            if (n >= MAX_POOL_PER_SECTION) continue
+            perSection[key] = n + 1
+            out += PoolFeed(url, section)
+        }
+        return out
+    }
+
+    /** (1.25) The pack feeds for [section], by its name. */
+    fun poolFor(plan: EditionPlan, section: EditionSection): List<String> {
+        val key = Sift.fold(section.name).trim()
+        return plan.pool.filter { Sift.fold(it.s).trim() == key }.map { it.u }.take(MAX_POOL_PER_SECTION)
+    }
+
+    /** (1.25) Whether [outlet]'s stories stay headlines, as the plan says. */
+    fun headlineOnly(plan: EditionPlan, outlet: String): Boolean {
+        val k = Sift.fold(outlet).trim()
+        return k.isNotEmpty() && plan.headlineOnly.any { Sift.fold(it).trim() == k }
     }
 
     /** One section within bounds: its words checked as words, its editions as codes, its numbers in range. */
@@ -287,6 +368,8 @@ object Editions {
 
     fun encodeTry(t: TryOut): String = json.encodeToString(TryOut.serializer(), t)
 
+    fun encodeFeedTest(r: FeedTestResult): String = json.encodeToString(FeedTestResult.serializer(), r)
+
     /**
      * Words a rule may hold: plain words and phrases, a stem ending in "*" (four letters or more
      * before it), up to 40 characters; nothing else.
@@ -309,7 +392,7 @@ object Editions {
     private const val MAX_NEWS = 3
     private const val MAX_MATCH = 200
     private const val MAX_RULE = 40
-    private const val MAX_OUTLETS = 30
+    private const val MAX_OUTLETS = 60
     /** Titles left out kept for each section. */
     const val MAX_LEFT = 30
 
@@ -413,9 +496,9 @@ object Editions {
 
     /**
      * Stories several outlets carry: groups of [items] (outlet, item) telling the same story,
-     * biggest first, then newest. Only groups with two or more different outlets count.
+     * biggest first, then newest. Only groups with [atLeast] (two or more) different outlets count.
      */
-    fun topStories(items: List<Pair<String, FeedItem>>, max: Int, common: Set<String> = emptySet()): List<List<Pair<String, FeedItem>>> {
+    fun topStories(items: List<Pair<String, FeedItem>>, max: Int, common: Set<String> = emptySet(), atLeast: Int = 2): List<List<Pair<String, FeedItem>>> {
         if (max <= 0) return emptyList()
         val keyed = items.map { it to words(it.second.title) }
         val groups = ArrayList<MutableList<Pair<Pair<String, FeedItem>, Set<String>>>>()
@@ -425,7 +508,7 @@ object Editions {
         }
         return groups
             .map { g -> g.map { it.first } }
-            .filter { g -> g.map { it.first.lowercase() }.distinct().size >= 2 }
+            .filter { g -> g.map { it.first.lowercase() }.distinct().size >= atLeast.coerceAtLeast(2) }
             .sortedWith(compareByDescending<List<Pair<String, FeedItem>>> { g -> g.map { it.first.lowercase() }.distinct().size }
                 .thenByDescending { g -> g.maxOf { it.second.at } })
             .take(max)

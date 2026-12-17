@@ -6,6 +6,7 @@ import app.slothlobster.jobs.EditionOut
 import app.slothlobster.jobs.EditionPlan
 import app.slothlobster.jobs.EditionTime
 import app.slothlobster.jobs.Editions
+import app.slothlobster.jobs.PoolFeed
 import app.slothlobster.web.FeedItem
 import app.slothlobster.web.Feeds
 import org.junit.Assert.assertEquals
@@ -34,13 +35,61 @@ class EditionTests {
             "mute":[" football ","football",""]}"""
         val p = Editions.parsePlan(text)
         assertEquals(EditionTime("Morning", 23, 0), p.times.single())
-        assertEquals(6, p.top)
+        // (1.25) Up to eight top stories.
+        assertEquals(8, p.top)
         assertEquals(1, p.sections.size)
         assertEquals(listOf("https://example.org/feed.xml", "https://example.org/other", "search: gold OR silver", "top"), p.sections[0].sources)
         assertEquals(12, p.sections[0].count)
         assertEquals("zh", p.corners.single().lang)
         assertEquals(4, p.corners.single().count)
         assertEquals(listOf("football"), p.mute)
+    }
+
+    @Test
+    fun `pack feeds are kept for sections the plan has, a few a section, https only`() {
+        val many = (1..20).joinToString(",") { """{"u":"https://feeds$it.example/rss","s":"world"}""" }
+        val text = """{"format":"slothexpress-plan","v":1,"topAtLeast":9,"headlineOnly":[" Financial Times ",""],
+            "sections":[{"name":"World","sources":["https://example.org/feed.xml"]},{"name":"Packs only"}],
+            "pool":[$many,
+                {"u":"http://plain.example/rss","s":"Packs only"},
+                {"u":"https://feeds1.example/rss","s":"World"},
+                {"u":"https://127.0.0.1/rss","s":"World"},
+                {"u":"https://nowhere.example/rss","s":"No such section"}]}"""
+        val p = Editions.parsePlan(text)
+        // A section with only pack feeds is kept; one with nothing at all would not be.
+        assertEquals(listOf("World", "Packs only"), p.sections.map { it.name })
+        assertEquals(Editions.MAX_POOL_PER_SECTION, p.pool.count { it.s == "World" })
+        assertEquals(listOf(PoolFeed("https://plain.example/rss", "Packs only")), p.pool.filter { it.s == "Packs only" })
+        assertTrue(p.pool.none { "127.0.0.1" in it.u || "nowhere" in it.u })
+        assertEquals(p.pool.size, p.pool.distinct().size)
+        assertEquals(16, Editions.poolFor(p, p.sections[0]).size)
+        assertEquals(5, p.topAtLeast)
+        assertEquals(listOf("Financial Times"), p.headlineOnly)
+        assertTrue(Editions.headlineOnly(p, "financial times"))
+        assertFalse(Editions.headlineOnly(p, "Reuters"))
+    }
+
+    @Test
+    fun `a plan from before pack feeds means what it did`() {
+        val p = Editions.parsePlan("""{"format":"slothexpress-plan","v":1,"sections":[{"name":"World","sources":["https://example.org/feed.xml"]}]}""")
+        assertEquals(3, p.top)
+        assertEquals(2, p.topAtLeast)
+        assertTrue(p.pool.isEmpty() && p.headlineOnly.isEmpty())
+    }
+
+    @Test
+    fun `a top story can be asked to need more outlets`() {
+        val items = listOf(
+            "BBC" to FeedItem("Senate passes bipartisan energy bill amid environmental concerns", "https://a.example/1"),
+            "NPR" to FeedItem("Senate passes energy bill after bipartisan deal", "https://b.example/2"),
+            "Reuters" to FeedItem("Senate passes bipartisan energy bill", "https://c.example/3"),
+            "BBC" to FeedItem("Typhoon nears Hong Kong as observatory weighs Signal 8", "https://a.example/4"),
+            "RTHK" to FeedItem("Observatory weighs Signal 8 as typhoon nears Hong Kong", "https://d.example/5")
+        )
+        assertEquals(2, Editions.topStories(items, 5).size)
+        val three = Editions.topStories(items, 5, atLeast = 3)
+        assertEquals(1, three.size)
+        assertEquals(3, Editions.topStory(three.single()).outlets)
     }
 
     @Test(expected = Exception::class)

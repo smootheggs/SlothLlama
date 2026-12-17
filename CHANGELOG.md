@@ -4,6 +4,51 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 2.6.0 — 2026-12-17
+
+**The Sloth Express as data (part 1 of the news portal)**
+
+Sources, outlets and the paper's rules are now settings, so adding a feed or changing what a
+section reads never needs a new build.
+
+- **Sources & packs** (Express settings): add a feed to a section, and ask the Lobster to
+  **test it first** (what it is, how many stories, the newest, whether they open clean here).
+  Switch whole packs on and off. **Import a pack** from an OPML file (what other news readers
+  export), Kagi News's community list (`kite_feeds.json`, MIT licence, credited) or a pack saved
+  here, then choose which of your sections each of its categories feeds; only those feeds are
+  kept. A pack saves as a file. Each section reads up to 16 pack feeds besides its own sources,
+  240 in all; the page says what the Lobster will read, and what's over.
+- **Outlets**: the outlet table. Where each outlet is from and its language (built in for about
+  75 well-known outlets, yours to change, never a rating), whether its stories are read in full
+  when free or kept as **headlines only**, what a tap opens, whether it's left out, and your note.
+  The outlets in the paper on the page come first.
+- **A general top seven**: the top stories come from every section, seven by default (up to
+  eight), and you set how many outlets a top story needs (two or more). Settings from before move
+  from three to seven once, unless you'd chosen another number.
+- **Markets strip**: choose SlothDesk's series and their order (up to six), or hide it.
+- **Keeping**: papers, and the clean copies in them, for 7, 14, 30 or 90 days; what you save for
+  later stays on Later. The Express's settings save as one file and open from one (checked and
+  kept within bounds, then sent like any change).
+- Settings from another device in step are kept within the same bounds as a settings file.
+- Pack feeds and the larger plan need SlothLobster 1.25; an older Lobster gets the plan as before.
+
+## SlothLobster 1.25.0 — 2026-12-17
+
+**The Sloth Express as data (part 1 of the news portal)**
+
+- **Pack feeds**: SlothLlama's plan can carry feeds from your source packs, each for a section
+  by name. They're read after the section's own links (16 a section, 240 in all) and judged by
+  its rules like any other. A section with only pack feeds is kept.
+- **Read four at a time**: every link of a paper is read a few at once before the sections are
+  made, so more feeds don't make a later paper.
+- **Headlines only**: outlets your outlet table names are never read clean; they stay a
+  headline and a link, saying why.
+- **Top stories**: up to eight, and as many outlets as you ask for each.
+- **Test a feed**: a `feed-test` order reads one link now and says what it is, how many stories
+  it has, the newest, and whether its first story reads clean. Nothing is kept, and it isn't on
+  the shelf or a notice.
+- A plan may now be 64,000 characters, for the pack feeds.
+
 ## SlothLlama 2.5.0 — 2026-12-11
 
 **One look with the SlothLobster (part 3 of 3)**

@@ -167,7 +167,7 @@ internal fun NewSectionPage(setup: EditionSetup, vm: EditionViewModel, onPicked:
 }
 
 @Composable
-private fun EditorHead(title: String, subtitle: String, onBack: () -> Unit, action: @Composable () -> Unit) {
+internal fun EditorHead(title: String, subtitle: String, onBack: () -> Unit, action: @Composable () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back to the settings", tint = P.Text) }
         Column(Modifier.weight(1f)) {

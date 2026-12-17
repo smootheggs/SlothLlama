@@ -122,6 +122,8 @@ enum class OrderKind(val id: String, val label: String, val hint: String) {
     EDITION("edition", "Edition", "The morning edition's settings"),
     /** (1.95) One section of the edition, made now to check it; sent from its settings. Needs SlothLobster 1.17. */
     EDITION_TRY("edition-try", "Try a section", "One section, made now to check it"),
+    /** (2.6) A feed link read now and described, from the Express's sources page. Needs SlothLobster 1.25. */
+    FEED_TEST("feed-test", "Test a feed", "A feed read now, to see that it works"),
     /** (1.39) Results and fixtures for Sports; sent from Sports, not the order box. Needs SlothLobster 1.9. */
     SPORTS("sports", "Sports", "Results and fixtures for Sports"),
     /** (1.42) The crowd's prices for World (Polymarket, Kalshi; read only); sent from World, not the order box. Needs SlothLobster 1.10. */
@@ -135,7 +137,7 @@ enum class OrderKind(val id: String, val label: String, val hint: String) {
         fun of(id: String) = entries.firstOrNull { it.id == id } ?: ASK
 
         /** The kinds you can pick in the Lobster page's order box (Ask now runs as Research, so it isn't offered). */
-        val forOrderBox: List<OrderKind> get() = entries.filter { it != PRICES && it != ASK && it != COVERS && it != EDITION && it != EDITION_TRY && it != SPORTS && it != WORLD }
+        val forOrderBox: List<OrderKind> get() = entries.filter { it != PRICES && it != ASK && it != COVERS && it != EDITION && it != EDITION_TRY && it != FEED_TEST && it != SPORTS && it != WORLD }
     }
 }
 

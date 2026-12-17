@@ -240,7 +240,8 @@ the pictures to `app/build/outputs/roborazzi/`.
   French, German, Spanish, Italian), with Pinyin or Jyutping over the words, 简 / 繁, a tap to look a
   word up, the source's English line by line, key words by your level (HSK for Mandarin, the Core
   words list for French) to add to Flashcards, and the language's partner to talk it over with.
-  Listen reads the edition aloud offline; past editions are kept 30 days with what you've read.
+  Listen reads the edition aloud offline; past editions are kept 30 days (or as you set, 2.6) with
+  what you've read.
   **Reading** (1.43, needs SlothLobster 1.11): the Lobster reads every news story clean with the
   paper (its text and lead picture, kept here), and a tap opens that clean text at once, offline,
   in the Reader (1.45). Google News links, paywalls and sites that don't answer are page only
@@ -249,6 +250,20 @@ the pictures to `app/build/outputs/roborazzi/`.
   it, the Atlas, read or unread, and whether a tap on that outlet opens the page instead.
   Settings: times (morning, evening…), weekends, length, sections (tap to swap), top stories,
   words to lift or mute, corners with their sources, topics and story counts, and who sits on the desk.
+  **Everything as data** (2.6, pack feeds need SlothLobster 1.25): sources, outlets and the
+  strip change in the app, never by a new build. **Sources & packs** adds a feed to a section
+  (the Lobster can **test** it first: what it is, how many stories, the newest, whether they open
+  clean), switches whole packs on and off, and imports a pack from an OPML file, Kagi News's
+  community list (`kite_feeds.json`, MIT, credited) or a pack saved here, sending each of its
+  categories to one of your sections; a pack saves as a file too. Each section reads up to 16
+  pack feeds besides its own sources (240 in all), a few at a time. **Outlets** is the outlet
+  table: country and language (built in for well-known outlets, yours to change, never a rating),
+  read in full when free or headline only (a paywall is never got round), what a tap opens, left
+  out or not, and your note. **Top stories** are a general top seven from every section (up to
+  eight), each carried by at least two outlets (or more, as you set). **Markets strip** picks
+  SlothDesk's series and their order. **Keeping**: papers and their clean copies for 7, 14, 30 or
+  90 days (what you save stays on Later), and the Express's settings saved as a file or opened
+  from one.
   **Sections from anything** (1.95, needs SlothLobster 1.17): **+ New section** asks what it's about:
   a country or region from the Atlas (Venezuela brings Venezuela, Venezuelan, venezolano, Caracas
   and its biggest cities, in the language of the news you pick: Spanish from Venezuela's own Google

@@ -85,9 +85,19 @@ class ExpressSender @Inject constructor(
         val s = store.setup.value
         val quiet = quiet(s)
         // An older Lobster cuts every order at 4,000 characters: refuse rather than send half.
-        val old = !Editions.lobsterAtLeast(mailbox.state.value.status?.version, 1, 17)
+        val version = mailbox.state.value.status?.version
+        val old = !Editions.lobsterAtLeast(version, 1, 17)
+        // (2.6) SlothLobster 1.25 reads pack feeds and takes up to 64,000 characters; an older one
+        // gets the plan without them (it would ignore them anyway). Until the Lobster has said which
+        // version it is, the plan goes without them, so it's never cut short.
+        val packs = !version.isNullOrBlank() && Editions.lobsterAtLeast(version, 1, 25)
+        val max = when {
+            old -> Editions.OLD_LOBSTER_PLAN_CHARS
+            packs -> Editions.BIG_PLAN_CHARS
+            else -> Editions.MAX_PLAN_CHARS
+        }
         val at = System.currentTimeMillis()
-        val text = Editions.planOrder(s, now, at, if (old) Editions.OLD_LOBSTER_PLAN_CHARS else Editions.MAX_PLAN_CHARS, quiet = quiet)
+        val text = Editions.planOrder(s, now, at, max, quiet = quiet, packs = packs)
             ?: error(if (old) "Too long for this Lobster: update it to 1.17, or take a few words out" else "Too many sources or words for one order: take a few out")
         mailbox.send(OrderKind.EDITION, text, deliver = "edition")
         store.saveSetup { it.copy(sentAt = at) }

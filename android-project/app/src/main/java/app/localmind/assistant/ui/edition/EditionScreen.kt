@@ -576,7 +576,8 @@ private fun Paper(
             ) {
                 Masthead(line, compact = !wide)
                 Spacer(Modifier.height(14.dp))
-                MarketStrip(tiles)
+                // (2.6) A strip you've emptied in the settings isn't shown.
+                if (setup.strip.isNotEmpty()) MarketStrip(tiles)
                 val news: @Composable () -> Unit = {
                     if (top.isNotEmpty()) block("top", "Top stories", top, true)
                     sections.forEach { sec ->

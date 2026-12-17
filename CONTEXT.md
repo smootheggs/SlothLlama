@@ -30,7 +30,7 @@ Details live elsewhere: `android-project/README.md` (what each part does), `docs
   tab's "Read it clean" and "Save for later" come back. Guarded by the Lobster's signature-level
   permission, so only apps signed with your key can use it. Carries a link, never data.
   - **Order**: a file the Llama writes asking the Lobster for something. Kinds: research, fetch,
-    watch, brief, ask, prices, covers, edition, papers. Avoid: "request", "job" (except in the Lobster's
+    watch, brief, ask, prices, covers, edition, edition-try, feed-test, papers. Avoid: "request", "job" (except in the Lobster's
     own UI, "takes the job").
   - **Catch**: a file the Lobster writes back with what it found. Filed (to the Library, Notes,
     a chat or Later) or dismissed by the user. Avoid: "result", "response".
@@ -112,6 +112,13 @@ Wed"), **Continue** and **New chat**, **Favourites**, then three pillars and a q
     the Lobster with the paper and kept on the tablet with its lead picture. **Page only**: a
     story without it (a Google News link, a paywall, a site that didn't answer), which opens its
     page. Avoid: "reader mode", "article view".
+  - (Llama 2.6, Lobster 1.25) **Source pack** ("pack"): a set of feeds for your sections, yours
+    (**Your feeds**) or imported from a file (OPML, Kagi's list, a pack saved here); each feed
+    feeds one section. **Pack feeds**: the packs' feeds as the plan carries them (`pool`).
+    **Outlet table**: what's noted about each outlet (country, language, read in full when free
+    or **headline only**, what a tap opens, left out); never a rating. **Feed test**: the
+    Lobster reading one link now to say what's in it. Avoid: "subscription", "source list",
+    "bias rating" for the outlet table.
 - **Atlas**: the world map on the tablet (Natural Earth, Equal Earth projection, borders **de
   facto**: as held on the ground). **Looks**: Night, White, Paper. **Relief**: the shaded relief
   layer, on or off. **Places**: the place a story or article names, found on the tablet, linking

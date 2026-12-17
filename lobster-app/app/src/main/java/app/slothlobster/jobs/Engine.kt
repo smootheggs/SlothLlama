@@ -30,8 +30,13 @@ import app.slothlobster.web.Web
 import app.slothlobster.web.WebException
 import app.slothlobster.web.WikiArticle
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
@@ -185,7 +190,7 @@ class Engine(private val lobster: Lobster) {
             }
             // "every Monday at 7 …" makes it a repeating order: it runs now, then on schedule.
             // Watches repeat by themselves, and a covers order is a list of books ("every day" may be a title).
-            val rule = if (OrderKind.of(order.kind) in setOf(OrderKind.WATCH, OrderKind.COVERS, OrderKind.EDITION, OrderKind.EDITION_TRY, OrderKind.MODEL)) null else Repeats.parse(order.text)
+            val rule = if (OrderKind.of(order.kind) in setOf(OrderKind.WATCH, OrderKind.COVERS, OrderKind.EDITION, OrderKind.EDITION_TRY, OrderKind.MODEL, OrderKind.FEED_TEST)) null else Repeats.parse(order.text)
             // (1.17) An edition's settings or a section to try are JSON and must arrive whole: they may be longer.
             val limit = if (OrderKind.of(order.kind) in setOf(OrderKind.EDITION, OrderKind.EDITION_TRY)) Editions.MAX_PLAN_CHARS else 4_000
             val text = (if (rule != null) Repeats.strip(order.text) else order.text).take(limit)
@@ -283,6 +288,7 @@ class Engine(private val lobster: Lobster) {
                 OrderKind.COVERS -> covers(job)
                 OrderKind.EDITION -> editionOrder(job)
                 OrderKind.EDITION_TRY -> tryOrder(job)
+                OrderKind.FEED_TEST -> feedTest(job)
                 OrderKind.SPORTS -> sports(job)
                 OrderKind.WORLD -> worldOrder(job)
                 OrderKind.MODEL -> modelOrder(job)
@@ -302,7 +308,7 @@ class Engine(private val lobster: Lobster) {
             }
             // Saving for later is meant to be quiet: no notification for each article.
             // Saving the edition's settings is quiet too.
-            if (catch.kind != LATER && catch.kind != EDITION_PLAN_KIND && catch.kind != EDITION_TRY_KIND) notify(outcome.catch.title, outcome.subtitle)
+            if (catch.kind != LATER && catch.kind != EDITION_PLAN_KIND && catch.kind != EDITION_TRY_KIND && catch.kind != FEED_TEST_KIND) notify(outcome.catch.title, outcome.subtitle)
         } catch (e: Stopped) {
             if (e.requeue) {
                 store.updateJob(job.id) { it.copy(state = JobState.QUEUED, sources = if (e.keepSources) it.sources else emptyList()) }
@@ -1127,7 +1133,8 @@ class Engine(private val lobster: Lobster) {
     private fun planLine(plan: EditionPlan): String = if (!plan.on) "The edition is off" else
         (if (plan.quiet) "Another device prints the paper · " else "") +
             plan.times.joinToString(", ") { "${it.name} %02d:%02d".format(it.h, it.m) } +
-            " · ${plan.sections.size} sections · ${plan.corners.size} language corners" + if (plan.weekends) "" else " · weekdays"
+            " · ${plan.sections.size} sections · ${plan.corners.size} language corners" +
+            (if (plan.pool.isNotEmpty()) " · ${plan.pool.size} pack feeds" else "") + if (plan.weekends) "" else " · weekdays"
 
     private fun editionLine(catch: LobsterCatch) = "${catch.sources.size} stories"
 
@@ -1142,11 +1149,13 @@ class Engine(private val lobster: Lobster) {
      * (1.17) Every link a section reads: its own sources, then a headline search for its words in
      * each of its Google News editions (the US English one if it names none). At most [MAX_SECTION_READS].
      */
-    private fun sectionUrls(s: EditionSection): List<String> {
+    private fun sectionUrls(s: EditionSection, pack: List<String> = emptyList()): List<String> {
         val searches = Sift.headlineSearches(s.search).flatMap { q ->
             s.news.ifEmpty { listOf(DEFAULT_NEWS) }.mapNotNull { ed -> Feeds.headlineSearch(q, s.days, ed) }
         }
-        return (s.sources.map { sourceUrl(it, "en") } + searches).distinct().take(MAX_SECTION_READS)
+        val own = (s.sources.map { sourceUrl(it, "en") } + searches).distinct().take(MAX_SECTION_READS)
+        // (1.25) Pack feeds come after the section's own links, with their own allowance.
+        return own + pack.filter { it !in own }.distinct().take(Editions.MAX_POOL_PER_SECTION)
     }
 
     /** Who published an item: its own outlet, the story's site for Hacker News, or the feed's name. */
@@ -1163,14 +1172,26 @@ class Engine(private val lobster: Lobster) {
     private inner class Reading(val notes: MutableList<String> = ArrayList()) {
         private val read = HashMap<String, Pair<String, List<FeedItem>>?>()
         var answered = 0
+        /** (1.25) Links may be read a few at a time ([prefetch]): what's shared is changed under this. */
+        private val lock = Mutex()
+
+        /**
+         * (1.25) Reads [urls] [PARALLEL_READS] at a time, so a paper with pack feeds doesn't take a
+         * minute a dozen feeds; [source] then answers from what was read.
+         */
+        suspend fun prefetch(urls: List<Pair<String, Int>>) = coroutineScope {
+            val gate = Semaphore(PARALLEL_READS)
+            // Each link once, with the most stories any section wants from it (a page without a feed lists that many).
+            urls.groupBy({ it.first }, { it.second }).map { (u, wants) -> async { gate.withPermit { source(u, wants.max()) } } }.awaitAll()
+        }
 
         suspend fun source(url: String, want: Int): Pair<String, List<FeedItem>>? {
-            if (read.containsKey(url)) return read[url]
+            lock.withLock { if (read.containsKey(url)) return read[url] }
             if (lobster.isPaused()) return null
             val got = try {
                 val page = Web.get(url)
                 val feed = Feeds.parse(page.text, Web.site(page.url))
-                answered++
+                lock.withLock { answered++ }
                 if (feed.items.isNotEmpty() || !page.isHtml) {
                     store.log("feed", "Read a feed", feed.title)
                     feed.title to feed.items
@@ -1183,17 +1204,20 @@ class Engine(private val lobster: Lobster) {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                notes += "Couldn't read ${Web.site(url)}: ${friendly(e)}"
+                lock.withLock { notes += "Couldn't read ${Web.site(url)}: ${friendly(e)}" }
                 store.log("problem", "Couldn't read a source", "${Web.site(url)}: ${friendly(e)}")
                 null
             }
-            read[url] = got
+            lock.withLock { read[url] = got }
             return got
         }
 
-        /** A section's stories from all its links, taken in turn, each once; [seen] ones left out. */
-        suspend fun section(s: EditionSection, seen: Set<String>): List<Pair<String, FeedItem>> {
-            val lists = sectionUrls(s).mapNotNull { source(it, s.count) }.map { (t, items) ->
+        /**
+         * A section's stories from all its links (and (1.25) its pack feeds), taken in turn, each once;
+         * [seen] ones left out.
+         */
+        suspend fun section(s: EditionSection, seen: Set<String>, pack: List<String> = emptyList()): List<Pair<String, FeedItem>> {
+            val lists = sectionUrls(s, pack).mapNotNull { source(it, s.count) }.map { (t, items) ->
                 items.filter { key(it.link, it.title) !in seen }.map { outletOf(t, it) to it }
             }
             return Editions.interleave(lists).distinctBy { key(it.second.link, it.second.title) }
@@ -1220,14 +1244,17 @@ class Engine(private val lobster: Lobster) {
 
         // A followed story's section ends at its time.
         val live = plan.sections.filter { it.until == 0L || it.until > now }
-        val found = live.map { reading.section(it, seen) }
+        // (1.25) Every section's links and pack feeds read first, a few at a time.
+        val packs = live.map { Editions.poolFor(plan, it) }
+        reading.prefetch(live.flatMapIndexed { i, s -> sectionUrls(s, packs[i]).map { it to s.count } })
+        val found = live.mapIndexed { i, s -> reading.section(s, seen, packs[i]) }
         val common = Sift.common(found.flatten().map { Editions.words(it.second.title) })
         val sifted = live.mapIndexed { i, s -> Editions.sift(found[i], rulesOf(s), s.perOutlet, mute, muteOutlets, lift, common) }
 
         // Top stories: from what each section kept, the stories two or more outlets told.
         // (1.19) A "Later only" section's stories never go up to the front page.
         val pool = Editions.topPool(live, sifted)
-        val groups = Editions.topStories(pool, plan.top, common)
+        val groups = Editions.topStories(pool, plan.top, common, plan.topAtLeast)
         val used = groups.flatten().map { key(it.second.link, it.second.title) }.toSet()
         val top = groups.map(Editions::topStory)
         val sections = live.mapIndexed { i, s ->
@@ -1256,7 +1283,7 @@ class Engine(private val lobster: Lobster) {
         if (reading.answered == 0) throw WebException("None of the edition's sources answered")
 
         // Every news story read clean with the paper, so it opens on the tablet at once, offline.
-        val tally = CleanTally(System.currentTimeMillis() + CLEAN_BUDGET_MS)
+        val tally = CleanTally(System.currentTimeMillis() + CLEAN_BUDGET_MS, plan)
         val cleanTop = top.map { readClean(it, tally) }
         val cleanSections = sections.map { sec -> sec.copy(stories = sec.stories.map { readClean(it, tally) }) }
         if (tally.clean + tally.pageOnly > 0) {
@@ -1281,6 +1308,56 @@ class Engine(private val lobster: Lobster) {
             createdAt = made,
             fileName = Editions.FILE_NAME,
             fileBase64 = Base64.getEncoder().encodeToString(Editions.encode(edition).toByteArray(Charsets.UTF_8))
+        )
+    }
+
+    /**
+     * (1.25) A feed tested from the Express's sources page: read now, and what came back said
+     * plainly (its name, how many stories, the newest, a few titles, whether one reads clean), so
+     * you know it works before a paper relies on it. Nothing is kept. The answer is JSON.
+     */
+    private suspend fun feedTest(job: Job): Outcome {
+        val asked = job.text.trim().lineSequence().firstOrNull().orEmpty().trim().take(500)
+        val result = try {
+            testFeed(asked)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // Said in the answer, so the sources page stops waiting and tells you why.
+            FeedTestResult(url = asked, problem = (if (e is WebException) e.message else friendly(e)).orEmpty().take(160).ifBlank { "It didn't answer" })
+        }
+        store.log("feed", "Tested a feed", "${result.name.ifBlank { Web.site(result.url) }} · ${result.problem.ifBlank { "${result.items} stories" }}")
+        val catch = LobsterCatch(
+            id = UUID.randomUUID().toString(), orderId = job.orderId, kind = FEED_TEST_KIND,
+            title = "Feed tested: ${result.name.ifBlank { Web.site(result.url) }.take(60)}", text = Editions.encodeFeedTest(result),
+            createdAt = System.currentTimeMillis()
+        )
+        return Outcome(catch, result.problem.ifBlank { "${result.items} stories" }, result.problem.ifBlank { "${result.items} stories" })
+    }
+
+    private suspend fun testFeed(asked: String): FeedTestResult {
+        val url = Web.safeUrl(asked) ?: throw WebException("That isn't a link the Lobster can read (it needs https)")
+        val page = Web.get(url)
+        val feed = Feeds.parse(page.text, Web.site(page.url))
+        val isFeed = feed.items.isNotEmpty() || !page.isHtml
+        val name: String
+        val items: List<FeedItem>
+        if (isFeed) {
+            name = feed.title
+            items = feed.items
+        } else {
+            name = org.jsoup.Jsoup.parse(page.text).title().substringBefore(" - ").substringBefore(" | ").trim().take(60).ifBlank { Web.site(page.url) }
+            items = Editions.listing(page.text, page.url, 15)
+        }
+        // One story read clean, as a paper would, to say whether its stories open here.
+        val first = items.firstOrNull { it.link.startsWith("https://") }
+        val clean = first?.let { readClean(Editions.story(outletOf(name, it), it), CleanTally(System.currentTimeMillis() + 40_000)) }
+        return FeedTestResult(
+            url = url, name = name.take(80), kind = if (isFeed) "feed" else "page", items = items.size,
+            newest = items.maxOfOrNull { it.at } ?: 0, titles = items.take(3).map { it.title.take(160) },
+            outlets = items.take(30).map { outletOf(name, it).take(60) }.distinctBy { it.lowercase() }.take(6),
+            clean = clean != null && clean.pageOnly.isEmpty() && clean.paras.isNotEmpty(),
+            why = clean?.pageOnly.orEmpty().take(160)
         )
     }
 
@@ -1322,7 +1399,7 @@ class Engine(private val lobster: Lobster) {
     }
 
     /** How the clean reading is going: stories read, page only, and the time it must stop by. */
-    private class CleanTally(val deadline: Long) {
+    private class CleanTally(val deadline: Long, val plan: EditionPlan? = null) {
         var tried = 0
         var clean = 0
         var pageOnly = 0
@@ -1334,6 +1411,11 @@ class Engine(private val lobster: Lobster) {
      * didn't answer). One page at a time, with a pause, within the paper's time budget.
      */
     private suspend fun readClean(story: EdStory, tally: CleanTally): EdStory {
+        // (1.25) Your outlet table says to keep this outlet's stories as headlines.
+        if (tally.plan != null && Editions.headlineOnly(tally.plan, story.outlet)) {
+            tally.pageOnly++
+            return story.copy(pageOnly = WHY_HEADLINE_ONLY)
+        }
         Clean.before(story.url)?.let { why ->
             tally.pageOnly++
             return story.copy(pageOnly = why)
@@ -1413,7 +1495,7 @@ class Engine(private val lobster: Lobster) {
     private fun deliver(catch: LobsterCatch, jobId: String?, subtitle: String): Boolean {
         // Covers are for SlothBooks only: no copy is kept on the Lobster's own shelf.
         // Neither is an edition's settings note.
-        if (catch.kind != COVERS_KIND && catch.kind != EDITION_PLAN_KIND && catch.kind != EDITION_TRY_KIND && catch.kind != MODEL_KIND && catch.kind != MODEL_LIST_KIND) lobster.shelf.keep(catch)
+        if (catch.kind != COVERS_KIND && catch.kind != EDITION_PLAN_KIND && catch.kind != EDITION_TRY_KIND && catch.kind != FEED_TEST_KIND && catch.kind != MODEL_KIND && catch.kind != MODEL_LIST_KIND) lobster.shelf.keep(catch)
         val name = runCatching { mailbox.deliver(catch) }.getOrElse {
             store.log("problem", "Couldn't write to the mailbox", it.message.orEmpty())
             null
@@ -1640,10 +1722,15 @@ class Engine(private val lobster: Lobster) {
         const val EDITION_PLAN_KIND = "edition-plan"
         /** (1.17) The answer to "Try it": one section, made now. */
         const val EDITION_TRY_KIND = "edition-try"
+        /** (1.25) What a feed answered when tested from the Express's sources page. */
+        const val FEED_TEST_KIND = "feed-test"
         /** (1.17) The Google News edition a section's headline search uses when it names none. */
         private const val DEFAULT_NEWS = "en-US|US|en"
         /** The links one section may read: its sources and its searches together. */
         private const val MAX_SECTION_READS = 8
+        /** (1.25) Links read at once while gathering a paper. */
+        private const val PARALLEL_READS = 4
+        const val WHY_HEADLINE_ONLY = "headline only, as your outlet table asks"
         /** Books per covers catch: about 1 MB each. */
         private const val COVER_BATCH = 20
         private const val COVER_PAUSE_MS = 1_000L
@@ -1675,6 +1762,7 @@ class Engine(private val lobster: Lobster) {
             OrderKind.COVERS -> "Finding book covers"
             OrderKind.EDITION -> "Making the edition"
             OrderKind.EDITION_TRY -> "Trying a section"
+            OrderKind.FEED_TEST -> "Testing a feed"
             OrderKind.SPORTS -> "Fetching results"
             OrderKind.WORLD -> "Reading the markets"
             OrderKind.MODEL -> "Fetching a model"

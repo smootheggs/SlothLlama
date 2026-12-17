@@ -1,5 +1,7 @@
 package app.localmind.assistant.ui.edition
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -87,9 +89,29 @@ internal fun EditionSettings(setup: EditionSetup, personas: List<Persona>, vm: E
     val picking by vm.picking.collectAsStateWithLifecycle()
     val lobsterVersion by vm.lobsterVersion.collectAsStateWithLifecycle()
 
+    // (2.6) Sources & packs, outlets and the markets strip have pages of their own.
+    var page by rememberSaveable { mutableStateOf("") }
+    val replacing by vm.replacing.collectAsStateWithLifecycle()
+    val saveSettings = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri -> uri?.let(vm::saveSettings) }
+    val openSettings = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let(vm::openSettings) }
+
     draft?.let { d ->
         SectionEditor(d.section, d.isNew, vm, onChange = vm::changeDraft, onClose = vm::closeSection)
         return
+    }
+    when (page) {
+        PAGE_SOURCES -> {
+            SourcesPage(setup, vm, onBack = { page = "" })
+            return
+        }
+        PAGE_OUTLETS -> {
+            OutletsPage(setup, vm, onBack = { page = "" })
+            return
+        }
+        PAGE_STRIP -> {
+            StripPage(setup, vm, onBack = { page = "" })
+            return
+        }
     }
     if (picking) {
         NewSectionPage(setup, vm, onPicked = { vm.openSection(it, isNew = true) }, onCancel = { vm.setPicking(false) })
@@ -130,9 +152,18 @@ internal fun EditionSettings(setup: EditionSetup, personas: List<Persona>, vm: E
 
                 SectionHead("Sections", if (swapFrom >= 0) "now tap where it goes" else "tap one, then another, to swap")
                 Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Top stories", color = P.Text, fontSize = 15.sp, modifier = Modifier.weight(1f))
-                    Text("carried by two or more feeds", color = P.Faint, fontSize = 12.sp, modifier = Modifier.padding(end = 8.dp))
-                    Stepper(plan.top, 0, 6) { n -> vm.edit { it.copy(plan = it.plan.copy(top = n)) } }
+                    Text("Top stories", color = P.Text, style = SlothType.Body, modifier = Modifier.weight(1f))
+                    Text("from every section", color = P.Faint, style = SlothType.Small, modifier = Modifier.padding(end = 8.dp))
+                    Stepper(plan.top, 0, Editions.MAX_TOP) { n -> vm.edit { it.copy(plan = it.plan.copy(top = n)) } }
+                }
+                // (2.6) What makes a top story: how many different outlets carried it.
+                Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("A top story needs", color = P.Text, style = SlothType.Body, modifier = Modifier.weight(1f))
+                    Text("outlets carrying it", color = P.Faint, style = SlothType.Small, modifier = Modifier.padding(end = 8.dp))
+                    Stepper(plan.topAtLeast, 2, 5) { n -> vm.edit { it.copy(plan = it.plan.copy(topAtLeast = n)) } }
+                }
+                if (plan.top > 6 && !Editions.lobsterAtLeast(lobsterVersion, 1, 25)) {
+                    Text("This Lobster makes six at most: update it to 1.25 for more.", color = P.Warning, style = SlothType.Small)
                 }
                 plan.sections.forEachIndexed { i, s ->
                     Row(
@@ -171,6 +202,25 @@ internal fun EditionSettings(setup: EditionSetup, personas: List<Persona>, vm: E
                 WordChips("Lift", "Stories with these words come first in their section", plan.lift) { words -> vm.edit { it.copy(plan = it.plan.copy(lift = words)) } }
                 WordChips("Mute", "Stories with these words are left out", plan.mute) { words -> vm.edit { it.copy(plan = it.plan.copy(mute = words)) } }
                 WordChips("Outlets left out", "As the paper names them (needs SlothLobster 1.17)", plan.muteOutlets) { vm.setMuteOutlets(it) }
+
+                // (2.6) Everything here is data: sources, outlets and the strip change without an update.
+                SectionHead("Sources, outlets and markets")
+                val pool by vm.pool.collectAsStateWithLifecycle()
+                NavRow("Sources & packs", "${pool.feeds.size} pack feeds · ${setup.packs.size} packs" + if (pool.over.isNotEmpty()) " · some over a section's allowance" else "") { page = PAGE_SOURCES }
+                val headlines = setup.outlets.count { it.read == app.localmind.assistant.domain.edition.Outlets.HEADLINE }
+                NavRow("Outlets", "${setup.outlets.size} noted by you" + (if (headlines > 0) " · $headlines headline only" else "") + " · ${plan.muteOutlets.size} left out") { page = PAGE_OUTLETS }
+                NavRow("Markets strip", setup.strip.joinToString(", ", transform = Editions::stripLabel).ifBlank { "Hidden" }) { page = PAGE_STRIP }
+
+                SectionHead("Keeping")
+                Text("Papers, and the clean copies in them, are kept", color = P.Faint, style = SlothType.Small, modifier = Modifier.padding(bottom = 6.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Editions.KEEP_CHOICES.forEach { d -> Pill("$d days", selected = setup.keepDays == d, quiet = true, small = true) { vm.setKeepDays(d) } }
+                }
+                Text("What you save for later stays on Later until you archive it.", color = P.Faint, style = SlothType.Small, modifier = Modifier.padding(top = 6.dp))
+                Row(Modifier.padding(top = 8.dp)) {
+                    QuietButton("Save the settings as a file") { saveSettings.launch("sloth-express-settings.json") }
+                    QuietButton("Open a settings file") { openSettings.launch(arrayOf("*/*")) }
+                }
             }
 
             val right: @Composable () -> Unit = {
@@ -245,6 +295,23 @@ internal fun EditionSettings(setup: EditionSetup, personas: List<Persona>, vm: E
                 right()
             }
         }
+    }
+
+    replacing?.let { r ->
+        AlertDialog(
+            onDismissRequest = vm::cancelReplace,
+            containerColor = P.Card,
+            title = { Text("Use this file's settings?", color = P.Text) },
+            text = {
+                Text(
+                    "${r.plan.sections.size} sections, ${r.packs.size} packs, ${r.outlets.size} outlets noted, ${r.plan.times.size} editions a day. " +
+                        "They take the place of the Express's settings here, and go to the Lobster like any change.",
+                    color = P.Muted, style = SlothType.Body
+                )
+            },
+            confirmButton = { TextButton(onClick = vm::confirmReplace) { Text("Use them", color = P.Accent) } },
+            dismissButton = { TextButton(onClick = vm::cancelReplace) { Text("Cancel", color = P.Muted) } }
+        )
     }
 
     when (val e = editing) {
@@ -366,7 +433,7 @@ private fun StepButton(label: String, description: String, enabled: Boolean, onC
 }
 
 @Composable
-private fun OnSwitch(checked: Boolean, description: String, onChange: (Boolean) -> Unit) {
+internal fun OnSwitch(checked: Boolean, description: String, onChange: (Boolean) -> Unit) {
     Switch(
         checked = checked,
         onCheckedChange = onChange,
@@ -483,6 +550,26 @@ private fun SourcesDialog(
             }
         }
     )
+}
+
+private const val PAGE_SOURCES = "sources"
+private const val PAGE_OUTLETS = "outlets"
+private const val PAGE_STRIP = "strip"
+
+/** A row that opens a page of its own. */
+@Composable
+private fun NavRow(title: String, detail: String, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(RoundedCornerShape(12.dp))
+            .clickable(role = Role.Button, onClickLabel = "Open $title", onClick = onClick).padding(horizontal = 6.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title, color = P.Text, style = SlothType.Body)
+            Text(detail, color = P.Faint, style = SlothType.Small, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        Text("›", color = P.Faint, style = SlothType.Heading)
+    }
 }
 
 /** Built-in personas that aren't desks: the general assistant, the language partner, the Librarian, the two project helpers and (1.59) the two tutors. */

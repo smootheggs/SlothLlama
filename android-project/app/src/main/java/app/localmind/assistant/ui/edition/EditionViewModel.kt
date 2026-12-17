@@ -84,7 +84,8 @@ class EditionViewModel @Inject constructor(
     private val later: app.localmind.assistant.data.later.ReadingList,
     private val sender: app.localmind.assistant.data.edition.ExpressSender,
     private val sync: app.localmind.assistant.data.sync.DeviceSync,
-    personas: PersonaRepository
+    personas: PersonaRepository,
+    @dagger.hilt.android.qualifiers.ApplicationContext private val context: android.content.Context
 ) : ViewModel() {
 
     /** (1.96) Your devices in step: who could print the paper. */
@@ -114,11 +115,15 @@ class EditionViewModel @Inject constructor(
     val shown: StateFlow<SavedEdition?> = combine(_chosen, store.latest) { c, l -> c ?: l }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
-    /** The markets strip, worked out from SlothDesk's latest prices. */
-    val tiles: StateFlow<List<MarketTile>> = desk.prices.map { b ->
+    /** The markets strip, worked out from SlothDesk's latest prices: (2.6) the series the settings choose. */
+    val tiles: StateFlow<List<MarketTile>> = combine(desk.prices, store.setup) { b, st ->
         b?.series?.mapValues { (_, s) -> Triple(s.kind, s.dates, if (s.kind == "bars") s.closes else s.values) }
-            ?.let(Editions::marketTiles).orEmpty()
+            ?.let { Editions.marketTiles(it, st.strip) }.orEmpty()
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** (2.6) SlothDesk's price series the strip can show, by name. */
+    val series: StateFlow<List<String>> = desk.prices.map { b -> b?.series?.keys?.sorted().orEmpty() }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     private val _story = MutableStateFlow<StoryView?>(null)
     val story: StateFlow<StoryView?> = _story.asStateFlow()
@@ -588,7 +593,7 @@ class EditionViewModel @Inject constructor(
     fun removeStarter(name: String) = edit { st -> st.copy(starters = st.starters.filterNot { it.name == name }) }
 
     /** Outlets left out of every section. */
-    fun setMuteOutlets(list: List<String>) = edit { st -> st.copy(plan = st.plan.copy(muteOutlets = list.distinctBy { it.lowercase() }.take(30))) }
+    fun setMuteOutlets(list: List<String>) = edit { st -> st.copy(plan = st.plan.copy(muteOutlets = list.distinctBy { it.lowercase() }.take(60))) }
 
     // --- Not for this section, Follow this story (1.97) ---
 
@@ -693,6 +698,172 @@ class EditionViewModel @Inject constructor(
         if (setup.press == st.deviceId) return "this device"
         return st.peers.firstOrNull { it.id == setup.press }?.name ?: "another device"
     }
+
+    // --- (2.6) sources & packs, outlets, the strip, keeping and moving the settings ---
+
+    /** The pack feeds as they'd be sent now: how many each section reads, and what's over. */
+    val pool: StateFlow<app.localmind.assistant.domain.edition.Pool> = store.setup
+        .map { app.localmind.assistant.domain.edition.Packs.pool(it) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), app.localmind.assistant.domain.edition.Pool(emptyList(), emptyMap(), emptyMap()))
+
+    val feedTests: StateFlow<Map<String, app.localmind.assistant.domain.edition.FeedTest>> = store.feedTests
+    val testing: StateFlow<Map<String, Long>> = store.testing
+
+    /** Whether this Lobster reads pack feeds (1.25); unknown counts as no, as the sender does. */
+    fun lobsterReadsPacks(): Boolean = lobsterVersion.value?.let { Editions.lobsterAtLeast(it, 1, 25) } == true
+
+    /** Asks the Lobster to read a feed now and say what's in it (the answer shows on the sources page). */
+    fun testFeed(raw: String) = viewModelScope.launch {
+        val url = app.localmind.assistant.domain.edition.Packs.feedUrl(raw.trim()) ?: run {
+            _message.value = "That isn't a feed link: it should start with https://"
+            return@launch
+        }
+        if (!lobsterReadsPacks()) {
+            _message.value = "Testing a feed needs SlothLobster 1.25: update it in Obtainium"
+            return@launch
+        }
+        _message.value = runCatching {
+            mailbox.send(OrderKind.FEED_TEST, url, deliver = "edition")
+            store.askedFeedTest(url)
+            "Asked the Lobster to read it: the answer shows here"
+        }.getOrElse { it.message ?: "Couldn't send it" }
+    }
+
+    fun addFeed(raw: String, name: String, sectionId: String) {
+        val url = app.localmind.assistant.domain.edition.Packs.feedUrl(raw.trim()) ?: run {
+            _message.value = "That isn't a feed link: it should start with https://"
+            return
+        }
+        if (store.setup.value.plan.sections.none { it.id == sectionId }) {
+            _message.value = "Choose a section for it first"
+            return
+        }
+        edit { app.localmind.assistant.domain.edition.Packs.addMine(it, url, name, sectionId, System.currentTimeMillis()) }
+        _message.value = "Added to Your feeds"
+    }
+
+    fun setPackOn(id: String, on: Boolean) = edit { app.localmind.assistant.domain.edition.Packs.setOn(it, id, on) }
+    fun removePack(id: String) = edit { app.localmind.assistant.domain.edition.Packs.remove(it, id) }
+    fun removePackFeed(id: String, feed: app.localmind.assistant.domain.edition.PackFeed) =
+        edit { app.localmind.assistant.domain.edition.Packs.removeFeed(it, id, feed) }
+
+    /** A file read for importing, waiting for you to say where its categories go. */
+    data class Importing(val pack: app.localmind.assistant.domain.edition.ImportedPack, val map: Map<String, String>)
+
+    private val _importing = MutableStateFlow<Importing?>(null)
+    val importing: StateFlow<Importing?> = _importing.asStateFlow()
+
+    /** Reads a pack file (OPML, Kagi's list, or a saved pack) and opens the step that maps its categories. */
+    fun openPack(uri: android.net.Uri) = viewModelScope.launch {
+        val read = runCatching {
+            val (text, name) = readFile(uri)
+            app.localmind.assistant.domain.edition.Packs.parse(text, name)
+        }
+        read.onSuccess { pack ->
+            _importing.value = Importing(pack, app.localmind.assistant.domain.edition.Packs.autoMap(pack, store.setup.value.plan.sections))
+        }.onFailure { _message.value = it.message ?: "Couldn't read that file" }
+    }
+
+    fun mapCategory(category: String, sectionId: String?) {
+        val i = _importing.value ?: return
+        _importing.value = i.copy(map = if (sectionId == null) i.map - category else i.map + (category to sectionId))
+    }
+
+    fun cancelImport() {
+        _importing.value = null
+    }
+
+    fun confirmImport() {
+        val i = _importing.value ?: return
+        runCatching {
+            val id = "p-" + java.util.UUID.randomUUID().toString().replace("-", "").take(8)
+            val pack = app.localmind.assistant.domain.edition.Packs.fromImport(i.pack, i.map, id, System.currentTimeMillis())
+            // Checked before saving, so the message is about this pack and not a later one.
+            app.localmind.assistant.domain.edition.Packs.add(store.setup.value, pack)
+            pack
+        }.onSuccess { pack ->
+            edit { st -> runCatching { app.localmind.assistant.domain.edition.Packs.add(st, pack) }.getOrDefault(st) }
+            _importing.value = null
+            _message.value = "Added ${pack.name}: ${pack.feeds.size} feeds"
+        }.onFailure { _message.value = it.message ?: "Couldn't add the pack" }
+    }
+
+    /** Saves a pack as a file you can keep, share or import on another tablet. */
+    fun savePack(id: String, uri: android.net.Uri) = viewModelScope.launch {
+        val st = store.setup.value
+        val p = st.packs.firstOrNull { it.id == id } ?: return@launch
+        _message.value = runCatching {
+            writeFile(uri, app.localmind.assistant.domain.edition.Packs.export(p, st.plan.sections))
+            "Saved ${p.name}"
+        }.getOrElse { it.message ?: "Couldn't save it" }
+    }
+
+    /** Saves all the Express's settings as one file. */
+    fun saveSettings(uri: android.net.Uri) = viewModelScope.launch {
+        _message.value = runCatching {
+            writeFile(uri, Editions.settingsFile(store.setup.value))
+            "Saved the Express's settings"
+        }.getOrElse { it.message ?: "Couldn't save them" }
+    }
+
+    private val _replacing = MutableStateFlow<EditionSetup?>(null)
+    /** A settings file read and waiting for you to say yes before it replaces these settings. */
+    val replacing: StateFlow<EditionSetup?> = _replacing.asStateFlow()
+
+    fun openSettings(uri: android.net.Uri) = viewModelScope.launch {
+        runCatching { Editions.parseSettingsFile(readFile(uri).first) }
+            .onSuccess { _replacing.value = it }
+            .onFailure { _message.value = it.message ?: "Couldn't read that file" }
+    }
+
+    fun cancelReplace() {
+        _replacing.value = null
+    }
+
+    /** Puts the file's settings in place of these; they go to the Lobster like any change. */
+    fun confirmReplace() {
+        val next = _replacing.value ?: return
+        _replacing.value = null
+        edit { now -> next.copy(sentAt = now.sentAt, acceptedAt = now.acceptedAt, press = now.press) }
+        _message.value = "The Express's settings are now the file's"
+    }
+
+    /** Reads a file you chose: its text and name, refused when it's bigger than a pack may be. */
+    private suspend fun readFile(uri: android.net.Uri): Pair<String, String> = withContext(Dispatchers.IO) {
+        val max = app.localmind.assistant.domain.edition.Packs.MAX_FILE_CHARS
+        val bytes = context.contentResolver.openInputStream(uri)?.use { input ->
+            val out = java.io.ByteArrayOutputStream()
+            val buf = ByteArray(64 * 1024)
+            while (true) {
+                val n = input.read(buf)
+                if (n < 0) break
+                out.write(buf, 0, n)
+                require(out.size() <= max) { "That file is too big (4 MB at most)" }
+            }
+            out.toByteArray()
+        } ?: error("Couldn't open that file")
+        val name = runCatching {
+            context.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+                if (c.moveToFirst()) c.getString(0) else null
+            }
+        }.getOrNull().orEmpty()
+        String(bytes, Charsets.UTF_8) to name
+    }
+
+    private suspend fun writeFile(uri: android.net.Uri, text: String) = withContext(Dispatchers.IO) {
+        context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(text.toByteArray(Charsets.UTF_8)) } ?: error("Couldn't write that file")
+    }
+
+    /** (2.6) An outlet as you set it in the outlet table. */
+    fun saveOutlet(note: app.localmind.assistant.domain.edition.OutletNote, tapClean: Boolean, muted: Boolean) =
+        edit { app.localmind.assistant.domain.edition.Outlets.save(it, note, tapClean, muted) }
+
+    /** The outlets in the paper on the page, for the outlet table. */
+    val seenOutlets: StateFlow<List<String>> = shown.map { app.localmind.assistant.domain.edition.Outlets.seen(it?.edition) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    fun setStrip(names: List<String>) = edit { it.copy(strip = names.distinct().take(Editions.MAX_STRIP)) }
+    fun setKeepDays(days: Int) = edit { it.copy(keepDays = days.takeIf { d -> d in Editions.KEEP_CHOICES } ?: Editions.KEEP_DAYS) }
 
     private fun newSectionId(): String = "s-" + java.util.UUID.randomUUID().toString().replace("-", "").take(8)
 
