@@ -4,6 +4,28 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 2.10.0 — 2026-12-18
+
+**Context, timeline and impact (part 5 of the news portal)**
+
+- **More than what we know**: a story's summary now also has **Context** (what led here, why it
+  matters), a **Timeline** (dated events the sources mention, earliest first) and **Impact** (what
+  the sources say it means). Each line ends with its sources' numbers and goes through the same
+  check as the rest; a timeline line must also start with its date. Under a heading the sources
+  say nothing for, nothing is shown.
+- **Read it at the passage**: "Read it here" on a source's passage opens its article with that
+  passage found and marked. Sideways on a wide screen it opens beside the story, and the story's
+  list of sources marks the one that's open.
+- **Back to the story**: upright, coming back from an article takes you to the story's page, not
+  the paper.
+- **The whole story on Later**: the bookmark at the top of a story's page saves it as one text:
+  the coverage, the checked summary (each line with its sources' numbers), the sources numbered
+  with their links, then every article that came clean, each under its outlet. Saving it again
+  updates it.
+- **Written with the app closed**: while the tablet charges, summaries are written in the
+  background too, up to nine minutes at a time (hourly, and soon after a paper arrives). The same
+  writing as with the Express open: on the tablet, a chat first, nothing sent anywhere.
+
 ## SlothLlama 2.9.0 — 2026-12-18
 
 **Summaries you can check (part 4 of the news portal)**

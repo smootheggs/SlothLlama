@@ -70,7 +70,21 @@ class ExpressWriter @Inject constructor(
     private val _visible = MutableStateFlow(false)
 
     /** Failed tries by paper and story, so one story can't stop the rest. */
-    private val tries = HashMap<String, Int>()
+    private val tries = java.util.concurrent.ConcurrentHashMap<String, Int>()
+
+    /**
+     * (2.10) Whether the newest paper still has stories to write (whatever the charger), for the
+     * background work that keeps the app awake while they're written.
+     */
+    fun pending(): Boolean {
+        val setup = store.setup.value
+        val p = store.latest.value ?: return false
+        if (setup.summaries == Briefs.OFF) return false
+        return targets(p, setup.summaries).any { st ->
+            val k = Editions.storyKey(st)
+            p.brief(k) == null && (tries[p.edition.id + "\u0000" + k] ?: 0) < MAX_TRIES
+        }
+    }
 
     fun shown(on: Boolean) {
         _visible.value = (if (on) showing.incrementAndGet() else showing.updateAndGet { maxOf(0, it - 1) }) > 0
@@ -158,7 +172,8 @@ class ExpressWriter @Inject constructor(
             userMemories = emptyList(),
             userPrompt = Briefs.prompt(story.title, sources),
             temperature = 0.2f,
-            maxOutputTokens = 420,
+            // (2.10) What we know, and context, timeline and impact: room for all of them.
+            maxOutputTokens = 680,
             allowThinking = false
         )
         val started = AtomicBoolean(false)
@@ -214,7 +229,7 @@ class ExpressWriter @Inject constructor(
         const val TAG = "ExpressWriter"
         const val CONVERSATION = "express-writer"
         /** Tokens kept for the instructions, the story's line and the answer. */
-        const val RESERVED = 1_100
+        const val RESERVED = 1_400
         const val MAX_TRIES = 2
     }
 }

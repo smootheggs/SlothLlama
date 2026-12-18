@@ -148,4 +148,66 @@ class ExpressBriefsUnitTests {
         assertEquals(Briefs.MAX_SOURCES, b.lines[0].cites.size)
         assertEquals(20, b.dropped)
     }
+
+    @Test
+    fun `context, timeline and impact are read and held to the same check`() {
+        val d = Briefs.parse(
+            """
+            WHAT WE KNOW
+            - The European Central Bank left its deposit rate at 2.0% on Thursday. [1][2]
+            ACCOUNTS DIFFER
+            none
+            ### CONTEXT
+            - It was the bank's third hold in a row on its deposit rate. [1]
+            TIMELINE:
+            1. February: wage figures are due before the bank decides on a cut. [1]
+            2. The bank will look very closely at wage figures before a cut. [1]
+            IMPACT
+            - A cut in March now depends on the wage figures due in February. [1]
+            - Unemployment in the euro area rose sharply to a record 14 per cent. [1]
+            """.trimIndent()
+        )
+        assertEquals(1, d.lines.size)
+        assertTrue(d.differ.isEmpty())
+        assertEquals(1, d.context.size)
+        assertEquals(2, d.timeline.size)
+        assertEquals(2, d.impact.size)
+        val b = Briefs.check(d, sources, "k", "gemma", 9)
+        assertEquals(1, b.context.size)
+        // A timeline line needs a date first; a line the sources don't hold goes too.
+        assertEquals(listOf("February: wage figures are due before the bank decides on a cut."), b.timeline.map { it.text })
+        assertEquals(1, b.impact.size)
+        assertTrue(b.dropped >= 2)
+        assertTrue(Briefs.startsWithDate("12 Dec: talks begin"))
+        assertTrue(Briefs.startsWithDate("On Monday, the court ruled"))
+        assertFalse(Briefs.startsWithDate("The court ruled on Monday"))
+        // Kept through the store's bounds.
+        assertEquals(b.timeline, Briefs.clean(b).timeline)
+    }
+
+    @Test
+    fun `a whole story goes to Later as one text, its sources numbered and linked`() {
+        val b = Brief(
+            Editions.storyKey(story),
+            lines = listOf(BriefLine("The ECB left its deposit rate at 2.0%.", listOf(Editions.storyKey(story), Editions.storyKey(story.articles[0])))),
+            timeline = listOf(BriefLine("February: wage figures are due.", listOf(Editions.storyKey(story))))
+        )
+        val t = Briefs.storyText(story, b, Coverages.of(story, EditionSetup()))
+        assertTrue("## What we know" in t && "[1][2]" in t)
+        assertTrue("## Timeline" in t && "## Context" !in t)
+        assertTrue("1. Reuters: ECB holds rates" in t && "(https://reuters.example/1)" in t)
+        assertTrue("4. NPR: Traders pull forward ECB cut bets" in t)
+        // Each article read clean follows under its outlet; a headline alone doesn't.
+        assertTrue("## 2. Handelsblatt" in t && "Lohndaten" in t)
+        assertFalse("## 4. NPR" in t)
+        assertEquals("https://reuters.example/1#story", Briefs.storyLink(story))
+        // "Read it here" looks for the passage's first words, as they stand in its paragraph.
+        val passage = Briefs.passage("Lagarde said the bank would look closely at wage figures before a cut", story)
+        val find = Briefs.findText(passage)
+        assertEquals("President Christine Lagarde said the bank", find)
+        assertTrue(story.paras.any { it.t.contains(find) })
+        assertEquals("Die Zinsen", Briefs.findText("“Die Zinsen”"))
+        // With no summary yet, still the sources.
+        assertTrue(Briefs.storyText(story, null, Coverages.of(story, EditionSetup())).contains("## Sources"))
+    }
 }

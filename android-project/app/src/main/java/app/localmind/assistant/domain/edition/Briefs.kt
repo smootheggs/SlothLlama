@@ -32,7 +32,13 @@ data class Brief(
     val by: String = "",
     val at: Long = 0,
     val dropped: Int = 0,
-    val none: String = ""
+    val none: String = "",
+    /** (2.10) Background the sources give: why it matters, what led here. */
+    val context: List<BriefLine> = emptyList(),
+    /** (2.10) Dated events the sources mention, earliest first, each starting with its date. */
+    val timeline: List<BriefLine> = emptyList(),
+    /** (2.10) What the sources say it means or affects. */
+    val impact: List<BriefLine> = emptyList()
 )
 
 /** A source as given to the model: its number on the story's page, its key, and its text. */
@@ -46,8 +52,14 @@ data class BriefSource(
     val text: String
 )
 
-/** The model's answer before the check: its lines with the source numbers they cite. */
-data class Draft(val lines: List<Pair<String, List<Int>>>, val differ: List<Pair<String, List<Int>>>)
+/** The model's answer before the check: its lines with the source numbers they cite, by part. */
+data class Draft(
+    val lines: List<Pair<String, List<Int>>>,
+    val differ: List<Pair<String, List<Int>>>,
+    val context: List<Pair<String, List<Int>>> = emptyList(),
+    val timeline: List<Pair<String, List<Int>>> = emptyList(),
+    val impact: List<Pair<String, List<Int>>> = emptyList()
+)
 
 object Briefs {
     const val CORROBORATED = "Corroborated"
@@ -63,6 +75,9 @@ object Briefs {
 
     const val MAX_LINES = 5
     const val MAX_DIFFER = 2
+    const val MAX_CONTEXT = 2
+    const val MAX_TIMELINE = 5
+    const val MAX_IMPACT = 2
     private const val MAX_LINE_CHARS = 280
     /** Sources given to the model, at most, and the text a source may take of the budget. */
     const val MAX_SOURCES = 6
@@ -141,11 +156,18 @@ object Briefs {
         append(
             """
 
-            Write in English, in exactly this form:
+            Write in English, in exactly this form. Every line is one plain sentence of at most 30 words,
+            ending with the numbers of the sources that say it. Under any heading the sources say nothing for, write: none
             WHAT WE KNOW
-            - up to $MAX_LINES lines, each one plain sentence of at most 30 words, each ending with its sources' numbers
+            - up to $MAX_LINES lines: what happened
             ACCOUNTS DIFFER
-            - only if the sources clearly disagree on a fact: one line saying who says what, with both sides' numbers; otherwise write: none
+            - only if the sources clearly disagree on a fact: one line saying who says what, with both sides' numbers
+            CONTEXT
+            - up to $MAX_CONTEXT lines of background the sources give: what led here, why it matters
+            TIMELINE
+            - up to $MAX_TIMELINE dated events the sources mention, earliest first, each starting with its date as the sources give it
+            IMPACT
+            - up to $MAX_IMPACT lines on what the sources say it means or affects
             """.trimIndent()
         )
     }
@@ -154,25 +176,41 @@ object Briefs {
 
     /** The model's answer read into lines and their source numbers; anything else is left out. */
     fun parse(output: String): Draft {
-        val lines = ArrayList<Pair<String, List<Int>>>()
-        val differ = ArrayList<Pair<String, List<Int>>>()
-        var inDiffer = false
+        val parts = mapOf(
+            KNOW to ArrayList<Pair<String, List<Int>>>(), DIFFERS to ArrayList(), CONTEXT to ArrayList(),
+            TIMELINE to ArrayList(), IMPACT to ArrayList()
+        )
+        val caps = mapOf(KNOW to MAX_LINES, DIFFERS to MAX_DIFFER, CONTEXT to MAX_CONTEXT, TIMELINE to MAX_TIMELINE, IMPACT to MAX_IMPACT)
+        var part = KNOW
         for (raw in output.lines()) {
-            val t = raw.trim().replace("**", "").replace("__", "")
+            val t = raw.trim().replace("**", "").replace("__", "").removePrefix("#").removePrefix("#").removePrefix("#").trim()
             if (t.isEmpty()) continue
             val head = t.trimEnd(':').uppercase()
-            if (head.startsWith("WHAT WE KNOW")) { inDiffer = false; continue }
-            if (head.startsWith("ACCOUNTS DIFFER") || head.startsWith("WHERE ACCOUNTS DIFFER")) { inDiffer = true; continue }
+            val heading = when {
+                head.startsWith("WHAT WE KNOW") -> KNOW
+                head.startsWith("ACCOUNTS DIFFER") || head.startsWith("WHERE ACCOUNTS DIFFER") -> DIFFERS
+                head == "CONTEXT" || head.startsWith("CONTEXT ") -> CONTEXT
+                head == "TIMELINE" || head.startsWith("TIMELINE ") -> TIMELINE
+                head == "IMPACT" || head.startsWith("IMPACT ") -> IMPACT
+                else -> null
+            }
+            if (heading != null) { part = heading; continue }
             val body = t.removePrefix("-").removePrefix("•").removePrefix("*").replace(Regex("^\\d{1,2}[.)]\\s+"), "").trim()
             if (body.equals("none", ignoreCase = true) || body.equals("none.", ignoreCase = true)) continue
             val cites = CITE.findAll(body).flatMap { m -> m.groupValues[1].split(',', ';').mapNotNull { it.trim().toIntOrNull() } }.distinct().toList()
             val text = CITE.replace(body, "").replace(Regex("\\s+([.,;:])"), "$1").replace(Regex("\\s{2,}"), " ").trim()
             if (text.length < 12 || cites.isEmpty()) continue
-            val line = text.take(MAX_LINE_CHARS) to cites
-            if (inDiffer) { if (differ.size < MAX_DIFFER) differ += line } else if (lines.size < MAX_LINES) lines += line
+            val list = parts.getValue(part)
+            if (list.size < caps.getValue(part)) list += text.take(MAX_LINE_CHARS) to cites
         }
-        return Draft(lines, differ)
+        return Draft(parts.getValue(KNOW), parts.getValue(DIFFERS), parts.getValue(CONTEXT), parts.getValue(TIMELINE), parts.getValue(IMPACT))
     }
+
+    private const val KNOW = "know"
+    private const val DIFFERS = "differ"
+    private const val CONTEXT = "context"
+    private const val TIMELINE = "timeline"
+    private const val IMPACT = "impact"
 
     // --- the check ---
 
@@ -274,7 +312,29 @@ object Briefs {
             val ok = held(l)
             if (ok.map { it.outlet.lowercase() }.distinct().size < 2) { dropped++; null } else BriefLine(l.first, ok.map { it.key })
         }
-        return Brief(key, lines, differ, by, at, dropped, if (lines.isEmpty()) "Nothing it wrote passed the check against the sources." else "")
+        // (2.10) Context, timeline and impact are held to the same check; a timeline line must also start with a date.
+        fun checked(list: List<Pair<String, List<Int>>>, dated: Boolean = false) = list.mapNotNull { l ->
+            val ok = held(l)
+            if (ok.isEmpty() || (dated && !startsWithDate(l.first))) { dropped++; null } else BriefLine(l.first, ok.map { it.key })
+        }
+        val context = checked(draft.context)
+        val timeline = checked(draft.timeline, dated = true)
+        val impact = checked(draft.impact)
+        return Brief(
+            key, lines, differ, by, at, dropped, if (lines.isEmpty()) "Nothing it wrote passed the check against the sources." else "",
+            context = context, timeline = timeline, impact = impact
+        )
+    }
+
+    private val MONTHS = listOf(
+        "jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec",
+        "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday", "yesterday", "today", "last", "earlier", "in "
+    )
+
+    /** Whether a timeline line starts with a date: a number, a month or a day ("12 Dec:", "March 2025:", "On Monday,"). */
+    fun startsWithDate(line: String): Boolean {
+        val t = Packs.fold(line).removePrefix("on ").trimStart()
+        return t.firstOrNull()?.isDigit() == true || MONTHS.any { t.startsWith(it) }
     }
 
     /** The sentence in [source] that best says [line], for the citation sheet. */
@@ -284,6 +344,17 @@ object Briefs {
         return sentences.maxByOrNull { overlap(line, it) + if (numbers(line).isNotEmpty() && numbers(it).containsAll(numbers(line))) 0.5f else 0f }
             ?.take(400).orEmpty().ifBlank { source.title }
     }
+
+    /**
+     * (2.10) What the reader looks for to mark a passage when "Read it here" opens the article at
+     * it: its first six words, without quotes or the ellipsis, as they stand in its paragraph.
+     */
+    fun findText(passage: String): String =
+        passage.trim().trimStart('…', '"', '“', '«', '\'').trim()
+            .split(Regex("\\s+")).filter { it.isNotBlank() }.take(FIND_WORDS).joinToString(" ")
+            .trimEnd(',', ';', ':', '.', '…', '"', '”', '»')
+
+    private const val FIND_WORDS = 6
 
     // --- the mark ---
 
@@ -322,6 +393,58 @@ object Briefs {
         by = Packs.plain(b.by, 80),
         at = b.at.coerceAtLeast(0),
         dropped = b.dropped.coerceIn(0, 20),
-        none = Packs.plain(b.none, 160)
+        none = Packs.plain(b.none, 160),
+        context = b.context.take(MAX_CONTEXT).map { BriefLine(Packs.plain(it.text, MAX_LINE_CHARS), it.cites.take(MAX_SOURCES).map { c -> c.take(600) }) },
+        timeline = b.timeline.take(MAX_TIMELINE).map { BriefLine(Packs.plain(it.text, MAX_LINE_CHARS), it.cites.take(MAX_SOURCES).map { c -> c.take(600) }) },
+        impact = b.impact.take(MAX_IMPACT).map { BriefLine(Packs.plain(it.text, MAX_LINE_CHARS), it.cites.take(MAX_SOURCES).map { c -> c.take(600) }) }
     )
+
+    /**
+     * (2.10) A story with its summary as one text for the Later shelf: the headline and coverage,
+     * what we know (each line with its outlets), where accounts differ, context, timeline and
+     * impact, the sources with their links, then every source read clean, each under its outlet.
+     */
+    /** (2.10) The whole story's place on Later: its lead article's link, marked as the story. */
+    fun storyLink(story: EdStory): String = story.url + STORY_MARK
+
+    const val STORY_MARK = "#story"
+
+    fun storyText(story: EdStory, brief: Brief?, coverage: Coverage): String = buildString {
+        val sources = Coverages.sources(story)
+        val numberOf = sources.mapIndexed { i, s -> Editions.storyKey(s) to i + 1 }.toMap()
+        fun section(title: String, lines: List<BriefLine>) {
+            if (lines.isEmpty()) return
+            append("## ").append(title).append("\n\n")
+            lines.forEach { l ->
+                val ns = l.cites.mapNotNull { numberOf[it] }.distinct().sorted()
+                append("- ").append(Packs.plain(l.text, MAX_LINE_CHARS))
+                if (ns.isNotEmpty()) append(" ").append(ns.joinToString("") { "[$it]" })
+                append("\n")
+            }
+            append("\n")
+        }
+        if (coverage.line.isNotBlank()) append(coverage.line).append("\n\n")
+        if (brief != null) {
+            section("What we know", brief.lines)
+            section("Where accounts differ", brief.differ)
+            section("Context", brief.context)
+            section("Timeline", brief.timeline)
+            section("Impact", brief.impact)
+            if (brief.lines.isNotEmpty()) append("Written on the tablet from the sources and checked against them.\n\n")
+        }
+        // Feeds' words go in as plain lines (no line breaks to start a heading of their own), and a
+        // link only when it's a plain https one.
+        fun name(s: EdStory) = Packs.plain(s.outlet, 80).ifBlank { "Unknown outlet" } + ": " + Packs.plain(s.title, 300)
+        append("## Sources\n\n")
+        sources.forEachIndexed { i, s ->
+            append(i + 1).append(". ").append(name(s))
+            if (s.url.startsWith("https://") && s.url.none { it.isWhitespace() || it == '(' || it == ')' }) append(" (").append(s.url).append(")")
+            append("\n")
+        }
+        sources.forEachIndexed { i, s ->
+            if (!Editions.hasClean(s)) return@forEachIndexed
+            append("\n## ").append(i + 1).append(". ").append(name(s)).append("\n\n")
+            append(Editions.cleanText(s, asides = false)).append("\n")
+        }
+    }.trim()
 }

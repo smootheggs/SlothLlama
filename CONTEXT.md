@@ -135,6 +135,10 @@ Wed"), **Continue** and **New chat**, **Favourites**, then three pillars and a q
     Accounts differ, Partly single-source or Developing, worked out from the checked lines and the
     coverage. **The writer**: what writes them, while charging or with the Express open. Avoid:
     "AI summary", "fact-checked" (it checks against the sources, not the world).
+  - (Llama 2.10) **Context**, **Timeline**, **Impact**: the summary's other parts, each line checked
+    like the rest (a timeline line starts with its date). **The whole story**: a story saved to
+    Later as one text, under its lead's link with `#story`. **Writing in the background**: the
+    writer run by WorkManager while charging, with the app closed.
 - **Atlas**: the world map on the tablet (Natural Earth, Equal Earth projection, borders **de
   facto**: as held on the ground). **Looks**: Night, White, Paper. **Relief**: the shaded relief
   layer, on or off. **Places**: the place a story or article names, found on the tablet, linking

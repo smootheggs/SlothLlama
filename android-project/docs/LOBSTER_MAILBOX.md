@@ -314,6 +314,10 @@ confirms them or leaves them out.
   and confirmed candidates' keys, and why each joined) and laid over it when it's shown, so the
   paper itself never changes and a new setting joins it again. A member leaves its section and
   becomes one of the lead's articles, marked "joined by meaning 0.86 · Lagarde".
+- Summaries (SlothLlama 2.9 and 2.10: what we know, where accounts differ, context, timeline,
+  impact) are written, checked and kept on the tablet beside the paper (`briefs`); nothing about
+  them goes through the mailbox. A whole story saved to Later is one Markdown text kept under its
+  lead's link with `#story`.
 
 **Test a feed.** A `feed-test` order (never offered in the order box) carries one link. The
 Lobster reads it now, reads its first story as a paper would, keeps nothing, and answers with a

@@ -59,6 +59,7 @@ import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.semantics.Role
 import app.localmind.assistant.domain.edition.EdStory
+import app.localmind.assistant.domain.edition.Briefs
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -160,7 +161,9 @@ fun EditionScreen(
 
     // Reading a story: its page through the Lobster (SlothLlama never goes online), or its clean
     // text here. If the Lobster can't open it, the clean text is the way in when there is one.
-    fun readClean(st: EdStory) {
+    // (2.10) A passage to find and mark in the article opened: (its reader reference, the words).
+    var findAt by remember { mutableStateOf<Pair<String, String>?>(null) }
+    fun readCleanAt(st: EdStory, find: String) {
         val ref = viewModel.cleanRef(st)
         if (ref == null) {
             viewModel.say(st.pageOnly.ifBlank { "This one can only be read on its page" }.replaceFirstChar { it.uppercase() })
@@ -168,8 +171,10 @@ fun EditionScreen(
         }
         viewModel.setRead(st, true)
         page = EditionPage.PAPER
+        findAt = if (find.isNotBlank()) ref to find else null
         reader.open(ReaderSource.EXPRESS, ref)
     }
+    fun readClean(st: EdStory) = readCleanAt(st, "")
     fun openPage(st: EdStory) {
         viewModel.setRead(st, true)
         val problem = LobsterHandOff.open(context, st.url, Editions.hasClean(st)) ?: return
@@ -200,7 +205,9 @@ fun EditionScreen(
         setTap = { st, clean -> viewModel.setTap(st, clean) },
         place = { st -> viewModel.places.value[Editions.storyKey(st)]?.let { onPlace(it) } },
         newIdea = onNewIdea,
-        wikipedia = onWikipedia
+        wikipedia = onWikipedia,
+        readAt = ::readCleanAt,
+        saveStory = viewModel::keepStoryForLater
     )
 
     // "Read it clean in SlothLlama" from the Lobster's Chrome tab; a story's "Read" on the Atlas,
@@ -271,17 +278,25 @@ fun EditionScreen(
         EditionPage.PAPER -> BackHandler(enabled = clean != null) { reader.close() }
     }
     val cleanView: @Composable (ReaderDoc, Boolean) -> Unit = { doc, topOfScreen ->
-        Reading(
-            reader, doc, onBack = reader::close,
-            onCatchToLibrary = {}, onCatchToNotes = {}, onCatchDismiss = {},
-            onPlace = onPlace,
-            onOpenPage = { url ->
-                val st = shown?.edition?.let { Editions.findNews(it, url) }
-                if (st != null) openPage(st) else LobsterHandOff.open(context, url, true)?.let(viewModel::say)
-            },
-            topOfScreen = topOfScreen
-        )
+        // (2.10) Opened at a passage: the find bar starts with it, marked; a new passage starts afresh.
+        val find = findAt?.takeIf { it.first == doc.ref }?.second.orEmpty()
+        androidx.compose.runtime.key(doc.key, find) {
+            Reading(
+                reader, doc, onBack = reader::close,
+                onCatchToLibrary = {}, onCatchToNotes = {}, onCatchDismiss = {},
+                onPlace = onPlace,
+                onOpenPage = { url ->
+                    val st = shown?.edition?.let { Editions.findNews(it, url) }
+                    if (st != null) openPage(st) else LobsterHandOff.open(context, url, true)?.let(viewModel::say)
+                },
+                topOfScreen = topOfScreen,
+                initialFind = find
+            )
+        }
     }
+    // (2.7) The story whose own page is open, by key: kept here so it's still open when you come
+    // back from reading one of its articles (upright, the article has the whole screen).
+    var storyOpen by androidx.compose.runtime.saveable.rememberSaveable(shown?.edition?.id) { mutableStateOf<String?>(null) }
 
     BoxWithConstraints(Modifier.fillMaxSize().background(P.Canvas)) {
         // Sideways on a wide screen the clean story sits beside the paper; upright it has the screen.
@@ -348,7 +363,11 @@ fun EditionScreen(
                             e == null -> NoEdition(setup, late, lobsterNote, onSend = { viewModel.send(now = true) }, onSettings = { page = EditionPage.SETTINGS })
                             else -> {
                                 if (late != null) LateLine(late, if (viewModel.quiet(setup)) null else lobsterNote, viewModel.pressName(setup), onMake = { viewModel.send(now = true) })
-                                Paper(e, tiles, setup, personas, viewModel, actions, shelved, onSettings = { page = EditionPage.SETTINGS }, onPlace = onPlace, onRecord = onRecord, rail = ultra)
+                                Paper(
+                                    e, tiles, setup, personas, viewModel, actions, shelved, onSettings = { page = EditionPage.SETTINGS }, onPlace = onPlace, onRecord = onRecord, rail = ultra,
+                                    storyOpen = storyOpen, onStoryOpen = { storyOpen = it },
+                                    reading = clean?.ref?.substringAfter('|', "")?.ifBlank { null }
+                                )
                             }
                         }
                     }
@@ -461,15 +480,18 @@ private fun Paper(
     onPlace: (app.localmind.assistant.domain.atlas.PlaceHit) -> Unit,
     onRecord: () -> Unit,
     /** A very large screen lying sideways (1.54): the contents as a rail down the left. */
-    rail: Boolean = false
+    rail: Boolean = false,
+    /** (2.7) The story whose own page is open, by key (kept by the screen, see there). */
+    storyOpen: String? = null,
+    onStoryOpen: (String?) -> Unit = {},
+    /** (2.10) The story open in the reader beside the paper, by key. */
+    reading: String? = null
 ) {
     val places by vm.places.collectAsStateWithLifecycle()
     // The long-press menu: a popover beside the row on a wide screen lying on its side, else a sheet.
     val config = LocalConfiguration.current
     val sideMenu = windowRoom().wide && config.screenWidthDp > config.screenHeightDp
     var menuKey by remember(s.edition.id) { mutableStateOf<String?>(null) }
-    // (2.7) The story whose own page is open (its coverage and every outlet's article), by key.
-    var storyOpen by androidx.compose.runtime.saveable.rememberSaveable(s.edition.id) { mutableStateOf<String?>(null) }
     // (2.8) The paper with its stories joined across languages, when the meaning model has done so.
     val e = remember(s.edition.id, s.joins) { s.shown }
     val now = remember(e.id) { System.currentTimeMillis() }
@@ -549,7 +571,7 @@ private fun Paper(
                 place = at?.named, onPlace = { at?.let { onPlace(it) } },
                 popoverOpen = sideMenu && menuKey == k,
                 onPopoverDismiss = { menuKey = null },
-                coverage = coverage, onCoverage = { storyOpen = k }
+                coverage = coverage, onCoverage = { onStoryOpen(k) }
             ) {
                 StoryMenu(
                     st, isRead, onShelf, setup, at?.named, now, actions, onDismiss = { menuKey = null },
@@ -564,8 +586,9 @@ private fun Paper(
         val writing by vm.writerState.collectAsStateWithLifecycle()
         StoryPage(
             st, kicker = if (top.any { Editions.storyKey(it) == k }) "Top story" else sectionOf[k],
-            setup = setup, shelved = shelved, now = now, actions = actions, onClose = { storyOpen = null },
-            brief = s.brief(k), made = e.made, writing = writing
+            setup = setup, shelved = shelved, now = now, actions = actions, onClose = { onStoryOpen(null) },
+            brief = s.brief(k), made = e.made, writing = writing,
+            reading = reading, storySaved = st.url.isNotBlank() && Briefs.storyLink(st) in shelved
         )
         return
     }

@@ -448,6 +448,8 @@ class LobsterMailbox @Inject constructor(
                 val raw = c.fileBase64?.let { android.util.Base64.decode(it, android.util.Base64.DEFAULT) } ?: error("No paper attached")
                 // (1.97) Made by this device's own Lobster: its sections' stories for Later go there from here.
                 check(editions.keepBlocking(String(raw, Charsets.UTF_8)) { e, setup -> toLaterLocked(root, e, setup) }) { "Not an edition" }
+                // (2.10) Its summaries are written the next time the tablet charges, app open or not.
+                runCatching { app.localmind.assistant.data.edition.ExpressWriting.soon(context) }
             }
             // (1.95) A section tried: shown in its settings, not kept.
             if (c.kind == EDITION_TRY) {

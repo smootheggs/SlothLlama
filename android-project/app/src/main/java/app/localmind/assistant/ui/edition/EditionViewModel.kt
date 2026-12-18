@@ -22,7 +22,9 @@ import app.localmind.assistant.data.study.FlashcardRepository
 import app.localmind.assistant.data.study.StudyLanguage
 import app.localmind.assistant.domain.core.CoreLanguage
 import app.localmind.assistant.domain.core.CoreWords
+import app.localmind.assistant.domain.edition.Briefs
 import app.localmind.assistant.domain.edition.CornerLanguage
+import app.localmind.assistant.domain.edition.Coverages
 import app.localmind.assistant.domain.edition.EdCorner
 import app.localmind.assistant.domain.edition.EdStory
 import app.localmind.assistant.domain.edition.EditionSetup
@@ -307,6 +309,25 @@ class EditionViewModel @Inject constructor(
             mailbox.send(OrderKind.FETCH, story.url, deliver = "later")
             "The Lobster will fetch it to Later"
         }.getOrElse { it.message ?: "Couldn't send the order" }
+    }
+
+    /**
+     * (2.10) The whole story on Later as one text: its checked summary (when written), the sources
+     * numbered with their links, and every article that came clean. Saved again, it's updated.
+     */
+    fun keepStoryForLater(story: EdStory) = viewModelScope.launch {
+        if (story.url.isBlank()) {
+            _message.value = "This story has no link to keep it by"
+            return@launch
+        }
+        val brief = shown.value?.brief(Editions.storyKey(story))
+        _message.value = runCatching {
+            withContext(Dispatchers.IO) {
+                val text = Briefs.storyText(story, brief, Coverages.of(story, store.setup.value))
+                later.keepText(story.title, Briefs.storyLink(story), text)
+            }
+            "The whole story is on Later 🦥"
+        }.getOrElse { it.message ?: "Couldn't save it" }
     }
 
     private suspend fun placesFor(s: SavedEdition) {

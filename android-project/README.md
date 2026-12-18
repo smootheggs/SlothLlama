@@ -290,6 +290,13 @@ the pictures to `app/build/outputs/roborazzi/`.
   single-source** or **Developing**. Written on the tablet while it's charging or the Express is
   open, after the paper is joined across languages, with the chat model already loaded; a chat
   always comes first. Kept beside the paper, citing sources by their link.
+  **Context, timeline and impact** (2.10): the summary also gives background, dated events (each
+  line starting with its date) and what the sources say it means, every line checked the same way.
+  **Read it here** on a cited passage opens the article with the passage marked, beside the story
+  when the tablet is sideways (the open source is marked in the list). The bookmark at the top of
+  a story's page saves **the whole story to Later**: its summary, the sources with their links and
+  every article read clean, as one text. Summaries are also written **with the app closed** while
+  the tablet charges (up to nine minutes a run, hourly and soon after a paper arrives).
   **Sections from anything** (1.95, needs SlothLobster 1.17): **+ New section** asks what it's about:
   a country or region from the Atlas (Venezuela brings Venezuela, Venezuelan, venezolano, Caracas
   and its biggest cities, in the language of the news you pick: Spanish from Venezuela's own Google

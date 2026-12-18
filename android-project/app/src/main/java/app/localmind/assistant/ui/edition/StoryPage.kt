@@ -47,6 +47,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -84,7 +85,11 @@ internal fun StoryPage(
     /** (2.9) Its summary written and checked on this tablet, when there is one. */
     brief: Brief? = null,
     made: Long = 0,
-    writing: WriterState = WriterState.Waiting()
+    writing: WriterState = WriterState.Waiting(),
+    /** (2.10) The source open in the reader beside it, by key, marked in the list. */
+    reading: String? = null,
+    /** (2.10) Whether the whole story is on Later. */
+    storySaved: Boolean = false
 ) {
     BackHandler(onBack = onClose)
     val coverage = Coverages.of(story, setup)
@@ -99,22 +104,22 @@ internal fun StoryPage(
         if (wide) {
             Row(Modifier.fillMaxSize()) {
                 Column(Modifier.weight(0.42f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(start = 24.dp, end = 16.dp, bottom = 48.dp)) {
-                    Back(onClose)
+                    Back(onClose, story, storySaved, actions)
                     Head(story, kicker, coverage, now)
                     known()
                 }
                 Column(Modifier.weight(0.58f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(start = 8.dp, end = 24.dp, top = 56.dp, bottom = 48.dp)) {
-                    Sources(sources, setup, shelved, now, actions)
+                    Sources(sources, setup, shelved, now, actions, reading)
                 }
             }
         } else {
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 48.dp)) {
                 Column(Modifier.widthIn(max = 720.dp)) {
-                    Back(onClose)
+                    Back(onClose, story, storySaved, actions)
                     Head(story, kicker, coverage, now)
                     known()
                     Spacer16()
-                    Sources(sources, setup, shelved, now, actions)
+                    Sources(sources, setup, shelved, now, actions, reading)
                 }
             }
         }
@@ -164,6 +169,13 @@ private fun Known(
         if (brief.differ.isNotEmpty()) {
             Text("Where accounts differ", color = P.Muted, style = SlothType.Section, modifier = Modifier.padding(top = 6.dp))
             brief.differ.forEach { l -> KnownLine(l, numberOf, onCite) }
+        }
+        // (2.10) Background, dated events and what it means, each line checked the same way.
+        listOf("Context" to brief.context, "Timeline" to brief.timeline, "Impact" to brief.impact).forEach { (title, lines) ->
+            if (lines.isNotEmpty()) {
+                Text(title, color = P.Muted, style = SlothType.Section, modifier = Modifier.padding(top = 6.dp))
+                lines.forEach { l -> KnownLine(l, numberOf, onCite) }
+            }
         }
         Briefs.mark(brief, story, coverage, setup.corroboratedAt, made)?.let { mark ->
             Column(
@@ -231,7 +243,12 @@ private fun CitationSheet(n: Int, line: String, s: EdStory, setup: EditionSetup,
         },
         confirmButton = {
             Row {
-                if (Editions.hasClean(s)) TextButton(onClick = { onDismiss(); actions.readClean(s) }) { Text("Read it here", color = P.Accent) }
+                // (2.10) Opened at the passage, marked; beside the story when the tablet is sideways.
+                if (Editions.hasClean(s)) TextButton(onClick = {
+                    onDismiss()
+                    val at = actions.readAt
+                    if (at != null) at(s, Briefs.findText(Briefs.passage(line, s))) else actions.readClean(s)
+                }) { Text("Read it here", color = P.Accent) }
                 if (s.url.isNotBlank() && !onShelf) TextButton(onClick = { actions.later(s) }) { Text("Save for later", color = P.Accent) }
                 if (s.url.isNotBlank()) TextButton(onClick = { onDismiss(); actions.openPage(s) }) { Text("Open the page", color = P.Accent) }
             }
@@ -244,10 +261,21 @@ private fun CitationSheet(n: Int, line: String, s: EdStory, setup: EditionSetup,
 private fun Spacer16() = Box(Modifier.height(16.dp))
 
 @Composable
-private fun Back(onClose: () -> Unit) {
+private fun Back(onClose: () -> Unit, story: EdStory, saved: Boolean, actions: StoryActions) {
     Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = onClose) {
             Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back to the paper", tint = P.Text)
+        }
+        Box(Modifier.weight(1f))
+        // (2.10) The whole story on Later: its summary, sources and every article read clean, as one.
+        actions.saveStory?.let { save ->
+            IconButton(onClick = { save(story) }) {
+                Icon(
+                    if (saved) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder,
+                    contentDescription = if (saved) "Save the whole story to Later again, updated" else "Save the whole story to Later",
+                    tint = if (saved) P.Accent else P.Text
+                )
+            }
         }
     }
 }
@@ -301,7 +329,7 @@ private fun CoverageView(c: Coverage, sources: List<EdStory>) {
 private val SHADES = listOf(1f, 0.75f, 0.55f, 0.4f, 0.28f)
 
 @Composable
-private fun Sources(sources: List<EdStory>, setup: EditionSetup, shelved: Set<String>, now: Long, actions: StoryActions) {
+private fun Sources(sources: List<EdStory>, setup: EditionSetup, shelved: Set<String>, now: Long, actions: StoryActions, reading: String?) {
     val readable = sources.count { Editions.hasClean(it) }
     Text(
         "Sources · ${sources.size}" + if (readable > 0) ", $readable read in full" else "",
@@ -309,7 +337,7 @@ private fun Sources(sources: List<EdStory>, setup: EditionSetup, shelved: Set<St
     )
     sources.forEachIndexed { i, s ->
         if (i > 0) HorizontalDivider(color = P.Border)
-        SourceRow(i + 1, s, setup, s.url.isNotBlank() && s.url in shelved, now, actions)
+        SourceRow(i + 1, s, setup, s.url.isNotBlank() && s.url in shelved, now, actions, reading == Editions.storyKey(s))
     }
     Text(
         "Read it here opens the clean copy that came with the paper, offline. Save for later keeps it on Later; " +
@@ -319,12 +347,17 @@ private fun Sources(sources: List<EdStory>, setup: EditionSetup, shelved: Set<St
 }
 
 @Composable
-private fun SourceRow(n: Int, s: EdStory, setup: EditionSetup, onShelf: Boolean, now: Long, actions: StoryActions) {
+private fun SourceRow(n: Int, s: EdStory, setup: EditionSetup, onShelf: Boolean, now: Long, actions: StoryActions, open: Boolean = false) {
     val clean = Editions.hasClean(s)
     val note = Outlets.of(setup, s.outlet)
     val minutes = if (clean) readingMinutes(Editions.cleanText(s, asides = false)) else 0
-    Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.Top) {
-        Text("$n", color = P.Faint, style = SlothType.Small, modifier = Modifier.width(26.dp).padding(top = 2.dp))
+    // (2.10) The one open in the reader beside the story is marked, so you know where you are.
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(if (open) P.AccentSoft else Color.Transparent)
+            .padding(vertical = 10.dp),
+        verticalAlignment = Alignment.Top
+    ) {
+        Text("$n", color = if (open) P.Accent else P.Faint, style = SlothType.Small, modifier = Modifier.width(26.dp).padding(top = 2.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text(
                 listOfNotNull(s.outlet.ifBlank { null }, note?.country?.takeIf { it.isNotBlank() }, Editions.ago(s.at, now).takeIf { s.at > 0 })
@@ -332,7 +365,10 @@ private fun SourceRow(n: Int, s: EdStory, setup: EditionSetup, onShelf: Boolean,
                 color = P.Text, style = SlothType.Small, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis
             )
             Text(s.title, color = P.Text, style = SlothType.Body.copy(fontFamily = SERIF))
-            Text(Coverages.reading(s, minutes), color = if (clean) P.Accent else P.Faint, style = SlothType.Small, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(
+                if (open) "Open beside the story" else Coverages.reading(s, minutes),
+                color = if (clean) P.Accent else P.Faint, style = SlothType.Small, maxLines = 2, overflow = TextOverflow.Ellipsis
+            )
             // (2.8) Joined on the tablet by meaning, not by the Lobster's word test: said so, with why.
             if (s.joined.isNotBlank()) Text("joined by ${s.joined}", color = P.Faint, style = SlothType.Small, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }

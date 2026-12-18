@@ -64,7 +64,11 @@ internal class StoryActions(
     /** A new idea on SlothDesk, its headline carried over (1.49). */
     val newIdea: ((EdStory) -> Unit)? = null,
     /** (1.99) The story's place on Wikipedia, when there's a Wikipedia file. */
-    val wikipedia: ((String) -> Unit)? = null
+    val wikipedia: ((String) -> Unit)? = null,
+    /** (2.10) Its clean copy opened at a passage, marked (from a summary line's source). */
+    val readAt: ((EdStory, String) -> Unit)? = null,
+    /** (2.10) The whole story, its summary and every source read clean, saved as one on Later. */
+    val saveStory: ((EdStory) -> Unit)? = null
 )
 
 /** The long-press menu upright: a sheet from the bottom. (Sideways it's a popover beside the row.) */

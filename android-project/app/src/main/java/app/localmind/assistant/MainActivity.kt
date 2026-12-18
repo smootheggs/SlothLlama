@@ -130,6 +130,8 @@ class LocalMindApp : Application(), Configuration.Provider {
         app.localmind.assistant.data.diagnostics.Diagnostics.install(this)
         AppShortcuts.publish(this)
         app.localmind.assistant.data.backup.AutoBackup.schedule(this, autoBackup.state.value.enabled)
+        // (2.10) The Express's summaries are written while charging, with the app closed too.
+        app.localmind.assistant.data.edition.ExpressWriting.schedule(this)
         // Keep the daily review reminder scheduled (or cancelled) to match the setting.
         ReviewReminder.schedule(this, assistantSettings.reviewReminder.value, assistantSettings.reminderHour.value, replace = false)
         // Tidy photos left behind by deleted chats, in the background.
