@@ -1134,7 +1134,8 @@ class Engine(private val lobster: Lobster) {
         (if (plan.quiet) "Another device prints the paper · " else "") +
             plan.times.joinToString(", ") { "${it.name} %02d:%02d".format(it.h, it.m) } +
             " · ${plan.sections.size} sections · ${plan.corners.size} language corners" +
-            (if (plan.pool.isNotEmpty()) " · ${plan.pool.size} pack feeds" else "") + if (plan.weekends) "" else " · weekdays"
+            (if (plan.pool.isNotEmpty()) " · ${plan.pool.size} pack feeds" else "") +
+            (if (plan.coverage.isNotEmpty()) " · coverage in ${plan.coverage.size} more editions" else "") + if (plan.weekends) "" else " · weekdays"
 
     private fun editionLine(catch: LobsterCatch) = "${catch.sources.size} stories"
 
@@ -1261,10 +1262,23 @@ class Engine(private val lobster: Lobster) {
         val queries = groups.map { g -> Editions.coverageQuery(Editions.topStory(g).title, common) }
         val searches = queries.map { q -> q?.let { Feeds.newsSearch(Feeds.newsQuery(it), days = 2, lang = "en") } }
         reading.prefetch(searches.filterNotNull().map { it to COVERAGE_WANT })
-        val top = groups.mapIndexed { i, g ->
+        val widened = groups.mapIndexed { i, g ->
             val story = Editions.topStory(g)
             val found = searches[i]?.let { reading.source(it, COVERAGE_WANT) } ?: return@mapIndexed story
             Editions.widen(story, found.second.map { outletOf(found.first, it) to it }, common, muteOutlets)
+        }
+        // (1.27) And by its names in the other languages' editions you chose: candidates only,
+        // for SlothLlama to confirm by meaning (their words aren't the headline's).
+        val abroad = widened.map { st ->
+            val names = Editions.coverageNames(st.title) ?: return@map emptyList()
+            plan.coverage.mapNotNull { ed -> Feeds.headlineSearch(names, 2, ed) }
+        }
+        reading.prefetch(abroad.flatten().map { it to MAYBE_WANT })
+        val top = widened.mapIndexed { i, st ->
+            abroad[i].fold(st) { acc, url ->
+                val found = reading.source(url, MAYBE_WANT) ?: return@fold acc
+                Editions.maybes(acc, found.second.take(MAYBE_PER_EDITION).map { outletOf(found.first, it) to it }, muteOutlets)
+            }
         }
         val sections = live.mapIndexed { i, s ->
             val sf = sifted[i]
@@ -1768,6 +1782,9 @@ class Engine(private val lobster: Lobster) {
         private const val EXTRA_CLEAN_PER_STORY = 3
         /** (1.26) Results read from each top story's search for coverage. */
         private const val COVERAGE_WANT = 30
+        /** (1.27) Results read from each other-language search, and kept from each as candidates. */
+        private const val MAYBE_WANT = 10
+        private const val MAYBE_PER_EDITION = 4
         private const val MAX_EDITION_KEYS = 24
         /** The longest a round holds the tablet awake (an edition takes up to about ten minutes). */
         private const val WAKE_MS = 20L * 60 * 1000

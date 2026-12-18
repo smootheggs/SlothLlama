@@ -102,6 +102,8 @@ data class EditionPlan(
     val headlineOnly: List<String> = emptyList(),
     /** (1.25) Feeds from your source packs, each for one section by name. */
     val pool: List<PoolFeed> = emptyList(),
+    /** (1.27) Google News editions (hl|gl|lang) where each top story is also looked for, by its names. */
+    val coverage: List<String> = emptyList(),
     /**
      * (1.18) Another of your devices prints the paper: keep the plan, but make no edition at its
      * times (and no daily brief). One asked for ([now], or Make one from the Lobster) is still made.
@@ -146,7 +148,12 @@ data class EdStory(
      * link and time (and for a top story, a few read clean), so each can be read or saved. An
      * article's own [articles] is always empty.
      */
-    val articles: List<EdStory> = emptyList()
+    val articles: List<EdStory> = emptyList(),
+    /**
+     * (1.27) Stories that may be this one, found in other languages' news by its names: not
+     * judged here (their words differ), for SlothLlama to confirm by meaning or leave out.
+     */
+    val maybe: List<EdStory> = emptyList()
 )
 
 /**
@@ -303,8 +310,58 @@ object Editions {
             muteOutlets = outlets(p.muteOutlets),
             topAtLeast = p.topAtLeast.coerceIn(2, 5),
             headlineOnly = outlets(p.headlineOnly),
-            pool = pool(p.pool, p.sections.take(MAX_SECTIONS).map { name(it.name, "News") })
+            pool = pool(p.pool, p.sections.take(MAX_SECTIONS).map { name(it.name, "News") }),
+            coverage = p.coverage.map { it.trim() }.filter { Sift.edition(it) != null }.distinct().take(MAX_COVERAGE_EDITIONS)
         )
+    }
+
+    /** (1.27) Other languages' editions searched for each top story, and the candidates kept a story. */
+    const val MAX_COVERAGE_EDITIONS = 4
+    const val MAX_MAYBE = 12
+
+    /**
+     * (1.27) The names in a headline, to look for the story in another language's news: words
+     * written with a capital (not the first word, unless it's all capitals), and numbers, as they
+     * stand; months and days left out. Up to three; null without one, or for a headline in
+     * Chinese, Japanese or Korean.
+     */
+    fun coverageNames(title: String): String? {
+        if (fold(title).count(::isCjk) >= 4) return null
+        val tokens = title.split(Regex("[^\\p{L}\\p{N}'’.-]+"))
+            .map { it.trim('\'', '’', '.', '-').removeSuffix("'s").removeSuffix("’s") }
+            .filter { it.isNotEmpty() }
+        val names = tokens.withIndex().filter { (i, t) ->
+            val caps = t.length >= 2 && t.all { it.isUpperCase() || it.isDigit() }
+            val name = t.first().isUpperCase() && t.length >= 3 && (i > 0 || caps)
+            val number = t.length >= 3 && t.all { it.isDigit() }
+            (name || number) && t.lowercase() !in CALENDAR
+        }.map { it.value }.distinctBy { it.lowercase() }.take(3)
+        return if (names.isEmpty()) null else names.joinToString(" ")
+    }
+
+    private val CALENDAR = setOf(
+        "january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december",
+        "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"
+    )
+
+    /**
+     * (1.27) Candidates for [story] from another language's news: from outlets it doesn't have
+     * (and not left out), each once, up to [MAX_MAYBE] with those it has already.
+     */
+    fun maybes(story: EdStory, found: List<Pair<String, FeedItem>>, muteOutlets: Set<String> = emptySet()): EdStory {
+        val have = (listOf(story.outlet) + story.also + story.articles.map { it.outlet } + story.maybe.map { it.outlet })
+            .map { it.lowercase() }.toHashSet()
+        val links = (listOf(story.url) + story.articles.map { it.url } + story.maybe.map { it.url }).toHashSet()
+        val added = ArrayList<EdStory>()
+        for ((outlet, item) in found) {
+            if (story.maybe.size + added.size >= MAX_MAYBE) break
+            val o = outlet.trim()
+            if (o.isEmpty() || o.lowercase() in have || item.link in links || Sift.fold(o).trim() in muteOutlets) continue
+            have += o.lowercase()
+            links += item.link
+            added += story(o, item)
+        }
+        return if (added.isEmpty()) story else story.copy(maybe = story.maybe + added)
     }
 
     /**

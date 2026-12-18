@@ -294,6 +294,27 @@ SlothLlama reads the paper as it did.
   as the paper's stories. From the outlet table it works out a story's countries and languages
   (an outlet it doesn't know counts as an outlet only).
 
+### The same story across languages (SlothLlama 2.8, SlothLobster 1.27)
+
+The plan's `coverage` lists up to four Google News editions (`hl|gl|lang`, checked like a
+section's). For each top story the Lobster searches each of them, two days back, for up to three
+of its headline's names (capitalised words past the first, acronyms, numbers; months and days
+left out; none for a headline in Chinese, Japanese or Korean), and keeps up to four results an
+edition, twelve a story, from outlets the story doesn't have and that aren't left out, in `maybe`.
+They aren't judged there (their words aren't the headline's) and change nothing else: SlothLlama
+confirms them or leaves them out.
+
+- SlothLlama keeps candidates as headlines and links only (12 a story). With the meaning model
+  (EmbeddingGemma, fetched through a `model` order and checked by its published SHA-256, then run
+  offline on the CPU), each news story and candidate gets a vector from `task: clustering | query:`
+  and its headline (with the start of its summary). In paper order, a story joins the first
+  group whose lead it matches; a candidate joins its own story's group. A match is a similarity of
+  0.80 (0.86 strict, 0.74 loose) with a name the two headlines share, or 0.05 more without one.
+- The joins are kept beside the paper (`joins` in the saved paper: the lead's key, the members'
+  and confirmed candidates' keys, and why each joined) and laid over it when it's shown, so the
+  paper itself never changes and a new setting joins it again. A member leaves its section and
+  becomes one of the lead's articles, marked "joined by meaning 0.86 · Lagarde".
+
 **Test a feed.** A `feed-test` order (never offered in the order box) carries one link. The
 Lobster reads it now, reads its first story as a paper would, keeps nothing, and answers with a
 catch of kind `feed-test` whose text is `{ "format": "slothexpress-feedtest", "v": 1, "url",

@@ -415,6 +415,11 @@ class EditionStore @Inject constructor(@ApplicationContext context: Context) {
         change(id) { s -> if (read) s.copy(read = (s.read + key).distinct(), readAt = s.readAt + (key to now)) else s.copy(read = s.read - key, readAt = s.readAt - key) }
     }
 
+    /** (2.8) The joins the meaning model made for a paper, kept beside it. */
+    suspend fun setJoins(id: String, joins: app.localmind.assistant.domain.edition.Joins): SavedEdition? = withContext(Dispatchers.IO) {
+        change(id) { it.copy(joins = joins) }
+    }
+
     /** Ticks a whole section read (or not) in one write. */
     suspend fun setReadMany(id: String, keys: List<String>, read: Boolean): SavedEdition? = withContext(Dispatchers.IO) {
         val now = System.currentTimeMillis()

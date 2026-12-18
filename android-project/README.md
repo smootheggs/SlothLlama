@@ -271,6 +271,14 @@ the pictures to `app/build/outputs/roborazzi/`.
   country, and every source with **Read it here** (its clean copy, offline, when it came with the
   paper; a top story brings up to three more read clean), **Save for later** and **Open the page**.
   Upright one column; sideways on a wide screen, the story beside its sources.
+  **Stories across languages** (2.8; other editions need SlothLobster 1.27): with the meaning model
+  (EmbeddingGemma, fetched through the Lobster from the Express's settings, checked by its SHA-256,
+  run here offline), the newest paper's stories are joined by meaning: the same event told in German,
+  French or Chinese becomes one story, its other tellings shown as "joined by meaning 0.86" among
+  its sources. Choose how strict a join is (clearly the same, usual, loosely the same) and up to four
+  other languages' Google News editions where each top story is also looked for by its names; what
+  comes back joins only when the model agrees. The paper itself never changes: the joins are laid
+  over it, and a reply being written comes first.
   **Sections from anything** (1.95, needs SlothLobster 1.17): **+ New section** asks what it's about:
   a country or region from the Atlas (Venezuela brings Venezuela, Venezuelan, venezolano, Caracas
   and its biggest cities, in the language of the news you pick: Spanish from Venezuela's own Google

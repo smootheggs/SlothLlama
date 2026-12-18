@@ -85,7 +85,9 @@ class EditionViewModel @Inject constructor(
     private val sender: app.localmind.assistant.data.edition.ExpressSender,
     private val sync: app.localmind.assistant.data.sync.DeviceSync,
     personas: PersonaRepository,
-    @dagger.hilt.android.qualifiers.ApplicationContext private val context: android.content.Context
+    @dagger.hilt.android.qualifiers.ApplicationContext private val context: android.content.Context,
+    private val meaning: app.localmind.assistant.data.meaning.MeaningModel,
+    private val grouping: app.localmind.assistant.data.edition.ExpressGrouping
 ) : ViewModel() {
 
     /** (1.96) Your devices in step: who could print the paper. */
@@ -166,6 +168,8 @@ class EditionViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     init {
+        // (2.8) The newest paper grouped across languages, when the meaning model is there.
+        grouping.start()
         viewModelScope.launch {
             store.load()
             runCatching { desk.load() }
@@ -864,6 +868,68 @@ class EditionViewModel @Inject constructor(
 
     fun setStrip(names: List<String>) = edit { it.copy(strip = names.distinct().take(Editions.MAX_STRIP)) }
     fun setKeepDays(days: Int) = edit { it.copy(keepDays = days.takeIf { d -> d in Editions.KEEP_CHOICES } ?: Editions.KEEP_DAYS) }
+
+    // --- (2.8) stories across languages ---
+
+    val meaningState: StateFlow<app.localmind.assistant.data.meaning.MeaningModelState> = meaning.state
+    val groupingState: StateFlow<app.localmind.assistant.data.edition.GroupingState> = grouping.state
+
+    /** EmbeddingGemma brought by the Lobster and waiting in the mailbox to be imported, if it is. */
+    val embedArrived: StateFlow<app.localmind.assistant.data.lobster.ModelCatch?> = mailbox.state.map { m ->
+        m.models.firstOrNull { mc ->
+            mc.ready?.files?.any { app.localmind.assistant.domain.models.ModelOrder.isEmbedding(it.name) } == true
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /** Whether EmbeddingGemma has been asked for and not brought back yet. */
+    val embedOnItsWay: StateFlow<Boolean> = mailbox.state.map { m ->
+        m.orders.any { o ->
+            o.sent.order.kind == OrderKind.MODEL.id && o.state != app.localmind.assistant.data.lobster.OrderState.DONE &&
+                app.localmind.assistant.domain.models.ModelOrder.EMBED_FILE in o.sent.order.text
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
+    private val _embedImporting = MutableStateFlow(false)
+    val embedImporting: StateFlow<Boolean> = _embedImporting.asStateFlow()
+
+    /** Asks the Lobster for EmbeddingGemma from Hugging Face (334 MB), checked by its SHA-256 when it arrives. */
+    fun fetchMeaningModel() = viewModelScope.launch {
+        val text = app.localmind.assistant.domain.models.ModelOrder.text(
+            app.localmind.assistant.domain.models.ModelOrder.EMBED_REPO, app.localmind.assistant.domain.models.ModelOrder.EMBED_FILE, ""
+        ) ?: return@launch
+        _message.value = runCatching {
+            mailbox.send(OrderKind.MODEL, text, deliver = "models")
+            "Asked the Lobster for EmbeddingGemma (334 MB): import it here when it arrives"
+        }.getOrElse { it.message ?: "Couldn't write to the mailbox" }
+    }
+
+    /** Imports the EmbeddingGemma the Lobster brought, checked against its published SHA-256. */
+    fun importMeaningModel() = viewModelScope.launch {
+        val mc = embedArrived.value ?: return@launch
+        val file = mc.ready?.files?.firstOrNull { app.localmind.assistant.domain.models.ModelOrder.isEmbedding(it.name) } ?: return@launch
+        if (_embedImporting.value) return@launch
+        _embedImporting.value = true
+        _message.value = try {
+            val uri = mailbox.modelFile(file.name) ?: error("${file.name} isn't in the mailbox's models folder yet (still syncing?)")
+            meaning.import(uri, expectedSha256 = file.sha256).getOrThrow()
+            mailbox.doneWithModel(mc, deleteFiles = true)
+            "EmbeddingGemma is ready: the next paper (and this one) is grouped across languages"
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            e.message ?: "Couldn't import it"
+        } finally {
+            _embedImporting.value = false
+        }
+    }
+
+    fun setGroupLevel(level: String) =
+        edit { it.copy(group = level.takeIf { l -> l in app.localmind.assistant.domain.edition.Grouping.LEVELS } ?: app.localmind.assistant.domain.edition.Grouping.USUAL) }
+
+    /** The other languages' editions each top story is also looked for in (four at most). */
+    fun setCoverage(specs: List<String>) = edit { st ->
+        st.copy(plan = st.plan.copy(coverage = specs.filter { app.localmind.assistant.domain.edition.Sections.edition(it) != null }.distinct().take(Editions.MAX_COVERAGE_EDITIONS)))
+    }
 
     private fun newSectionId(): String = "s-" + java.util.UUID.randomUUID().toString().replace("-", "").take(8)
 

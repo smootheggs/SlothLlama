@@ -465,7 +465,8 @@ private fun Paper(
     var menuKey by remember(s.edition.id) { mutableStateOf<String?>(null) }
     // (2.7) The story whose own page is open (its coverage and every outlet's article), by key.
     var storyOpen by androidx.compose.runtime.saveable.rememberSaveable(s.edition.id) { mutableStateOf<String?>(null) }
-    val e = s.edition
+    // (2.8) The paper with its stories joined across languages, when the meaning model has done so.
+    val e = remember(s.edition.id, s.joins) { s.shown }
     val now = remember(e.id) { System.currentTimeMillis() }
     val read = s.read.toSet()
     val line = Editions.masthead(e, ZoneId.systemDefault(), Editions.listenMinutes(e))
@@ -485,13 +486,13 @@ private fun Paper(
     // (1.97) Your rules as they are now: a story a rule made since the paper was printed folds away.
     val plan = setup.plan
     val byName = remember(plan) { plan.sections.associateBy { it.name } }
-    val view = remember(e.id, plan) { foldAway(e, plan) }
+    val view = remember(e.id, plan, s.joins) { foldAway(e, plan) }
     val top = view.top
     // (1.95) A section that found nothing still shows, when it can say why.
     val sections = view.sections.filter { it.stories.isNotEmpty() || it.left.isNotEmpty() || (it.wanted > 0 && it.looked == 0) || (view.folded[it.name] ?: 0) > 0 }
     fun laterOnly(name: String) = byName[name]?.to == StoryRules.TO_LATER
     // The section each story came in, for its menu ("Not for Markets…").
-    val sectionOf = remember(e.id) { e.sections.flatMap { sec -> sec.stories.map { Editions.storyKey(it) to sec.name } }.toMap() }
+    val sectionOf = remember(e.id, s.joins) { e.sections.flatMap { sec -> sec.stories.map { Editions.storyKey(it) to sec.name } }.toMap() }
     var notFor by remember(e.id) { mutableStateOf<Pair<String, String?>?>(null) }
     val hasCorners = e.corners.any { it.stories.isNotEmpty() }
     val parts = buildList {
@@ -589,6 +590,14 @@ private fun Paper(
                     .padding(horizontal = pad).padding(top = 12.dp, bottom = 48.dp)
             ) {
                 Masthead(line, compact = !wide)
+                // (2.8) While this paper's stories are being joined across languages.
+                val grouping by vm.groupingState.collectAsStateWithLifecycle()
+                (grouping as? app.localmind.assistant.data.edition.GroupingState.Working)?.takeIf { it.paperId == e.id }?.let { w ->
+                    Text(
+                        "Joining the same stories across languages… ${w.done} of ${w.total}",
+                        color = P.Faint, style = app.localmind.assistant.ui.theme.SlothType.Small, modifier = Modifier.padding(top = 6.dp)
+                    )
+                }
                 Spacer(Modifier.height(14.dp))
                 // (2.6) A strip you've emptied in the settings isn't shown.
                 if (setup.strip.isNotEmpty()) MarketStrip(tiles)

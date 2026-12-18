@@ -38,4 +38,11 @@ object ModelOrder {
     fun safeName(name: String): Boolean = GGUF_NAME.matches(name) && ".." !in name
 
     fun isSha256(s: String): Boolean = SHA256.matches(s)
+
+    /** (2.8) The embedding model behind search by meaning and the Express's grouping, as the Lobster fetches it. */
+    const val EMBED_REPO = "ggml-org/embeddinggemma-300M-GGUF"
+    const val EMBED_FILE = "embeddinggemma-300M-Q8_0.gguf"
+
+    /** (2.8) Whether a model file is an embedding model (it goes to search by meaning, not the chat models). */
+    fun isEmbedding(name: String): Boolean = name.contains("embed", ignoreCase = true)
 }

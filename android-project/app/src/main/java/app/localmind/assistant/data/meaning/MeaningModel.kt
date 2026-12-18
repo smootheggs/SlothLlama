@@ -55,8 +55,11 @@ class MeaningModel @Inject constructor(
     @Volatile private var loaded = false
     private var idleJob: Job? = null
 
-    /** Copies a .gguf embedding model in and checks that it really is one. */
-    suspend fun import(uri: Uri): Result<Unit> = withContext(Dispatchers.IO) {
+    /**
+     * Copies a .gguf embedding model in and checks that it really is one. (2.8) [expectedSha256],
+     * when given (a model the Lobster brought), must match the file, as for chat models.
+     */
+    suspend fun import(uri: Uri, expectedSha256: String? = null): Result<Unit> = withContext(Dispatchers.IO) {
         runCatching {
             val name = displayName(uri) ?: "model.gguf"
             require(name.endsWith(".gguf", ignoreCase = true)) { "Pick the .gguf file (for example embeddinggemma-300M-Q8_0.gguf)." }
@@ -68,6 +71,7 @@ class MeaningModel @Inject constructor(
             _state.value = MeaningModelState.Importing(0f)
             try {
                 val input = context.contentResolver.openInputStream(uri) ?: error("Couldn't open that file.")
+                val digest = java.security.MessageDigest.getInstance("SHA-256")
                 input.use { inp ->
                     tmp.outputStream().use { out ->
                         val buf = ByteArray(1 shl 16)
@@ -76,10 +80,15 @@ class MeaningModel @Inject constructor(
                             val n = inp.read(buf)
                             if (n < 0) break
                             out.write(buf, 0, n)
+                            digest.update(buf, 0, n)
                             copied += n
                             if (size > 0) _state.value = MeaningModelState.Importing((copied.toFloat() / size).coerceIn(0f, 1f))
                         }
                     }
+                }
+                if (expectedSha256 != null) {
+                    val got = digest.digest().joinToString("") { "%02x".format(it) }
+                    check(got.equals(expectedSha256, ignoreCase = true)) { "$name doesn't match the SHA-256 Hugging Face publishes. Fetch it again." }
                 }
                 check(tmp.inputStream().use { s -> ByteArray(4).also { s.read(it) } }.contentEquals(GGUF)) { "$name isn't a GGUF model file." }
                 // Try it before replacing anything: it must load and give a vector.
@@ -118,6 +127,12 @@ class MeaningModel @Inject constructor(
     /** A question's vector, or null if there's no model (or it failed). */
     suspend fun embedQuery(text: String): FloatArray? =
         embed(QUERY_PREFIX + text.trim().take(MAX_CHARS))
+
+    /**
+     * (2.8) A text's vector for grouping (the Express's stories), with EmbeddingGemma's clustering
+     * prompt already in [prompted]; null if there's no model (or it failed).
+     */
+    suspend fun embedForGrouping(prompted: String): FloatArray? = embed(prompted.trim().take(MAX_CHARS))
 
     /** A passage's vector, or null if there's no model (or it failed). */
     suspend fun embedDocument(title: String, text: String): FloatArray? =

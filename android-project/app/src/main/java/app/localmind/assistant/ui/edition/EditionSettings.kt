@@ -211,6 +211,10 @@ internal fun EditionSettings(setup: EditionSetup, personas: List<Persona>, vm: E
                 NavRow("Outlets", "${setup.outlets.size} noted by you" + (if (headlines > 0) " · $headlines headline only" else "") + " · ${plan.muteOutlets.size} left out") { page = PAGE_OUTLETS }
                 NavRow("Markets strip", setup.strip.joinToString(", ", transform = Editions::stripLabel).ifBlank { "Hidden" }) { page = PAGE_STRIP }
 
+                // (2.8) The same story in other languages, joined on the tablet by the meaning model.
+                SectionHead("Stories across languages")
+                AcrossLanguages(setup, vm, lobsterVersion)
+
                 SectionHead("Keeping")
                 Text("Papers, and the clean copies in them, are kept", color = P.Faint, style = SlothType.Small, modifier = Modifier.padding(bottom = 6.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -550,6 +554,92 @@ private fun SourcesDialog(
             }
         }
     )
+}
+
+/**
+ * (2.8) Joining the same story across languages: the meaning model (fetched through the Lobster
+ * and imported here), how strict a join is, and the other languages' editions each top story is
+ * also looked for in.
+ */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun AcrossLanguages(setup: EditionSetup, vm: EditionViewModel, lobsterVersion: String?) {
+    val model by vm.meaningState.collectAsStateWithLifecycle()
+    val arrived by vm.embedArrived.collectAsStateWithLifecycle()
+    val onItsWay by vm.embedOnItsWay.collectAsStateWithLifecycle()
+    val importing by vm.embedImporting.collectAsStateWithLifecycle()
+    val state by vm.groupingState.collectAsStateWithLifecycle()
+    var adding by rememberSaveable { mutableStateOf(false) }
+    val ready = model is app.localmind.assistant.data.meaning.MeaningModelState.Ready
+    Text(
+        when (val m = model) {
+            is app.localmind.assistant.data.meaning.MeaningModelState.Ready ->
+                "${m.name} groups the paper's stories by meaning, offline: the same event told in German, French or Chinese becomes one story."
+            is app.localmind.assistant.data.meaning.MeaningModelState.Importing -> "Importing the meaning model… ${(m.fraction * 100).toInt()}%"
+            is app.localmind.assistant.data.meaning.MeaningModelState.Failed -> m.message
+            else -> "Needs the meaning model, EmbeddingGemma (334 MB). The Lobster fetches it from Hugging Face; it's checked by its SHA-256 and runs here, offline."
+        },
+        color = if (ready) P.Muted else P.Faint, style = SlothType.Small
+    )
+    when {
+        ready -> Unit
+        arrived != null -> Row(Modifier.padding(top = 6.dp)) {
+            FilledButton(if (importing) "Importing…" else "Import EmbeddingGemma", enabled = !importing) { vm.importMeaningModel() }
+        }
+        onItsWay -> Text("Asked for: the Lobster is fetching it.", color = P.Faint, style = SlothType.Small, modifier = Modifier.padding(top = 6.dp))
+        else -> Row(Modifier.padding(top = 6.dp)) { QuietButton("Fetch EmbeddingGemma with the Lobster") { vm.fetchMeaningModel() } }
+    }
+    (state as? app.localmind.assistant.data.edition.GroupingState.Failed)?.let {
+        Text(it.message, color = P.Warning, style = SlothType.Small, modifier = Modifier.padding(top = 6.dp))
+    }
+
+    Text("Join stories when they're", color = P.Faint, style = SlothType.Small, modifier = Modifier.padding(top = 12.dp, bottom = 6.dp))
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        listOf(
+            app.localmind.assistant.domain.edition.Grouping.STRICT to "Clearly the same",
+            app.localmind.assistant.domain.edition.Grouping.USUAL to "Usual",
+            app.localmind.assistant.domain.edition.Grouping.LOOSE to "Loosely the same"
+        ).forEach { (level, label) -> Pill(label, selected = setup.group == level, quiet = true, small = true) { vm.setGroupLevel(level) } }
+    }
+
+    Text("Also look for top stories in", color = P.Faint, style = SlothType.Small, modifier = Modifier.padding(top = 12.dp, bottom = 6.dp))
+    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        setup.plan.coverage.forEach { spec ->
+            Pill("${app.localmind.assistant.domain.edition.Sections.editionLabel(spec)}  ×", selected = true, quiet = true, small = true) {
+                vm.setCoverage(setup.plan.coverage - spec)
+            }
+        }
+        if (setup.plan.coverage.size < Editions.MAX_COVERAGE_EDITIONS) Pill("+ An edition", selected = false, small = true) { adding = true }
+    }
+    Text(
+        "Each top story is searched for by its names in these Google News editions; what comes back joins only when the meaning model agrees." +
+            if (!lobsterVersion.isNullOrBlank() && !Editions.lobsterAtLeast(lobsterVersion, 1, 27)) " Needs SlothLobster 1.27." else "",
+        color = P.Faint, style = SlothType.Small, modifier = Modifier.padding(top = 6.dp)
+    )
+    if (adding) {
+        AlertDialog(
+            onDismissRequest = { adding = false },
+            containerColor = P.Card,
+            title = { Text("Also look in", color = P.Text) },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    app.localmind.assistant.domain.edition.Sections.EDITIONS
+                        .filter { it.lang != "en" && it.spec !in setup.plan.coverage }
+                        .forEach { ed ->
+                            Text(
+                                ed.label, color = P.Text, style = SlothType.Body,
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(8.dp))
+                                    .clickable(role = Role.Button) {
+                                        vm.setCoverage(setup.plan.coverage + ed.spec)
+                                        adding = false
+                                    }.padding(horizontal = 10.dp, vertical = 13.dp)
+                            )
+                        }
+                }
+            },
+            confirmButton = { TextButton(onClick = { adding = false }) { Text("Close", color = P.Muted) } }
+        )
+    }
 }
 
 private const val PAGE_SOURCES = "sources"

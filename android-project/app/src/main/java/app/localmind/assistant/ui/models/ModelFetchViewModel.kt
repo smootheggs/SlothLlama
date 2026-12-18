@@ -42,7 +42,8 @@ data class FetchUiState(
 @HiltViewModel
 class ModelFetchViewModel @Inject constructor(
     private val mailbox: LobsterMailbox,
-    private val library: ModelLibrary
+    private val library: ModelLibrary,
+    private val meaning: app.localmind.assistant.data.meaning.MeaningModel
 ) : ViewModel() {
 
     private val local = MutableStateFlow(FetchUiState())
@@ -87,6 +88,13 @@ class ModelFetchViewModel @Inject constructor(
             try {
                 val main = ready.files.firstOrNull { it.role == "model" } ?: ready.files.first()
                 val uri = mailbox.modelFile(main.name) ?: error("${main.name} isn't in the mailbox's models folder (still syncing?)")
+                // (2.8) An embedding model goes to search by meaning (and the Express's grouping).
+                if (ModelOrder.isEmbedding(main.name)) {
+                    meaning.import(uri, expectedSha256 = main.sha256).getOrThrow()
+                    mailbox.doneWithModel(mc, deleteFiles = true)
+                    local.update { it.copy(message = "${main.name} is ready for search by meaning and the Express: its SHA-256 matches Hugging Face.") }
+                    return@launch
+                }
                 val model = library.import(uri, expectedSha256 = main.sha256) { p -> local.update { s -> s.copy(importing = mc.fileName to p * 0.9f) } }
                 ready.files.firstOrNull { it.role == "vision" }?.let { v ->
                     val vu = mailbox.modelFile(v.name) ?: error("${v.name} isn't in the mailbox's models folder")

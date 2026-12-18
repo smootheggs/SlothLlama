@@ -133,6 +133,41 @@ class EditionTests {
     }
 
     @Test
+    fun `other languages' news is searched by a headline's names`() {
+        assertEquals("ECB Lagarde", Editions.coverageNames("ECB's Lagarde links March cut to wage data"))
+        assertEquals("Hong Kong Observatory", Editions.coverageNames("Typhoon nears Hong Kong as Observatory weighs Signal 8"))
+        assertEquals("Apple 2027", Editions.coverageNames("Profits at Apple rise as 2027 forecast holds"))
+        assertNull(Editions.coverageNames("Prices rise again on monday"))
+        assertNull(Editions.coverageNames("香港天文台考虑发出八号风球"))
+    }
+
+    @Test
+    fun `candidates from other languages are kept apart, once an outlet, up to twelve`() {
+        val story = EdStory("ECB holds rates", "https://a.example/1", "Reuters", outlets = 2, also = listOf("NPR"),
+            articles = listOf(EdStory("ECB holds", "https://b.example/2", "NPR")))
+        val found = listOf(
+            "Handelsblatt" to FeedItem("EZB lässt Zinsen unverändert", "https://h.example/1"),
+            "Handelsblatt" to FeedItem("Lagarde: März möglich", "https://h.example/2"),
+            "NPR" to FeedItem("Lagarde speaks", "https://b.example/3"),
+            "Le Monde" to FeedItem("La BCE maintient ses taux", "https://l.example/1"),
+            "Junk" to FeedItem("Lagarde", "https://j.example/1")
+        ) + (1..20).map { "Outlet $it" to FeedItem("Lagarde $it", "https://o$it.example/") }
+        val st = Editions.maybes(story, found, muteOutlets = setOf("junk"))
+        assertEquals(Editions.MAX_MAYBE, st.maybe.size)
+        assertEquals(listOf("Handelsblatt", "Le Monde", "Outlet 1"), st.maybe.take(3).map { it.outlet })
+        // Kept apart: the story's own articles and counts don't change until SlothLlama confirms one.
+        assertEquals(story.articles, st.articles)
+        assertEquals(2, st.outlets)
+    }
+
+    @Test
+    fun `the plan's coverage editions are plain codes, four at most`() {
+        val p = Editions.parsePlan("""{"format":"slothexpress-plan","v":1,"sections":[{"name":"World","sources":["https://example.org/feed.xml"]}],
+            "coverage":["de|DE|de","fr|FR|fr","de|DE|de","bad edition","zh-HK|HK|zh-Hant","es|ES|es","it|IT|it"]}""")
+        assertEquals(listOf("de|DE|de", "fr|FR|fr", "zh-HK|HK|zh-Hant", "es|ES|es"), p.coverage)
+    }
+
+    @Test
     fun `a top story can be asked to need more outlets`() {
         val items = listOf(
             "BBC" to FeedItem("Senate passes bipartisan energy bill amid environmental concerns", "https://a.example/1"),

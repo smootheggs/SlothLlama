@@ -124,6 +124,11 @@ Wed"), **Continue** and **New chat**, **Favourites**, then three pillars and a q
     languages). **The story's page**: a story with its coverage and every **source** (the story
     and its articles), each to read here, save for later or open. Avoid: "duplicates" for
     articles, "reach" for coverage.
+  - (Llama 2.8, Lobster 1.27) **Joined by meaning**: stories the meaning model says are the same,
+    across languages; the **joins** are kept beside the paper and laid over it. **Candidates**
+    (`maybe`): what the Lobster found abroad by a story's names, shown only once confirmed. The
+    **meaning model** is EmbeddingGemma, the same one as search by meaning. Avoid: "dedup",
+    "clustering" in the app's words.
 - **Atlas**: the world map on the tablet (Natural Earth, Equal Earth projection, borders **de
   facto**: as held on the ground). **Looks**: Night, White, Paper. **Relief**: the shaded relief
   layer, on or off. **Places**: the place a story or article names, found on the tablet, linking

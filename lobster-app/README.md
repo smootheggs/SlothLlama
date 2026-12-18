@@ -63,6 +63,9 @@ goes out on the web, and brings back what it finds for SlothLlama to read offlin
   top story, 8 for a section's. Each top story is **searched for by its own words** in Google News
   to find who else carried it, and with the time left after the paper is read clean, up to three
   more of its articles are read clean too (without their pictures).
+  Since 1.27 each top story is also looked for in up to four other languages' Google News editions
+  (chosen in SlothLlama), by its names; what comes back is sent as candidates (`maybe`), which
+  SlothLlama confirms by meaning or leaves out.
 - **Opening a story for SlothLlama** (1.11): SlothLlama hands over a story's link and the Lobster
   opens it in Chrome's in-app view (Custom Tabs), with Save for later and Read it clean in
   SlothLlama added to the tab's menu. Each visit is in the Log, with the browser that opened it.

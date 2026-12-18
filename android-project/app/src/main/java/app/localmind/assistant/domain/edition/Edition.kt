@@ -92,6 +92,11 @@ data class EditionPlan(
     /** (2.6) Sent only, worked out from your source packs: feeds for each section, by name. */
     val pool: List<PoolFeed> = emptyList(),
     /**
+     * (2.8, Lobster 1.27) Google News editions (Sections.EDITIONS specs) where each top story is
+     * also looked for by its names, in other languages: candidates for the meaning model.
+     */
+    val coverage: List<String> = emptyList(),
+    /**
      * (1.96, Lobster 1.18) Keep the plan but make no timed editions (and no daily brief): another
      * device prints the paper. An edition asked for with [now] is still made.
      */
@@ -130,7 +135,14 @@ data class EdStory(
      * (2.7, Lobster 1.26) The same story as the other outlets told it, one article each, so each
      * can be read here (when it came clean), saved for later or opened. An article has none of its own.
      */
-    val articles: List<EdStory> = emptyList()
+    val articles: List<EdStory> = emptyList(),
+    /**
+     * (2.8, Lobster 1.27) Stories the Lobster found in other languages' news by this one's names:
+     * not shown until the meaning model confirms one (Grouping).
+     */
+    val maybe: List<EdStory> = emptyList(),
+    /** (2.8) Set on the tablet only: why an article was joined by meaning ("meaning 0.86 · Lagarde"). */
+    val joined: String = ""
 )
 
 /** (1.95) A story a section left out, and why: kept with the paper, titles only. */
@@ -216,9 +228,13 @@ data class SavedEdition(
     /** (1.96) When each story in [read] was read, by its key, so the newest choice wins across devices. */
     val readAt: Map<String, Long> = emptyMap(),
     /** (1.96) The device that printed it, when it came from another device ("" for this device's Lobster). */
-    val from: String = ""
+    val from: String = "",
+    /** (2.8) The same stories across languages, joined by meaning on this tablet: laid over the paper when shown. */
+    val joins: Joins? = null
 ) {
-    val stories: List<EdStory> get() = Editions.stories(edition)
+    /** The paper as it's shown: with its joins (2.8), so a joined story counts once. */
+    val shown: EditionOut get() = Grouping.apply(edition, joins)
+    val stories: List<EdStory> get() = Editions.stories(shown)
     val readCount: Int get() = stories.count { Editions.storyKey(it) in read }
 }
 
@@ -255,7 +271,9 @@ data class EditionSetup(
     /** (2.6) How long papers, and the clean copies in them, are kept (days). Later keeps what you save. */
     val keepDays: Int = Editions.KEEP_DAYS,
     /** (2.6) SlothDesk's series on the markets strip, in order. */
-    val strip: List<String> = Editions.DEFAULT_STRIP
+    val strip: List<String> = Editions.DEFAULT_STRIP,
+    /** (2.8) How close stories must be to be joined by meaning: Grouping.STRICT, USUAL or LOOSE. */
+    val group: String = Grouping.USUAL
 ) {
     /** Changed since the Lobster last took it. */
     val unsent: Boolean get() = changedAt > sentAt
@@ -387,7 +405,7 @@ object Editions {
             also = x.also.take(8).map { it.take(60) },
             paras = x.paras.take(20).map { EdPara(it.t.take(1_200), it.en.take(1_200), it.aside) },
             url = x.url.takeIf { it.startsWith("https://") }.orEmpty().take(2_000),
-            pic = "", pageOnly = "", why = plain(x.why, 80), articles = emptyList()
+            pic = "", pageOnly = "", why = plain(x.why, 80), articles = emptyList(), maybe = emptyList(), joined = ""
         )
         // A news story read clean: a whole article's worth, its picture, or why it's page only.
         fun clean(x: EdStory) = s(x).copy(
@@ -398,7 +416,9 @@ object Editions {
         // (2.7) With its other outlets' articles: each like a story, without a picture or articles of its own.
         fun newsStory(x: EdStory) = clean(x).copy(
             articles = x.articles.take(MAX_ARTICLES).map { a -> clean(a).copy(pic = "", articles = emptyList()) }
-                .filter { it.title.isNotBlank() }
+                .filter { it.title.isNotBlank() },
+            // (2.8) Candidates from abroad: headlines and links only, until confirmed by meaning.
+            maybe = x.maybe.take(MAX_MAYBE).map { a -> s(a).copy(paras = emptyList()) }.filter { it.title.isNotBlank() }
         )
         return e.copy(
             name = e.name.take(40),
@@ -463,8 +483,10 @@ object Editions {
             sections = s.plan.sections.take(12), corners = s.plan.corners.take(10), times = s.plan.times.take(4),
             top = s.plan.top.coerceIn(0, MAX_TOP), topAtLeast = s.plan.topAtLeast.coerceIn(2, 5),
             lift = s.plan.lift.take(30), mute = s.plan.mute.take(30), muteOutlets = s.plan.muteOutlets.take(60),
-            headlineOnly = emptyList(), pool = emptyList()
+            headlineOnly = emptyList(), pool = emptyList(),
+            coverage = s.plan.coverage.filter { Sections.edition(it) != null }.distinct().take(MAX_COVERAGE_EDITIONS)
         ),
+        group = s.group.takeIf { it in Grouping.LEVELS } ?: Grouping.USUAL,
         starters = s.starters.take(20),
         desk = s.desk.take(10),
         tapPage = s.tapPage.take(100),
@@ -637,6 +659,9 @@ object Editions {
 
     /** (2.7) A top story's articles, and a section story's, as the Lobster sends them at most. */
     const val MAX_ARTICLES = 24
+    /** (2.8) Candidates from other languages, a story, and the editions searched for them. */
+    const val MAX_MAYBE = 12
+    const val MAX_COVERAGE_EDITIONS = 4
 
     // --- the default plan ---
 

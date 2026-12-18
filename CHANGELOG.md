@@ -4,6 +4,34 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 2.8.0 — 2026-12-18
+
+**Stories across languages (part 3 of the news portal)**
+
+- **The same story, whatever the language**: the newest paper's stories are joined by meaning on
+  the tablet, so the same event told in German, French or Chinese becomes one story. Its other
+  tellings appear among its sources as "joined by meaning 0.86 · Lagarde", the coverage line counts
+  them, and they leave their own sections.
+- **The meaning model**: EmbeddingGemma (334 MB), the same as search by meaning. The Express's
+  settings fetch it through the Lobster from Hugging Face and import it here, checked by its
+  SHA-256; it runs offline on the CPU, and a reply being written comes first. A model the Lobster
+  brings for the Models page goes to search by meaning too when it's an embedding model.
+- **How strict**: "Clearly the same", "Usual" or "Loosely the same". Near the line, two stories
+  must also share a name (Lagarde, 2027), so two stories on one topic don't become one.
+- **Also look for top stories in**: up to four other languages' Google News editions. What comes
+  back joins only when the model agrees.
+- The paper itself never changes: the joins are kept beside it and laid over it when shown, so a
+  new setting joins it again. A line under the masthead says while it's being done.
+
+## SlothLobster 1.27.0 — 2026-12-18
+
+**Stories across languages (part 3 of the news portal)**
+
+- **Looked for abroad**: each top story is searched for by its names (capitalised words, acronyms,
+  numbers) in the other languages' Google News editions you chose in SlothLlama (up to four), and
+  up to twelve results from new outlets are sent as candidates. SlothLlama confirms them by meaning
+  or leaves them out; nothing else in the paper changes.
+
 ## SlothLlama 2.7.0 — 2026-12-18
 
 **Coverage (part 2 of the news portal)**

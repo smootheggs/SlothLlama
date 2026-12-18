@@ -118,13 +118,13 @@ private fun Head(story: EdStory, kicker: String?, coverage: Coverage, now: Long)
         Text(story.title, color = P.Text, style = SlothType.Display.copy(fontFamily = SERIF, fontWeight = FontWeight.Normal))
         if (story.summary.isNotBlank()) Text(story.summary, color = P.Muted, style = SlothType.Body)
         Text(Editions.smallPrint(story, now, outlets = false), color = P.Faint, style = SlothType.Small)
-        CoverageView(coverage)
+        CoverageView(coverage, Coverages.sources(story))
     }
 }
 
 /** How widely it was carried: the line, a bar by country, and the countries named. */
 @Composable
-private fun CoverageView(c: Coverage) {
+private fun CoverageView(c: Coverage, sources: List<EdStory>) {
     Column(
         Modifier.fillMaxWidth().padding(top = 8.dp).clip(RoundedCornerShape(12.dp)).background(P.Card).padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -146,6 +146,8 @@ private fun CoverageView(c: Coverage) {
                 color = P.Muted, style = SlothType.Small
             )
         }
+        val joined = sources.count { it.joined.isNotBlank() }
+        if (joined > 0) Text("$joined joined from other languages by meaning, on this tablet.", color = P.Faint, style = SlothType.Small)
         if (c.unknown > 0) {
             Text(
                 "${c.unknown} not in your outlet table yet: their country isn't counted.",
@@ -190,6 +192,8 @@ private fun SourceRow(n: Int, s: EdStory, setup: EditionSetup, onShelf: Boolean,
             )
             Text(s.title, color = P.Text, style = SlothType.Body.copy(fontFamily = SERIF))
             Text(Coverages.reading(s, minutes), color = if (clean) P.Accent else P.Faint, style = SlothType.Small, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            // (2.8) Joined on the tablet by meaning, not by the Lobster's word test: said so, with why.
+            if (s.joined.isNotBlank()) Text("joined by ${s.joined}", color = P.Faint, style = SlothType.Small, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Row(Modifier.padding(start = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             SourceAction(Icons.Outlined.Description, "Read ${s.outlet}'s article here", enabled = clean, on = false) { actions.readClean(s) }
