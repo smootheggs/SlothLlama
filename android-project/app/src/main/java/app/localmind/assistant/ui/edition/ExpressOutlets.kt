@@ -58,6 +58,9 @@ internal fun OutletsPage(setup: EditionSetup, vm: EditionViewModel, onBack: () -
     var editing by rememberSaveable { mutableStateOf<String?>(null) }
     var adding by rememberSaveable { mutableStateOf(false) }
     val table = Outlets.table(setup)
+    // (2.14) What the ratings lists say of an outlet, for its row and its dialog.
+    val file by vm.fileRatings.collectAsStateWithLifecycle()
+    fun listed(name: String): String? = file.of(name) ?: if (setup.spectrum.builtIn) vm.builtInRatings.of(name) else null
     val q = Packs.fold(query)
     fun matches(name: String) = q.isEmpty() || Packs.fold(name).contains(q)
 
@@ -68,12 +71,12 @@ internal fun OutletsPage(setup: EditionSetup, vm: EditionViewModel, onBack: () -
             val inPaper = seen.filter(::matches)
             if (inPaper.isNotEmpty()) {
                 Caption("In the paper on the page")
-                inPaper.forEach { name -> OutletRow(name, Outlets.of(setup, name), setup) { editing = name } }
+                inPaper.forEach { name -> OutletRow(name, Outlets.of(setup, name), setup, listed(name)) { editing = name } }
             }
             val seenKeys = seen.map(Outlets::key).toSet()
             val rest = table.filter { Outlets.key(it.name) !in seenKeys && matches(it.name) }
             Caption(if (inPaper.isEmpty()) "Outlets" else "Others noted")
-            rest.take(SHOWN_OUTLETS).forEach { n -> OutletRow(n.name, n, setup) { editing = n.name } }
+            rest.take(SHOWN_OUTLETS).forEach { n -> OutletRow(n.name, n, setup, listed(n.name)) { editing = n.name } }
             if (rest.size > SHOWN_OUTLETS) Text("${rest.size - SHOWN_OUTLETS} more: search to find them.", color = P.Faint, style = SlothType.Small)
             Row(Modifier.padding(top = 6.dp)) { QuietButton("+ Note an outlet") { adding = true } }
             Text(
@@ -91,6 +94,7 @@ internal fun OutletsPage(setup: EditionSetup, vm: EditionViewModel, onBack: () -
             note = if (name.isBlank()) null else Outlets.of(setup, name),
             tapClean = name.isBlank() || Outlets.tapsClean(setup, name),
             muted = name.isNotBlank() && Outlets.muted(setup, name),
+            listed = if (name.isBlank()) null else listed(name)?.let(app.localmind.assistant.domain.edition.Spectrum::label),
             onDone = { note, tap, mute ->
                 vm.saveOutlet(note, tap, mute)
                 editing = null
@@ -107,8 +111,17 @@ internal fun OutletsPage(setup: EditionSetup, vm: EditionViewModel, onBack: () -
 private const val SHOWN_OUTLETS = 150
 
 @Composable
-private fun OutletRow(name: String, note: OutletNote?, setup: EditionSetup, onClick: () -> Unit) {
+private fun OutletRow(name: String, note: OutletNote?, setup: EditionSetup, listed: String?, onClick: () -> Unit) {
+    val mine = note?.lean.orEmpty()
+    val lean = when {
+        !setup.spectrum.on -> null
+        mine == app.localmind.assistant.domain.edition.Spectrum.NONE -> "not rated (yours)"
+        mine.isNotEmpty() -> app.localmind.assistant.domain.edition.Spectrum.label(mine).lowercase() + " (yours)"
+        listed != null -> app.localmind.assistant.domain.edition.Spectrum.label(listed).lowercase()
+        else -> null
+    }
     val flags = listOfNotNull(
+        lean,
         if (!Outlets.tapsClean(setup, name)) "opens the page" else null,
         if (Outlets.muted(setup, name)) "left out" else null
     )
@@ -134,6 +147,7 @@ private fun OutletDialog(
     note: OutletNote?,
     tapClean: Boolean,
     muted: Boolean,
+    listed: String?,
     onDone: (OutletNote, Boolean, Boolean) -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -144,6 +158,7 @@ private fun OutletDialog(
     var clean by rememberSaveable { mutableStateOf(tapClean) }
     var out by rememberSaveable { mutableStateOf(muted) }
     var remark by rememberSaveable { mutableStateOf(note?.note.orEmpty()) }
+    var lean by rememberSaveable { mutableStateOf(note?.lean.orEmpty()) }
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = P.Card,
@@ -170,13 +185,15 @@ private fun OutletDialog(
                     }
                     OnSwitch(out, "Leave it out of every section") { out = it }
                 }
+                // (2.14) Its leaning for the spectrum: as the ratings list says, or yours.
+                LeanPicker(lean, listed) { lean = it }
                 Field("Your note", remark, "Why you trust it, or don't") { remark = it.take(120) }
             }
         },
         confirmButton = {
             TextButton(
                 enabled = newName.isNotBlank(),
-                onClick = { onDone(OutletNote(newName.trim(), country.trim(), lang.trim(), read, remark.trim()), clean, out) }
+                onClick = { onDone(OutletNote(newName.trim(), country.trim(), lang.trim(), read, remark.trim(), lean), clean, out) }
             ) { Text("Done", color = P.Accent) }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel", color = P.Muted) } }

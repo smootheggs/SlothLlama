@@ -123,6 +123,8 @@ internal fun StoryRow(
     coverage: String? = null,
     /** (2.11) A line above the small print, such as "Round-up of several stories". */
     note: String? = null,
+    /** (2.14) How its outlets lean: a small bar before the coverage line (three rated or more). */
+    spectrum: app.localmind.assistant.domain.edition.Spread? = null,
     /** (2.13) Your ticker symbols the story names, with their moves, and opening one. */
     tickers: List<app.localmind.assistant.domain.edition.TickerChip> = emptyList(),
     onTicker: (String) -> Unit = {},
@@ -162,12 +164,17 @@ internal fun StoryRow(
                     if (place != null) PlaceLink(place, onPlace)
                 }
                 if (coverage != null) {
-                    Text(
-                        "$coverage  ›", color = P.Accent, style = SlothType.Small,
-                        modifier = Modifier.clip(RoundedCornerShape(8.dp))
-                            .clickable(role = Role.Button, onClickLabel = "See every outlet's article", onClick = onCoverage)
-                            .padding(vertical = 6.dp)
-                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (spectrum != null && spectrum.rated >= 3) {
+                            SpectrumBar(spectrum, height = 6.dp, withUnrated = false, modifier = Modifier.width(72.dp).padding(end = 8.dp))
+                        }
+                        Text(
+                            "$coverage  ›", color = P.Accent, style = SlothType.Small,
+                            modifier = Modifier.clip(RoundedCornerShape(8.dp))
+                                .clickable(role = Role.Button, onClickLabel = "See every outlet's article", onClick = onCoverage)
+                                .padding(vertical = 6.dp)
+                        )
+                    }
                 }
             }
             if (story.url.isNotBlank()) {

@@ -309,7 +309,9 @@ data class EditionSetup(
     val tickerNames: Map<String, List<String>> = emptyMap(),
     /** (2.13) Ticker chips on the stories that name your symbols, and a part of their own. */
     val tickerChips: Boolean = true,
-    val tickerPart: Boolean = true
+    val tickerPart: Boolean = true,
+    /** (2.14) The spectrum: how the outlets that carried a story lean, by your table or a ratings list. */
+    val spectrum: SpectrumSetup = SpectrumSetup()
 ) {
     /** Changed since the Lobster last took it. */
     val unsent: Boolean get() = changedAt > sentAt
@@ -525,6 +527,11 @@ object Editions {
         group = s.group.takeIf { it in Grouping.LEVELS } ?: Grouping.USUAL,
         summaries = s.summaries.takeIf { it in Briefs.SCOPES } ?: Briefs.TOP,
         corroboratedAt = s.corroboratedAt.coerceIn(2, 8),
+        spectrum = s.spectrum.copy(
+            share = Spectrum.SHARES.minByOrNull { kotlin.math.abs(it - s.spectrum.share) } ?: 75,
+            minRated = s.spectrum.minRated.coerceIn(3, 8),
+            file = s.spectrum.file?.let(Spectrum::bounded)
+        ),
         tickerNames = s.tickerNames.entries.filter { Ticker.valid(it.key) }.take(Ticker.MAX_SYMBOLS * 2)
             .associate { (k, v) -> k to v.map { it.trim().take(40) }.filter { it.isNotEmpty() }.distinct().take(Ticker.MAX_NAMES) },
         starters = s.starters.take(20),

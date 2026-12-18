@@ -89,13 +89,24 @@ internal fun StoryPage(
     /** (2.10) The source open in the reader beside it, by key, marked in the list. */
     reading: String? = null,
     /** (2.10) Whether the whole story is on Later. */
-    storySaved: Boolean = false
+    storySaved: Boolean = false,
+    /** (2.14) How its outlets lean, whether it's mostly from one side, and whose ratings these are. */
+    spread: app.localmind.assistant.domain.edition.Spread? = null,
+    oneSided: String? = null,
+    credit: String = ""
 ) {
     BackHandler(onBack = onClose)
     val coverage = Coverages.of(story, setup)
     val sources = Coverages.sources(story)
     // The source whose citation was tapped, with the line it was tapped on.
     var citing by remember(story.url) { mutableStateOf<Pair<Int, String>?>(null) }
+    // (2.14) The source list narrowed to one side, from the spectrum's pills.
+    var filter by remember(story.url) { mutableStateOf(LeanFilter.ALL) }
+    val head: @Composable () -> Unit = {
+        Head(story, kicker, coverage, now)
+        spread?.let { SpectrumView(it, oneSided, credit, filter) { f -> filter = f } }
+    }
+    val leanOf: (EdStory) -> String? = { s -> spread?.leanOf?.get(app.localmind.assistant.domain.edition.Outlets.key(s.outlet)) }
     val known: @Composable () -> Unit = {
         Known(story, brief, coverage, setup, made, writing, sources) { n, line -> citing = n to line }
     }
@@ -105,21 +116,21 @@ internal fun StoryPage(
             Row(Modifier.fillMaxSize()) {
                 Column(Modifier.weight(0.42f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(start = 24.dp, end = 16.dp, bottom = 48.dp)) {
                     Back(onClose, story, storySaved, actions)
-                    Head(story, kicker, coverage, now)
+                    head()
                     known()
                 }
                 Column(Modifier.weight(0.58f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(start = 8.dp, end = 24.dp, top = 56.dp, bottom = 48.dp)) {
-                    Sources(sources, setup, shelved, now, actions, reading)
+                    Sources(sources, setup, shelved, now, actions, reading, filter, leanOf)
                 }
             }
         } else {
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 48.dp)) {
                 Column(Modifier.widthIn(max = 720.dp)) {
                     Back(onClose, story, storySaved, actions)
-                    Head(story, kicker, coverage, now)
+                    head()
                     known()
                     Spacer16()
-                    Sources(sources, setup, shelved, now, actions, reading)
+                    Sources(sources, setup, shelved, now, actions, reading, filter, leanOf)
                 }
             }
         }
@@ -329,16 +340,24 @@ private fun CoverageView(c: Coverage, sources: List<EdStory>) {
 private val SHADES = listOf(1f, 0.75f, 0.55f, 0.4f, 0.28f)
 
 @Composable
-private fun Sources(sources: List<EdStory>, setup: EditionSetup, shelved: Set<String>, now: Long, actions: StoryActions, reading: String?) {
+private fun Sources(
+    sources: List<EdStory>, setup: EditionSetup, shelved: Set<String>, now: Long, actions: StoryActions, reading: String?,
+    filter: LeanFilter = LeanFilter.ALL, leanOf: (EdStory) -> String? = { null }
+) {
     val readable = sources.count { Editions.hasClean(it) }
     Text(
         "Sources · ${sources.size}" + if (readable > 0) ", $readable read in full" else "",
         color = P.Muted, style = SlothType.Section, modifier = Modifier.padding(bottom = 4.dp)
     )
+    // Numbered as in the summary; narrowed by the spectrum's pills (the numbers stay).
+    var first = true
     sources.forEachIndexed { i, s ->
-        if (i > 0) HorizontalDivider(color = P.Border)
-        SourceRow(i + 1, s, setup, s.url.isNotBlank() && s.url in shelved, now, actions, reading == Editions.storyKey(s))
+        if (!filter.keeps(leanOf(s))) return@forEachIndexed
+        if (!first) HorizontalDivider(color = P.Border)
+        first = false
+        SourceRow(i + 1, s, setup, s.url.isNotBlank() && s.url in shelved, now, actions, reading == Editions.storyKey(s), leanOf(s))
     }
+    if (first) Text("None of its outlets here.", color = P.Faint, style = SlothType.Small)
     Text(
         "Read it here opens the clean copy that came with the paper, offline. Save for later keeps it on Later; " +
             "a source without a clean copy is fetched by the Lobster when you save it.",
@@ -347,7 +366,7 @@ private fun Sources(sources: List<EdStory>, setup: EditionSetup, shelved: Set<St
 }
 
 @Composable
-private fun SourceRow(n: Int, s: EdStory, setup: EditionSetup, onShelf: Boolean, now: Long, actions: StoryActions, open: Boolean = false) {
+private fun SourceRow(n: Int, s: EdStory, setup: EditionSetup, onShelf: Boolean, now: Long, actions: StoryActions, open: Boolean = false, lean: String? = null) {
     val clean = Editions.hasClean(s)
     val note = Outlets.of(setup, s.outlet)
     val minutes = if (clean) readingMinutes(Editions.cleanText(s, asides = false)) else 0
@@ -360,7 +379,10 @@ private fun SourceRow(n: Int, s: EdStory, setup: EditionSetup, onShelf: Boolean,
         Text("$n", color = if (open) P.Accent else P.Faint, style = SlothType.Small, modifier = Modifier.width(26.dp).padding(top = 2.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text(
-                listOfNotNull(s.outlet.ifBlank { null }, note?.country?.takeIf { it.isNotBlank() }, Editions.ago(s.at, now).takeIf { s.at > 0 })
+                listOfNotNull(
+                    s.outlet.ifBlank { null }, note?.country?.takeIf { it.isNotBlank() },
+                    lean?.let { app.localmind.assistant.domain.edition.Spectrum.label(it) }, Editions.ago(s.at, now).takeIf { s.at > 0 }
+                )
                     .joinToString(" · "),
                 color = P.Text, style = SlothType.Small, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis
             )

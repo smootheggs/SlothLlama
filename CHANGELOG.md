@@ -4,6 +4,26 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 2.14.0 — 2026-12-18
+
+**The spectrum (part 9 of the news portal)**
+
+- **Leanings of who carried it**: a story's page shows how the outlets that carried it lean, as a
+  bar with each leaning's count (left, lean left, center, lean right, right, and not rated), and
+  pills that narrow its sources to one side, so the other side's articles are a tap away. Each
+  source says its leaning. A line says whose ratings these are.
+- **Mostly from one side**: when at least 3 in 4 of a story's rated outlets lean the same way
+  (and at least 5 are rated), its coverage line says so, and a part of the paper lists such
+  stories. The same rule for both sides; both numbers are yours to set. Stories with three rated
+  outlets or more carry a small bar in the paper.
+- **Whose ratings**: built in, AllSides Media Bias Ratings™ by AllSides.com as they stood in
+  October 2019 (CC BY-NC 4.0; news outlets only, names tidied to match outlets, ratings
+  unchanged), as a starting point: some will have changed since, and you can switch it off. Open
+  your own ratings file (CSV or JSON; AllSides' own columns are understood) and it goes over the
+  built-in list; set any outlet's leaning, or "not rated", in Outlets, and yours win. The
+  Express counts; it rates nothing itself. The ratings use a US left–right scale, so most outlets
+  elsewhere are unrated.
+
 ## SlothLlama 2.13.0 — 2026-12-18
 
 **Markets: the moving ticker (part 8 of the news portal)**

@@ -121,6 +121,10 @@ internal fun EditionSettings(setup: EditionSetup, personas: List<Persona>, vm: E
             TickerPage(setup, vm, onBack = { page = "" })
             return
         }
+        PAGE_SPECTRUM -> {
+            SpectrumPage(setup, vm.builtInRatings, vm, onBack = { page = "" })
+            return
+        }
     }
     if (picking) {
         NewSectionPage(setup, vm, onPicked = { vm.openSection(it, isNew = true) }, onCancel = { vm.setPicking(false) })
@@ -233,6 +237,15 @@ internal fun EditionSettings(setup: EditionSetup, personas: List<Persona>, vm: E
                 val headlines = setup.outlets.count { it.read == app.localmind.assistant.domain.edition.Outlets.HEADLINE }
                 NavRow("Outlets", "${setup.outlets.size} noted by you" + (if (headlines > 0) " · $headlines headline only" else "") + " · ${plan.muteOutlets.size} left out") { page = PAGE_OUTLETS }
                 NavRow("Markets strip", setup.strip.joinToString(", ", transform = Editions::stripLabel).ifBlank { "Hidden" }) { page = PAGE_STRIP }
+                // (2.14) The spectrum: how the outlets that carried a story lean.
+                NavRow(
+                    "Spectrum",
+                    if (!setup.spectrum.on) "Off" else listOfNotNull(
+                        setup.spectrum.file?.name,
+                        if (setup.spectrum.builtIn) "AllSides 2019" else null,
+                        setup.outlets.count { it.lean.isNotEmpty() }.takeIf { it > 0 }?.let { "$it yours" }
+                    ).joinToString(" · ").ifBlank { "No ratings yet" }
+                ) { page = PAGE_SPECTRUM }
                 // (2.13) The moving ticker, from the Lobster's looks at Tiingo.
                 NavRow("Ticker", plan.ticker.symbols.joinToString(", ") { app.localmind.assistant.domain.edition.Ticker.label(it) }.ifBlank { "Hidden" } +
                     if (plan.ticker.symbols.isEmpty()) "" else " · every ${plan.ticker.everyMin} min") { page = PAGE_TICKER }
@@ -711,6 +724,7 @@ private const val PAGE_OUTLETS = "outlets"
 private const val PAGE_STRIP = "strip"
 private const val PAGE_ROUNDUPS = "roundups"
 private const val PAGE_TICKER = "ticker"
+private const val PAGE_SPECTRUM = "spectrum"
 
 /** A row that opens a page of its own. */
 @Composable

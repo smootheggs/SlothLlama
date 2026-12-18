@@ -20,7 +20,12 @@ data class OutletNote(
     val lang: String = "",
     /** [Outlets.FREE]: read in full when the page is free; [Outlets.HEADLINE]: kept as a headline. */
     val read: String = Outlets.FREE,
-    val note: String = ""
+    val note: String = "",
+    /**
+     * (2.14) Its leaning as you've set it (Spectrum.LEFT … RIGHT, or Spectrum.NONE for not rated);
+     * empty: as the ratings list says.
+     */
+    val lean: String = ""
 )
 
 object Outlets {
@@ -37,7 +42,10 @@ object Outlets {
     fun clean(n: OutletNote): OutletNote? {
         val name = Packs.plain(n.name)
         if (name.isBlank()) return null
-        return OutletNote(name, Packs.plain(n.country, 40), Packs.plain(n.lang, 20), if (n.read == HEADLINE) HEADLINE else FREE, Packs.plain(n.note, 120))
+        return OutletNote(
+            name, Packs.plain(n.country, 40), Packs.plain(n.lang, 20), if (n.read == HEADLINE) HEADLINE else FREE, Packs.plain(n.note, 120),
+            n.lean.takeIf { it in Spectrum.LEANS || it == Spectrum.NONE }.orEmpty()
+        )
     }
 
     /** Every outlet the Express knows: yours, then the built-in ones you haven't changed; by name. */

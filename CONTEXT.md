@@ -150,6 +150,11 @@ Wed"), **Continue** and **New chat**, **Favourites**, then three pillars and a q
     one round of requests to Tiingo; a **symbol's sheet**; a symbol's **names** (how a story names
     it); **your tickers in the news**. Avoid: "live" or "real-time" (IEX is one venue, and looks
     are minutes apart).
+  - (Llama 2.14) **Spectrum**: how the outlets that carried a story **lean** (left, lean left,
+    center, lean right, right, not rated), counted from the **outlet table** and the **ratings
+    lists** (the built-in AllSides 2019 snapshot, a file you open; yours win). **Mostly from one
+    side**: the share you set of the rated outlets, the same rule both ways. Avoid: "bias" as the
+    app's verdict, "blindspot" (another product's word).
 - **Atlas**: the world map on the tablet (Natural Earth, Equal Earth projection, borders **de
   facto**: as held on the ground). **Looks**: Night, White, Paper. **Relief**: the shaded relief
   layer, on or off. **Places**: the place a story or article names, found on the tablet, linking

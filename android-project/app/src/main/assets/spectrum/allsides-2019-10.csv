@@ -1,0 +1,275 @@
+# name: AllSides Media Bias Ratings, October 2019 snapshot
+# licence: CC BY-NC 4.0, AllSides.com (AllSides Media Bias Ratings(TM) by AllSides.com)
+# date: 2019-10
+# from: github.com/favstats/AllSideR data/allsides_data.csv (news media only; opinion and editorial rows, authors and think tanks left out; names tidied to match outlets, ratings unchanged)
+outlet,lean,allsides_name
+ABC News,lean left,ABC News
+AJ+,left,AJ+
+Al Jazeera,lean left,Al Jazeera
+AlterNet,left,AlterNet
+American Greatness,right,American Greatness
+American Spectator,right,American Spectator
+American Thinker,right,American Thinker
+Aquinas College Saint,left,Aquinas College Saint
+Arkansas Democrat-Gazette,left,Arkansas Democrat-Gazette
+Associated Press,center,Associated Press
+Atlanta Journal-Constitution,lean left,Atlanta Journal-Constitution
+Austin American-Statesman,lean left,Austin American-Statesman
+Axios,center,Axios
+AZ Central,center,AZ Central
+Barnstable Patriot,center,Barnstable Patriot
+BBC News,center,BBC News
+Bearing Drift,right,Bearing Drift
+Bloomberg,center,Bloomberg
+Blue Virginia,left,Blue Virginia
+Boing Boing,left,Boing Boing
+Boston Herald,lean right,Boston Herald
+Bowling Green Daily News,lean left,Bowling Green Daily News
+Breitbart News,right,Breitbart News
+Business Insider,center,Business Insider
+Bustle,lean left,Bustle
+BuzzFeed News,left,BuzzFeed News
+C-SPAN,center,C-SPAN
+CalMatters,center,CalMatters
+CalWatchdog,center,CalWatchdog
+Care 2,left,Care 2
+CBN,right,CBN
+CBS News,lean left,CBS News
+Center for Public Integrity,lean left,Center for Public Integrity
+Centre View,lean left,Centre View
+Chicago Sun-Times,lean left,Chicago Sun-Times
+Chicago Tribune,center,Chicago Tribune
+Christian Science Monitor,center,Christian Science Monitor
+City Journal,right,City Journal
+CNBC,center,CNBC
+CNET,center,CNET
+CNN,lean left,CNN (Web News)
+CNS News,right,CNS News
+CNSNews.com,right,CNSNews.com
+Columbia Journalism Review,center,Columbia Journalism Review
+Commentary Magazine,right,Commentary Magazine
+Conservative HQ,right,Conservative HQ
+Cook Report,center,Cook Report
+Countable,center,Countable
+Counter Currents,lean left,Counter Currents
+CrowdPAC,center,CrowdPAC
+CU Independent,center,CU Independent
+Current Affairs,left,Current Affairs
+Daily Beast,left,Daily Beast
+Daily Cardinal,center,Daily Cardinal
+Daily Kos,left,Daily Kos
+Daily Mail,right,Daily Mail
+Daily Northwestern,lean left,Daily Northwestern
+Daily Press,lean right,Daily Press
+Daily Progress,center,Daily Progress
+Daily Targum,lean left,Daily Targum
+Defense One,center,Defense One
+Democracy Now,left,Democracy Now
+Deseret News,lean right,Deseret News
+Diplomatic Courier,center,Diplomatic Courier
+Drudge Report,lean right,Drudge Report
+Duke Chronicle,center,Duke Chronicle
+Esquire,left,Esquire
+Estes Park Trail Gazette,center,Estes Park Trail Gazette
+Eurek Alert,center,Eurek Alert
+Fact Checker Blog,center,Fact Checker Blog
+FactCheck.org,center,FactCheck.org
+Fair.org,center,Fair.org
+Falls Church News - Press,left,Falls Church News - Press
+Financial Times,center,Financial Times
+Fiscal Times,lean right,Fiscal Times
+FiveThirtyEight,center,FiveThirtyEight
+Forbes,center,Forbes
+Foreign Affairs,center,Foreign Affairs
+Fox News,lean right,Fox Online News
+FrontPage Magazine,right,FrontPage Magazine
+Google News,lean left,Google News
+Grist,lean left,Grist
+Hampton Roads Messanger,center,Hampton Roads Messanger
+Harvard Business School,lean left,Harvard Business School
+Herald Democrat,left,Herald Democrat
+Honolulu Civil Beat,center,Honolulu Civil Beat
+HotAir,lean right,HotAir
+How Do We Fix It?,center,How Do We Fix It?
+Howard Kurtz,center,Howard Kurtz
+HuffPost,left,HuffPost
+Inacow,right,Inacow
+Independent Journal Review,lean right,Independent Journal Review
+Indiana Daily Student,center,Indiana Daily Student
+Indy Online,center,Indy Online
+Indy Week,lean left,Indy Week
+InfoWars,right,InfoWars
+Inside Philanthropy,center,Inside Philanthropy
+Intellectual Conservative,lean right,Intellectual Conservative
+International Business Times,center,International Business Times
+Investor's Business Daily,lean right,Investor's Business Daily
+IVN,center,IVN
+Jacobin,left,Jacobin
+Jezebel,left,Jezebel
+Journalist's Resource,center,Journalist's Resource
+Jubilee Media,center,Jubilee Media
+Judicial Watch,lean right,Judicial Watch
+KATU,center,KATU
+KQED,center,KQED
+KSL,right,KSL
+Las Vegas Sun,lean left,Las Vegas Sun
+Leesburg Today,lean right,Leesburg Today
+Lifehacker,center,Lifehacker
+Live Action News,lean right,Live Action News
+Longmont Times-Call,lean left,Longmont Times-Call
+Los Angeles Times,lean left,Los Angeles Times
+Louisville Courier-Journal,lean left,Louisville Courier-Journal
+MarketWatch,lean right,MarketWatch
+Mashable,left,Mashable
+McClatchyDC,center,McClatchyDC
+Media Matters,left,Media Matters
+Media Research Center,right,Media Research Center
+Mediaite,lean left,Mediaite
+Miami Herald,lean left,Miami Herald
+MichelleMalkin.com,right,MichelleMalkin.com
+Michigan Daily,lean left,Michigan Daily
+MIT News,center,MIT News
+Mother Jones,left,Mother Jones
+MSNBC,left,MSNBC
+MTV News Online,lean left,MTV News Online
+National Journal,center,National Journal
+National Review,right,National Review
+NBC News,lean left,NBCNews.com
+NBC Today Show,lean left,NBC Today Show
+New Republic,left,New Republic
+New York Daily News,left,New York Daily News
+New York Magazine,left,New York Magazine
+New York Post,right,New York Post
+New York Times,lean left,New York Times - News
+Newsmax,right,Newsmax
+Newsweek,lean left,Newsweek
+NMPolitics.net,center,NMPolitics.net
+NPR,center,NPR Online News
+One America News Network,lean right,One America News Network
+Orange County Register,lean right,Orange County Register
+Pacific Standard,lean left,Pacific Standard
+PBS NewsHour,center,PBS NewsHour
+Peacock Panache,left,Peacock Panache
+Pittsburgh Post-Gazette,lean right,Pittsburgh Post-Gazette
+PJ Media,lean right,PJ Media
+Politico,lean left,Politico
+PoliticusUSA,left,PoliticusUSA
+PolitiFact,lean left,PolitiFact
+Portland Press Herald,center,Portland Press Herald
+PRI (Public Radio International),center,PRI (Public Radio International)
+Progressive Voices of Iowa,left,Progressive Voices of Iowa
+Project Veritas,lean right,Project Veritas
+ProPublica,center,ProPublica
+PXW News,center,PXW News
+Quartz,center,Quartz
+Quillette,lean right,Quillette
+Rasmussen Reports,center,Rasmussen Reports
+Raw Story,left,Raw Story
+RealClearPolitics,center,RealClearPolitics
+Reason,lean right,Reason
+Record Journal,center,Record Journal
+Red State,right,Red State
+Reuters,center,Reuters
+Richmond Times Dispatch,lean right,Richmond Times Dispatch
+Right Side News,right,Right Side News
+Right Wing News,right,Right Wing News
+Roll Call,center,Roll Call
+RollingStone.com,left,RollingStone.com
+Salon,left,Salon
+San Francisco Chronicle,left,San Francisco Chronicle
+San Jose Mercury News,lean left,San Jose Mercury News
+Science Daily,center,Science Daily
+Scientific American,center,Scientific American
+SF Weekly,center,SF Weekly
+SFGate,lean left,SFGate
+Sky-Hi Daily News,lean left,Sky-Hi Daily News
+Slate,left,Slate
+Smerconish,center,Smerconish
+Socialist Alternative,left,Socialist Alternative
+Socialist Project/The Bullet,left,Socialist Project/The Bullet
+Splinter,left,Splinter
+Spokesman Review,lean left,Spokesman Review
+State Journal,lean left,State Journal
+Subverse,center,Subverse
+Tallahassee Democrat,center,Tallahassee Democrat
+TechCrunch,center,TechCrunch
+Teen Vogue,lean left,Teen Vogue
+The Advocate-Messenger,lean left,The Advocate-Messenger
+The American Conservative,lean right,The American Conservative
+The Atlantic,lean left,The Atlantic
+The Boston Globe,lean left,The Boston Globe
+The Cadiz Record,lean left,The Cadiz Record
+The Canyon County Zephyr,left,The Canyon County Zephyr
+The College Fix,right,The College Fix
+The Commercial Appeal,lean left,The Commercial Appeal
+The Courier-Journal,lean left,The Courier-Journal
+The Daily Caller,right,The Daily Caller
+The Daily Signal,right,The Daily Signal
+The Daily Wire,right,The Daily Wire
+The Dallas Morning News,center,The Dallas Morning News
+The Delaware County Daily Times,lean left,The Delaware County Daily Times
+The Economist,lean left,The Economist
+The Epoch Times,right,The Epoch Times
+The Federalist,right,The Federalist
+The Fulcrum,center,The Fulcrum
+The Gateway Pundit,right,The Gateway Pundit
+The Guardian,lean left,The Guardian
+The Hill,center,The Hill
+The Independent,lean left,The Independent
+The Intercept,left,The Intercept
+The Jerusalem Post,center,The Jerusalem Post
+The Justice,lean left,The Justice
+The Korea Herald,center,The Korea Herald
+The Libertarian Republic,lean right,The Libertarian Republic
+The Nation,left,The Nation
+The New Yorker,left,The New Yorker
+The Observer (New York),center,The Observer (New York)
+The Oracle,center,The Oracle
+The Philadelphia Inquirer,lean left,The Philadelphia Inquirer
+The Post Millennial,lean right,The Post Millennial
+The Red and Black,center,The Red and Black
+The Reliable Bias,center,The Reliable Bias
+The Republican,center,The Republican
+The Resurgent,right,The Resurgent
+The Root,lean left,The Root
+The Sacramento Bee,lean left,The Sacramento Bee
+The Saturday Evening Post,center,The Saturday Evening Post
+The Telegraph,lean right,The Telegraph - UK
+The Texas Observer,lean left,The Texas Observer
+The Verge,lean left,The Verge
+The Week,center,The Week - News
+The Weekly Standard,right,The Weekly Standard
+TheBlaze.com,right,TheBlaze.com
+ThinkProgress,left,ThinkProgress
+Time Magazine,lean left,Time Magazine
+Townhall,right,Townhall
+Truth or Fiction,center,Truth or Fiction
+Truthdig,left,Truthdig
+TruthOut,lean left,TruthOut
+U.S. News & World Report,lean left,U.S. News & World Report
+Univision,lean left,Univision
+Upworthy,left,Upworthy
+USA Today,center,USA TODAY
+Vanity Fair,lean left,Vanity Fair
+Vice,left,Vice
+Volante,center,Volante
+Vox,left,Vox
+VT Digger,lean left,VT Digger
+Wake Up to Politics,center,Wake Up to Politics
+Wall Street Journal,center,Wall Street Journal - News
+WANDTV,center,WANDTV
+Washington Examiner,lean right,Washington Examiner
+Washington Free Beacon,right,Washington Free Beacon
+Washington Monthly,lean left,Washington Monthly
+Washington Post,lean left,Washington Post
+Washington Times,lean right,Washington Times
+Watchdog.org,lean right,Watchdog.org
+Western Journalism,right,Western Journalism
+WFAE,center,WFAE
+WGBH,center,WGBH
+WGN,center,WGN
+Whatfinger News,right,Whatfinger News
+Wisconsin Gazette,lean left,Wisconsin Gazette
+WND.com,right,WND.com
+Yahoo! News,lean left,Yahoo! News
+Yes! Magazine,left,Yes! Magazine

@@ -312,6 +312,11 @@ the pictures to `app/build/outputs/roborazzi/`.
   sheet (today's line, the last month from SlothDesk, the stories that name it, Follow in the
   news). Stories that name your symbols carry their chips, and a part lists them. Settings →
   Ticker says what it costs of Tiingo's free plan.
+  **The spectrum** (2.14): how the outlets that carried a story lean, counted from your outlet
+  table: a bar on the story's page with pills to read one side, a small bar in the paper, and
+  "mostly from the left/right" by one rule for both sides. Built in: AllSides Media Bias
+  Ratings™ by AllSides.com as of October 2019 (CC BY-NC 4.0), a dated starting point you can
+  switch off; open your own ratings file, or set an outlet's leaning yourself (yours win).
   **Sections from anything** (1.95, needs SlothLobster 1.17): **+ New section** asks what it's about:
   a country or region from the Atlas (Venezuela brings Venezuela, Venezuelan, venezolano, Caracas
   and its biggest cities, in the language of the news you pick: Spanish from Venezuela's own Google

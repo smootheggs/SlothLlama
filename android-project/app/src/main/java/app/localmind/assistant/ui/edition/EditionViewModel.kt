@@ -44,6 +44,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.Dispatchers
@@ -92,7 +93,8 @@ class EditionViewModel @Inject constructor(
     @dagger.hilt.android.qualifiers.ApplicationContext private val context: android.content.Context,
     private val meaning: app.localmind.assistant.data.meaning.MeaningModel,
     private val grouping: app.localmind.assistant.data.edition.ExpressGrouping,
-    private val writer: app.localmind.assistant.data.edition.ExpressWriter
+    private val writer: app.localmind.assistant.data.edition.ExpressWriter,
+    private val spectrumBook: app.localmind.assistant.data.edition.SpectrumBook
 ) : ViewModel() {
 
     /** (1.96) Your devices in step: who could print the paper. */
@@ -957,6 +959,31 @@ class EditionViewModel @Inject constructor(
     }
 
     fun lobsterReadsBreaking(): Boolean = lobsterVersion.value?.let { Editions.lobsterAtLeast(it, 1, 29) } == true
+
+    // --- the spectrum (2.14) ---
+
+    /** The built-in ratings (AllSides, October 2019), read once. */
+    val builtInRatings: app.localmind.assistant.domain.edition.Spectrum.Book get() = spectrumBook.builtIn
+
+    /** The ratings file you opened, as a book, kept with the settings. */
+    val fileRatings: StateFlow<app.localmind.assistant.domain.edition.Spectrum.Book> = store.setup.map { it.spectrum.file }
+        .distinctUntilChanged().map { app.localmind.assistant.domain.edition.Spectrum.Book(it) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, app.localmind.assistant.domain.edition.Spectrum.Book(null))
+
+    fun setSpectrum(change: (app.localmind.assistant.domain.edition.SpectrumSetup) -> app.localmind.assistant.domain.edition.SpectrumSetup) = edit {
+        Editions.bounded(it.copy(spectrum = change(it.spectrum))).let { b -> it.copy(spectrum = b.spectrum) }
+    }
+
+    /** A ratings file: read, kept with the settings, and said how many it rates. */
+    fun openRatings(uri: android.net.Uri) = viewModelScope.launch {
+        runCatching {
+            val (text, name) = readFile(uri)
+            app.localmind.assistant.domain.edition.Spectrum.parseFile(text, name.substringBeforeLast('.').ifBlank { "Your ratings" })
+        }.onSuccess { r ->
+            setSpectrum { it.copy(file = r) }
+            _message.value = "${r.ratings.size} outlets rated from \u201c${r.name}\u201d"
+        }.onFailure { _message.value = it.message ?: "Couldn't read that file" }
+    }
 
     // --- the ticker (2.13) ---
 

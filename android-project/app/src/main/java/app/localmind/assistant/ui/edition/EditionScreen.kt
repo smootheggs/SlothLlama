@@ -67,6 +67,7 @@ import app.localmind.assistant.domain.edition.Roundups
 import app.localmind.assistant.domain.edition.Breaking
 import app.localmind.assistant.domain.edition.Timing
 import app.localmind.assistant.domain.edition.Ticker
+import app.localmind.assistant.domain.edition.Spectrum
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -550,6 +551,19 @@ private fun Paper(
         val written = targets.count { s.brief(Editions.storyKey(it)) != null }
         Timing.readyLine(e, Timing.usualMinutes(took), written, targets.size, s.briefs.maxOfOrNull { it.at } ?: 0, ZoneId.systemDefault())
     }
+    // (2.14) How each story's outlets lean, and which are seen mostly from one side.
+    val ratingsFile by vm.fileRatings.collectAsStateWithLifecycle()
+    val spreads = remember(e.id, s.joins, setup.outlets, setup.spectrum, ratingsFile) {
+        if (!setup.spectrum.on) emptyMap()
+        else Editions.news(e).associate { st -> Editions.storyKey(st) to Spectrum.spread(st, setup, ratingsFile, vm.builtInRatings) }
+    }
+    val oneSidedList = remember(spreads, view) {
+        (view.top + view.sections.flatMap { it.stories }).distinctBy { Editions.storyKey(it) }.mapNotNull { st ->
+            val sp = spreads[Editions.storyKey(st)] ?: return@mapNotNull null
+            Spectrum.oneSided(sp, setup)?.let { Triple(st, it, sp) }
+        }
+    }
+    fun creditFor(sp: app.localmind.assistant.domain.edition.Spread) = Spectrum.credit(sp, ratingsFile.ratings, vm.builtInRatings.ratings)
     // (2.13) The ticker's prices, the symbol whose sheet is open, and your tickers in the news.
     val quotes by vm.quotes.collectAsStateWithLifecycle()
     var symbolOpen by rememberSaveable(e.id) { mutableStateOf<String?>(null) }
@@ -574,6 +588,7 @@ private fun Paper(
         if (banner != null) add(PaperPart("flash", "Breaking", 0))
         if (top.isNotEmpty()) add(PaperPart("top", "Top stories", unread(top)))
         if (setup.tickerPart && tickerNews.isNotEmpty()) add(PaperPart("tickers", "Tickers", 0))
+        if (setup.spectrum.on && setup.spectrum.part && oneSidedList.isNotEmpty()) add(PaperPart("sides", "One side", 0))
         sections.forEach { add(PaperPart("s:" + it.name, it.name, if (laterOnly(it.name)) 0 else unread(it.stories))) }
         add(PaperPart("briefing", "Briefing", 0))
         add(PaperPart("desk", "The desk", 0))
@@ -615,7 +630,10 @@ private fun Paper(
             val mark = app.localmind.assistant.domain.edition.Briefs.mark(s.brief(k), st, cov, setup.corroboratedAt, e.made)
             // (2.11) A round-up kept is marked, and has no coverage of its own to open.
             val roundup = Roundups.find(st.title, roundupWords)
-            val coverage = if (st.articles.isEmpty() || roundup != null) null else cov.line.ifBlank { null }?.let { l -> if (mark != null) "$l · $mark" else l }
+            // (2.14) Mostly from one side, after the coverage line's mark.
+            val spread = spreads[k]
+            val side = spread?.let { Spectrum.oneSided(it, setup) }?.let(Spectrum::oneSidedMark)
+            val coverage = if (st.articles.isEmpty() || roundup != null) null else cov.line.ifBlank { null }?.let { l -> listOfNotNull(l, mark, side).joinToString(" · ") }
             StoryRow(
                 st, big = lead && i == 0, read = isRead, now = now,
                 onOpen = { actions.tap(st) }, onMenu = { menuKey = k }, onLater = { actions.later(st) },
@@ -625,7 +643,8 @@ private fun Paper(
                 onPopoverDismiss = { menuKey = null },
                 coverage = coverage, onCoverage = { onStoryOpen(k) },
                 note = roundup?.let { "Round-up of several stories" },
-                tickers = chipsFor(st), onTicker = { symbolOpen = it }
+                tickers = chipsFor(st), onTicker = { symbolOpen = it },
+                spectrum = spread
             ) {
                 StoryMenu(
                     st, isRead, onShelf, setup, at?.named, now, actions, onDismiss = { menuKey = null },
@@ -652,7 +671,8 @@ private fun Paper(
             st, kicker = if (top.any { Editions.storyKey(it) == k }) "Top story" else sectionOf[k],
             setup = setup, shelved = shelved, now = now, actions = actions, onClose = { onStoryOpen(null) },
             brief = s.brief(k), made = e.made, writing = writing,
-            reading = reading, storySaved = st.url.isNotBlank() && Briefs.storyLink(st) in shelved
+            reading = reading, storySaved = st.url.isNotBlank() && Briefs.storyLink(st) in shelved,
+            spread = spreads[k], oneSided = spreads[k]?.let { Spectrum.oneSided(it, setup) }, credit = spreads[k]?.let(::creditFor).orEmpty()
         )
         return
     }
@@ -719,6 +739,7 @@ private fun Paper(
                 val news: @Composable () -> Unit = {
                     if (top.isNotEmpty()) block("top", "Top stories", top, true)
                     if (setup.tickerPart) TickersInNews(tickerNews, onStory = { actions.tap(it) }, modifier = anchor("tickers"))
+                    if (setup.spectrum.on && setup.spectrum.part) OneSidedPart(oneSidedList, onStory = { onStoryOpen(Editions.storyKey(it)) }, modifier = anchor("sides"))
                     sections.forEach { sec ->
                         if (laterOnly(sec.name)) {
                             // (1.97) Its stories went to Later: one line here, the stories a tap away.
