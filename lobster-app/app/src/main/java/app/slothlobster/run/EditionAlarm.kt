@@ -46,7 +46,8 @@ object EditionAlarm {
     fun arm(context: Context) {
         val am = context.getSystemService(AlarmManager::class.java) ?: return
         val s = Lobster.get(context).store.value.settings
-        val at = EditionClock.nextWake(s.edition, Calendar.getInstance(), s.editionMiss)
+        // (1.29) Started early, when the plan asks, by how long the last papers took.
+        val at = EditionClock.nextWake(s.edition, Calendar.getInstance(), s.editionMiss, EditionClock.leadMs(s.edition, s.editionTook))
         if (at == null) {
             intent(context, create = false)?.let { am.cancel(it); it.cancel() }
             armedFor = 0

@@ -8,6 +8,8 @@ import app.localmind.assistant.domain.edition.EditionOut
 import app.localmind.assistant.domain.edition.EditionSetup
 import app.localmind.assistant.domain.edition.Editions
 import app.localmind.assistant.domain.edition.SavedEdition
+import app.localmind.assistant.domain.edition.Breaking
+import app.localmind.assistant.domain.edition.BreakingKept
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -28,7 +30,9 @@ data class EditionEntry(
     val read: Int,
     val headlines: List<String>,
     /** (1.96) The device that printed it, when it came from another device. */
-    val from: String = ""
+    val from: String = "",
+    /** (2.12) How long it took to gather (Lobster 1.29), or 0. */
+    val took: Long = 0
 )
 
 /**
@@ -140,6 +144,40 @@ class EditionStore @Inject constructor(@ApplicationContext context: Context) {
 
     suspend fun load() = withContext(Dispatchers.IO) { loadBlocking() }
 
+    // --- breaking headlines (2.12) ---
+
+    private val breakingFile = File(dir, "breaking.json")
+    private val _breaking = MutableStateFlow<List<BreakingKept>>(emptyList())
+    /** Breaking stories the Lobster sent between papers, newest first (two days at most). */
+    val breaking: StateFlow<List<BreakingKept>> = _breaking.asStateFlow()
+
+    /** Keeps a breaking story (the catch's file). False if it isn't one. */
+    fun keepBreakingBlocking(text: String): Boolean {
+        val b = Breaking.parse(text) ?: return false
+        loadBlocking()
+        synchronized(lock) {
+            _breaking.value = Breaking.keep(_breaking.value, b, System.currentTimeMillis())
+            saveBreakingLocked()
+        }
+        return true
+    }
+
+    /** Its banner gone (the story is still kept, and opens from Breaking). */
+    suspend fun dismissBreaking(id: String) = withContext(Dispatchers.IO) {
+        synchronized(lock) {
+            _breaking.value = _breaking.value.map { if (it.out.id == id) it.copy(dismissed = true) else it }
+            saveBreakingLocked()
+        }
+    }
+
+    private fun saveBreakingLocked() {
+        runCatching {
+            val tmp = File(dir, "breaking.json.tmp")
+            tmp.writeText(Editions.json.encodeToString(BREAKING_LIST, _breaking.value))
+            if (!tmp.renameTo(breakingFile)) { breakingFile.delete(); tmp.renameTo(breakingFile) }
+        }.onFailure { Log.w(TAG, "Couldn't keep the breaking stories", it) }
+    }
+
     private fun loadBlocking() {
         synchronized(lock) {
             if (loaded) return
@@ -150,6 +188,15 @@ class EditionStore @Inject constructor(@ApplicationContext context: Context) {
                 }
                 prune()
                 refresh()
+                // (2.12) Breaking stories between papers, the old ones dropped.
+                _breaking.value = runCatching {
+                    if (!breakingFile.isFile) emptyList()
+                    else Editions.json.decodeFromString(BREAKING_LIST, breakingFile.readText())
+                        .filter { System.currentTimeMillis() - it.out.at < Breaking.KEEP_MS }
+                }.getOrElse {
+                    Log.w(TAG, "Couldn't read the breaking stories", it)
+                    emptyList()
+                }
                 loaded = true
             } finally {
                 // Even if storage failed, the page stops saying it's opening (and says what it has).
@@ -173,7 +220,7 @@ class EditionStore @Inject constructor(@ApplicationContext context: Context) {
     private fun entryOf(f: File, s: SavedEdition) = EditionEntry(
         f.name, s.edition.id, s.edition.name, s.edition.made, s.stories.size, s.readCount,
         s.edition.top.take(3).map { it.title }.ifEmpty { s.edition.sections.flatMap { it.stories }.take(3).map { it.title } },
-        s.from
+        s.from, app.localmind.assistant.domain.edition.Timing.took(s.edition)
     )
 
     private fun refresh() {
@@ -393,6 +440,8 @@ class EditionStore @Inject constructor(@ApplicationContext context: Context) {
 
     suspend fun paper(file: String): SavedEdition? = withContext(Dispatchers.IO) {
         loadBlocking()
+        // (2.12) The breaking stories, as a paper, so their clean text opens in the reader.
+        if (file == Breaking.FILE) return@withContext Breaking.asPaper(_breaking.value)
         val f = File(dir, file)
         if (f.parentFile != dir || !f.isFile) null else read(f)
     }
@@ -517,6 +566,7 @@ class EditionStore @Inject constructor(@ApplicationContext context: Context) {
 
     companion object {
         private const val TAG = "EditionStore"
+        private val BREAKING_LIST = kotlinx.serialization.builtins.ListSerializer(BreakingKept.serializer())
         /** (2.6) Two papers a day for 90 days, at most. */
         private const val MAX_KEPT = 200
         private const val MAX_NOTE = 2_000

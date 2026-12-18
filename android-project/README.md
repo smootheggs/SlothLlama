@@ -302,6 +302,11 @@ the pictures to `app/build/outputs/roborazzi/`.
   section while the rest don't; or kept and marked, if you'd rather. Never joined or summarised.
   Its words (about 140 built in, in eight languages) can be switched off, added to and tried
   against a headline in Settings → Filters → Round-ups.
+  **Ready by the time** (2.12, SlothLobster 1.29): the Lobster starts each paper early by how long
+  the last ones took, so it's there at its time; the line under the masthead says when it was
+  ready and how far its summaries have got. **Breaking headlines**: between papers, a story enough
+  outlets carry within an hour (you choose how many and how long) comes as a banner at the top of
+  the paper, with its outlets, and as a notice outside quiet hours.
   **Sections from anything** (1.95, needs SlothLobster 1.17): **+ New section** asks what it's about:
   a country or region from the Atlas (Venezuela brings Venezuela, Venezuelan, venezolano, Caracas
   and its biggest cities, in the language of the news you pick: Spanish from Venezuela's own Google

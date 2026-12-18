@@ -128,6 +128,8 @@ class Engine(private val lobster: Lobster) {
             if (!lobster.isPaused()) checkWatches()
             // With an edition plan from SlothLlama, the paper takes the brief's place.
             if (!lobster.isPaused() && !maybeEdition()) maybeBrief()
+            // (1.29) Between papers, a look for breaking headlines when one is due.
+            if (!lobster.isPaused()) maybeBreaking()
         } finally {
             lobster.setLive { it.copy(lastPass = System.currentTimeMillis(), workingId = null) }
             runCatching { lobster.refreshLive() }
@@ -1044,7 +1046,9 @@ class Engine(private val lobster: Lobster) {
     private suspend fun maybeEdition(): Boolean {
         val plan = store.value.settings.edition?.takeIf { it.on } ?: return false
         val now = Calendar.getInstance()
-        val time = Editions.due(plan, now, store.value.settings.editionsMade)
+        // (1.29) Ready by the time: started early by how long the last papers took.
+        val lead = EditionClock.leadMs(plan, store.value.settings.editionTook)
+        val time = Editions.due(plan, now, store.value.settings.editionsMade, lead)
         val key = time?.let { EditionClock.key(now, it) }
         val asked = briefRequested
         if (time == null && !asked) return true
@@ -1053,10 +1057,14 @@ class Engine(private val lobster: Lobster) {
         briefRequested = false
         val name = time?.name ?: "Edition"
         try {
+            val started = System.currentTimeMillis()
             val catch = makeEdition(plan, name, null)
             val line = editionLine(catch)
             store.log("brief", catch.title, line)
             deliver(catch, null, line)
+            // (1.29) How long it took, for starting the next one early enough.
+            val took = System.currentTimeMillis() - started
+            store.update { it.copy(settings = it.settings.copy(editionTook = EditionClock.took(it.settings.editionTook, took))) }
             if (time != null) {
                 val keys = Editions.madeKeys(plan, now, time)
                 store.update {
@@ -1326,7 +1334,7 @@ class Engine(private val lobster: Lobster) {
 
         val made = System.currentTimeMillis()
         val edition = EditionOut(
-            id = UUID.randomUUID().toString(), name = name, made = made,
+            id = UUID.randomUUID().toString(), name = name, made = made, started = now,
             top = cleanTop, sections = cleanSections, corners = corners, notes = notes.distinct().take(20)
         )
         val stories = Editions.stories(edition)
@@ -1343,6 +1351,84 @@ class Engine(private val lobster: Lobster) {
             fileName = Editions.FILE_NAME,
             fileBase64 = Base64.getEncoder().encodeToString(Editions.encode(edition).toByteArray(Charsets.UTF_8))
         )
+    }
+
+    /**
+     * (1.29) Breaking headlines between papers. When a look is due: each language's top stories
+     * page read; its fresh stories (see Breaking.candidates) searched for by their words in the
+     * last hour or so; a story enough outlets told in that time goes to SlothLlama as a `breaking`
+     * catch, its lead and two of its articles read clean, with a notice unless it's quiet hours.
+     * At most one is sent a look. Nothing is remembered but its words, so it isn't sent twice; it
+     * still goes into the next paper if it's a top story then.
+     */
+    private suspend fun maybeBreaking() {
+        val plan = store.value.settings.edition ?: return
+        val now = System.currentTimeMillis()
+        if (!Breaking.due(plan, store.value.settings.breakingLook, now)) return
+        if (!mailbox.isReady()) return
+        store.update { it.copy(settings = it.settings.copy(breakingLook = now)) }
+        val b = plan.breaking
+        val withinMs = b.withinMin * 60_000L
+        try {
+            val reading = Reading()
+            val mute = plan.mute.map(Sift::word)
+            val muteOutlets = plan.muteOutlets.map { Sift.fold(it).trim() }.toSet()
+            val roundups = plan.roundups.map(Sift::word)
+            val inPaper = store.value.sentHeadlines.toHashSet()
+            val sent = store.value.breakingSent
+            val live = plan.sections.filter { it.until == 0L || it.until > now }
+            for (lang in Breaking.langs(plan)) {
+                val top = reading.source(Feeds.topStories(lang), 40) ?: continue
+                val items = top.second.map { outletOf(top.first, it) to it }
+                val common = Sift.common(items.map { Editions.words(it.second.title) })
+                val picks = Breaking.candidates(items, now, withinMs, sent, inPaper, mute, muteOutlets, roundups, common)
+                    .filter { (outlet, item) ->
+                        // "Only your sections": one of them would keep it.
+                        b.about != Breaking.SECTIONS || live.any { s -> Sift.judge(item, outlet, rulesOf(s), mute, muteOutlets, roundups).kept }
+                    }
+                for ((outlet, item) in picks) {
+                    val q = Editions.coverageQuery(item.title, common) ?: continue
+                    val hours = ((b.withinMin + 59) / 60).coerceAtLeast(1)
+                    val found = reading.source(Feeds.newsSearch(Feeds.newsQuery(q), lang = lang, hours = hours), 40) ?: continue
+                    val (story, outlets) = Breaking.counted(
+                        Editions.story(outlet, item), found.second.map { outletOf(found.first, it) to it }, now, withinMs, common, muteOutlets, roundups
+                    )
+                    if (!Breaking.breaking(b, outlets)) continue
+                    sendBreaking(plan, story, outlets, now)
+                    return
+                }
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            store.log("problem", "Couldn't look for breaking headlines", friendly(e))
+        }
+    }
+
+    private suspend fun sendBreaking(plan: EditionPlan, story: EdStory, outlets: Int, now: Long) {
+        val b = plan.breaking
+        // Read clean like a paper's story, so it opens on the tablet at once: the lead, two more.
+        val tally = CleanTally(System.currentTimeMillis() + BREAKING_CLEAN_MS, plan)
+        val lead = readClean(story, tally)
+        val pick = lead.articles.withIndex()
+            .filter { (_, a) -> a.url.startsWith("https://") && !Web.site(a.url).endsWith("news.google.com") }
+            .take(2).map { it.index }.toSet()
+        val clean = lead.copy(articles = lead.articles.mapIndexed { i, a -> if (i in pick) readClean(a, tally, withPicture = false) else a })
+        val out = BreakingOut(id = UUID.randomUUID().toString(), at = now, outlets = outlets, withinMin = b.withinMin, story = clean)
+        val title = "Breaking · $outlets outlets"
+        val catch = LobsterCatch(
+            id = out.id, orderId = null, kind = BREAKING_KIND, title = title, text = clean.title.take(240),
+            sources = (listOf(clean) + clean.articles).filter { it.url.isNotBlank() }.take(8).map { LobsterSource(it.title, it.url) },
+            createdAt = now, fileName = Breaking.FILE_NAME,
+            fileBase64 = Base64.getEncoder().encodeToString(Editions.encodeBreaking(out).toByteArray(Charsets.UTF_8))
+        )
+        store.update { it.copy(breakingSent = (it.breakingSent + Breaking.key(clean.title)).takeLast(Breaking.MAX_SENT)) }
+        val line = "${clean.title.take(120)} · $outlets outlets in ${b.withinMin} min"
+        store.log("brief", "Breaking", line)
+        deliver(catch, null, line)
+        val c = java.util.Calendar.getInstance()
+        val minute = c.get(java.util.Calendar.HOUR_OF_DAY) * 60 + c.get(java.util.Calendar.MINUTE)
+        if (b.notify && !Breaking.quiet(b, minute)) Notifier.breaking(lobster.context, title, clean.title.take(200))
     }
 
     /**
@@ -1759,6 +1845,10 @@ class Engine(private val lobster: Lobster) {
         const val EDITION_TRY_KIND = "edition-try"
         /** (1.25) What a feed answered when tested from the Express's sources page. */
         const val FEED_TEST_KIND = "feed-test"
+        /** (1.29) A breaking headline between papers. */
+        const val BREAKING_KIND = "breaking"
+        /** Reading a breaking story clean: a minute at most. */
+        private const val BREAKING_CLEAN_MS = 60_000L
         /** (1.17) The Google News edition a section's headline search uses when it names none. */
         private const val DEFAULT_NEWS = "en-US|US|en"
         /** The links one section may read: its sources and its searches together. */

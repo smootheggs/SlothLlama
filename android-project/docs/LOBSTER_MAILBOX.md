@@ -236,6 +236,25 @@ a top story's articles and candidates, and of the corners. SlothLlama sends the 
 Lobster of 1.28 or newer, and none when you keep round-ups; it folds them away in papers printed
 before, and never gives them to the meaning model or the writer.
 
+**Ready by the time (SlothLlama 2.12, SlothLobster 1.29).** A paper says when gathering began
+(`started`, beside `made`). The Lobster keeps the last five gathering times; with the plan's
+`"early": true` each timed paper, and its alarm, starts that long before its time (the middle of
+the five plus two minutes, at most 30 minutes, ten before there are any; never before midnight).
+
+**Breaking headlines (SlothLlama 2.12, SlothLobster 1.29).** The plan's `breaking` is `{ "on",
+"outlets" (3–10), "withinMin" (30, 60 or 120), "everyMin" (15, 30 or 60), "about" ("any" or
+"sections"), "notify", "quietFrom", "quietTo" (minutes of the day) }`. When a look is due (in the
+Lobster's round), it reads Google News's top stories for English and up to two corners in German,
+French, Spanish or Italian; up to three stories each, published within `withinMin` and not a
+round-up, muted, from an outlet left out, in a paper already or sent before, are searched for by
+their words (`when:1h`); the outlets that told the same story within the time are counted. One
+with `outlets` or more goes as a catch of kind `breaking` whose file `sloth-breaking.json` is `{
+"format": "slothexpress-breaking", "v": 1, "id", "at", "outlets", "withinMin", "story" }` (the
+story as in a paper, with up to 12 articles, the lead and two read clean). Its notice opens
+SlothLlama's Express (only when SlothLlama is signed with the same key). Only the story's words
+are remembered, so it isn't sent twice. SlothLlama keeps breaking stories two days (`breaking.json`
+beside the papers) and shows the newest as a banner for half a day, until dismissed.
+
 **Quiet (SlothLlama 1.96, SlothLobster 1.18).** A plan with `"quiet": true` is kept, but the
 Lobster makes no edition at its times, sets no alarm for them and makes no daily brief: another
 of your devices prints the paper. An edition asked for (`now`) is still made.

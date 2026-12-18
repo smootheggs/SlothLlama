@@ -240,7 +240,11 @@ object Briefs {
 
     private val NUMBER = Regex("\\d+(?:[.,]\\d+)*")
 
-    /** The numbers in a text, written alike ("2,000" and "2000", "2.0" and "2"). */
+    /**
+     * The numbers in a text, written alike ("2,000" and "2000", "2.0" and "2"). (2.12) Numbers
+     * written as words count too ("third", "dritten", "troisième" are 3), so a line saying "a
+     * fourth hold" isn't kept on a source that says the third: found by the golden set.
+     */
     fun numbers(s: String): Set<String> = NUMBER.findAll(s).map { m ->
         val n = m.value
         // A comma between groups of three is a thousands mark; otherwise a decimal comma.
@@ -248,7 +252,27 @@ object Briefs {
         val whole = plain.substringBefore('.').trimStart('0').ifEmpty { "0" }
         val part = plain.substringAfter('.', "").replace(".", "").trimEnd('0')
         if (part.isEmpty()) whole else "$whole.$part"
-    }.toSet()
+    }.toSet() + Packs.fold(s).split(Regex("[^\\p{L}]+")).mapNotNull { NUMBER_WORDS[it] }
+
+    /**
+     * Number words in the languages the Express reads, folded (accents off). Left out where a word
+     * means something else too ("one", "once", "Sept.", "Otto", "neuf" is new, "sei" is "you are", "secondo" is "according
+     * to", "cuarto" a room), so a line isn't dropped over a word that isn't a number.
+     */
+    private val NUMBER_WORDS: Map<String, String> = buildMap {
+        fun put(n: Int, vararg words: String) = words.forEach { put(it, n.toString()) }
+        put(2, "second", "zweite", "zweiten", "zweiter", "zweites", "deuxieme", "segundo", "segunda")
+        put(3, "three", "third", "drei", "dritte", "dritten", "dritter", "drittes", "trois", "troisieme", "tres", "tercer", "tercero", "tercera", "tre", "terzo", "terza")
+        put(4, "four", "fourth", "vier", "vierte", "vierten", "vierter", "quatre", "quatrieme", "cuatro", "quattro", "quarto", "quarta")
+        put(5, "five", "fifth", "funf", "funfte", "funften", "cinq", "cinquieme", "cinco", "quinto", "quinta", "cinque")
+        put(6, "six", "sixth", "sechs", "sechste", "sechsten", "sixieme", "seis", "sexto", "sexta", "sesto", "sesta")
+        put(7, "seven", "seventh", "sieben", "siebte", "siebten", "septieme", "siete", "septimo", "sette", "settimo")
+        put(8, "eight", "eighth", "achte", "achten", "huit", "huitieme", "ocho", "octavo", "ottavo")
+        put(9, "nine", "ninth", "neun", "neunte", "neunten", "neuvieme", "nueve", "noveno", "nove", "nono")
+        put(10, "ten", "tenth", "zehn", "zehnte", "zehnten", "dix", "dixieme", "diez", "decimo", "dieci")
+        put(11, "eleven", "elf", "onze", "undici")
+        put(12, "twelve", "zwolf", "douze", "doce", "dodici")
+    }
 
     private val CALENDAR = setOf(
         "january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december",
@@ -404,6 +428,19 @@ object Briefs {
      * what we know (each line with its outlets), where accounts differ, context, timeline and
      * impact, the sources with their links, then every source read clean, each under its outlet.
      */
+    /**
+     * (2.12) The stories that get a summary: the top stories that have other outlets' articles,
+     * and with [ALL] the sections' stories several outlets told; never a round-up (by [roundups],
+     * the words). The writer goes through them in this order; the masthead counts them.
+     */
+    fun targets(e: EditionOut, scope: String, roundups: List<String> = emptyList()): List<EdStory> {
+        if (scope == OFF) return emptyList()
+        fun one(st: EdStory) = Roundups.find(st.title, roundups) == null
+        val top = e.top.filter { (it.outlets >= 2 || it.articles.isNotEmpty()) && one(it) }
+        if (scope != ALL) return top
+        return top + e.sections.flatMap { it.stories }.filter { it.outlets >= 2 && it.articles.isNotEmpty() && one(it) }
+    }
+
     /** (2.10) The whole story's place on Later: its lead article's link, marked as the story. */
     fun storyLink(story: EdStory): String = story.url + STORY_MARK
 

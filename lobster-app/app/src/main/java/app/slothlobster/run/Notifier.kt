@@ -56,6 +56,43 @@ object Notifier {
             .setContentIntent(openApp(context))
             .build()
 
+    /**
+     * (1.29) A breaking headline: opens SlothLlama's Express when it's yours (same signing key),
+     * else the Lobster. It goes on its own channel, so you can silence it alone in Android.
+     */
+    fun breaking(context: Context, title: String, text: String) {
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
+        val nm = context.getSystemService(NotificationManager::class.java) ?: return
+        nm.createNotificationChannel(
+            NotificationChannel(BREAKING_CHANNEL, "Breaking headlines", NotificationManager.IMPORTANCE_DEFAULT).apply {
+                description = "A story many outlets carry at once, between papers"
+            }
+        )
+        val llama = app.slothlobster.HandOff.llamaPackage(context.packageName)
+        val open = if (app.slothlobster.HandOff.llamaIsOurs(context)) {
+            PendingIntent.getActivity(
+                context, 1,
+                Intent(LLAMA_SHORTCUT).setPackage(llama).setClassName(llama, "app.localmind.assistant.MainActivity")
+                    .putExtra("target", "express").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+            )
+        } else openApp(context)
+        val n = NotificationCompat.Builder(context, BREAKING_CHANNEL)
+            .setSmallIcon(R.drawable.ic_stat_lobster)
+            .setContentTitle(title)
+            .setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setAutoCancel(true)
+            .setContentIntent(open)
+            .build()
+        runCatching { NotificationManagerCompat.from(context).notify(BREAKING_ID, n) }
+    }
+
+    const val BREAKING_CHANNEL = "breaking"
+    /** One at a time: a newer breaking story replaces the notice of the last. */
+    const val BREAKING_ID = 7103
+    private const val LLAMA_SHORTCUT = "app.localmind.assistant.SHORTCUT"
+
     fun brought(context: Context, title: String, text: String) {
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
         val n = NotificationCompat.Builder(context, CATCH_CHANNEL)

@@ -249,6 +249,7 @@ class MainActivity : ComponentActivity() {
                 when {
                     target == AppShortcuts.TARGET_FLASHCARDS -> askInbox.post(LaunchRequest.Flashcards)
                     target == AppShortcuts.TARGET_LOBSTER -> askInbox.post(LaunchRequest.Lobster)
+                    target == AppShortcuts.TARGET_EXPRESS -> askInbox.post(LaunchRequest.Express)
                     target.startsWith(AppShortcuts.TARGET_PERSONA_PREFIX) ->
                         askInbox.post(LaunchRequest.StartChat(target.removePrefix(AppShortcuts.TARGET_PERSONA_PREFIX)))
                     target.startsWith(BubbleRules.TUTOR_PREFIX) ->
@@ -387,6 +388,7 @@ private fun SlothRoot(
                 chatViewModel.receiveShare(request.prompt, request.photo, request.document, request.personaId, send = request.send)
             }
             LaunchRequest.Lobster -> navigate(Destination.LOBSTER)
+            LaunchRequest.Express -> navigate(Destination.EDITION)
             is LaunchRequest.OpenChat -> {
                 navigate(Destination.CHAT)
                 chatViewModel.selectConversation(request.conversationId)

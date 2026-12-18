@@ -146,6 +146,14 @@ internal fun EditionSettings(setup: EditionSetup, personas: List<Persona>, vm: E
                 }
                 ToggleRow("Weekends too", "Off: weekdays only.", plan.weekends) { on -> vm.edit { it.copy(plan = it.plan.copy(weekends = on)) } }
 
+                // (2.12) When it's ready, and breaking headlines between papers.
+                SectionHead("When it's ready")
+                val took by vm.took.collectAsStateWithLifecycle()
+                ReadyByTime(setup, took, vm::setEarly)
+
+                SectionHead("Breaking headlines")
+                BreakingSettings(setup, vm.lobsterReadsBreaking(), vm::setBreaking)
+
                 SectionHead("Length")
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf("quick" to "Quick", "standard" to "Standard", "long" to "Long").forEach { (key, label) ->

@@ -4,6 +4,42 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 2.12.0 — 2026-12-18
+
+**Ready on time, and breaking headlines (part 7 of the news portal)**
+
+- **Ready by the time**: the Lobster used to start gathering at the paper's time, so the paper
+  came a few minutes after it (searching for each top story's other outlets and reading them clean
+  takes a while). Switched on (Settings → When it's ready), it starts early by how long your last
+  papers took: the middle of the last five and two minutes, at most half an hour early.
+- **The line under the masthead**: when the paper was ready, when gathering began and how long
+  it usually takes, and how many of its summaries are written, and by when.
+- **Breaking headlines**: between papers the Lobster looks at Google News's top stories (your
+  paper's language and your corners' European ones) and counts who carries the newest few. A
+  story enough outlets told within the time you set (5 within an hour, by default) comes as a
+  banner at the top of the paper, with Read it here, Coverage (its outlets, to read or save) and
+  Dismiss, and as a notice unless it's quiet hours (23:00 to 07:00 by default). Looks every 30
+  minutes; only what your sections would keep, if you'd rather. Muted words, outlets left out and
+  round-ups count. A story that's still big goes into the next paper as a top story.
+- **Known-case tests** for joining stories (the names two headlines share, and what a similarity
+  near the line does) and for the check (lines a source must and mustn't hold up). They found one
+  gap, now closed: numbers written as words ("a fourth hold" against a source saying the third,
+  "dritten", "troisième") now count as numbers.
+- With the Express open, the mailbox is looked at every two minutes, so a breaking story shows
+  without waiting.
+
+## SlothLobster 1.29.0 — 2026-12-18
+
+**Ready on time, and breaking headlines (part 7 of the news portal)**
+
+- Each paper says when gathering began (`started`), and the Lobster keeps how long the last five
+  took. With the plan's `early`, a timed paper (and its alarm) starts that much before its time.
+- `breaking` in the plan: a look between papers, every 15, 30 or 60 minutes (in the Lobster's
+  round), at the top stories of the paper's language and up to two corners'; up to three fresh
+  stories each are searched for in the last hour or two, and one enough outlets told is sent as a
+  `breaking` catch, its lead and two articles read clean, with a notice (its own channel) that
+  opens SlothLlama's Express. Never the same story twice; nothing else is kept.
+
 ## SlothLlama 2.11.0 — 2026-12-18
 
 **Round-ups (part 6 of the news portal)**

@@ -356,4 +356,21 @@ class EditionTests {
         val t = Editions.parseTry("""{"format":"slothexpress-try","v":1,"ref":"a","roundups":["revue de presse"],"section":{"name":"World","sources":["https://example.org/feed.xml"]}}""")
         assertEquals(listOf("revue de presse"), t.roundups)
     }
+
+    @Test
+    fun `ready by the time and breaking headlines come with the plan, in bounds`() {
+        val p = Editions.parsePlan(
+            """{"format":"slothexpress-plan","v":1,"early":true,"breaking":{"on":true,"outlets":1,"withinMin":45,"everyMin":5,"about":"sections","quietFrom":1380,"quietTo":420},"sections":[{"name":"World","sources":["https://example.org/feed.xml"]}]}"""
+        )
+        assertTrue(p.early)
+        assertTrue(p.breaking.on)
+        assertEquals(3, p.breaking.outlets)
+        assertEquals(30, p.breaking.withinMin)
+        assertEquals(15, p.breaking.everyMin)
+        assertEquals("sections", p.breaking.about)
+        // An older plan: neither.
+        val old = Editions.parsePlan("""{"format":"slothexpress-plan","v":1,"sections":[{"name":"World","sources":["https://example.org/feed.xml"]}]}""")
+        assertFalse(old.early)
+        assertFalse(old.breaking.on)
+    }
 }

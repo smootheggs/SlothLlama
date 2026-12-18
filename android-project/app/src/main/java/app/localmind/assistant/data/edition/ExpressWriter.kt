@@ -142,15 +142,8 @@ class ExpressWriter @Inject constructor(
     }
 
     /** The stories that get a summary: the top stories, and with ALL the sections' stories several outlets told. */
-    private fun targets(p: SavedEdition, scope: String): List<EdStory> {
-        val e = p.shown
-        // (2.11) A round-up gathers several stories: there's no one story to summarise.
-        val words = app.localmind.assistant.domain.edition.Roundups.words(store.setup.value)
-        fun one(st: EdStory) = app.localmind.assistant.domain.edition.Roundups.find(st.title, words) == null
-        val top = e.top.filter { (it.outlets >= 2 || it.articles.isNotEmpty()) && one(it) }
-        if (scope != Briefs.ALL) return top
-        return top + e.sections.flatMap { it.stories }.filter { it.outlets >= 2 && it.articles.isNotEmpty() && one(it) }
-    }
+    private fun targets(p: SavedEdition, scope: String): List<EdStory> =
+        Briefs.targets(p.shown, scope, app.localmind.assistant.domain.edition.Roundups.words(store.setup.value))
 
     private suspend fun write(p: SavedEdition, story: EdStory, left: Int) {
         val key = Editions.storyKey(story)

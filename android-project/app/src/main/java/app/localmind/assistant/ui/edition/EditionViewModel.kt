@@ -262,6 +262,11 @@ class EditionViewModel @Inject constructor(
     /** The reader's reference for a story read clean: "paper file|story key"; null if it can't be. */
     fun cleanRef(story: EdStory): String? {
         if (!Editions.hasClean(story)) return null
+        // (2.12) A breaking story (or one of its articles) opens from the breaking stories kept.
+        val key = Editions.storyKey(story)
+        if (store.breaking.value.any { b -> Editions.storyKey(b.out.story) == key || b.out.story.articles.any { Editions.storyKey(it) == key } }) {
+            return app.localmind.assistant.domain.edition.Breaking.FILE + "|" + key
+        }
         val id = shown.value?.edition?.id ?: return null
         val file = store.entries.value.firstOrNull { it.id == id }?.file ?: return null
         return file + "|" + Editions.storyKey(story)
@@ -916,7 +921,41 @@ class EditionViewModel @Inject constructor(
     val writerState: StateFlow<app.localmind.assistant.data.edition.WriterState> = writer.state
 
     /** The Express is on screen (or not): summaries are written while it is, charging or not. */
-    fun shown(on: Boolean) = writer.shown(on)
+    private var watching: kotlinx.coroutines.Job? = null
+
+    /**
+     * The Express on screen (or not): summaries are written while it is (2.9), and (2.12) the
+     * mailbox is looked at every two minutes meanwhile, so a breaking story shows without waiting
+     * for the 15-minute check.
+     */
+    fun shown(on: Boolean) {
+        writer.shown(on)
+        watching?.cancel()
+        watching = if (!on) null else viewModelScope.launch {
+            while (true) {
+                runCatching { mailbox.refresh() }
+                kotlinx.coroutines.delay(2 * 60_000L)
+            }
+        }
+    }
+
+    // --- breaking headlines and timing (2.12) ---
+
+    val breaking: StateFlow<List<app.localmind.assistant.domain.edition.BreakingKept>> = store.breaking
+
+    fun dismissBreaking(id: String) = viewModelScope.launch { store.dismissBreaking(id) }
+
+    /** How long the kept papers took to gather, oldest first (those whose Lobster said). */
+    val took: StateFlow<List<Long>> = store.entries.map { list -> list.map { it.took }.filter { it > 0 }.take(5).reversed() }
+        .stateIn(viewModelScope, kotlinx.coroutines.flow.SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    fun setEarly(on: Boolean) = edit { it.copy(plan = it.plan.copy(early = on)) }
+
+    fun setBreaking(change: (app.localmind.assistant.domain.edition.BreakingPlan) -> app.localmind.assistant.domain.edition.BreakingPlan) = edit {
+        it.copy(plan = it.plan.copy(breaking = app.localmind.assistant.domain.edition.Breaking.bounded(change(it.plan.breaking))))
+    }
+
+    fun lobsterReadsBreaking(): Boolean = lobsterVersion.value?.let { Editions.lobsterAtLeast(it, 1, 29) } == true
 
     fun setSummaries(scope: String) = edit {
         it.copy(summaries = scope.takeIf { s -> s in app.localmind.assistant.domain.edition.Briefs.SCOPES } ?: app.localmind.assistant.domain.edition.Briefs.TOP)

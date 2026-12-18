@@ -111,6 +111,13 @@ data class EditionPlan(
      */
     val roundups: List<String> = emptyList(),
     /**
+     * (1.29) Ready by the time: each timed edition is started early by how long the last ones took
+     * (EditionClock.leadMs), so the paper is there at its time rather than a few minutes after.
+     */
+    val early: Boolean = false,
+    /** (1.29) Breaking headlines between papers. */
+    val breaking: BreakingPlan = BreakingPlan(),
+    /**
      * (1.18) Another of your devices prints the paper: keep the plan, but make no edition at its
      * times (and no daily brief). One asked for ([now], or Make one from the Lobster) is still made.
      */
@@ -254,6 +261,8 @@ data class EditionOut(
     val top: List<EdStory> = emptyList(),
     val sections: List<EdSection> = emptyList(),
     val corners: List<EdCorner> = emptyList(),
+    /** (1.29) When gathering it began: [made] less this is how long it took. 0 from an older Lobster. */
+    val started: Long = 0,
     /** What went wrong on the way ("Couldn't read rthk.hk"). */
     val notes: List<String> = emptyList()
 )
@@ -298,6 +307,7 @@ object Editions {
 
     fun encode(e: EditionOut): String = json.encodeToString(EditionOut.serializer(), e)
     fun encodePlan(p: EditionPlan): String = json.encodeToString(EditionPlan.serializer(), p)
+    fun encodeBreaking(b: BreakingOut): String = json.encodeToString(BreakingOut.serializer(), b)
 
     /** The plan, checked and kept within bounds. Throws if it isn't a plan. */
     fun parsePlan(text: String): EditionPlan {
@@ -320,7 +330,8 @@ object Editions {
             headlineOnly = outlets(p.headlineOnly),
             pool = pool(p.pool, p.sections.take(MAX_SECTIONS).map { name(it.name, "News") }),
             coverage = p.coverage.map { it.trim() }.filter { Sift.edition(it) != null }.distinct().take(MAX_COVERAGE_EDITIONS),
-            roundups = roundupWords(p.roundups)
+            roundups = roundupWords(p.roundups),
+            breaking = Breaking.bounded(p.breaking)
         )
     }
 
@@ -498,11 +509,13 @@ object Editions {
      * Earlier ones missed today are skipped (one paper, not three in a row after a long sleep).
      * (1.14) Only an edition that came out is in [made]: one that failed is tried again (see [EditionClock]).
      */
-    fun due(plan: EditionPlan, now: Calendar, made: Collection<String>): EditionTime? {
+    fun due(plan: EditionPlan, now: Calendar, made: Collection<String>, leadMs: Long = 0): EditionTime? {
         if (!plan.on || plan.quiet) return null
         val weekday = now.get(Calendar.DAY_OF_WEEK)
         if (!plan.weekends && (weekday == Calendar.SATURDAY || weekday == Calendar.SUNDAY)) return null
-        val minutes = now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE)
+        // (1.29) Started early by [leadMs]: 06:48 with twelve minutes' lead counts as 07:00. Never
+        // across midnight: a time just after it is simply started at midnight.
+        val minutes = now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE) + (leadMs / 60_000L).toInt()
         val latest = plan.times.filter { it.h * 60 + it.m <= minutes }.maxByOrNull { it.h * 60 + it.m } ?: return null
         return latest.takeIf { EditionClock.key(now, it) !in made }
     }

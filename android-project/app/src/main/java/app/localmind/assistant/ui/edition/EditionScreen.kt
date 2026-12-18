@@ -61,6 +61,8 @@ import androidx.compose.ui.semantics.Role
 import app.localmind.assistant.domain.edition.EdStory
 import app.localmind.assistant.domain.edition.Briefs
 import app.localmind.assistant.domain.edition.Roundups
+import app.localmind.assistant.domain.edition.Breaking
+import app.localmind.assistant.domain.edition.Timing
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -459,6 +461,12 @@ private fun NoEdition(
     }
 }
 
+/** (2.12) A breaking story's page is opened by its key with this in front. */
+private const val BREAKING_PREFIX = "breaking:"
+
+/** The round-up words, as a key for what's remembered (so changing them recounts the summaries). */
+private fun roundupWordsAll(setup: EditionSetup): Int = setup.roundupAdded.hashCode() * 31 + setup.roundupOff.hashCode()
+
 /** A part of the paper the contents bar can jump to, with what's unread in it. */
 private data class PaperPart(val key: String, val label: String, val unread: Int)
 
@@ -527,7 +535,18 @@ private fun Paper(
     val sectionOf = remember(e.id, s.joins) { e.sections.flatMap { sec -> sec.stories.map { Editions.storyKey(it) to sec.name } }.toMap() }
     var notFor by remember(e.id) { mutableStateOf<Pair<String, String?>?>(null) }
     val hasCorners = e.corners.any { it.stories.isNotEmpty() }
+    // (2.12) The newest breaking story between papers, until you dismiss it.
+    val breakingList by vm.breaking.collectAsStateWithLifecycle()
+    val banner = remember(breakingList) { Breaking.banner(breakingList, System.currentTimeMillis()) }
+    // (2.12) When it was ready, how long it took, and how far its summaries have got.
+    val took by vm.took.collectAsStateWithLifecycle()
+    val ready = remember(e.id, s.briefs, took, setup.summaries, roundupWordsAll(setup)) {
+        val targets = Briefs.targets(e, setup.summaries, Roundups.words(setup))
+        val written = targets.count { s.brief(Editions.storyKey(it)) != null }
+        Timing.readyLine(e, Timing.usualMinutes(took), written, targets.size, s.briefs.maxOfOrNull { it.at } ?: 0, ZoneId.systemDefault())
+    }
     val parts = buildList {
+        if (banner != null) add(PaperPart("flash", "Breaking", 0))
         if (top.isNotEmpty()) add(PaperPart("top", "Top stories", unread(top)))
         sections.forEach { add(PaperPart("s:" + it.name, it.name, if (laterOnly(it.name)) 0 else unread(it.stories))) }
         add(PaperPart("briefing", "Briefing", 0))
@@ -589,6 +608,16 @@ private fun Paper(
         }
     }
 
+    // (2.12) A breaking story's own page: its outlets, to read or save.
+    storyOpen?.takeIf { it.startsWith(BREAKING_PREFIX) }?.let { k ->
+        breakingList.firstOrNull { Editions.storyKey(it.out.story) == k.removePrefix(BREAKING_PREFIX) }?.out?.story
+    }?.let { st ->
+        StoryPage(
+            st, kicker = "Breaking", setup = setup, shelved = shelved, now = now, actions = actions, onClose = { onStoryOpen(null) },
+            reading = reading, storySaved = st.url.isNotBlank() && Briefs.storyLink(st) in shelved
+        )
+        return
+    }
     storyOpen?.let { k -> Editions.news(e).firstOrNull { Editions.storyKey(it) == k } }?.let { st ->
         val k = Editions.storyKey(st)
         val writing by vm.writerState.collectAsStateWithLifecycle()
@@ -630,7 +659,23 @@ private fun Paper(
                 Modifier.fillMaxSize().verticalScroll(scroll).onGloballyPositioned { content = it }
                     .padding(horizontal = pad).padding(top = 12.dp, bottom = 48.dp)
             ) {
+                banner?.let { b ->
+                    val st = b.out.story
+                    BreakingBanner(
+                        b,
+                        onRead = if (Editions.hasClean(st)) ({ actions.readClean(st) }) else null,
+                        onCoverage = { onStoryOpen(BREAKING_PREFIX + Editions.storyKey(st)) },
+                        onDismiss = { vm.dismissBreaking(b.out.id) },
+                        modifier = anchor("flash")
+                    )
+                }
                 Masthead(line, compact = !wide)
+                ready?.let { r ->
+                    Text(
+                        r, color = P.Faint, style = app.localmind.assistant.ui.theme.SlothType.Small,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 4.dp)
+                    )
+                }
                 // (2.8) While this paper's stories are being joined across languages.
                 val grouping by vm.groupingState.collectAsStateWithLifecycle()
                 (grouping as? app.localmind.assistant.data.edition.GroupingState.Working)?.takeIf { it.paperId == e.id }?.let { w ->

@@ -442,7 +442,7 @@ class LobsterMailbox @Inject constructor(
      */
     private fun keptEdition(root: DocumentFile, ci: CaughtItem): Boolean {
         val c = ci.item ?: return false
-        if (c.kind != EDITION && c.kind != EDITION_PLAN && c.kind != EDITION_TRY && c.kind != FEED_TEST) return false
+        if (c.kind != EDITION && c.kind != EDITION_PLAN && c.kind != EDITION_TRY && c.kind != FEED_TEST && c.kind != BREAKING) return false
         return runCatching {
             if (c.kind == EDITION) {
                 val raw = c.fileBase64?.let { android.util.Base64.decode(it, android.util.Base64.DEFAULT) } ?: error("No paper attached")
@@ -458,7 +458,12 @@ class LobsterMailbox @Inject constructor(
             }
             // (2.6) A feed tested: shown on the sources page, not kept. The answer is the catch's text.
             if (c.kind == FEED_TEST) check(editions.keepFeedTestBlocking(c.text)) { "Not a feed tested" }
-            if (c.kind != EDITION_TRY && c.kind != FEED_TEST && (c.orderId != null || c.kind == EDITION_PLAN)) editions.acceptedBlocking(c.createdAt)
+            // (2.12) A breaking story between papers: kept for the Express's banner, not a paper.
+            if (c.kind == BREAKING) {
+                val raw = c.fileBase64?.let { android.util.Base64.decode(it, android.util.Base64.DEFAULT) } ?: error("No story attached")
+                check(editions.keepBreakingBlocking(String(raw, Charsets.UTF_8))) { "Not a breaking story" }
+            }
+            if (c.kind != EDITION_TRY && c.kind != FEED_TEST && c.kind != BREAKING && (c.orderId != null || c.kind == EDITION_PLAN)) editions.acceptedBlocking(c.createdAt)
             dir(root, CATCH).findFile(ci.fileName)?.delete()
             c.orderId?.let { id -> prefs.edit().putStringSet(KEY_DONE, (prefs.getStringSet(KEY_DONE, emptySet()).orEmpty() + id).toSet()).apply() }
             true
@@ -594,6 +599,7 @@ class LobsterMailbox @Inject constructor(
         /** (1.95) The answer to a section's "Try it". */
         const val EDITION_TRY = "edition-try"
         const val FEED_TEST = "feed-test"
+        const val BREAKING = "breaking"
         /** (1.67) A model the Lobster brought, and a repository's list of them; and where they're left. */
         const val MODEL = "model"
         const val MODEL_LIST = "model-list"

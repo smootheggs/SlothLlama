@@ -110,4 +110,29 @@ class EditionClockTests {
             EditionClock.statusLine(miss.copy(gaveUp = true, nextAt = 0), at(11, 5)) { "" }
         )
     }
+
+    @Test
+    fun `ready by the time, started early by how long the last papers took`() {
+        val early = plan.copy(early = true)
+        // Off unless asked; ten minutes before there's anything to go by.
+        assertEquals(0L, EditionClock.leadMs(plan, listOf(600_000L)))
+        assertEquals(EditionClock.FIRST_LEAD_MS, EditionClock.leadMs(early, emptyList()))
+        // The middle of the last five, plus two minutes: one slow morning doesn't move it.
+        val min = 60_000L
+        assertEquals(12 * min, EditionClock.leadMs(early, listOf(9 * min, 10 * min, 45 * min, 8 * min, 11 * min)))
+        // At most half an hour.
+        assertEquals(EditionClock.MAX_LEAD_MS, EditionClock.leadMs(early, listOf(50 * min, 55 * min)))
+        assertEquals(listOf(2L, 3L, 4L, 5L, 6L), EditionClock.took(listOf(1L, 2L, 3L, 4L, 5L), 6L))
+        // Due at 06:48 with twelve minutes' lead; not at 06:47.
+        assertNull(Editions.due(early, at(6, 47), emptySet(), 12 * min))
+        assertEquals(morning, Editions.due(early, at(6, 48), emptySet(), 12 * min))
+        // The alarm too: 06:48 for 07:00.
+        assertEquals(ms(6, 48), EditionClock.nextAt(early, at(6, 0), 12 * min))
+        assertEquals(ms(6, 48), EditionClock.nextWake(early, at(6, 0), null, 12 * min))
+        // Never before the day began: 00:05 with half an hour's lead starts at midnight.
+        val small = plan.copy(times = listOf(EditionTime("Night", 0, 5)))
+        assertEquals(ms(0, 0, 25), EditionClock.nextAt(small, at(23, 0), 30 * min))
+        // Late in the evening nothing new comes due from the lead (today's last is made).
+        assertNull(Editions.due(early, at(23, 55), setOf(EditionClock.key(at(23, 55), EditionTime("Evening", 18, 30))), 12 * min))
+    }
 }

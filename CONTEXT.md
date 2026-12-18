@@ -142,6 +142,10 @@ Wed"), **Continue** and **New chat**, **Favourites**, then three pillars and a q
   - (Llama 2.11, Lobster 1.28) **Round-up**: a headline that gathers several stories, found by its
     **round-up words** or two semicolons; left out or kept (marked), never joined or summarised.
     Avoid: "digest" or "newsletter" as the app's word (they're among the words it looks for).
+  - (Llama 2.12, Lobster 1.29) **Ready by the time**: a paper started early by how long the last
+    ones took (**gathering time**, `started` to `made`). **Breaking headline**: a story enough
+    outlets carry within the time you set, sent between papers; a **look** is one check for them.
+    **Golden set**: the known cases the tests hold the rules to.
 - **Atlas**: the world map on the tablet (Natural Earth, Equal Earth projection, borders **de
   facto**: as held on the ground). **Looks**: Night, White, Paper. **Relief**: the shaded relief
   layer, on or off. **Places**: the place a story or article names, found on the tablet, linking

@@ -32,6 +32,8 @@ sealed interface LaunchRequest {
     ) : LaunchRequest
     /** Open the SlothLobster page. */
     data object Lobster : LaunchRequest
+    /** (2.12) Open the Express: from the Lobster's breaking-headline notice. */
+    data object Express : LaunchRequest
     /** (1.76) Open this chat full size: from its bubble, notification or shortcut. */
     data class OpenChat(val conversationId: String) : LaunchRequest
     /** (1.78) A tutor's bubble chat full size (or a new chat with it): from its notification or shortcut. */

@@ -54,15 +54,20 @@ object EditionClock {
         return d != Calendar.SATURDAY && d != Calendar.SUNDAY
     }
 
-    /** The plan's next time after [now] (today or a later day), or null when the edition is off (or quiet: 1.18). */
-    fun nextAt(plan: EditionPlan, now: Calendar): Long? {
+    /**
+     * The plan's next time after [now] (today or a later day), or null when the edition is off (or
+     * quiet: 1.18). (1.29) With [leadMs], the time to start it: that much earlier, but never before
+     * the day began.
+     */
+    fun nextAt(plan: EditionPlan, now: Calendar, leadMs: Long = 0): Long? {
         if (!plan.on || plan.quiet || plan.times.isEmpty()) return null
         val nowMs = now.timeInMillis
         val day = (now.clone() as Calendar)
         // A week and a day covers weekdays-only plans from any day.
         repeat(8) {
             if (editionDay(plan, day)) {
-                plan.times.map { todayAt(day, it) }.filter { it > nowMs }.minOrNull()?.let { return it }
+                val midnight = todayAt(day, EditionTime("", 0, 0))
+                plan.times.map { maxOf(midnight, todayAt(day, it) - leadMs) }.filter { it > nowMs }.minOrNull()?.let { return it }
             }
             day.add(Calendar.DAY_OF_MONTH, 1)
             day.set(Calendar.HOUR_OF_DAY, 0)
@@ -100,12 +105,37 @@ object EditionClock {
      * When the Lobster should next wake for the edition: the next retry, or the plan's next time,
      * whichever comes first. Null when there's nothing to wake for.
      */
-    fun nextWake(plan: EditionPlan?, now: Calendar, miss: EditionMiss?): Long? {
+    fun nextWake(plan: EditionPlan?, now: Calendar, miss: EditionMiss?, leadMs: Long = 0): Long? {
         if (plan == null || !plan.on) return null
         val nowMs = now.timeInMillis
         val retry = miss?.takeIf { !it.gaveUp && it.nextAt > nowMs && day(it.key) == Repeats.dayKey(now) }?.nextAt
-        return listOfNotNull(retry, nextAt(plan, now)).minOrNull()
+        return listOfNotNull(retry, nextAt(plan, now, leadMs)).minOrNull()
     }
+
+    // --- ready by the time (1.29) ---
+
+    /** How many of the last papers' gathering times are kept. */
+    const val TOOK_KEPT = 5
+    /** The lead before there's anything to go by, the margin on top, and the most it can be. */
+    const val FIRST_LEAD_MS = 10L * 60 * 1000
+    const val LEAD_MARGIN_MS = 2L * 60 * 1000
+    const val MAX_LEAD_MS = 30L * 60 * 1000
+
+    /**
+     * How early a timed edition starts so it's ready by its time: the middle of the last papers'
+     * gathering times (one slow morning doesn't move it) and two minutes, at most half an hour;
+     * ten minutes before there's one to go by. None unless the plan asks.
+     */
+    fun leadMs(plan: EditionPlan?, took: List<Long>): Long {
+        if (plan?.early != true) return 0
+        val ok = took.filter { it in 1..(2L * 60 * 60 * 1000) }.takeLast(TOOK_KEPT).sorted()
+        if (ok.isEmpty()) return FIRST_LEAD_MS
+        val middle = if (ok.size % 2 == 1) ok[ok.size / 2] else (ok[ok.size / 2 - 1] + ok[ok.size / 2]) / 2
+        return (middle + LEAD_MARGIN_MS).coerceAtMost(MAX_LEAD_MS)
+    }
+
+    /** The gathering times kept, with [ms] added. */
+    fun took(previous: List<Long>, ms: Long): List<Long> = (previous + ms).filter { it > 0 }.takeLast(TOOK_KEPT)
 
     /** A line for SlothLlama and the Log about an edition that hasn't come out today, or null. */
     fun statusLine(miss: EditionMiss?, now: Calendar, clock: (Long) -> String): String? {

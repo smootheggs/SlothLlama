@@ -132,8 +132,13 @@ object Feeds {
     }
 
     /** A Google News search as a feed: the free way to follow a topic. [lang] picks the edition ("fr", "zh-Hant"…). */
-    fun newsSearch(topic: String, days: Int = 0, lang: String = "en"): String {
-        val q = topic.trim() + if (days > 0) " when:${days}d" else ""
+    fun newsSearch(topic: String, days: Int = 0, lang: String = "en", hours: Int = 0): String {
+        // (1.29) Or the last few hours, for breaking headlines.
+        val q = topic.trim() + when {
+            hours > 0 -> " when:${hours.coerceIn(1, 48)}h"
+            days > 0 -> " when:${days}d"
+            else -> ""
+        }
         return "https://news.google.com/rss/search?q=" + URLEncoder.encode(q, "UTF-8") + "&" + googleEdition(lang)
     }
 

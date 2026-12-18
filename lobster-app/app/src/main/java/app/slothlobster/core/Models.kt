@@ -168,7 +168,11 @@ data class Settings(
     /** Editions already made ("2026-11-20|Morning"), so each is made once. */
     val editionsMade: List<String> = emptyList(),
     /** (1.14) Today's edition that failed and is waiting to be tried again (or was given up). */
-    val editionMiss: app.slothlobster.jobs.EditionMiss? = null
+    val editionMiss: app.slothlobster.jobs.EditionMiss? = null,
+    /** (1.29) How long the last papers took to gather (ms), for starting the next one early. */
+    val editionTook: List<Long> = emptyList(),
+    /** (1.29) When breaking headlines were last looked for. */
+    val breakingLook: Long = 0
 ) {
     companion object {
         val DEFAULT_FEEDS = listOf(
@@ -196,7 +200,9 @@ data class Saved(
     /** (1.20) Papers already brought (DOIs, arXiv numbers, OpenAlex ids, titles), so none comes twice. */
     val sentPapers: List<String> = emptyList(),
     /** (1.21) Radio: favourite and recent stations, and the radio alarm. */
-    val radio: Radio = Radio()
+    val radio: Radio = Radio(),
+    /** (1.29) Breaking stories already sent (their headlines' words), so none comes twice. */
+    val breakingSent: List<String> = emptyList()
 )
 
 /**

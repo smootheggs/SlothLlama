@@ -75,10 +75,10 @@ class ExpressSender @Inject constructor(
         // Never set up here: the Lobster's daily brief stays until you send the settings yourself.
         if (setup.sentAt == 0L && !pressing) return
         val roleChanged = prefs.getBoolean(KEY_QUIET, false) != quiet
-        // (2.11) A Lobster just updated to read round-ups gets the plan again, with their words.
+        // (2.11, 2.12) A Lobster just updated gets the plan again, with what it now reads
+        // (round-up words, ready by the time, breaking headlines).
         val version = mailbox.state.value.status?.version
-        val readsNow = !version.isNullOrBlank() && Editions.lobsterAtLeast(version, 1, 28)
-        val upgraded = readsNow && !prefs.getBoolean(KEY_ROUNDUPS, false)
+        val upgraded = !version.isNullOrBlank() && prefs.getString(KEY_SENT_TO, null) != version
         if (!setup.unsent && !roleChanged && !upgraded) return
         send(now = false)
     }
@@ -109,7 +109,7 @@ class ExpressSender @Inject constructor(
             ?: error(if (old) "Too long for this Lobster: update it to 1.17, or take a few words out" else "Too many sources or words for one order: take a few out")
         mailbox.send(OrderKind.EDITION, text, deliver = "edition")
         store.saveSetup { it.copy(sentAt = at) }
-        prefs.edit().putBoolean(KEY_QUIET, quiet).putBoolean(KEY_ROUNDUPS, roundups).apply()
+        prefs.edit().putBoolean(KEY_QUIET, quiet).putString(KEY_SENT_TO, version.orEmpty()).apply()
         when {
             now && quiet -> "Sent: this device's Lobster makes one now"
             now -> "Sent: the Lobster will make an edition now"
@@ -119,7 +119,8 @@ class ExpressSender @Inject constructor(
 
     private companion object {
         const val KEY_QUIET = "sent_quiet"
-        const val KEY_ROUNDUPS = "sent_roundups"
+        /** The Lobster's version the plan was last sent to. */
+        const val KEY_SENT_TO = "sent_to_version"
         /** A little after the last change, so a section being edited isn't sent at every tap. */
         const val AUTO_SEND_MS = 20_000L
     }

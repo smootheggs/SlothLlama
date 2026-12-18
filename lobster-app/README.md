@@ -69,6 +69,9 @@ goes out on the web, and brings back what it finds for SlothLlama to read offlin
   Since 1.28 **round-ups** of several stories ("The week in review: …", "Revue de presse") are
   left out everywhere, by the words SlothLlama sends, and listed under the section with why: one
   of their stories could match a section while the rest are about other things.
+  Since 1.29 a paper can be **ready by its time** (started early by how long the last ones took),
+  and between papers the Lobster can look for **breaking headlines**: a story many outlets carry
+  within the hour goes to SlothLlama with a notice that opens the Express.
 - **Opening a story for SlothLlama** (1.11): SlothLlama hands over a story's link and the Lobster
   opens it in Chrome's in-app view (Custom Tabs), with Save for later and Read it clean in
   SlothLlama added to the tab's menu. Each visit is in the Log, with the browser that opened it.

@@ -102,6 +102,13 @@ data class EditionPlan(
      */
     val roundups: List<String> = emptyList(),
     /**
+     * (2.12, Lobster 1.29) Ready by the time: each timed paper is started early by how long the
+     * last ones took, so it's there at its time.
+     */
+    val early: Boolean = false,
+    /** (2.12, Lobster 1.29) Breaking headlines between papers. */
+    val breaking: BreakingPlan = BreakingPlan(),
+    /**
      * (1.96, Lobster 1.18) Keep the plan but make no timed editions (and no daily brief): another
      * device prints the paper. An edition asked for with [now] is still made.
      */
@@ -215,7 +222,9 @@ data class EditionOut(
     val top: List<EdStory> = emptyList(),
     val sections: List<EdSection> = emptyList(),
     val corners: List<EdCorner> = emptyList(),
-    val notes: List<String> = emptyList()
+    val notes: List<String> = emptyList(),
+    /** (2.12, Lobster 1.29) When gathering it began; 0 from an older Lobster. */
+    val started: Long = 0
 )
 
 /** A desk persona's notes on an edition: written by the model in a chat, kept here when you choose. */
@@ -409,7 +418,7 @@ object Editions {
         return parts[0] > major || (parts[0] == major && parts[1] >= minor)
     }
 
-    private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+    internal val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
     fun parse(text: String): EditionOut {
         val e = json.decodeFromString(EditionOut.serializer(), text)
@@ -503,7 +512,7 @@ object Editions {
             sections = s.plan.sections.take(12), corners = s.plan.corners.take(10), times = s.plan.times.take(4),
             top = s.plan.top.coerceIn(0, MAX_TOP), topAtLeast = s.plan.topAtLeast.coerceIn(2, 5),
             lift = s.plan.lift.take(30), mute = s.plan.mute.take(30), muteOutlets = s.plan.muteOutlets.take(60),
-            headlineOnly = emptyList(), pool = emptyList(), roundups = emptyList(),
+            headlineOnly = emptyList(), pool = emptyList(), roundups = emptyList(), breaking = Breaking.bounded(s.plan.breaking),
             coverage = s.plan.coverage.filter { Sections.edition(it) != null }.distinct().take(MAX_COVERAGE_EDITIONS)
         ),
         group = s.group.takeIf { it in Grouping.LEVELS } ?: Grouping.USUAL,
