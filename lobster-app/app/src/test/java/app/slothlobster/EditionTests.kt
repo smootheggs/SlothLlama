@@ -5,8 +5,10 @@ import app.slothlobster.jobs.EdStory
 import app.slothlobster.jobs.EditionOut
 import app.slothlobster.jobs.EditionPlan
 import app.slothlobster.jobs.EditionTime
+import app.slothlobster.jobs.EditionSection
 import app.slothlobster.jobs.Editions
 import app.slothlobster.jobs.PoolFeed
+import app.slothlobster.jobs.Rules
 import app.slothlobster.web.FeedItem
 import app.slothlobster.web.Feeds
 import org.junit.Assert.assertEquals
@@ -75,6 +77,59 @@ class EditionTests {
         assertEquals(3, p.top)
         assertEquals(2, p.topAtLeast)
         assertTrue(p.pool.isEmpty() && p.headlineOnly.isEmpty())
+    }
+
+    @Test
+    fun `a story keeps every outlet's own article, from the section to the top`() {
+        val items = listOf(
+            "BBC" to FeedItem("Senate passes bipartisan energy bill amid environmental concerns", "https://a.example/1", summary = "The bill…"),
+            "NPR" to FeedItem("Senate passes energy bill after bipartisan deal", "https://b.example/2"),
+            "NPR" to FeedItem("Senate passes bipartisan energy bill, NPR reports", "https://b.example/9"),
+            "Reuters" to FeedItem("Senate passes bipartisan energy bill", "https://c.example/3")
+        )
+        val sf = Editions.sift(items, Rules())
+        val c = sf.kept.single()
+        assertEquals("BBC", c.outlet)
+        assertEquals(listOf("NPR", "Reuters"), c.others.map { it.first })
+        assertEquals("https://b.example/2", c.others[0].second.link)
+        val st = c.story()
+        assertEquals(3, st.outlets)
+        assertEquals(listOf("https://b.example/2", "https://c.example/3"), st.articles.map { it.url })
+        assertTrue(st.articles.all { it.articles.isEmpty() })
+
+        val pool = Editions.topPool(listOf(EditionSection("Politics", listOf("https://x.example/feed"), count = 3)), listOf(sf))
+        val top = Editions.topStory(Editions.topStories(pool, 3).single())
+        assertEquals("BBC", top.outlet)
+        assertEquals(setOf("https://b.example/2", "https://c.example/3"), top.articles.map { it.url }.toSet())
+    }
+
+    @Test
+    fun `a search for a top story adds the outlets that told the same story, once each`() {
+        val story = Editions.topStory(listOf(
+            "BBC" to FeedItem("Typhoon nears Hong Kong as observatory weighs Signal 8", "https://a.example/1"),
+            "RTHK" to FeedItem("Observatory weighs Signal 8 as typhoon nears Hong Kong", "https://d.example/5")
+        ))
+        val found = listOf(
+            "SCMP" to FeedItem("Hong Kong observatory weighs Signal 8 as typhoon nears", "https://e.example/6"),
+            "SCMP" to FeedItem("Typhoon nears: observatory weighs Signal 8 for Hong Kong", "https://e.example/7"),
+            "RTHK" to FeedItem("Typhoon nears Hong Kong, Signal 8 weighed", "https://d.example/8"),
+            "Daily Rumour" to FeedItem("Typhoon nears Hong Kong as observatory weighs Signal 8", "https://f.example/9"),
+            "The Standard" to FeedItem("Stocks slip in Hong Kong trading", "https://g.example/10")
+        )
+        val wide = Editions.widen(story, found, muteOutlets = setOf("daily rumour"))
+        assertEquals(listOf("RTHK", "SCMP"), wide.articles.map { it.outlet })
+        assertEquals(3, wide.outlets)
+        assertTrue("SCMP" in wide.also)
+        // Nothing new: the story as it was.
+        assertEquals(story, Editions.widen(story, emptyList()))
+    }
+
+    @Test
+    fun `a top story's search uses four of its names and longest words, in order`() {
+        assertEquals("Hong Kong Observatory Signal", Editions.coverageQuery("Typhoon nears Hong Kong as Observatory weighs Signal 8"))
+        assertEquals("ECB Lagarde March wage", Editions.coverageQuery("ECB's Lagarde links March cut to wage data", setOf("data", "link")))
+        assertNull(Editions.coverageQuery("香港天文台考虑发出八号风球"))
+        assertNull(Editions.coverageQuery("It is on"))
     }
 
     @Test

@@ -59,6 +59,10 @@ goes out on the web, and brings back what it finds for SlothLlama to read offlin
   link of a paper is read four at a time. **Test a feed** (a `feed-test` order) reads one link
   now and says what it is, how many stories it has, the newest, and whether its first story reads
   clean; nothing is kept.
+  Since 1.26 a story keeps **every outlet's own article** (not just their names): up to 24 for a
+  top story, 8 for a section's. Each top story is **searched for by its own words** in Google News
+  to find who else carried it, and with the time left after the paper is read clean, up to three
+  more of its articles are read clean too (without their pictures).
 - **Opening a story for SlothLlama** (1.11): SlothLlama hands over a story's link and the Lobster
   opens it in Chrome's in-app view (Custom Tabs), with Save for later and Read it clean in
   SlothLlama added to the tab's menu. Each visit is in the Log, with the browser that opened it.

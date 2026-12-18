@@ -264,6 +264,13 @@ the pictures to `app/build/outputs/roborazzi/`.
   SlothDesk's series and their order. **Keeping**: papers and their clean copies for 7, 14, 30 or
   90 days (what you save stays on Later), and the Express's settings saved as a file or opened
   from one.
+  **Coverage** (2.7, needs SlothLobster 1.26): a story several outlets told carries every outlet's
+  own article, and each top story is searched for by its own words to find who else carried it.
+  Its line in the paper says how widely ("23 outlets · 9 countries · 4 languages", countries and
+  languages from the outlet table); a tap opens **the story's page**: the coverage with a bar by
+  country, and every source with **Read it here** (its clean copy, offline, when it came with the
+  paper; a top story brings up to three more read clean), **Save for later** and **Open the page**.
+  Upright one column; sideways on a wide screen, the story beside its sources.
   **Sections from anything** (1.95, needs SlothLobster 1.17): **+ New section** asks what it's about:
   a country or region from the Atlas (Venezuela brings Venezuela, Venezuelan, venezolano, Caracas
   and its biggest cities, in the language of the news you pick: Spanish from Venezuela's own Google

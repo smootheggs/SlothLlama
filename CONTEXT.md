@@ -119,6 +119,11 @@ Wed"), **Continue** and **New chat**, **Favourites**, then three pillars and a q
     or **headline only**, what a tap opens, left out); never a rating. **Feed test**: the
     Lobster reading one link now to say what's in it. Avoid: "subscription", "source list",
     "bias rating" for the outlet table.
+  - (Llama 2.7, Lobster 1.26) **Article**: one outlet's own telling of a story, kept with the
+    story (`articles`). **Coverage**: how widely a story was carried (outlets, countries,
+    languages). **The story's page**: a story with its coverage and every **source** (the story
+    and its articles), each to read here, save for later or open. Avoid: "duplicates" for
+    articles, "reach" for coverage.
 - **Atlas**: the world map on the tablet (Natural Earth, Equal Earth projection, borders **de
   facto**: as held on the ground). **Looks**: Night, White, Paper. **Relief**: the shaded relief
   layer, on or off. **Places**: the place a story or article names, found on the tablet, linking

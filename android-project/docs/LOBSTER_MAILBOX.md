@@ -273,6 +273,27 @@ them needs a new build. Three plan fields are new; an older Lobster ignores them
   those feeds are kept (400 a pack, 12 packs). Files are read as text and JSON within bounds (4 MB);
   OPML is read by its outline tags alone, with no DTD or entities beyond XML's own.
 
+### Every outlet's article, and searches for coverage (SlothLlama 2.7, SlothLobster 1.26)
+
+A story told by several outlets carries each other outlet's own article in `articles`: an
+`EdStory` of its own (title, link, outlet, time, summary, `paras` when read clean, `pageOnly`),
+the first that outlet gave, never with a picture or `articles` of its own. A top story has up to
+24, a section's story up to 8. `outlets` and `also` count and name them as before, so an older
+SlothLlama reads the paper as it did.
+
+- Each top story is searched for by up to four of its headline's words (names and the longest
+  words not common in the day's headlines; none for a headline in Chinese, Japanese or Korean) in
+  Google News, two days back. A result that tells the same story (the same word test as the
+  sections), from an outlet the story doesn't have and that isn't left out, becomes another article.
+- After the top stories and the sections are read clean, the time left reads up to three more
+  articles of each top story (their own pages; Google News links open only in a browser). At most
+  66 pages a paper, within the same eight minutes.
+- SlothLlama keeps them within bounds (24 a story, links https only, no pictures) and finds an
+  article by its key or link as it finds a story: the Reader opens its clean copy, Later saves it
+  (the Lobster fetches one that came without), the hand-off opens its page. Articles aren't counted
+  as the paper's stories. From the outlet table it works out a story's countries and languages
+  (an outlet it doesn't know counts as an outlet only).
+
 **Test a feed.** A `feed-test` order (never offered in the order box) carries one link. The
 Lobster reads it now, reads its first story as a paper would, keeps nothing, and answers with a
 catch of kind `feed-test` whose text is `{ "format": "slothexpress-feedtest", "v": 1, "url",

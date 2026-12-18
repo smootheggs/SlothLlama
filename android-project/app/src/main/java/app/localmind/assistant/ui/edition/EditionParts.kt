@@ -54,6 +54,7 @@ import app.localmind.assistant.domain.edition.EdStory
 import app.localmind.assistant.domain.edition.Editions
 import app.localmind.assistant.domain.edition.MarketTile
 import app.localmind.assistant.ui.theme.SlothFonts
+import app.localmind.assistant.ui.theme.SlothType
 import app.localmind.assistant.ui.theme.SlothPalette as P
 
 internal val SERIF = SlothFonts.Serif
@@ -118,6 +119,9 @@ internal fun StoryRow(
     onPlace: () -> Unit = {},
     popoverOpen: Boolean = false,
     onPopoverDismiss: () -> Unit = {},
+    /** (2.7) How widely it was carried ("23 outlets · 9 countries"), opening its story page. */
+    coverage: String? = null,
+    onCoverage: () -> Unit = {},
     popover: @Composable () -> Unit = {}
 ) {
     Box {
@@ -142,13 +146,21 @@ internal fun StoryRow(
                 if (story.summary.isNotBlank() && !read) {
                     Text(story.summary, color = P.Muted, fontSize = 14.sp, lineHeight = 20.sp, maxLines = if (big) 4 else 2, overflow = TextOverflow.Ellipsis)
                 }
-                val small = Editions.smallPrint(story, now)
+                val small = Editions.smallPrint(story, now, outlets = coverage == null)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (read) Icon(Icons.Outlined.Check, contentDescription = "Read", tint = P.Faint, modifier = Modifier.size(14.dp).padding(end = 4.dp))
                     if (small.isNotBlank()) Text(small, color = P.Faint, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                     // Clean text is what a tap opens (1.45); a story that opens its page says so.
                     if (!tapsClean && story.url.isNotBlank()) Text("  ·  page", color = P.Faint, fontSize = 12.sp, maxLines = 1)
                     if (place != null) PlaceLink(place, onPlace)
+                }
+                if (coverage != null) {
+                    Text(
+                        "$coverage  ›", color = P.Accent, style = SlothType.Small,
+                        modifier = Modifier.clip(RoundedCornerShape(8.dp))
+                            .clickable(role = Role.Button, onClickLabel = "See every outlet's article", onClick = onCoverage)
+                            .padding(vertical = 6.dp)
+                    )
                 }
             }
             if (story.url.isNotBlank()) {

@@ -305,8 +305,8 @@ class ReaderViewModel @Inject constructor(
             val file = ref.substringBefore('|')
             val key = ref.substringAfter('|', "")
             editions.paper(file)?.let { saved ->
-                app.localmind.assistant.domain.edition.Editions.news(saved.edition)
-                    .firstOrNull { app.localmind.assistant.domain.edition.Editions.storyKey(it) == key }
+                // (2.7) A story, or one of its other outlets' articles.
+                app.localmind.assistant.domain.edition.Editions.findByKey(saved.edition, key)
                     ?.takeIf { app.localmind.assistant.domain.edition.Editions.hasClean(it) }
                     ?.let { st ->
                         ReaderDoc(

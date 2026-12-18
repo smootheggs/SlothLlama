@@ -1256,7 +1256,16 @@ class Engine(private val lobster: Lobster) {
         val pool = Editions.topPool(live, sifted)
         val groups = Editions.topStories(pool, plan.top, common, plan.topAtLeast)
         val used = groups.flatten().map { key(it.second.link, it.second.title) }.toSet()
-        val top = groups.map(Editions::topStory)
+        // (1.26) Each top story searched for by its own words, so the paper shows how widely it's
+        // carried: every outlet that told the same story adds its article.
+        val queries = groups.map { g -> Editions.coverageQuery(Editions.topStory(g).title, common) }
+        val searches = queries.map { q -> q?.let { Feeds.newsSearch(Feeds.newsQuery(it), days = 2, lang = "en") } }
+        reading.prefetch(searches.filterNotNull().map { it to COVERAGE_WANT })
+        val top = groups.mapIndexed { i, g ->
+            val story = Editions.topStory(g)
+            val found = searches[i]?.let { reading.source(it, COVERAGE_WANT) } ?: return@mapIndexed story
+            Editions.widen(story, found.second.map { outletOf(found.first, it) to it }, common, muteOutlets)
+        }
         val sections = live.mapIndexed { i, s ->
             val sf = sifted[i]
             EdSection(
@@ -1284,8 +1293,16 @@ class Engine(private val lobster: Lobster) {
 
         // Every news story read clean with the paper, so it opens on the tablet at once, offline.
         val tally = CleanTally(System.currentTimeMillis() + CLEAN_BUDGET_MS, plan)
-        val cleanTop = top.map { readClean(it, tally) }
+        val leads = top.map { readClean(it, tally) }
         val cleanSections = sections.map { sec -> sec.copy(stories = sec.stories.map { readClean(it, tally) }) }
+        // (1.26) Then, with the time left, a few more of each top story's articles: from other
+        // outlets, their own pages first (a Google News link opens only in a browser).
+        val cleanTop = leads.map { st ->
+            val pick = st.articles.withIndex()
+                .filter { (_, a) -> a.url.startsWith("https://") && !Web.site(a.url).endsWith("news.google.com") }
+                .take(EXTRA_CLEAN_PER_STORY).map { it.index }.toSet()
+            if (pick.isEmpty()) st else st.copy(articles = st.articles.mapIndexed { i, a -> if (i in pick) readClean(a, tally, withPicture = false) else a })
+        }
         if (tally.clean + tally.pageOnly > 0) {
             store.log("page", "Read the paper's stories clean", "${tally.clean} clean · ${tally.pageOnly} page only")
         }
@@ -1410,7 +1427,7 @@ class Engine(private val lobster: Lobster) {
      * picture, or why it can only be read on its page (a Google News link, a paywall, a site that
      * didn't answer). One page at a time, with a pause, within the paper's time budget.
      */
-    private suspend fun readClean(story: EdStory, tally: CleanTally): EdStory {
+    private suspend fun readClean(story: EdStory, tally: CleanTally, withPicture: Boolean = true): EdStory {
         // (1.25) Your outlet table says to keep this outlet's stories as headlines.
         if (tally.plan != null && Editions.headlineOnly(tally.plan, story.outlet)) {
             tally.pageOnly++
@@ -1433,7 +1450,8 @@ class Engine(private val lobster: Lobster) {
                 val paras = Readable.extract(page.text, page.url).let { Clean.paras(it.lines, story.title, it.asides) }
                 val shut = Clean.shut(paras)
                 if (shut != null) return@withTimeoutOrNull story.copy(pageOnly = shut)
-                val picUrl = Clean.leadPicture(page.text, page.url)
+                // (1.26) A story's other articles go without: only the story's own picture is shown.
+                val picUrl = if (withPicture) Clean.leadPicture(page.text, page.url) else null
                 // A picture that won't come is no reason to lose the text (but a timeout still stops the story).
                 val pic = picUrl?.let { u ->
                     try {
@@ -1745,7 +1763,11 @@ class Engine(private val lobster: Lobster) {
         /** Reading the paper's stories clean stops after this long, and after this many pages. */
         private const val CLEAN_BUDGET_MS = 8L * 60 * 1000
         private const val CLEAN_STORY_MS = 25_000L
-        private const val MAX_CLEAN_STORIES = 45
+        private const val MAX_CLEAN_STORIES = 66
+        /** (1.26) Articles read clean for each top story besides its lead, when there's time. */
+        private const val EXTRA_CLEAN_PER_STORY = 3
+        /** (1.26) Results read from each top story's search for coverage. */
+        private const val COVERAGE_WANT = 30
         private const val MAX_EDITION_KEYS = 24
         /** The longest a round holds the tablet awake (an edition takes up to about ten minutes). */
         private const val WAKE_MS = 20L * 60 * 1000

@@ -125,7 +125,12 @@ data class EdStory(
     /** Why there's no clean text ("Google News links open only in a browser"), when there isn't. */
     val pageOnly: String = "",
     /** (1.95, Lobster 1.17) Why it's in its section: "headline: gold · lifted: Fed". */
-    val why: String = ""
+    val why: String = "",
+    /**
+     * (2.7, Lobster 1.26) The same story as the other outlets told it, one article each, so each
+     * can be read here (when it came clean), saved for later or opened. An article has none of its own.
+     */
+    val articles: List<EdStory> = emptyList()
 )
 
 /** (1.95) A story a section left out, and why: kept with the paper, titles only. */
@@ -382,13 +387,18 @@ object Editions {
             also = x.also.take(8).map { it.take(60) },
             paras = x.paras.take(20).map { EdPara(it.t.take(1_200), it.en.take(1_200), it.aside) },
             url = x.url.takeIf { it.startsWith("https://") }.orEmpty().take(2_000),
-            pic = "", pageOnly = "", why = plain(x.why, 80)
+            pic = "", pageOnly = "", why = plain(x.why, 80), articles = emptyList()
         )
         // A news story read clean: a whole article's worth, its picture, or why it's page only.
-        fun newsStory(x: EdStory) = s(x).copy(
+        fun clean(x: EdStory) = s(x).copy(
             paras = cleanParas(x.paras),
             pic = x.pic.take(MAX_PIC_CHARS).takeIf { it.length < MAX_PIC_CHARS }.orEmpty(),
             pageOnly = x.pageOnly.replace(Regex("[\\p{Cntrl}]"), " ").take(200)
+        )
+        // (2.7) With its other outlets' articles: each like a story, without a picture or articles of its own.
+        fun newsStory(x: EdStory) = clean(x).copy(
+            articles = x.articles.take(MAX_ARTICLES).map { a -> clean(a).copy(pic = "", articles = emptyList()) }
+                .filter { it.title.isNotBlank() }
         )
         return e.copy(
             name = e.name.take(40),
@@ -616,8 +626,17 @@ object Editions {
     fun findNews(e: EditionOut, url: String): EdStory? {
         val k = url.trim().lowercase()
         if (k.isEmpty()) return null
-        return news(e).firstOrNull { it.url.trim().lowercase() == k }
+        return newsAndArticles(e).firstOrNull { it.url.trim().lowercase() == k }
     }
+
+    /** (2.7) The paper's news stories, each followed by its other outlets' articles. */
+    fun newsAndArticles(e: EditionOut): List<EdStory> = news(e).flatMap { listOf(it) + it.articles }
+
+    /** (2.7) A story or an article in a paper by its key. */
+    fun findByKey(e: EditionOut, key: String): EdStory? = newsAndArticles(e).firstOrNull { storyKey(it) == key }
+
+    /** (2.7) A top story's articles, and a section story's, as the Lobster sends them at most. */
+    const val MAX_ARTICLES = 24
 
     // --- the default plan ---
 
@@ -712,10 +731,10 @@ object Editions {
     }
 
     /** The small print under a story: "The Guardian · 3 outlets · 2 h", or "60 points · 12 comments". */
-    fun smallPrint(s: EdStory, now: Long): String = listOf(
+    fun smallPrint(s: EdStory, now: Long, outlets: Boolean = true): String = listOf(
         s.outlet,
         s.meta,
-        if (s.outlets >= 2) "${s.outlets} outlets" else "",
+        if (outlets && s.outlets >= 2) "${s.outlets} outlets" else "",
         ago(s.at, now)
     ).filter { it.isNotBlank() }.joinToString(" · ")
 

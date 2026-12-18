@@ -140,7 +140,13 @@ data class EdStory(
     /** Why there's no clean text, when there isn't ("a paywall or a page that needs its script"). */
     val pageOnly: String = "",
     /** (1.17) Why it's in its section: "headline: gold · lifted: Fed". */
-    val why: String = ""
+    val why: String = "",
+    /**
+     * (1.26) The same story as the other outlets told it, one article each: their own headline,
+     * link and time (and for a top story, a few read clean), so each can be read or saved. An
+     * article's own [articles] is always empty.
+     */
+    val articles: List<EdStory> = emptyList()
 )
 
 /**
@@ -518,7 +524,70 @@ object Editions {
     fun topStory(group: List<Pair<String, FeedItem>>): EdStory {
         val lead = group.maxWith(compareBy<Pair<String, FeedItem>> { if (it.second.summary.isNotBlank()) 1 else 0 }.thenBy { it.second.at })
         val outlets = group.map { it.first }.distinctBy { it.lowercase() }
-        return story(lead.first, lead.second).copy(outlets = outlets.size, also = outlets.filterNot { it.equals(lead.first, ignoreCase = true) })
+        return story(lead.first, lead.second).copy(
+            outlets = outlets.size,
+            also = outlets.filterNot { it.equals(lead.first, ignoreCase = true) },
+            articles = articlesOf(lead.first, group, MAX_TOP_ARTICLES)
+        )
+    }
+
+    /** (1.26) An article from each outlet in [group] but [lead]'s, as stories: the first each outlet gave. */
+    fun articlesOf(lead: String, group: List<Pair<String, FeedItem>>, max: Int): List<EdStory> =
+        group.filterNot { it.first.equals(lead, ignoreCase = true) }
+            .distinctBy { it.first.lowercase() }
+            .take(max)
+            .map { (o, item) -> story(o, item) }
+
+    /** (1.26) A top story's articles, and those of a section's story. */
+    const val MAX_TOP_ARTICLES = 24
+    const val MAX_SECTION_ARTICLES = 8
+
+    /**
+     * (1.26) Words to search the news for, to find who else carried a story: up to four of its
+     * headline's words that aren't common today, names (capitalised) first, in the headline's
+     * order. Null for a headline in Chinese, Japanese or Korean, or without two such words.
+     */
+    fun coverageQuery(title: String, common: Set<String> = emptySet()): String? {
+        if (fold(title).count(::isCjk) >= 4) return null
+        val tokens = title.split(Regex("[^\\p{L}\\p{N}'’.-]+"))
+            .map { it.trim('\'', '’', '.', '-').removeSuffix("'s").removeSuffix("’s") }
+            .filter { it.length >= 3 }
+            .distinctBy { it.lowercase() }
+        val scored = tokens.mapIndexedNotNull { i, t ->
+            val w = words(t)
+            if (w.isEmpty() || w.any { it in common }) null else Triple(i, t, (if (t.first().isUpperCase() && i > 0) 10 else 0) + t.length.coerceAtMost(9))
+        }
+        // Four words: enough to find the story, few enough that every outlet's headline has them.
+        val picked = scored.sortedByDescending { it.third }.take(4).sortedBy { it.first }.map { it.second }
+        return if (picked.size >= 2) picked.joinToString(" ") else null
+    }
+
+    /**
+     * (1.26) [story] widened by a search for it: each result that tells the same story, from an
+     * outlet it doesn't have yet (and not one left out), becomes another article; the outlet count
+     * grows with them.
+     */
+    fun widen(story: EdStory, found: List<Pair<String, FeedItem>>, common: Set<String> = emptySet(), muteOutlets: Set<String> = emptySet()): EdStory {
+        val mine = (listOf(story) + story.articles).map { words(it.title) }
+        val have = (listOf(story.outlet) + story.also + story.articles.map { it.outlet }).map { it.lowercase() }.toHashSet()
+        val links = (listOf(story.url) + story.articles.map { it.url }).toHashSet()
+        val added = ArrayList<EdStory>()
+        for ((outlet, item) in found) {
+            if (story.articles.size + added.size >= MAX_TOP_ARTICLES) break
+            val o = outlet.trim()
+            if (o.isEmpty() || o.lowercase() in have || item.link in links || Sift.fold(o).trim() in muteOutlets) continue
+            val w = words(item.title)
+            if (mine.none { same(it, w, common) }) continue
+            have += o.lowercase()
+            links += item.link
+            added += story(o, item)
+        }
+        if (added.isEmpty()) return story
+        return story.copy(
+            articles = story.articles + added,
+            also = (story.also + added.map { it.outlet }).distinctBy { it.lowercase() },
+            outlets = maxOf(story.outlets, 1 + (story.also + story.articles.map { it.outlet }).distinctBy { it.lowercase() }.size) + added.size
+        )
     }
 
     // --- sifting a section (1.17) ---
@@ -532,12 +601,25 @@ object Editions {
         sifted.flatMapIndexed { i, sf ->
             val s = sections[i]
             if (s.to == "later") emptyList()
-            else sf.kept.take(s.count * 2).flatMap { c -> listOf(c.outlet to c.item) + c.also.map { o -> o to c.item } }
+            // (1.26) Each outlet with its own article, so the top story keeps them all.
+            else sf.kept.take(s.count * 2).flatMap { c -> listOf(c.outlet to c.item) + c.others }
         }
 
-    /** A story that made it through a section's rules: its outlet, why it's in, and who else told it. */
-    data class Candidate(val outlet: String, val item: FeedItem, val why: String = "", val also: List<String> = emptyList()) {
-        fun story(): EdStory = story(outlet, item).copy(why = why.take(80), outlets = 1 + also.size, also = also.take(8))
+    /**
+     * A story that made it through a section's rules: its outlet, why it's in, and who else told it
+     * ((1.26) with their own articles in [others]).
+     */
+    data class Candidate(
+        val outlet: String,
+        val item: FeedItem,
+        val why: String = "",
+        val also: List<String> = emptyList(),
+        val others: List<Pair<String, FeedItem>> = emptyList()
+    ) {
+        fun story(): EdStory = story(outlet, item).copy(
+            why = why.take(80), outlets = 1 + also.size, also = also.take(8),
+            articles = articlesOf(outlet, others, MAX_SECTION_ARTICLES)
+        )
     }
 
     /** A section sifted: what stays (in order), what was left out and why, and how many were the same story. */
@@ -576,8 +658,8 @@ object Editions {
         }
         val told = groups.map { g ->
             val lead = g.maxWith(compareBy<Pair<Candidate, Set<String>>> { if (it.first.item.summary.isNotBlank()) 1 else 0 }.thenBy { it.first.item.at }).first
-            val others = g.map { it.first.outlet }.distinctBy { it.lowercase() }.filterNot { it.equals(lead.outlet, ignoreCase = true) }
-            lead.copy(also = others)
+            val others = g.map { it.first }.filterNot { it.outlet.equals(lead.outlet, ignoreCase = true) }.distinctBy { it.outlet.lowercase() }
+            lead.copy(also = others.map { it.outlet }, others = others.map { it.outlet to it.item })
         }
         val perCount = HashMap<String, Int>()
         val spread = told.filter { c ->

@@ -463,6 +463,8 @@ private fun Paper(
     val config = LocalConfiguration.current
     val sideMenu = windowRoom().wide && config.screenWidthDp > config.screenHeightDp
     var menuKey by remember(s.edition.id) { mutableStateOf<String?>(null) }
+    // (2.7) The story whose own page is open (its coverage and every outlet's article), by key.
+    var storyOpen by androidx.compose.runtime.saveable.rememberSaveable(s.edition.id) { mutableStateOf<String?>(null) }
     val e = s.edition
     val now = remember(e.id) { System.currentTimeMillis() }
     val read = s.read.toSet()
@@ -529,13 +531,16 @@ private fun Paper(
             val at = places[k]
             val isRead = k in read
             val onShelf = st.url in shelved
+            // (2.7) A story told by other outlets too opens its own page from its coverage line.
+            val coverage = if (st.articles.isEmpty()) null else app.localmind.assistant.domain.edition.Coverages.of(st, setup).line.ifBlank { null }
             StoryRow(
                 st, big = lead && i == 0, read = isRead, now = now,
                 onOpen = { actions.tap(st) }, onMenu = { menuKey = k }, onLater = { actions.later(st) },
                 shelved = onShelf, tapsClean = Editions.tapsClean(setup, st),
                 place = at?.named, onPlace = { at?.let { onPlace(it) } },
                 popoverOpen = sideMenu && menuKey == k,
-                onPopoverDismiss = { menuKey = null }
+                onPopoverDismiss = { menuKey = null },
+                coverage = coverage, onCoverage = { storyOpen = k }
             ) {
                 StoryMenu(
                     st, isRead, onShelf, setup, at?.named, now, actions, onDismiss = { menuKey = null },
@@ -543,6 +548,15 @@ private fun Paper(
                 )
             }
         }
+    }
+
+    storyOpen?.let { k -> Editions.news(e).firstOrNull { Editions.storyKey(it) == k } }?.let { st ->
+        val k = Editions.storyKey(st)
+        StoryPage(
+            st, kicker = if (top.any { Editions.storyKey(it) == k }) "Top story" else sectionOf[k],
+            setup = setup, shelved = shelved, now = now, actions = actions, onClose = { storyOpen = null }
+        )
+        return
     }
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -626,7 +640,7 @@ private fun Paper(
     }
     if (!sideMenu) {
         val key = menuKey
-        val st = key?.let { k -> Editions.news(e).firstOrNull { Editions.storyKey(it) == k } }
+        val st = key?.let { k -> Editions.findByKey(e, k) }
         if (st != null) {
             val k = Editions.storyKey(st)
             StorySheet(
@@ -638,7 +652,7 @@ private fun Paper(
         }
     }
     val asked = notFor
-    val askedStory = asked?.let { a -> Editions.news(e).firstOrNull { Editions.storyKey(it) == a.first } }
+    val askedStory = asked?.let { a -> Editions.findByKey(e, a.first) }
     if (asked != null && askedStory != null) {
         val name = asked.second
         val st = askedStory

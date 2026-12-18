@@ -4,6 +4,39 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 2.7.0 — 2026-12-18
+
+**Coverage (part 2 of the news portal)**
+
+- **Every outlet's article**: a story several outlets told now brings each outlet's own article,
+  not just its name, so you can read the story as each of them told it.
+- **How widely it was carried**: under such a story, "23 outlets · 9 countries · 4 languages"
+  (countries and languages from your outlet table; an outlet it doesn't know counts as an outlet
+  only). The outlet count moved there from the small print.
+- **The story's page**, from that line: the headline, the coverage with a bar by country and the
+  countries named, and every source in order, each with **Read it here** (its clean copy,
+  offline, when it came with the paper), **Save for later** (fetched by the Lobster when it came
+  without) and **Open the page**, and what can be read ("read in full · 4 min", "page only: a
+  paywall", "headline and link"). Upright one column; sideways on a wide screen, the story on the
+  left and its sources on the right.
+- An article opens in the Reader, goes to Later and opens its page just as a story does, and
+  "Read it clean in SlothLlama" from the Lobster's tab finds it too. Articles aren't counted as the
+  paper's stories.
+- Needs SlothLobster 1.26 for the articles; papers from an older Lobster show as before.
+
+## SlothLobster 1.26.0 — 2026-12-18
+
+**Coverage (part 2 of the news portal)**
+
+- **Every outlet's article**: when a section tells one story from several outlets, it keeps
+  each outlet's own article (up to 8), and the top stories keep them all (up to 24).
+- **Searched for coverage**: each top story is searched for in Google News by four of its own
+  words (names and the longest words not common today), two days back, and every outlet that told
+  the same story adds its article. Outlets you've left out stay out.
+- **More read clean**: with the time left after the paper's stories, up to three more articles of
+  each top story are read clean (their own pages, without pictures), so they open on the tablet
+  offline. Up to 66 pages a paper, within the same eight minutes.
+
 ## SlothLlama 2.6.0 — 2026-12-17
 
 **The Sloth Express as data (part 1 of the news portal)**
