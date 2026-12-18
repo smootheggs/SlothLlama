@@ -230,8 +230,12 @@ data class SavedEdition(
     /** (1.96) The device that printed it, when it came from another device ("" for this device's Lobster). */
     val from: String = "",
     /** (2.8) The same stories across languages, joined by meaning on this tablet: laid over the paper when shown. */
-    val joins: Joins? = null
+    val joins: Joins? = null,
+    /** (2.9) Summaries written and checked on this tablet, a story each, by its key. */
+    val briefs: List<Brief> = emptyList()
 ) {
+    /** (2.9) A story's summary, if it has one. */
+    fun brief(key: String): Brief? = briefs.firstOrNull { it.key == key }
     /** The paper as it's shown: with its joins (2.8), so a joined story counts once. */
     val shown: EditionOut get() = Grouping.apply(edition, joins)
     val stories: List<EdStory> get() = Editions.stories(shown)
@@ -273,7 +277,11 @@ data class EditionSetup(
     /** (2.6) SlothDesk's series on the markets strip, in order. */
     val strip: List<String> = Editions.DEFAULT_STRIP,
     /** (2.8) How close stories must be to be joined by meaning: Grouping.STRICT, USUAL or LOOSE. */
-    val group: String = Grouping.USUAL
+    val group: String = Grouping.USUAL,
+    /** (2.9) Which stories get a summary written on the tablet: Briefs.OFF, TOP or ALL. */
+    val summaries: String = Briefs.TOP,
+    /** (2.9) How many outlets make a story "corroborated" (with every line on two or more). */
+    val corroboratedAt: Int = 3
 ) {
     /** Changed since the Lobster last took it. */
     val unsent: Boolean get() = changedAt > sentAt
@@ -487,6 +495,8 @@ object Editions {
             coverage = s.plan.coverage.filter { Sections.edition(it) != null }.distinct().take(MAX_COVERAGE_EDITIONS)
         ),
         group = s.group.takeIf { it in Grouping.LEVELS } ?: Grouping.USUAL,
+        summaries = s.summaries.takeIf { it in Briefs.SCOPES } ?: Briefs.TOP,
+        corroboratedAt = s.corroboratedAt.coerceIn(2, 8),
         starters = s.starters.take(20),
         desk = s.desk.take(10),
         tapPage = s.tapPage.take(100),

@@ -279,6 +279,17 @@ the pictures to `app/build/outputs/roborazzi/`.
   other languages' Google News editions where each top story is also looked for by its names; what
   comes back joins only when the model agrees. The paper itself never changes: the joins are laid
   over it, and a reply being written comes first.
+  **Summaries you can check** (2.9): your chat model writes **What we know** for each top story
+  (or the sections' stories too) from its sources, each line ending with its sources' numbers, and
+  **Where accounts differ** when they disagree. Every line is checked before it's shown: a source
+  it cites must say it (its words, or for another language its names) and every number in it must
+  be in a cited source; what doesn't hold is taken out, and the page says how many. Tap a number
+  for the passage it rests on, with Read it here, Save for later and Open the page. Each story gets
+  a mark from the checked lines and its coverage, never from the model: **Corroborated** (every
+  line on two outlets or more, and carried by as many as you set), **Accounts differ**, **Partly
+  single-source** or **Developing**. Written on the tablet while it's charging or the Express is
+  open, after the paper is joined across languages, with the chat model already loaded; a chat
+  always comes first. Kept beside the paper, citing sources by their link.
   **Sections from anything** (1.95, needs SlothLobster 1.17): **+ New section** asks what it's about:
   a country or region from the Atlas (Venezuela brings Venezuela, Venezuelan, venezolano, Caracas
   and its biggest cities, in the language of the news you pick: Spanish from Venezuela's own Google

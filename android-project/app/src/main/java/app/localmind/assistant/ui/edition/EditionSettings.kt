@@ -211,6 +211,10 @@ internal fun EditionSettings(setup: EditionSetup, personas: List<Persona>, vm: E
                 NavRow("Outlets", "${setup.outlets.size} noted by you" + (if (headlines > 0) " · $headlines headline only" else "") + " · ${plan.muteOutlets.size} left out") { page = PAGE_OUTLETS }
                 NavRow("Markets strip", setup.strip.joinToString(", ", transform = Editions::stripLabel).ifBlank { "Hidden" }) { page = PAGE_STRIP }
 
+                // (2.9) Summaries written and checked on the tablet.
+                SectionHead("Summaries you can check")
+                Summaries(setup, vm)
+
                 // (2.8) The same story in other languages, joined on the tablet by the meaning model.
                 SectionHead("Stories across languages")
                 AcrossLanguages(setup, vm, lobsterVersion)
@@ -640,6 +644,40 @@ private fun AcrossLanguages(setup: EditionSetup, vm: EditionViewModel, lobsterVe
             confirmButton = { TextButton(onClick = { adding = false }) { Text("Close", color = P.Muted) } }
         )
     }
+}
+
+/**
+ * (2.9) What gets a summary written on the tablet, what makes a story corroborated, and what the
+ * writer is doing now.
+ */
+@Composable
+private fun Summaries(setup: EditionSetup, vm: EditionViewModel) {
+    val writer by vm.writerState.collectAsStateWithLifecycle()
+    Text(
+        "Your chat model writes what we know for each story, from its sources, with their numbers; every line is checked against " +
+            "the sources it cites, and taken out if they don't say it. Written while the tablet is charging or the Express is open; " +
+            "a chat always comes first.",
+        color = P.Faint, style = SlothType.Small, modifier = Modifier.padding(bottom = 8.dp)
+    )
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        listOf(
+            app.localmind.assistant.domain.edition.Briefs.OFF to "Off",
+            app.localmind.assistant.domain.edition.Briefs.TOP to "Top stories",
+            app.localmind.assistant.domain.edition.Briefs.ALL to "And sections"
+        ).forEach { (scope, label) -> Pill(label, selected = setup.summaries == scope, quiet = true, small = true) { vm.setSummaries(scope) } }
+    }
+    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text("Corroborated from", color = P.Text, style = SlothType.Body, modifier = Modifier.weight(1f))
+        Text("outlets", color = P.Faint, style = SlothType.Small, modifier = Modifier.padding(end = 8.dp))
+        Stepper(setup.corroboratedAt, 2, 8) { vm.setCorroboratedAt(it) }
+    }
+    val now = when (val w = writer) {
+        is app.localmind.assistant.data.edition.WriterState.Writing ->
+            "Writing: ${w.title.take(60)}" + if (w.left > 0) " (${w.left} more after it)" else ""
+        is app.localmind.assistant.data.edition.WriterState.Failed -> w.message
+        is app.localmind.assistant.data.edition.WriterState.Waiting -> if (w.why.isBlank()) "" else "Waiting: next one ${w.why}."
+    }
+    if (now.isNotBlank()) Text(now, color = if (writer is app.localmind.assistant.data.edition.WriterState.Failed) P.Warning else P.Faint, style = SlothType.Small)
 }
 
 private const val PAGE_SOURCES = "sources"

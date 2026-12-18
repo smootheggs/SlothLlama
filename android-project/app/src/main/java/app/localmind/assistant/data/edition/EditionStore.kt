@@ -420,6 +420,12 @@ class EditionStore @Inject constructor(@ApplicationContext context: Context) {
         change(id) { it.copy(joins = joins) }
     }
 
+    /** (2.9) A story's checked summary, kept beside the paper (replacing an earlier one for the story). */
+    suspend fun setBrief(id: String, brief: app.localmind.assistant.domain.edition.Brief): SavedEdition? = withContext(Dispatchers.IO) {
+        val b = app.localmind.assistant.domain.edition.Briefs.clean(brief)
+        change(id) { s -> s.copy(briefs = s.briefs.filterNot { it.key == b.key } + b) }
+    }
+
     /** Ticks a whole section read (or not) in one write. */
     suspend fun setReadMany(id: String, keys: List<String>, read: Boolean): SavedEdition? = withContext(Dispatchers.IO) {
         val now = System.currentTimeMillis()

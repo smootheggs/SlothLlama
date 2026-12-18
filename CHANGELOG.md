@@ -4,6 +4,28 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 2.9.0 — 2026-12-18
+
+**Summaries you can check (part 4 of the news portal)**
+
+- **What we know**: on a story's page, a few short lines your chat model writes from the story's
+  sources, each ending with the numbers of the sources that say it. Tap a number to see the passage
+  it rests on, with Read it here, Save for later and Open the page.
+- **The check**: nothing the model writes is shown as is. A line stays only if a source it cites
+  says it (its words, or for a source in another language its names) and every number in it is in
+  a cited source; citations that don't hold are taken off, lines with none left are taken out, and
+  the page says how many. Sources it wasn't given can't be cited.
+- **Where accounts differ**: when the sources disagree on a fact, both sides, each with a source
+  from a different outlet (checked the same way).
+- **Marks**: Corroborated, Accounts differ, Partly single-source or Developing, worked out from the
+  checked lines and the story's coverage, never by the model; shown on the story's page with what
+  they mean and after the coverage line in the paper. You set how many outlets "corroborated" takes.
+- **When**: written on the tablet while it's charging or the Express is open, story by story, after
+  the paper is joined across languages, with the chat model that's already loaded. A chat always
+  comes first: the writer waits, and stops its own reply the moment one starts (that story is
+  written again later). Summaries are kept beside the paper.
+- Settings: summaries off, for the top stories, or for the sections' stories too.
+
 ## SlothLlama 2.8.0 — 2026-12-18
 
 **Stories across languages (part 3 of the news portal)**

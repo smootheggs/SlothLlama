@@ -129,6 +129,12 @@ Wed"), **Continue** and **New chat**, **Favourites**, then three pillars and a q
     (`maybe`): what the Lobster found abroad by a story's names, shown only once confirmed. The
     **meaning model** is EmbeddingGemma, the same one as search by meaning. Avoid: "dedup",
     "clustering" in the app's words.
+  - (Llama 2.9) **Summary** ("What we know"): lines written on the tablet from a story's sources,
+    each with its sources' numbers, kept only if **the check** holds (a cited source says it, numbers
+    and all). **Where accounts differ**: sources disagreeing on a fact. **Mark**: Corroborated,
+    Accounts differ, Partly single-source or Developing, worked out from the checked lines and the
+    coverage. **The writer**: what writes them, while charging or with the Express open. Avoid:
+    "AI summary", "fact-checked" (it checks against the sources, not the world).
 - **Atlas**: the world map on the tablet (Natural Earth, Equal Earth projection, borders **de
   facto**: as held on the ground). **Looks**: Night, White, Paper. **Relief**: the shaded relief
   layer, on or off. **Places**: the place a story or article names, found on the tablet, linking

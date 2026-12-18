@@ -26,6 +26,19 @@ import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.Description
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.Role
+import app.localmind.assistant.data.edition.WriterState
+import app.localmind.assistant.domain.edition.Brief
+import app.localmind.assistant.domain.edition.BriefLine
+import app.localmind.assistant.domain.edition.Briefs
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -67,11 +80,20 @@ internal fun StoryPage(
     shelved: Set<String>,
     now: Long,
     actions: StoryActions,
-    onClose: () -> Unit
+    onClose: () -> Unit,
+    /** (2.9) Its summary written and checked on this tablet, when there is one. */
+    brief: Brief? = null,
+    made: Long = 0,
+    writing: WriterState = WriterState.Waiting()
 ) {
     BackHandler(onBack = onClose)
     val coverage = Coverages.of(story, setup)
     val sources = Coverages.sources(story)
+    // The source whose citation was tapped, with the line it was tapped on.
+    var citing by remember(story.url) { mutableStateOf<Pair<Int, String>?>(null) }
+    val known: @Composable () -> Unit = {
+        Known(story, brief, coverage, setup, made, writing, sources) { n, line -> citing = n to line }
+    }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val wide = maxWidth >= WIDE_STORY
         if (wide) {
@@ -79,6 +101,7 @@ internal fun StoryPage(
                 Column(Modifier.weight(0.42f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(start = 24.dp, end = 16.dp, bottom = 48.dp)) {
                     Back(onClose)
                     Head(story, kicker, coverage, now)
+                    known()
                 }
                 Column(Modifier.weight(0.58f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(start = 8.dp, end = 24.dp, top = 56.dp, bottom = 48.dp)) {
                     Sources(sources, setup, shelved, now, actions)
@@ -89,15 +112,133 @@ internal fun StoryPage(
                 Column(Modifier.widthIn(max = 720.dp)) {
                     Back(onClose)
                     Head(story, kicker, coverage, now)
+                    known()
                     Spacer16()
                     Sources(sources, setup, shelved, now, actions)
                 }
             }
         }
     }
+    citing?.let { (n, line) ->
+        sources.getOrNull(n - 1)?.let { src ->
+            CitationSheet(n, line, src, setup, src.url.isNotBlank() && src.url in shelved, actions) { citing = null }
+        }
+    }
 }
 
 private val WIDE_STORY = 840.dp
+
+/**
+ * (2.9) What we know: the checked lines, each with its sources' numbers (tap one for the passage it
+ * rests on), how accounts differ, the mark and what it means, and who wrote it. Before it's
+ * written, when it will be.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun Known(
+    story: EdStory,
+    brief: Brief?,
+    coverage: Coverage,
+    setup: EditionSetup,
+    made: Long,
+    writing: WriterState,
+    sources: List<EdStory>,
+    onCite: (Int, String) -> Unit
+) {
+    val numberOf = sources.mapIndexed { i, s -> Editions.storyKey(s) to i + 1 }.toMap()
+    Column(Modifier.fillMaxWidth().padding(top = 18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text("What we know", color = P.Muted, style = SlothType.Section)
+        if (brief == null || brief.lines.isEmpty()) {
+            val waiting = when {
+                brief != null -> brief.none
+                setup.summaries == Briefs.OFF -> "Summaries are off in the Express's settings."
+                writing is WriterState.Writing && writing.key == Editions.storyKey(story) -> "Being written on this tablet, then checked against the sources…"
+                writing is WriterState.Waiting && writing.why.isNotBlank() -> "Coming: written on this tablet ${writing.why}."
+                writing is WriterState.Failed -> "Not written yet: ${writing.message}"
+                else -> "Coming: written on this tablet when the tablet is charging, or the Express is open."
+            }
+            Text(waiting, color = P.Faint, style = SlothType.Small)
+            return@Column
+        }
+        brief.lines.forEach { l -> KnownLine(l, numberOf, onCite) }
+        if (brief.differ.isNotEmpty()) {
+            Text("Where accounts differ", color = P.Muted, style = SlothType.Section, modifier = Modifier.padding(top = 6.dp))
+            brief.differ.forEach { l -> KnownLine(l, numberOf, onCite) }
+        }
+        Briefs.mark(brief, story, coverage, setup.corroboratedAt, made)?.let { mark ->
+            Column(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(P.Card).padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Text(mark, color = if (mark == Briefs.CORROBORATED) P.Accent else P.Text, style = SlothType.Body, fontWeight = FontWeight.Medium)
+                Text(Briefs.meaning(mark), color = P.Muted, style = SlothType.Small)
+            }
+        }
+        Text(
+            listOfNotNull(
+                "Written on this tablet" + if (brief.by.isNotBlank()) " by ${brief.by.substringBeforeLast('.')}" else "",
+                "every line checked against the sources it cites",
+                if (brief.dropped > 0) "${brief.dropped} that didn't hold taken out" else null
+            ).joinToString(" · "),
+            color = P.Faint, style = SlothType.Small
+        )
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun KnownLine(l: BriefLine, numberOf: Map<String, Int>, onCite: (Int, String) -> Unit) {
+    val ns = l.cites.mapNotNull { numberOf[it] }.distinct().sorted()
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(l.text, color = P.Text, style = SlothType.Body.copy(fontFamily = SERIF))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            ns.forEach { n ->
+                Box(
+                    Modifier.size(width = 36.dp, height = 28.dp).clip(RoundedCornerShape(8.dp)).background(P.AccentSoft)
+                        .clickable(role = Role.Button, onClickLabel = "Show what source $n says") { onCite(n, l.text) },
+                    contentAlignment = Alignment.Center
+                ) { Text("$n", color = P.Accent, style = SlothType.Small) }
+            }
+        }
+    }
+}
+
+/** (2.9) What a source says for a line: its outlet, headline and the passage, and its three actions. */
+@Composable
+private fun CitationSheet(n: Int, line: String, s: EdStory, setup: EditionSetup, onShelf: Boolean, actions: StoryActions, onDismiss: () -> Unit) {
+    val note = Outlets.of(setup, s.outlet)
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = P.Card,
+        title = {
+            Text(
+                "$n · " + listOfNotNull(s.outlet.ifBlank { null }, note?.country?.takeIf { it.isNotBlank() }).joinToString(" · "),
+                color = P.Text, style = SlothType.Heading
+            )
+        },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(s.title, color = P.Text, style = SlothType.Body.copy(fontFamily = SERIF))
+                Text("The line:", color = P.Faint, style = SlothType.Small)
+                Text(line, color = P.Muted, style = SlothType.Small)
+                Text("What it says:", color = P.Faint, style = SlothType.Small)
+                Text(
+                    Briefs.passage(line, s), color = P.Text, style = SlothType.Body,
+                    modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(P.AccentSoft).padding(10.dp)
+                )
+                if (!Editions.hasClean(s)) Text("Only its headline and summary came with the paper.", color = P.Faint, style = SlothType.Small)
+            }
+        },
+        confirmButton = {
+            Row {
+                if (Editions.hasClean(s)) TextButton(onClick = { onDismiss(); actions.readClean(s) }) { Text("Read it here", color = P.Accent) }
+                if (s.url.isNotBlank() && !onShelf) TextButton(onClick = { actions.later(s) }) { Text("Save for later", color = P.Accent) }
+                if (s.url.isNotBlank()) TextButton(onClick = { onDismiss(); actions.openPage(s) }) { Text("Open the page", color = P.Accent) }
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Close", color = P.Muted) } }
+    )
+}
 
 @Composable
 private fun Spacer16() = Box(Modifier.height(16.dp))

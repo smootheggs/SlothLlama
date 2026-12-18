@@ -87,7 +87,8 @@ class EditionViewModel @Inject constructor(
     personas: PersonaRepository,
     @dagger.hilt.android.qualifiers.ApplicationContext private val context: android.content.Context,
     private val meaning: app.localmind.assistant.data.meaning.MeaningModel,
-    private val grouping: app.localmind.assistant.data.edition.ExpressGrouping
+    private val grouping: app.localmind.assistant.data.edition.ExpressGrouping,
+    private val writer: app.localmind.assistant.data.edition.ExpressWriter
 ) : ViewModel() {
 
     /** (1.96) Your devices in step: who could print the paper. */
@@ -170,6 +171,8 @@ class EditionViewModel @Inject constructor(
     init {
         // (2.8) The newest paper grouped across languages, when the meaning model is there.
         grouping.start()
+        // (2.9) And its summaries written and checked, on this tablet.
+        writer.start()
         viewModelScope.launch {
             store.load()
             runCatching { desk.load() }
@@ -868,6 +871,19 @@ class EditionViewModel @Inject constructor(
 
     fun setStrip(names: List<String>) = edit { it.copy(strip = names.distinct().take(Editions.MAX_STRIP)) }
     fun setKeepDays(days: Int) = edit { it.copy(keepDays = days.takeIf { d -> d in Editions.KEEP_CHOICES } ?: Editions.KEEP_DAYS) }
+
+    // --- (2.9) summaries you can check ---
+
+    val writerState: StateFlow<app.localmind.assistant.data.edition.WriterState> = writer.state
+
+    /** The Express is on screen (or not): summaries are written while it is, charging or not. */
+    fun shown(on: Boolean) = writer.shown(on)
+
+    fun setSummaries(scope: String) = edit {
+        it.copy(summaries = scope.takeIf { s -> s in app.localmind.assistant.domain.edition.Briefs.SCOPES } ?: app.localmind.assistant.domain.edition.Briefs.TOP)
+    }
+
+    fun setCorroboratedAt(n: Int) = edit { it.copy(corroboratedAt = n.coerceIn(2, 8)) }
 
     // --- (2.8) stories across languages ---
 

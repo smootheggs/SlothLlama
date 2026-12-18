@@ -229,7 +229,12 @@ fun EditionScreen(
     var paused by remember { mutableStateOf(false) }
     val voice = remember { arrayOfNulls<ReadAloud>(1) }
     DisposableEffect(Unit) {
-        onDispose { voice[0]?.shutdown() }
+        // (2.9) Summaries are written while the Express is open, charging or not.
+        viewModel.shown(true)
+        onDispose {
+            viewModel.shown(false)
+            voice[0]?.shutdown()
+        }
     }
     val listen: () -> Unit = {
         val e = shown?.edition
@@ -533,7 +538,10 @@ private fun Paper(
             val isRead = k in read
             val onShelf = st.url in shelved
             // (2.7) A story told by other outlets too opens its own page from its coverage line.
-            val coverage = if (st.articles.isEmpty()) null else app.localmind.assistant.domain.edition.Coverages.of(st, setup).line.ifBlank { null }
+            val cov = app.localmind.assistant.domain.edition.Coverages.of(st, setup)
+            // (2.9) With its mark, once its summary is written and checked.
+            val mark = app.localmind.assistant.domain.edition.Briefs.mark(s.brief(k), st, cov, setup.corroboratedAt, e.made)
+            val coverage = if (st.articles.isEmpty()) null else cov.line.ifBlank { null }?.let { l -> if (mark != null) "$l · $mark" else l }
             StoryRow(
                 st, big = lead && i == 0, read = isRead, now = now,
                 onOpen = { actions.tap(st) }, onMenu = { menuKey = k }, onLater = { actions.later(st) },
@@ -553,9 +561,11 @@ private fun Paper(
 
     storyOpen?.let { k -> Editions.news(e).firstOrNull { Editions.storyKey(it) == k } }?.let { st ->
         val k = Editions.storyKey(st)
+        val writing by vm.writerState.collectAsStateWithLifecycle()
         StoryPage(
             st, kicker = if (top.any { Editions.storyKey(it) == k }) "Top story" else sectionOf[k],
-            setup = setup, shelved = shelved, now = now, actions = actions, onClose = { storyOpen = null }
+            setup = setup, shelved = shelved, now = now, actions = actions, onClose = { storyOpen = null },
+            brief = s.brief(k), made = e.made, writing = writing
         )
         return
     }
