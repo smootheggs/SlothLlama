@@ -172,7 +172,9 @@ data class Settings(
     /** (1.29) How long the last papers took to gather (ms), for starting the next one early. */
     val editionTook: List<Long> = emptyList(),
     /** (1.29) When breaking headlines were last looked for. */
-    val breakingLook: Long = 0
+    val breakingLook: Long = 0,
+    /** (1.30) When the ticker's prices were last looked at. */
+    val quotesLook: Long = 0
 ) {
     companion object {
         val DEFAULT_FEEDS = listOf(
@@ -202,7 +204,9 @@ data class Saved(
     /** (1.21) Radio: favourite and recent stations, and the radio alarm. */
     val radio: Radio = Radio(),
     /** (1.29) Breaking stories already sent (their headlines' words), so none comes twice. */
-    val breakingSent: List<String> = emptyList()
+    val breakingSent: List<String> = emptyList(),
+    /** (1.30) The ticker's latest prices and today's looks, as last left in the mailbox. */
+    val quotes: app.slothlobster.jobs.QuotesOut? = null
 )
 
 /**

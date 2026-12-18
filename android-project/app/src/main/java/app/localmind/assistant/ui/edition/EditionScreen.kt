@@ -35,6 +35,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Archive
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.foundation.border
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -63,6 +66,7 @@ import app.localmind.assistant.domain.edition.Briefs
 import app.localmind.assistant.domain.edition.Roundups
 import app.localmind.assistant.domain.edition.Breaking
 import app.localmind.assistant.domain.edition.Timing
+import app.localmind.assistant.domain.edition.Ticker
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -476,6 +480,7 @@ private data class PaperPart(val key: String, val label: String, val unread: Int
  * it, the part you're in picked, a tap to jump there. Wide: news on the left, the desk and the
  * corners on the right.
  */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 private fun Paper(
     s: SavedEdition,
@@ -545,9 +550,30 @@ private fun Paper(
         val written = targets.count { s.brief(Editions.storyKey(it)) != null }
         Timing.readyLine(e, Timing.usualMinutes(took), written, targets.size, s.briefs.maxOfOrNull { it.at } ?: 0, ZoneId.systemDefault())
     }
+    // (2.13) The ticker's prices, the symbol whose sheet is open, and your tickers in the news.
+    val quotes by vm.quotes.collectAsStateWithLifecycle()
+    var symbolOpen by rememberSaveable(e.id) { mutableStateOf<String?>(null) }
+    val quoteOf = remember(quotes) { quotes?.quotes.orEmpty().associateBy { it.symbol } }
+    val tickerNews = remember(e.id, s.joins, setup.plan.ticker, setup.tickerNames, view) {
+        if (setup.plan.ticker.symbols.isEmpty()) emptyList() else Ticker.inNews(view.top + view.sections.flatMap { it.stories }, setup)
+    }
+    fun chipsFor(st: EdStory): List<app.localmind.assistant.domain.edition.TickerChip> =
+        if (!setup.tickerChips || setup.plan.ticker.symbols.isEmpty()) emptyList()
+        else Ticker.mentions(st, setup).map { sym -> quoteOf[sym]?.let(Ticker::chip) ?: app.localmind.assistant.domain.edition.TickerChip(sym, Ticker.label(sym), "", null) }
+    val symbolSheet: @Composable (String) -> Unit = { sym ->
+        SymbolSheet(
+            sym, quoteOf[sym], remember(sym, quotes) { vm.month(sym) },
+            tickerNews.filter { it.first == sym }.map { it.second }, Ticker.names(setup, sym),
+            onStory = { st -> symbolOpen = null; actions.tap(st) },
+            onFollow = { vm.followSymbol(sym) },
+            onNamesChange = { names -> vm.setTickerNames(sym, names) },
+            onRemove = { vm.removeSymbol(sym); symbolOpen = null }
+        )
+    }
     val parts = buildList {
         if (banner != null) add(PaperPart("flash", "Breaking", 0))
         if (top.isNotEmpty()) add(PaperPart("top", "Top stories", unread(top)))
+        if (setup.tickerPart && tickerNews.isNotEmpty()) add(PaperPart("tickers", "Tickers", 0))
         sections.forEach { add(PaperPart("s:" + it.name, it.name, if (laterOnly(it.name)) 0 else unread(it.stories))) }
         add(PaperPart("briefing", "Briefing", 0))
         add(PaperPart("desk", "The desk", 0))
@@ -598,7 +624,8 @@ private fun Paper(
                 popoverOpen = sideMenu && menuKey == k,
                 onPopoverDismiss = { menuKey = null },
                 coverage = coverage, onCoverage = { onStoryOpen(k) },
-                note = roundup?.let { "Round-up of several stories" }
+                note = roundup?.let { "Round-up of several stories" },
+                tickers = chipsFor(st), onTicker = { symbolOpen = it }
             ) {
                 StoryMenu(
                     st, isRead, onShelf, setup, at?.named, now, actions, onDismiss = { menuKey = null },
@@ -676,6 +703,8 @@ private fun Paper(
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 4.dp)
                     )
                 }
+                // (2.13) The moving ticker, when it has symbols.
+                if (setup.plan.ticker.symbols.isNotEmpty()) TickerBand(quotes, setup) { symbolOpen = it }
                 // (2.8) While this paper's stories are being joined across languages.
                 val grouping by vm.groupingState.collectAsStateWithLifecycle()
                 (grouping as? app.localmind.assistant.data.edition.GroupingState.Working)?.takeIf { it.paperId == e.id }?.let { w ->
@@ -689,6 +718,7 @@ private fun Paper(
                 if (setup.strip.isNotEmpty()) MarketStrip(tiles)
                 val news: @Composable () -> Unit = {
                     if (top.isNotEmpty()) block("top", "Top stories", top, true)
+                    if (setup.tickerPart) TickersInNews(tickerNews, onStory = { actions.tap(it) }, modifier = anchor("tickers"))
                     sections.forEach { sec ->
                         if (laterOnly(sec.name)) {
                             // (1.97) Its stories went to Later: one line here, the stories a tap away.
@@ -731,6 +761,25 @@ private fun Paper(
                 }
             }
         }
+        }
+        // (2.13) A symbol's sheet: sideways, beside the paper.
+        if (sideMenu) symbolOpen?.let { sym ->
+            Column(
+                Modifier.align(Alignment.CenterEnd).fillMaxHeight().width(380.dp).background(P.Card)
+                    .border(1.dp, P.Border).verticalScroll(rememberScrollState())
+            ) {
+                BackHandler { symbolOpen = null }
+                Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.End) {
+                    IconButton(onClick = { symbolOpen = null }) { Icon(Icons.Outlined.Close, contentDescription = "Close", tint = P.Text) }
+                }
+                symbolSheet(sym)
+            }
+        }
+    }
+    // (2.13) Upright, a symbol's sheet comes up from the bottom.
+    if (!sideMenu) symbolOpen?.let { sym ->
+        ModalBottomSheet(onDismissRequest = { symbolOpen = null }, containerColor = P.Card) {
+            Column(Modifier.verticalScroll(rememberScrollState())) { symbolSheet(sym) }
         }
     }
     if (!sideMenu) {

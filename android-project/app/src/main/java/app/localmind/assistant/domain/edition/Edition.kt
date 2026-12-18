@@ -108,6 +108,8 @@ data class EditionPlan(
     val early: Boolean = false,
     /** (2.12, Lobster 1.29) Breaking headlines between papers. */
     val breaking: BreakingPlan = BreakingPlan(),
+    /** (2.13, Lobster 1.30) The moving ticker's symbols, looked at between papers. */
+    val ticker: TickerPlan = TickerPlan(),
     /**
      * (1.96, Lobster 1.18) Keep the plan but make no timed editions (and no daily brief): another
      * device prints the paper. An edition asked for with [now] is still made.
@@ -302,7 +304,12 @@ data class EditionSetup(
     val roundups: String = Roundups.OUT,
     /** (2.11) Your own round-up words, and the built-in ones you switched off. */
     val roundupAdded: List<String> = emptyList(),
-    val roundupOff: List<String> = emptyList()
+    val roundupOff: List<String> = emptyList(),
+    /** (2.13) Your names for a ticker symbol in the news, by symbol (else Ticker.BUILT_IN's). */
+    val tickerNames: Map<String, List<String>> = emptyMap(),
+    /** (2.13) Ticker chips on the stories that name your symbols, and a part of their own. */
+    val tickerChips: Boolean = true,
+    val tickerPart: Boolean = true
 ) {
     /** Changed since the Lobster last took it. */
     val unsent: Boolean get() = changedAt > sentAt
@@ -512,12 +519,14 @@ object Editions {
             sections = s.plan.sections.take(12), corners = s.plan.corners.take(10), times = s.plan.times.take(4),
             top = s.plan.top.coerceIn(0, MAX_TOP), topAtLeast = s.plan.topAtLeast.coerceIn(2, 5),
             lift = s.plan.lift.take(30), mute = s.plan.mute.take(30), muteOutlets = s.plan.muteOutlets.take(60),
-            headlineOnly = emptyList(), pool = emptyList(), roundups = emptyList(), breaking = Breaking.bounded(s.plan.breaking),
+            headlineOnly = emptyList(), pool = emptyList(), roundups = emptyList(), breaking = Breaking.bounded(s.plan.breaking), ticker = Ticker.bounded(s.plan.ticker),
             coverage = s.plan.coverage.filter { Sections.edition(it) != null }.distinct().take(MAX_COVERAGE_EDITIONS)
         ),
         group = s.group.takeIf { it in Grouping.LEVELS } ?: Grouping.USUAL,
         summaries = s.summaries.takeIf { it in Briefs.SCOPES } ?: Briefs.TOP,
         corroboratedAt = s.corroboratedAt.coerceIn(2, 8),
+        tickerNames = s.tickerNames.entries.filter { Ticker.valid(it.key) }.take(Ticker.MAX_SYMBOLS * 2)
+            .associate { (k, v) -> k to v.map { it.trim().take(40) }.filter { it.isNotEmpty() }.distinct().take(Ticker.MAX_NAMES) },
         starters = s.starters.take(20),
         desk = s.desk.take(10),
         tapPage = s.tapPage.take(100),

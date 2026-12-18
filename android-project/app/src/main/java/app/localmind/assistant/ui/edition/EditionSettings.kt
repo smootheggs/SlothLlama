@@ -117,6 +117,10 @@ internal fun EditionSettings(setup: EditionSetup, personas: List<Persona>, vm: E
             RoundupsPage(setup, vm, onBack = { page = "" })
             return
         }
+        PAGE_TICKER -> {
+            TickerPage(setup, vm, onBack = { page = "" })
+            return
+        }
     }
     if (picking) {
         NewSectionPage(setup, vm, onPicked = { vm.openSection(it, isNew = true) }, onCancel = { vm.setPicking(false) })
@@ -229,6 +233,9 @@ internal fun EditionSettings(setup: EditionSetup, personas: List<Persona>, vm: E
                 val headlines = setup.outlets.count { it.read == app.localmind.assistant.domain.edition.Outlets.HEADLINE }
                 NavRow("Outlets", "${setup.outlets.size} noted by you" + (if (headlines > 0) " · $headlines headline only" else "") + " · ${plan.muteOutlets.size} left out") { page = PAGE_OUTLETS }
                 NavRow("Markets strip", setup.strip.joinToString(", ", transform = Editions::stripLabel).ifBlank { "Hidden" }) { page = PAGE_STRIP }
+                // (2.13) The moving ticker, from the Lobster's looks at Tiingo.
+                NavRow("Ticker", plan.ticker.symbols.joinToString(", ") { app.localmind.assistant.domain.edition.Ticker.label(it) }.ifBlank { "Hidden" } +
+                    if (plan.ticker.symbols.isEmpty()) "" else " · every ${plan.ticker.everyMin} min") { page = PAGE_TICKER }
 
                 // (2.9) Summaries written and checked on the tablet.
                 SectionHead("Summaries you can check")
@@ -703,6 +710,7 @@ private const val PAGE_SOURCES = "sources"
 private const val PAGE_OUTLETS = "outlets"
 private const val PAGE_STRIP = "strip"
 private const val PAGE_ROUNDUPS = "roundups"
+private const val PAGE_TICKER = "ticker"
 
 /** A row that opens a page of its own. */
 @Composable

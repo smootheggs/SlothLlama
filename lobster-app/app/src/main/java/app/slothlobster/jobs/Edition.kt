@@ -117,6 +117,8 @@ data class EditionPlan(
     val early: Boolean = false,
     /** (1.29) Breaking headlines between papers. */
     val breaking: BreakingPlan = BreakingPlan(),
+    /** (1.30) The moving ticker: its symbols, looked at between papers (Tiingo, with your key). */
+    val ticker: TickerPlan = TickerPlan(),
     /**
      * (1.18) Another of your devices prints the paper: keep the plan, but make no edition at its
      * times (and no daily brief). One asked for ([now], or Make one from the Lobster) is still made.
@@ -331,7 +333,8 @@ object Editions {
             pool = pool(p.pool, p.sections.take(MAX_SECTIONS).map { name(it.name, "News") }),
             coverage = p.coverage.map { it.trim() }.filter { Sift.edition(it) != null }.distinct().take(MAX_COVERAGE_EDITIONS),
             roundups = roundupWords(p.roundups),
-            breaking = Breaking.bounded(p.breaking)
+            breaking = Breaking.bounded(p.breaking),
+            ticker = Quotes.bounded(p.ticker)
         )
     }
 

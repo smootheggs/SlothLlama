@@ -119,6 +119,8 @@ class Engine(private val lobster: Lobster) {
                 store.log("problem", "Couldn't carry devices in step", e.message.orEmpty())
             }
             checkRepeats()
+            // (1.30) The ticker's prices first: a few requests, before any long job.
+            maybeQuotes()
             resting.clear()
             while (!lobster.isPaused()) {
                 val next = store.value.jobs.filter { it.state == JobState.QUEUED && it.id !in resting }.minByOrNull { it.createdAt } ?: break
@@ -1403,6 +1405,51 @@ class Engine(private val lobster: Lobster) {
         } catch (e: Exception) {
             store.log("problem", "Couldn't look for breaking headlines", friendly(e))
         }
+    }
+
+    /**
+     * (1.30) The ticker: when a look is due (Quotes.due), Tiingo asked for the US tickers (IEX), FX
+     * and crypto, three requests at most, with your key in a header; what comes back is laid over
+     * today's looks and left in the mailbox (quotes.lobster), overwritten each time. A symbol that
+     * doesn't answer keeps its last price; a problem is said in the file, so SlothLlama shows why.
+     */
+    private suspend fun maybeQuotes() {
+        val plan = store.value.settings.edition?.ticker
+        if (plan == null || plan.symbols.isEmpty()) {
+            if (store.value.quotes != null) {
+                store.update { it.copy(quotes = null) }
+                runCatching { mailbox.writeQuotes(null) }
+            }
+            return
+        }
+        val now = System.currentTimeMillis()
+        val symbols = Quotes.due(plan, store.value.settings.quotesLook, now)
+        if (symbols.isEmpty() || !mailbox.isReady()) return
+        store.update { it.copy(settings = it.settings.copy(quotesLook = now)) }
+        val key = lobster.tiingoKey()
+        val fresh = ArrayList<Quote>()
+        var problem = if (key == null) "needs a Tiingo key (SlothLobster settings, Market data)" else ""
+        if (key != null) {
+            suspend fun rows(url: String?): kotlinx.serialization.json.JsonArray? {
+                url ?: return null
+                return try {
+                    val page = Web.get(url, asBrowser = false, headers = mapOf("Authorization" to "Token $key", "Content-Type" to "application/json"))
+                    kotlinx.serialization.json.Json.parseToJsonElement(page.text) as? kotlinx.serialization.json.JsonArray
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    problem = friendly(e)
+                    null
+                }
+            }
+            rows(Quotes.iexUrl(symbols))?.let { fresh += Quotes.parseIex(it) }
+            rows(Quotes.fxUrl(symbols))?.let { fresh += Quotes.parseFx(it) }
+            rows(Quotes.cryptoUrl(symbols, now))?.let { fresh += Quotes.parseCrypto(it) }
+        }
+        val out = Quotes.merge(store.value.quotes, fresh, plan.symbols, now, problem)
+        store.update { it.copy(quotes = out) }
+        runCatching { mailbox.writeQuotes(out) }.onFailure { store.log("problem", "Couldn't leave the ticker's prices", it.message.orEmpty()) }
+        if (problem.isNotEmpty()) store.log("problem", "The ticker's prices", problem)
     }
 
     private suspend fun sendBreaking(plan: EditionPlan, story: EdStory, outlets: Int, now: Long) {

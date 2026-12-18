@@ -4,6 +4,39 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 2.13.0 — 2026-12-18
+
+**Markets: the moving ticker (part 8 of the news portal)**
+
+- **The ticker**: under the masthead, your symbols moving past, each with its price and its move
+  (US tickers against yesterday's close; FX and crypto against the day's first price). Tap Stop
+  (or the ticker) to hold it still and scroll it by hand; with Android's "remove animations" on it
+  never moves. Under it: where the prices are from, when, and anything that went wrong.
+- **A symbol's sheet** (a tap on a stopped ticker or on a chip): its price and move, today's
+  range, today's line from the ticker's own looks with yesterday's close dashed across, the last
+  month from SlothDesk's closes, the stories in today's paper that name it, and Follow in the news
+  (a section from its names), its names, and Remove. Upright it comes up from the bottom;
+  sideways it sits beside the paper.
+- **Your tickers in the news**: a story whose headline or summary names one of your symbols
+  shows its chip with the move, and a part after the top stories lists each symbol with its
+  stories. Names are built in for common symbols (GLD is gold and bullion; NVDA, Nvidia;
+  EUR/USD, the euro and the ECB) and yours to change; "Golden State" isn't gold.
+- **Settings → Ticker**: up to 20 symbols (US tickers, fx:EURUSD, crypto:BTCUSD), every 5, 10 or
+  15 minutes, market hours or around the clock (crypto always), and what that costs of Tiingo's
+  free plan (50 requests an hour, 1,000 a day), said before you choose.
+- SlothLlama never goes online for prices: the Lobster leaves them in the mailbox.
+
+## SlothLobster 1.30.0 — 2026-12-18
+
+**Markets: the moving ticker (part 8 of the news portal)**
+
+- The plan's `ticker`: the Lobster looks at Tiingo (with the key it already keeps, in a header)
+  when a look is due, in its round: every US ticker in one IEX request (Tiingo's last price,
+  yesterday's close, today's range), FX top of book in one, crypto's 15-minute bars for today in
+  one. US tickers and FX in market hours unless asked around the clock; crypto always. Today's
+  looks are kept; a symbol that doesn't answer keeps its last price. Left in the mailbox as
+  `quotes.lobster`, sealed and overwritten at each look; removed when the ticker has no symbols.
+
 ## SlothLlama 2.12.0 — 2026-12-18
 
 **Ready on time, and breaking headlines (part 7 of the news portal)**

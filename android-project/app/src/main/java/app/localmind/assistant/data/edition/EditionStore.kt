@@ -144,6 +144,17 @@ class EditionStore @Inject constructor(@ApplicationContext context: Context) {
 
     suspend fun load() = withContext(Dispatchers.IO) { loadBlocking() }
 
+    // --- the ticker (2.13) ---
+
+    private val _quotes = MutableStateFlow<app.localmind.assistant.domain.edition.QuotesOut?>(null)
+    /** The ticker's latest prices, as the Lobster left them in the mailbox; null when there are none. */
+    val quotes: StateFlow<app.localmind.assistant.domain.edition.QuotesOut?> = _quotes.asStateFlow()
+
+    /** The ticker's file (its text), or null when the Lobster has taken it away. */
+    fun keepQuotes(text: String?) {
+        _quotes.value = text?.let { app.localmind.assistant.domain.edition.Ticker.parse(it) }
+    }
+
     // --- breaking headlines (2.12) ---
 
     private val breakingFile = File(dir, "breaking.json")

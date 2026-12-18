@@ -307,6 +307,11 @@ the pictures to `app/build/outputs/roborazzi/`.
   ready and how far its summaries have got. **Breaking headlines**: between papers, a story enough
   outlets carry within an hour (you choose how many and how long) comes as a banner at the top of
   the paper, with its outlets, and as a notice outside quiet hours.
+  **The ticker** (2.13, SlothLobster 1.30): your symbols (US tickers, FX, crypto) moving under the
+  masthead, from the Lobster's looks at Tiingo with your key; tap to stop it and open a symbol's
+  sheet (today's line, the last month from SlothDesk, the stories that name it, Follow in the
+  news). Stories that name your symbols carry their chips, and a part lists them. Settings →
+  Ticker says what it costs of Tiingo's free plan.
   **Sections from anything** (1.95, needs SlothLobster 1.17): **+ New section** asks what it's about:
   a country or region from the Atlas (Venezuela brings Venezuela, Venezuelan, venezolano, Caracas
   and its biggest cities, in the language of the news you pick: Spanish from Venezuela's own Google

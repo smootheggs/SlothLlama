@@ -146,6 +146,10 @@ Wed"), **Continue** and **New chat**, **Favourites**, then three pillars and a q
     ones took (**gathering time**, `started` to `made`). **Breaking headline**: a story enough
     outlets carry within the time you set, sent between papers; a **look** is one check for them.
     **Golden set**: the known cases the tests hold the rules to.
+  - (Llama 2.13, Lobster 1.30) **Ticker**: your symbols' prices under the masthead; a **look** is
+    one round of requests to Tiingo; a **symbol's sheet**; a symbol's **names** (how a story names
+    it); **your tickers in the news**. Avoid: "live" or "real-time" (IEX is one venue, and looks
+    are minutes apart).
 - **Atlas**: the world map on the tablet (Natural Earth, Equal Earth projection, borders **de
   facto**: as held on the ground). **Looks**: Night, White, Paper. **Relief**: the shaded relief
   layer, on or off. **Places**: the place a story or article names, found on the tablet, linking

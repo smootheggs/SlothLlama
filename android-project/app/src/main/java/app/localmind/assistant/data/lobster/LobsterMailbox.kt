@@ -274,6 +274,9 @@ class LobsterMailbox @Inject constructor(
         refreshLocked()
     }
 
+    /** When the ticker's file was last read (its modified time), so it's read again only when new. */
+    @Volatile private var quotesStamp = 0L
+
     private fun refreshLocked() {
         val enabled = prefs.getBoolean(KEY_ENABLED, false)
         val chosen = prefs.getString(KEY_FOLDER, null)
@@ -285,6 +288,18 @@ class LobsterMailbox @Inject constructor(
         val key = key()
         val status = root.findFile(STATUS)?.let { f -> read(f)?.let { MailboxCrypto.open(key, "status", it) } }
             ?.let { runCatching { json.decodeFromString(LobsterStatus.serializer(), String(it)) }.getOrNull() }
+        // (2.13) The ticker's prices, read again only when the Lobster has left new ones.
+        val quotesFile = root.findFile(QUOTES)
+        if (quotesFile == null) {
+            if (quotesStamp != 0L) editions.keepQuotes(null)
+            quotesStamp = 0L
+        } else if (quotesFile.lastModified() != quotesStamp) {
+            // A file still being written (or synced) doesn't open: tried again next time.
+            read(quotesFile)?.let { MailboxCrypto.open(key, "quotes", it) }?.let {
+                editions.keepQuotes(String(it, Charsets.UTF_8))
+                quotesStamp = quotesFile.lastModified()
+            }
+        }
         val catchFiles = dir(root, CATCH).listFiles().filter { it.isFile && it.name?.endsWith(".catch") == true }
             .sortedByDescending { it.name }
         val now = System.currentTimeMillis()
@@ -611,6 +626,8 @@ class LobsterMailbox @Inject constructor(
         /** The catch kind the Lobster gives a page saved for later. */
         const val LATER = "later"
         const val STATUS = "status.lobster"
+        /** (2.13) The ticker's prices, left by the Lobster and overwritten at each look. */
+        const val QUOTES = "quotes.lobster"
         const val STOP = "STOP"
         /** (1.89) Devices in step: sync/out has this device's snapshot, sync/in the others'. */
         const val SYNC = "sync"

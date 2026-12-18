@@ -255,6 +255,20 @@ SlothLlama's Express (only when SlothLlama is signed with the same key). Only th
 are remembered, so it isn't sent twice. SlothLlama keeps breaking stories two days (`breaking.json`
 beside the papers) and shows the newest as a banner for half a day, until dismissed.
 
+**The ticker (SlothLlama 2.13, SlothLobster 1.30).** The plan's `ticker` is `{ "symbols" (up to 20:
+US tickers such as "GLD", "fx:EURUSD", "crypto:BTCUSD"), "everyMin" (5, 10 or 15), "allDay" }`.
+When a look is due (in the Lobster's round: every 30 seconds while it stays awake, else every 15
+minutes), the Lobster asks Tiingo with the key it keeps, in a header: `iex/?tickers=…` for the US
+tickers (`tngoLast`, `prevClose`, `high`, `low`), `tiingo/fx/top?tickers=…` for FX (the mid), and
+`tiingo/crypto/prices?tickers=…&startDate=<today UTC>&resampleFreq=15min` for crypto. US tickers
+and FX are looked at in US market hours (09:30 to 16:00 New York, weekdays) unless `allDay`;
+crypto always. It leaves `quotes.lobster` at the mailbox's top, sealed with the pairing key
+(type `quotes`) and overwritten each time: `{ "format": "slothexpress-quotes", "v": 1, "at",
+"source", "quotes": [ { "symbol", "last", "ref", "refIs", "high", "low", "at", "points": [[ms,
+price], …] } ], "problem" }`. `ref` is yesterday's close for a US ticker, the first price seen
+that day for FX, and the day's first open (midnight UTC) for crypto; `points` are that day's looks
+(120 at most). A symbol that doesn't answer keeps its last quote. With no symbols the file goes.
+
 **Quiet (SlothLlama 1.96, SlothLobster 1.18).** A plan with `"quiet": true` is kept, but the
 Lobster makes no edition at its times, sets no alarm for them and makes no daily brief: another
 of your devices prints the paper. An edition asked for (`now`) is still made.

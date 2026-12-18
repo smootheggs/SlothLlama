@@ -148,6 +148,30 @@ class Mailbox(private val context: Context, private val prefs: SharedPreferences
         if (!tmp.renameTo(STATUS)) tmp.delete()
     }
 
+    // --- the ticker (1.30) ---
+
+    /** The ticker's prices, sealed like the heartbeat and overwritten at each look; none removes them. */
+    fun writeQuotes(quotes: app.slothlobster.jobs.QuotesOut?) {
+        val root = folder() ?: return
+        if (quotes == null) {
+            root.findFile(QUOTES)?.delete()
+            return
+        }
+        val key = key() ?: return
+        val bytes = MailboxCrypto.seal(key, "quotes", json.encodeToString(app.slothlobster.jobs.QuotesOut.serializer(), quotes).toByteArray())
+        val tmpName = "$QUOTES.${UUID.randomUUID().toString().take(6)}.tmp"
+        val tmp = root.createFile("application/octet-stream", tmpName) ?: return
+        val ok = runCatching {
+            context.contentResolver.openOutputStream(tmp.uri, "w")?.use { it.write(bytes) } != null
+        }.getOrDefault(false)
+        if (!ok) {
+            tmp.delete()
+            return
+        }
+        root.findFile(QUOTES)?.delete()
+        if (!tmp.renameTo(QUOTES)) tmp.delete()
+    }
+
     // --- models (1.15) ---
     // Model files are big and public, so they're stored as they are (not encrypted) in models/;
     // the catch that says one is ready is sealed and carries its SHA-256, which SlothLlama checks.
@@ -249,6 +273,8 @@ class Mailbox(private val context: Context, private val prefs: SharedPreferences
         const val ORDERS = "orders"
         const val CATCH = "catch"
         const val STATUS = "status.lobster"
+        /** (1.30) The ticker's prices. */
+        const val QUOTES = "quotes.lobster"
         const val STOP = "STOP"
         const val MODELS = "models"
         private const val MAX_FILE_BYTES = 1L * 1024 * 1024

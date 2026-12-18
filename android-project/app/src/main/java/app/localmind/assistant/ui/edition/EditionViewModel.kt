@@ -32,6 +32,7 @@ import app.localmind.assistant.domain.edition.Editions
 import app.localmind.assistant.domain.edition.KeyWord
 import app.localmind.assistant.domain.edition.MarketTile
 import app.localmind.assistant.domain.edition.Roundups
+import app.localmind.assistant.domain.edition.Ticker
 import app.localmind.assistant.domain.edition.SavedEdition
 import app.localmind.assistant.domain.persona.ChineseScript
 import app.localmind.assistant.domain.persona.Persona
@@ -956,6 +957,57 @@ class EditionViewModel @Inject constructor(
     }
 
     fun lobsterReadsBreaking(): Boolean = lobsterVersion.value?.let { Editions.lobsterAtLeast(it, 1, 29) } == true
+
+    // --- the ticker (2.13) ---
+
+    /** The ticker's latest prices, as the Lobster left them. */
+    val quotes: StateFlow<app.localmind.assistant.domain.edition.QuotesOut?> = store.quotes
+
+    fun lobsterReadsTicker(): Boolean = lobsterVersion.value?.let { Editions.lobsterAtLeast(it, 1, 30) } == true
+
+    private fun ticker(change: (app.localmind.assistant.domain.edition.TickerPlan) -> app.localmind.assistant.domain.edition.TickerPlan) = edit {
+        it.copy(plan = it.plan.copy(ticker = Ticker.bounded(change(it.plan.ticker))))
+    }
+
+    /** Adds a symbol as typed; says why when it can't. */
+    fun addSymbol(raw: String) {
+        val s = Ticker.tidy(raw)
+        val have = setup.value.plan.ticker.symbols
+        _message.value = when {
+            s.isEmpty() -> return
+            !Ticker.valid(s) -> "Not a symbol the ticker knows: a US ticker (GLD), fx:EURUSD or crypto:BTCUSD"
+            s in have -> "${Ticker.label(s)} is on the ticker already"
+            have.size >= Ticker.MAX_SYMBOLS -> "Twenty symbols is the most: take one off first"
+            else -> { ticker { it.copy(symbols = it.symbols + s) }; return }
+        }
+    }
+
+    fun removeSymbol(s: String) = ticker { it.copy(symbols = it.symbols - s) }
+    fun setTickerEvery(min: Int) = ticker { it.copy(everyMin = min) }
+    fun setTickerAllDay(on: Boolean) = ticker { it.copy(allDay = on) }
+    fun setTickerChips(on: Boolean) = edit { it.copy(tickerChips = on) }
+    fun setTickerPart(on: Boolean) = edit { it.copy(tickerPart = on) }
+
+    /** Your names for a symbol in the news; none goes back to the built-in ones. */
+    fun setTickerNames(symbol: String, names: List<String>) = edit {
+        val clean = names.map { n -> n.trim().take(40) }.filter { n -> n.isNotEmpty() }.distinct().take(Ticker.MAX_NAMES)
+        it.copy(tickerNames = if (clean.isEmpty()) it.tickerNames - symbol else it.tickerNames + (symbol to clean))
+    }
+
+    /** "Follow in the news": a section from the symbol's names, sent with the next paper. */
+    fun followSymbol(symbol: String) {
+        val st = setup.value
+        if (st.plan.sections.size >= MAX_SECTIONS) { _message.value = "Twelve sections is the most: remove one to follow this"; return }
+        val sec = Ticker.followSection(st, symbol, newSectionId(), 4) ?: run { _message.value = "Give ${Ticker.label(symbol)} a name to follow it by"; return }
+        if (st.plan.sections.any { it.name == sec.name }) { _message.value = "There's a ${sec.name} section already"; return }
+        edit { s -> s.copy(plan = s.plan.copy(sections = (s.plan.sections + sec).take(MAX_SECTIONS))) }
+        _message.value = "A ${sec.name} section in the next paper: ${sec.match.joinToString(", ")}"
+    }
+
+    /** SlothDesk's last month for a symbol, when its prices have it. */
+    fun month(symbol: String): Ticker.Month? = desk.prices.value?.series?.get(symbol)?.let { s ->
+        Ticker.month(s.dates, if (s.kind == "bars") s.closes else s.values)
+    }
 
     fun setSummaries(scope: String) = edit {
         it.copy(summaries = scope.takeIf { s -> s in app.localmind.assistant.domain.edition.Briefs.SCOPES } ?: app.localmind.assistant.domain.edition.Briefs.TOP)
