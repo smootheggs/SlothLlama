@@ -297,6 +297,11 @@ the pictures to `app/build/outputs/roborazzi/`.
   a story's page saves **the whole story to Later**: its summary, the sources with their links and
   every article read clean, as one text. Summaries are also written **with the app closed** while
   the tablet charges (up to nine minutes a run, hourly and soon after a paper arrives).
+  **Round-ups** (2.11, SlothLobster 1.28): a headline that gathers several stories ("The week in
+  review: …", "Revue de presse") is left out of the paper, as one of its stories could match a
+  section while the rest don't; or kept and marked, if you'd rather. Never joined or summarised.
+  Its words (about 140 built in, in eight languages) can be switched off, added to and tried
+  against a headline in Settings → Filters → Round-ups.
   **Sections from anything** (1.95, needs SlothLobster 1.17): **+ New section** asks what it's about:
   a country or region from the Atlas (Venezuela brings Venezuela, Venezuelan, venezolano, Caracas
   and its biggest cities, in the language of the news you pick: Spanish from Venezuela's own Google

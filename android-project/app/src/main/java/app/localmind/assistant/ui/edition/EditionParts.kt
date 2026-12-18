@@ -121,6 +121,8 @@ internal fun StoryRow(
     onPopoverDismiss: () -> Unit = {},
     /** (2.7) How widely it was carried ("23 outlets · 9 countries"), opening its story page. */
     coverage: String? = null,
+    /** (2.11) A line above the small print, such as "Round-up of several stories". */
+    note: String? = null,
     onCoverage: () -> Unit = {},
     popover: @Composable () -> Unit = {}
 ) {
@@ -146,6 +148,7 @@ internal fun StoryRow(
                 if (story.summary.isNotBlank() && !read) {
                     Text(story.summary, color = P.Muted, fontSize = 14.sp, lineHeight = 20.sp, maxLines = if (big) 4 else 2, overflow = TextOverflow.Ellipsis)
                 }
+                if (note != null) Text(note, color = P.Muted, style = SlothType.Small, fontWeight = FontWeight.Medium)
                 val small = Editions.smallPrint(story, now, outlets = coverage == null)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (read) Icon(Icons.Outlined.Check, contentDescription = "Read", tint = P.Faint, modifier = Modifier.size(14.dp).padding(end = 4.dp))

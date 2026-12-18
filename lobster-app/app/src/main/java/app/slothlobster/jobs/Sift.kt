@@ -70,17 +70,38 @@ object Sift {
     private fun found(words: List<Word>, text: String): List<Word> = words.filter { it.inText(text) }
 
     /**
+     * (1.28) Whether a headline is a round-up of several stories ("The week in review: …", "Five
+     * things to know today", "Revue de presse", "新闻速览"), and by what: one of SlothLlama's round-up
+     * words in the headline, or two semicolons or more (several stories in one line). A round-up
+     * can carry a section's word for one of its stories while the rest are about other things, so
+     * it's never judged as a story. Null when it isn't one, or when the plan sends no words (round-ups
+     * kept).
+     */
+    fun roundup(title: String, words: List<Word>): String? {
+        if (words.isEmpty()) return null
+        val t = fold(title)
+        found(words, t).firstOrNull()?.let { return it.label }
+        if (title.count { it == ';' || it == '；' } >= 2) return "several stories in one headline"
+        return null
+    }
+
+    /**
      * Judges one story for a section. In order, and the first that applies decides: an outlet left
-     * out (everywhere or here), a muted word, a section's never word (headline or summary: never beats
+     * out (everywhere or here), a muted word, a round-up (1.28), a section's never word (headline or summary: never beats
      * everything), the section's words in the headline (or summary, if it asks) with enough of them,
      * then one of the narrowing words. A section without words of its own keeps what's left.
      */
-    fun judge(item: FeedItem, outlet: String, rules: Rules, mute: List<Word> = emptyList(), muteOutlets: Set<String> = emptySet()): Verdict {
+    fun judge(
+        item: FeedItem, outlet: String, rules: Rules, mute: List<Word> = emptyList(), muteOutlets: Set<String> = emptySet(),
+        roundups: List<Word> = emptyList()
+    ): Verdict {
         val o = fold(outlet).trim()
         if (o.isNotEmpty() && (o in muteOutlets || o in rules.neverFrom)) return Verdict(false, "you left out ${outlet.take(40)}")
         val title = fold(item.title)
         val both = title + "\n" + fold(item.summary)
         found(mute, both).firstOrNull()?.let { return Verdict(false, "muted: ${it.label}") }
+        // (1.28) A round-up of several stories isn't one story, whichever of its words matched.
+        roundup(item.title, roundups)?.let { return Verdict(false, "a round-up: ${it.take(40)}") }
         found(rules.never, both).firstOrNull()?.let { return Verdict(false, "never: ${it.label}") }
         val where = if (rules.inSummary) both else title
         val hits = if (rules.gated) found(rules.match, where) else emptyList()

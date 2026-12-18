@@ -48,7 +48,9 @@ class ExpressSender @Inject constructor(
         scope.launch {
             store.load()
             val me = sync.get().state.map { it.paired to it.deviceId }.distinctUntilChanged()
-            combine(store.setup, me) { s, (paired, id) -> Triple(s, paired, id) }
+            // (2.11) The Lobster's version too, so one updated to read round-ups gets their words.
+            val version = mailbox.state.map { it.status?.version }.distinctUntilChanged()
+            combine(store.setup, me, version) { s, (paired, id), _ -> Triple(s, paired, id) }
                 .debounce(AUTO_SEND_MS)
                 .collect { (s, paired, id) -> runCatching { autoSend(s, paired, id) } }
         }
@@ -73,7 +75,11 @@ class ExpressSender @Inject constructor(
         // Never set up here: the Lobster's daily brief stays until you send the settings yourself.
         if (setup.sentAt == 0L && !pressing) return
         val roleChanged = prefs.getBoolean(KEY_QUIET, false) != quiet
-        if (!setup.unsent && !roleChanged) return
+        // (2.11) A Lobster just updated to read round-ups gets the plan again, with their words.
+        val version = mailbox.state.value.status?.version
+        val readsNow = !version.isNullOrBlank() && Editions.lobsterAtLeast(version, 1, 28)
+        val upgraded = readsNow && !prefs.getBoolean(KEY_ROUNDUPS, false)
+        if (!setup.unsent && !roleChanged && !upgraded) return
         send(now = false)
     }
 
@@ -97,11 +103,13 @@ class ExpressSender @Inject constructor(
             else -> Editions.MAX_PLAN_CHARS
         }
         val at = System.currentTimeMillis()
-        val text = Editions.planOrder(s, now, at, max, quiet = quiet, packs = packs)
+        // (2.11) SlothLobster 1.28 leaves round-ups out itself, given the words.
+        val roundups = !version.isNullOrBlank() && Editions.lobsterAtLeast(version, 1, 28)
+        val text = Editions.planOrder(s, now, at, max, quiet = quiet, packs = packs, roundups = roundups)
             ?: error(if (old) "Too long for this Lobster: update it to 1.17, or take a few words out" else "Too many sources or words for one order: take a few out")
         mailbox.send(OrderKind.EDITION, text, deliver = "edition")
         store.saveSetup { it.copy(sentAt = at) }
-        prefs.edit().putBoolean(KEY_QUIET, quiet).apply()
+        prefs.edit().putBoolean(KEY_QUIET, quiet).putBoolean(KEY_ROUNDUPS, roundups).apply()
         when {
             now && quiet -> "Sent: this device's Lobster makes one now"
             now -> "Sent: the Lobster will make an edition now"
@@ -111,6 +119,7 @@ class ExpressSender @Inject constructor(
 
     private companion object {
         const val KEY_QUIET = "sent_quiet"
+        const val KEY_ROUNDUPS = "sent_roundups"
         /** A little after the last change, so a section being edited isn't sent at every tap. */
         const val AUTO_SEND_MS = 20_000L
     }

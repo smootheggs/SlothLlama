@@ -47,6 +47,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.localmind.assistant.domain.edition.Roundups
 import app.localmind.assistant.domain.edition.CornerLanguage
 import app.localmind.assistant.domain.edition.EditionCorner
 import app.localmind.assistant.domain.edition.EditionSection
@@ -110,6 +111,10 @@ internal fun EditionSettings(setup: EditionSetup, personas: List<Persona>, vm: E
         }
         PAGE_STRIP -> {
             StripPage(setup, vm, onBack = { page = "" })
+            return
+        }
+        PAGE_ROUNDUPS -> {
+            RoundupsPage(setup, vm, onBack = { page = "" })
             return
         }
     }
@@ -202,6 +207,12 @@ internal fun EditionSettings(setup: EditionSetup, personas: List<Persona>, vm: E
                 WordChips("Lift", "Stories with these words come first in their section", plan.lift) { words -> vm.edit { it.copy(plan = it.plan.copy(lift = words)) } }
                 WordChips("Mute", "Stories with these words are left out", plan.mute) { words -> vm.edit { it.copy(plan = it.plan.copy(mute = words)) } }
                 WordChips("Outlets left out", "As the paper names them (needs SlothLobster 1.17)", plan.muteOutlets) { vm.setMuteOutlets(it) }
+                // (2.11) Headlines that gather several stories.
+                NavRow(
+                    "Round-ups",
+                    (if (setup.roundups == Roundups.OUT) "Left out" else "Kept, marked") +
+                        " · ${Roundups.words(setup).size} words" + if (setup.roundupAdded.isNotEmpty()) ", ${setup.roundupAdded.size} yours" else ""
+                ) { page = PAGE_ROUNDUPS }
 
                 // (2.6) Everything here is data: sources, outlets and the strip change without an update.
                 SectionHead("Sources, outlets and markets")
@@ -683,6 +694,7 @@ private fun Summaries(setup: EditionSetup, vm: EditionViewModel) {
 private const val PAGE_SOURCES = "sources"
 private const val PAGE_OUTLETS = "outlets"
 private const val PAGE_STRIP = "strip"
+private const val PAGE_ROUNDUPS = "roundups"
 
 /** A row that opens a page of its own. */
 @Composable

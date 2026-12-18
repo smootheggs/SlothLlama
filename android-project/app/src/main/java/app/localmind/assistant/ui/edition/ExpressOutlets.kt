@@ -36,6 +36,7 @@ import app.localmind.assistant.domain.edition.Editions
 import app.localmind.assistant.domain.edition.OutletNote
 import app.localmind.assistant.domain.edition.Outlets
 import app.localmind.assistant.domain.edition.Packs
+import app.localmind.assistant.domain.edition.Roundups
 import app.localmind.assistant.ui.theme.SlothPalette as P
 import app.localmind.assistant.ui.theme.SlothType
 import app.localmind.assistant.ui.trading.Field
@@ -221,6 +222,67 @@ internal fun StripPage(setup: EditionSetup, vm: EditionViewModel, onBack: () -> 
             )
             if (setup.strip != Editions.DEFAULT_STRIP) {
                 Row(Modifier.padding(top = 6.dp)) { QuietButton("Back to the usual four", muted = true) { vm.setStrip(Editions.DEFAULT_STRIP) } }
+            }
+        }
+    }
+}
+
+/**
+ * (2.11) Round-ups: whether a headline that gathers several stories is left out (as the Lobster
+ * sifts, and folded away in papers printed before) or kept and marked; the words that mark one,
+ * built-in (each can be switched off) and yours; and a field to try a headline against them.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun RoundupsPage(setup: EditionSetup, vm: EditionViewModel, onBack: () -> Unit) {
+    BackHandler(onBack = onBack)
+    var trying by rememberSaveable { mutableStateOf("") }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 48.dp)) {
+        Column(Modifier.widthIn(max = 720.dp)) {
+            EditorHead("Round-ups", "Headlines that gather several stories", onBack = onBack) {}
+            Text(
+                "A round-up (\u201cThe week in review: \u2026\u201d, \u201cYour Friday briefing\u201d, \u201cRevue de presse\u201d) can carry a " +
+                    "section's word for one of its stories while the rest are about other things. It's found by its headline: one of " +
+                    "these words, or two semicolons or more.",
+                color = P.Faint, style = SlothType.Small
+            )
+            Caption("Round-ups")
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Pill("Leave out", selected = setup.roundups == Roundups.OUT, quiet = true, small = true) { vm.setRoundups(Roundups.OUT) }
+                Pill("Keep, marked", selected = setup.roundups == Roundups.KEEP, quiet = true, small = true) { vm.setRoundups(Roundups.KEEP) }
+            }
+            Text(
+                if (setup.roundups == Roundups.OUT) {
+                    "Left out by the Lobster (1.28 or newer) and listed under the section with why; in a paper printed before, folded away."
+                } else {
+                    "Kept where they come, marked \u201cRound-up of several stories\u201d, never joined with other stories or summarised."
+                },
+                color = P.Faint, style = SlothType.Small, modifier = Modifier.padding(top = 6.dp)
+            )
+
+            Caption("Try a headline")
+            Field("Headline", trying, "The week in review: \u2026") { trying = it.take(300) }
+            if (trying.isNotBlank()) {
+                val hit = Roundups.find(trying, Roundups.words(setup))
+                Text(
+                    if (hit == null) "One story: none of the words." else "A round-up: $hit",
+                    color = if (hit == null) P.Muted else P.Accent, style = SlothType.Small, modifier = Modifier.padding(top = 4.dp)
+                )
+            }
+
+            WordChips("Your words", "a phrase from a round-up's headline", setup.roundupAdded) { vm.setRoundupAdded(it) }
+
+            Caption("Built in · tap one to switch it off or on")
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Roundups.BUILT_IN.forEach { w ->
+                    val on = w !in setup.roundupOff
+                    Pill(w, selected = on, quiet = true, small = true) { vm.toggleRoundupWord(w) }
+                }
+            }
+            if (setup.roundupOff.isNotEmpty()) {
+                Row(Modifier.padding(top = 6.dp)) {
+                    QuietButton("Switch every built-in word on", muted = true) { setup.roundupOff.forEach(vm::toggleRoundupWord) }
+                }
             }
         }
     }

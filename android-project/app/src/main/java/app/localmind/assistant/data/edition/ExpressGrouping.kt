@@ -69,7 +69,7 @@ class ExpressGrouping @Inject constructor(
     }
 
     private suspend fun group(p: SavedEdition, modelId: String, level: String) {
-        val texts = Grouping.toEmbed(p.edition)
+        val texts = Grouping.toEmbed(p.edition, app.localmind.assistant.domain.edition.Roundups.words(store.setup.value))
         if (texts.size < 2) return
         val id = p.edition.id
         val vectors = HashMap<String, FloatArray>()

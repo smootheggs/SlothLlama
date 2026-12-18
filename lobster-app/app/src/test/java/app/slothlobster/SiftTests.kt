@@ -194,4 +194,27 @@ class SiftTests {
         assertTrue(runCatching { Editions.parseTry("""{"format":"slothexpress-plan","v":1,"section":{"name":"x","search":["a"]}}""") }.isFailure)
         assertTrue(runCatching { Editions.parseTry("""{"format":"slothexpress-try","v":1,"section":{"name":"x"}}""") }.isFailure)
     }
+
+    @Test
+    fun `a round-up of several stories is never one story, whichever word matched`() {
+        val roundups = listOf("week in review", "friday briefing", "revue de presse", "新闻速览").map(Sift::word)
+        fun judgeR(title: String) = Sift.judge(FeedItem(title, "https://example.org/" + title.hashCode(), ""), "Reuters", metals, roundups = roundups)
+        val digest = judgeR("The week in review: gold at a record, Venezuela votes, floods")
+        assertFalse(digest.kept)
+        assertEquals("a round-up: week in review", digest.why)
+        assertEquals("a round-up: friday briefing", judgeR("Your Friday Briefing: gold, Gaza and the Ashes").why)
+        assertEquals("a round-up: 新闻速览", judgeR("新闻速览：黄金创新高").why)
+        assertEquals("a round-up: several stories in one headline", judgeR("Gold at a record; Venezuela votes; ECB holds").why)
+        // One story keeps its place; without words (round-ups kept) a digest is judged as before.
+        assertTrue(judgeR("Gold steadies near its record as traders weigh a Fed cut").kept)
+        assertTrue(judge("The week in review: gold at a record, Venezuela votes").kept)
+        assertNull(Sift.roundup("Pentagon briefing: officials say", roundups))
+        // Sifting lists it under the section with why.
+        val sf = Editions.sift(
+            listOf("Reuters" to FeedItem("The week in review: gold at a record", "https://example.org/r", "")),
+            metals, roundups = roundups
+        )
+        assertTrue(sf.kept.isEmpty())
+        assertEquals("a round-up: week in review", sf.left.single().why)
+    }
 }

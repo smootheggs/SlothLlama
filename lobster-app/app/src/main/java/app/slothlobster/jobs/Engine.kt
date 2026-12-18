@@ -1242,6 +1242,9 @@ class Engine(private val lobster: Lobster) {
         val mute = plan.mute.map(Sift::word)
         val muteOutlets = plan.muteOutlets.map { Sift.fold(it).trim() }.toSet()
         val lift = plan.lift.map(Sift::word)
+        // (1.28) Round-ups of several stories are left out wherever stories are picked.
+        val roundups = plan.roundups.map(Sift::word)
+        fun oneStory(item: FeedItem) = Sift.roundup(item.title, roundups) == null
 
         // A followed story's section ends at its time.
         val live = plan.sections.filter { it.until == 0L || it.until > now }
@@ -1250,7 +1253,7 @@ class Engine(private val lobster: Lobster) {
         reading.prefetch(live.flatMapIndexed { i, s -> sectionUrls(s, packs[i]).map { it to s.count } })
         val found = live.mapIndexed { i, s -> reading.section(s, seen, packs[i]) }
         val common = Sift.common(found.flatten().map { Editions.words(it.second.title) })
-        val sifted = live.mapIndexed { i, s -> Editions.sift(found[i], rulesOf(s), s.perOutlet, mute, muteOutlets, lift, common) }
+        val sifted = live.mapIndexed { i, s -> Editions.sift(found[i], rulesOf(s), s.perOutlet, mute, muteOutlets, lift, common, roundups) }
 
         // Top stories: from what each section kept, the stories two or more outlets told.
         // (1.19) A "Later only" section's stories never go up to the front page.
@@ -1265,7 +1268,7 @@ class Engine(private val lobster: Lobster) {
         val widened = groups.mapIndexed { i, g ->
             val story = Editions.topStory(g)
             val found = searches[i]?.let { reading.source(it, COVERAGE_WANT) } ?: return@mapIndexed story
-            Editions.widen(story, found.second.map { outletOf(found.first, it) to it }, common, muteOutlets)
+            Editions.widen(story, found.second.filter(::oneStory).map { outletOf(found.first, it) to it }, common, muteOutlets)
         }
         // (1.27) And by its names in the other languages' editions you chose: candidates only,
         // for SlothLlama to confirm by meaning (their words aren't the headline's).
@@ -1277,7 +1280,7 @@ class Engine(private val lobster: Lobster) {
         val top = widened.mapIndexed { i, st ->
             abroad[i].fold(st) { acc, url ->
                 val found = reading.source(url, MAYBE_WANT) ?: return@fold acc
-                Editions.maybes(acc, found.second.take(MAYBE_PER_EDITION).map { outletOf(found.first, it) to it }, muteOutlets)
+                Editions.maybes(acc, found.second.filter(::oneStory).take(MAYBE_PER_EDITION).map { outletOf(found.first, it) to it }, muteOutlets)
             }
         }
         val sections = live.mapIndexed { i, s ->
@@ -1297,7 +1300,7 @@ class Engine(private val lobster: Lobster) {
         val corners = plan.corners.map { c ->
             val lists = c.sources.mapNotNull { reading.source(sourceUrl(it, c.lang), c.count) }
             // A corner's first source leads; the others (often "top") only fill in if it comes up short.
-            val pool2 = lists.flatMap { (t, items) -> items.filter { key(it.link, it.title) !in seen }.map { outletOf(t, it) to it } }
+            val pool2 = lists.flatMap { (t, items) -> items.filter { key(it.link, it.title) !in seen && oneStory(it) }.map { outletOf(t, it) to it } }
                 .distinctBy { key(it.second.link, it.second.title) }
             val picked = Editions.preferTopic(Editions.arrange(pool2, emptyList(), plan.mute) { it.second }, c.topic) { it.second }.take(c.count)
             val stories = picked.map { (outlet, item) -> cornerStory(outlet, item, c.lang, notes) }
@@ -1406,7 +1409,7 @@ class Engine(private val lobster: Lobster) {
         val common = Sift.common(items.map { Editions.words(it.second.title) })
         val sf = Editions.sift(
             items, rulesOf(t.section), t.section.perOutlet, t.mute.map(Sift::word),
-            t.muteOutlets.map { Sift.fold(it).trim() }.toSet(), t.lift.map(Sift::word), common
+            t.muteOutlets.map { Sift.fold(it).trim() }.toSet(), t.lift.map(Sift::word), common, t.roundups.map(Sift::word)
         )
         val shown = sf.kept.take(t.section.count)
         val out = TryOut(

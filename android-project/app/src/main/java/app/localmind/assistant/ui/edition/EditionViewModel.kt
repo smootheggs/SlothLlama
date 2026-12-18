@@ -31,6 +31,7 @@ import app.localmind.assistant.domain.edition.EditionSetup
 import app.localmind.assistant.domain.edition.Editions
 import app.localmind.assistant.domain.edition.KeyWord
 import app.localmind.assistant.domain.edition.MarketTile
+import app.localmind.assistant.domain.edition.Roundups
 import app.localmind.assistant.domain.edition.SavedEdition
 import app.localmind.assistant.domain.persona.ChineseScript
 import app.localmind.assistant.domain.persona.Persona
@@ -694,7 +695,9 @@ class EditionViewModel @Inject constructor(
             _message.value = "Say what it's about, or add a feed, first"
             return@launch
         }
-        val text = Editions.tryOrder(store.setup.value, section, s.id) ?: run {
+        // (2.11) With the round-up words for a Lobster that reads them, if they fit; else as before.
+        val text = (if (lobsterReadsRoundups()) Editions.tryOrder(store.setup.value, section, s.id, roundups = true) else null)
+            ?: Editions.tryOrder(store.setup.value, section, s.id) ?: run {
             _message.value = "Too many words to try at once: take a few out"
             return@launch
         }
@@ -739,6 +742,21 @@ class EditionViewModel @Inject constructor(
 
     /** Whether this Lobster reads pack feeds (1.25); unknown counts as no, as the sender does. */
     fun lobsterReadsPacks(): Boolean = lobsterVersion.value?.let { Editions.lobsterAtLeast(it, 1, 25) } == true
+
+    /** (2.11) SlothLobster 1.28 leaves round-ups out itself; an older one's papers fold them away here. */
+    fun lobsterReadsRoundups(): Boolean = lobsterVersion.value?.let { Editions.lobsterAtLeast(it, 1, 28) } == true
+
+    fun setRoundups(choice: String) = edit { it.copy(roundups = choice.takeIf { c -> c in Roundups.CHOICES } ?: Roundups.OUT) }
+
+    fun setRoundupAdded(words: List<String>) = edit {
+        Roundups.clean(it.copy(roundupAdded = words))
+    }
+
+    /** A built-in round-up word switched off, or on again. */
+    fun toggleRoundupWord(word: String) = edit {
+        if (word !in Roundups.BUILT_IN) it
+        else it.copy(roundupOff = if (word in it.roundupOff) it.roundupOff - word else it.roundupOff + word)
+    }
 
     /** Asks the Lobster to read a feed now and say what's in it (the answer shows on the sources page). */
     fun testFeed(raw: String) = viewModelScope.launch {

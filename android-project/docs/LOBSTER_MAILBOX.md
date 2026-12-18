@@ -204,8 +204,9 @@ characters; only fields that differ from their defaults are sent, `format` and `
   searches at most) in each Google News edition in `news`, written `hl|gl|ceid-language` and
   checked to be plain codes; none means US English. `days` (1–7) is how far back it looks.
 - Every story the section's sources bring is then judged, in this order: an outlet left out (the
-  plan's `muteOutlets` or the section's `neverFrom`), a muted word, a `never` word (headline or
-  summary), then `match` in the headline (or the summary too, with `inSummary`): `atLeast` of
+  plan's `muteOutlets` or the section's `neverFrom`), a muted word, a round-up (SlothLobster 1.28:
+  one of the plan's `roundups` words in the headline, or two semicolons or more), a `never` word
+  (headline or summary), then `match` in the headline (or the summary too, with `inSummary`): `atLeast` of
   them, then one of `narrow` when given. Words are whole words, accents and case ignored; a word
   ending in `*` is a stem (four letters or more before it); Chinese, Japanese and Korean words
   are found inside the text. A section without `match` keeps what's left, as before.
@@ -227,13 +228,21 @@ characters; only fields that differ from their defaults are sent, `format` and `
   already on Later, even archived, is never added again. Later travels to your other devices
   with devices in step, as it already does.
 
+**Round-ups (SlothLlama 2.11, SlothLobster 1.28).** The plan's `roundups` lists the words that mark
+a headline as a round-up of several stories ("week in review", "friday briefing", "revue de
+presse", "新闻速览"; up to 240, each up to 60 characters, matched like section words, in the
+headline only). A round-up is left out of every section (listed under it as "a round-up: …"), of
+a top story's articles and candidates, and of the corners. SlothLlama sends the words only to a
+Lobster of 1.28 or newer, and none when you keep round-ups; it folds them away in papers printed
+before, and never gives them to the meaning model or the writer.
+
 **Quiet (SlothLlama 1.96, SlothLobster 1.18).** A plan with `"quiet": true` is kept, but the
 Lobster makes no edition at its times, sets no alarm for them and makes no daily brief: another
 of your devices prints the paper. An edition asked for (`now`) is still made.
 
 **Try it.** An `edition-try` order (never offered in the order box) carries one section to make
 now: `{ "format": "slothexpress-try", "v": 1, "ref": "s-…", "section": { … }, "lift": [],
-"mute": [], "muteOutlets": [] }`. The Lobster reads its sources without leaving out stories already
+"mute": [], "muteOutlets": [], "roundups": [] }`. The Lobster reads its sources without leaving out stories already
 in a paper, judges them as above without reading them clean or remembering them, and answers with
 a catch of kind `edition-try` whose file `sloth-try.json` is `{ "format": "slothexpress-try", "v": 1,
 "ref", "name", "made", "stories", "left", "looked", "folded", "spare", "notes" }`. SlothLlama shows

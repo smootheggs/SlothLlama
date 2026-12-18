@@ -341,4 +341,19 @@ class EditionTests {
     fun `sections interleave their feeds`() {
         assertEquals(listOf(1, 10, 2, 20, 3), Editions.interleave(listOf(listOf(1, 2, 3), listOf(10, 20))))
     }
+
+    @Test
+    fun `round-up words come with the plan, in bounds`() {
+        val many = (1..300).joinToString(",") { "\"w$it\"" }
+        val p = Editions.parsePlan(
+            """{"format":"slothexpress-plan","v":1,"roundups":["week in review"," ","*","${"x".repeat(90)}",$many],"sections":[{"name":"World","sources":["https://example.org/feed.xml"]}]}"""
+        )
+        assertEquals("week in review", p.roundups.first())
+        assertEquals(Editions.MAX_ROUNDUP_WORDS, p.roundups.size)
+        assertTrue(p.roundups.none { it.isBlank() || it == "*" || it.length > 60 })
+        // An older plan without them: round-ups kept, as before.
+        assertTrue(Editions.parsePlan("""{"format":"slothexpress-plan","v":1,"sections":[{"name":"World","sources":["https://example.org/feed.xml"]}]}""").roundups.isEmpty())
+        val t = Editions.parseTry("""{"format":"slothexpress-try","v":1,"ref":"a","roundups":["revue de presse"],"section":{"name":"World","sources":["https://example.org/feed.xml"]}}""")
+        assertEquals(listOf("revue de presse"), t.roundups)
+    }
 }

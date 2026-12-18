@@ -105,6 +105,12 @@ data class EditionPlan(
     /** (1.27) Google News editions (hl|gl|lang) where each top story is also looked for, by its names. */
     val coverage: List<String> = emptyList(),
     /**
+     * (1.28) Words that mark a headline as a round-up of several stories (SlothLlama's list and
+     * yours). Such a headline is left out everywhere: sections, top stories' articles, corners.
+     * Empty: round-ups are kept.
+     */
+    val roundups: List<String> = emptyList(),
+    /**
      * (1.18) Another of your devices prints the paper: keep the plan, but make no edition at its
      * times (and no daily brief). One asked for ([now], or Make one from the Lobster) is still made.
      */
@@ -206,7 +212,9 @@ data class TryOrder(
     val section: EditionSection,
     val lift: List<String> = emptyList(),
     val mute: List<String> = emptyList(),
-    val muteOutlets: List<String> = emptyList()
+    val muteOutlets: List<String> = emptyList(),
+    /** (1.28) The paper's round-up words, so a try judges as the paper does. */
+    val roundups: List<String> = emptyList()
 )
 
 /**
@@ -311,9 +319,16 @@ object Editions {
             topAtLeast = p.topAtLeast.coerceIn(2, 5),
             headlineOnly = outlets(p.headlineOnly),
             pool = pool(p.pool, p.sections.take(MAX_SECTIONS).map { name(it.name, "News") }),
-            coverage = p.coverage.map { it.trim() }.filter { Sift.edition(it) != null }.distinct().take(MAX_COVERAGE_EDITIONS)
+            coverage = p.coverage.map { it.trim() }.filter { Sift.edition(it) != null }.distinct().take(MAX_COVERAGE_EDITIONS),
+            roundups = roundupWords(p.roundups)
         )
     }
+
+    /** (1.28) Round-up words: SlothLlama's built-in list and yours, so more than a section's words. */
+    const val MAX_ROUNDUP_WORDS = 240
+
+    fun roundupWords(list: List<String>): List<String> =
+        list.map { it.trim().take(60) }.filter { it.isNotBlank() && it != "*" }.distinct().take(MAX_ROUNDUP_WORDS)
 
     /** (1.27) Other languages' editions searched for each top story, and the candidates kept a story. */
     const val MAX_COVERAGE_EDITIONS = 4
@@ -426,7 +441,10 @@ object Editions {
         require(t.v == 1) { "A newer section than this SlothLobster reads (v${t.v}); update it" }
         val s = section(t.section)
         require(s.sources.isNotEmpty() || s.search.isNotEmpty()) { "The section has nowhere to look" }
-        return TryOrder(ref = t.ref.filter { it.isLetterOrDigit() || it == '-' }.take(40), section = s, lift = words(t.lift), mute = words(t.mute), muteOutlets = outlets(t.muteOutlets))
+        return TryOrder(
+            ref = t.ref.filter { it.isLetterOrDigit() || it == '-' }.take(40), section = s, lift = words(t.lift), mute = words(t.mute),
+            muteOutlets = outlets(t.muteOutlets), roundups = roundupWords(t.roundups)
+        )
     }
 
     fun encodeTry(t: TryOut): String = json.encodeToString(TryOut.serializer(), t)
@@ -695,7 +713,8 @@ object Editions {
         mute: List<Sift.Word> = emptyList(),
         muteOutlets: Set<String> = emptySet(),
         lift: List<Sift.Word> = emptyList(),
-        common: Set<String> = emptySet()
+        common: Set<String> = emptySet(),
+        roundups: List<Sift.Word> = emptyList()
     ): Sifted {
         val left = ArrayList<EdLeft>()
         fun leave(outlet: String, item: FeedItem, why: String) {
@@ -703,7 +722,7 @@ object Editions {
         }
         val kept = ArrayList<Candidate>()
         for ((outlet, item) in items) {
-            val v = Sift.judge(item, outlet, rules, mute, muteOutlets)
+            val v = Sift.judge(item, outlet, rules, mute, muteOutlets, roundups)
             if (v.kept) kept += Candidate(outlet, item, v.why) else leave(outlet, item, v.why)
         }
         // One story, told once: the version with a summary (then the newest) leads, where the first came.

@@ -118,12 +118,17 @@ object Grouping {
         return s
     }
 
-    /** Everything to give the model for a paper, by key: its news stories and their candidates. */
-    fun toEmbed(e: EditionOut): Map<String, String> {
+    /**
+     * Everything to give the model for a paper, by key: its news stories and their candidates.
+     * (2.11) Round-ups (by [roundups], the words) are left out: a story with no vector stays as it
+     * is, so a round-up never leads a group or joins one.
+     */
+    fun toEmbed(e: EditionOut, roundups: List<String> = emptyList()): Map<String, String> {
         val out = LinkedHashMap<String, String>()
         for (st in Editions.news(e)) {
+            if (Roundups.find(st.title, roundups) != null) continue
             out.getOrPut(Editions.storyKey(st)) { text(st) }
-            st.maybe.forEach { m -> out.getOrPut(Editions.storyKey(m)) { text(m) } }
+            st.maybe.forEach { m -> if (Roundups.find(m.title, roundups) == null) out.getOrPut(Editions.storyKey(m)) { text(m) } }
         }
         return out
     }

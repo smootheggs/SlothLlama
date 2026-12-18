@@ -476,7 +476,8 @@ class LobsterMailbox @Inject constructor(
      */
     private fun toLaterLocked(root: DocumentFile, e: app.localmind.assistant.domain.edition.EditionOut, setup: app.localmind.assistant.domain.edition.EditionSetup) {
         val R = app.localmind.assistant.domain.edition.StoryRules
-        val stories = R.forLater(e, setup.plan)
+        // (2.11) With the round-up words, so a round-up isn't shelved as a story.
+        val stories = R.forLater(e, app.localmind.assistant.domain.edition.Roundups.planWith(setup))
         if (stories.isEmpty()) return
         val plan = R.laterPlan(stories, known = later::knows)
         plan.keep.forEach { st -> later.keepText(st.title, st.url, app.localmind.assistant.domain.edition.Editions.cleanText(st)) }

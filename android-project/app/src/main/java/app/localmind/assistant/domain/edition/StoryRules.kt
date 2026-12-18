@@ -45,7 +45,8 @@ object StoryRules {
 
     /**
      * Why your rules leave this story out now, or null: an outlet left out (everywhere or in its
-     * section), a muted word, or one of its section's never words. A paper printed before the rule
+     * section), a muted word, a round-up (2.11, with Roundups.planWith), or one of its section's
+     * never words. A paper printed before the rule
      * still has the story; it folds away there, as it will be left out of the next paper.
      */
     fun leftOut(story: EdStory, section: EditionSection?, plan: EditionPlan): String? {
@@ -55,6 +56,8 @@ object StoryRules {
         }
         val text = fold(story.title + "\n" + story.summary)
         words(plan.mute).firstOrNull { it.inText(text) }?.let { return "muted: ${it.label}" }
+        // (2.11) A round-up of several stories, when they're left out (the words come with the plan).
+        Roundups.find(story.title, plan.roundups)?.let { return "a round-up: ${it.take(40)}" }
         words(section?.never.orEmpty()).firstOrNull { it.inText(text) }?.let { return "never: ${it.label}" }
         return null
     }

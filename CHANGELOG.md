@@ -4,6 +4,32 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 2.11.0 — 2026-12-18
+
+**Round-ups (part 6 of the news portal)**
+
+- **A round-up isn't a story**: a headline that gathers several stories ("The week in review: …",
+  "Your Friday briefing", "Revue de presse", "新闻速览") could land in a section because one of its
+  stories matched, with the rest about other things. Now it's found by its headline (one of about
+  140 words in eight languages, or two semicolons or more) and left out: by the Lobster 1.28 as
+  it sifts, and folded away here in papers printed before.
+- **Kept, if you'd rather**: Settings → Filters → Round-ups. Kept, each is marked "Round-up of
+  several stories", and it's never joined with other stories or summarised either way.
+- **Words you can change**: switch any built-in word off, add your own, and try a headline to see
+  whether it counts and why. Saving a story to Later from a section leaves round-ups out too.
+- **Tested on a golden set**: 29 round-ups in eight languages that must be found, and 16 single
+  stories with round-up-like words ("Pentagon briefing: …", "Bayer wins Roundup appeal", "What to
+  know about the ECB's decision") that must not.
+- An updated Lobster gets the words as soon as SlothLlama sees its new version.
+
+## SlothLobster 1.28.0 — 2026-12-18
+
+**Round-ups (part 6 of the news portal)**
+
+- A headline that gathers several stories is left out of every section (listed with "a round-up:"
+  and the word), of a top story's other articles and candidates, and of the language corners, by
+  the words SlothLlama sends with the plan (up to 240). Tries judge the same way.
+
 ## SlothLlama 2.10.0 — 2026-12-18
 
 **Context, timeline and impact (part 5 of the news portal)**

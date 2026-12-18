@@ -97,6 +97,11 @@ data class EditionPlan(
      */
     val coverage: List<String> = emptyList(),
     /**
+     * (2.11, Lobster 1.28) Sent only, worked out from your round-up settings: the words that mark a
+     * headline as a round-up of several stories, left out everywhere; empty when they're kept.
+     */
+    val roundups: List<String> = emptyList(),
+    /**
      * (1.96, Lobster 1.18) Keep the plan but make no timed editions (and no daily brief): another
      * device prints the paper. An edition asked for with [now] is still made.
      */
@@ -191,7 +196,9 @@ data class TryOrder(
     val section: EditionSection,
     val lift: List<String> = emptyList(),
     val mute: List<String> = emptyList(),
-    val muteOutlets: List<String> = emptyList()
+    val muteOutlets: List<String> = emptyList(),
+    /** (2.11, Lobster 1.28) The round-up words in effect, so a try judges as the paper does. */
+    val roundups: List<String> = emptyList()
 )
 
 @Serializable
@@ -281,7 +288,12 @@ data class EditionSetup(
     /** (2.9) Which stories get a summary written on the tablet: Briefs.OFF, TOP or ALL. */
     val summaries: String = Briefs.TOP,
     /** (2.9) How many outlets make a story "corroborated" (with every line on two or more). */
-    val corroboratedAt: Int = 3
+    val corroboratedAt: Int = 3,
+    /** (2.11) Round-ups of several stories: Roundups.OUT (left out) or KEEP (kept, marked). */
+    val roundups: String = Roundups.OUT,
+    /** (2.11) Your own round-up words, and the built-in ones you switched off. */
+    val roundupAdded: List<String> = emptyList(),
+    val roundupOff: List<String> = emptyList()
 ) {
     /** Changed since the Lobster last took it. */
     val unsent: Boolean get() = changedAt > sentAt
@@ -486,12 +498,12 @@ object Editions {
      * bounds this device keeps its own to, so nothing that arrives can swamp the page or the plan.
      * The Lobster checks the plan again when it takes it.
      */
-    fun bounded(s: EditionSetup): EditionSetup = s.copy(
+    fun bounded(s: EditionSetup): EditionSetup = Roundups.clean(s).copy(
         plan = s.plan.copy(
             sections = s.plan.sections.take(12), corners = s.plan.corners.take(10), times = s.plan.times.take(4),
             top = s.plan.top.coerceIn(0, MAX_TOP), topAtLeast = s.plan.topAtLeast.coerceIn(2, 5),
             lift = s.plan.lift.take(30), mute = s.plan.mute.take(30), muteOutlets = s.plan.muteOutlets.take(60),
-            headlineOnly = emptyList(), pool = emptyList(),
+            headlineOnly = emptyList(), pool = emptyList(), roundups = emptyList(),
             coverage = s.plan.coverage.filter { Sections.edition(it) != null }.distinct().take(MAX_COVERAGE_EDITIONS)
         ),
         group = s.group.takeIf { it in Grouping.LEVELS } ?: Grouping.USUAL,
@@ -531,7 +543,10 @@ object Editions {
      * that has ended, or what only the tablet needs (what a section is about, your own changes to its
      * words, its key). Null when it's longer than [max] characters.
      */
-    fun planOrder(setup: EditionSetup, now: Boolean, at: Long, max: Int = MAX_PLAN_CHARS, quiet: Boolean = false, packs: Boolean = false): String? {
+    fun planOrder(
+        setup: EditionSetup, now: Boolean, at: Long, max: Int = MAX_PLAN_CHARS, quiet: Boolean = false, packs: Boolean = false,
+        roundups: Boolean = false
+    ): String? {
         val live = setup.plan.sections.filter { it.until == 0L || it.until > at }
         val plan = setup.plan.copy(
             quiet = quiet,
@@ -541,6 +556,8 @@ object Editions {
             // Lobster that reads them) your packs' feeds for the sections being sent.
             headlineOnly = Outlets.headlineOnly(setup),
             pool = if (packs) Packs.pool(setup.copy(plan = setup.plan.copy(sections = live))).feeds else emptyList(),
+            // (2.11) For a Lobster that reads them (1.28): the round-up words, when they're left out.
+            roundups = if (roundups) Roundups.inEffect(setup) else emptyList(),
             now = now,
             sentAt = at
         )
@@ -552,8 +569,11 @@ object Editions {
     fun wireSection(s: EditionSection) = s.copy(id = "", about = emptyList(), added = emptyList(), removed = emptyList())
 
     /** A "Try it" order's text for one section, with the paper's mute and lift; null when it's too long. */
-    fun tryOrder(setup: EditionSetup, section: EditionSection, ref: String): String? {
-        val t = TryOrder(ref = ref, section = wireSection(section).copy(until = 0), lift = setup.plan.lift, mute = setup.plan.mute, muteOutlets = setup.plan.muteOutlets)
+    fun tryOrder(setup: EditionSetup, section: EditionSection, ref: String, roundups: Boolean = false): String? {
+        val t = TryOrder(
+            ref = ref, section = wireSection(section).copy(until = 0), lift = setup.plan.lift, mute = setup.plan.mute, muteOutlets = setup.plan.muteOutlets,
+            roundups = if (roundups) Roundups.inEffect(setup) else emptyList()
+        )
         val full = withFormat(TRY_FORMAT, wire.encodeToJsonElement(TryOrder.serializer(), t))
         return full.takeIf { it.length <= MAX_PLAN_CHARS }
     }

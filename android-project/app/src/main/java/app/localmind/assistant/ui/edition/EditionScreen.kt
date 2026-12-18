@@ -60,6 +60,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.semantics.Role
 import app.localmind.assistant.domain.edition.EdStory
 import app.localmind.assistant.domain.edition.Briefs
+import app.localmind.assistant.domain.edition.Roundups
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -511,7 +512,11 @@ private fun Paper(
     }
     fun unread(list: List<EdStory>) = list.count { Editions.storyKey(it) !in read }
     // (1.97) Your rules as they are now: a story a rule made since the paper was printed folds away.
-    val plan = setup.plan
+    // (2.11) With the round-up words when round-ups are left out, so a paper from an older Lobster
+    // folds them away too.
+    val plan = remember(setup) { Roundups.planWith(setup) }
+    // Kept, a round-up is marked (by the words, whatever the choice).
+    val roundupWords = remember(setup) { if (setup.roundups == Roundups.KEEP) Roundups.words(setup) else emptyList() }
     val byName = remember(plan) { plan.sections.associateBy { it.name } }
     val view = remember(e.id, plan, s.joins) { foldAway(e, plan) }
     val top = view.top
@@ -563,7 +568,9 @@ private fun Paper(
             val cov = app.localmind.assistant.domain.edition.Coverages.of(st, setup)
             // (2.9) With its mark, once its summary is written and checked.
             val mark = app.localmind.assistant.domain.edition.Briefs.mark(s.brief(k), st, cov, setup.corroboratedAt, e.made)
-            val coverage = if (st.articles.isEmpty()) null else cov.line.ifBlank { null }?.let { l -> if (mark != null) "$l · $mark" else l }
+            // (2.11) A round-up kept is marked, and has no coverage of its own to open.
+            val roundup = Roundups.find(st.title, roundupWords)
+            val coverage = if (st.articles.isEmpty() || roundup != null) null else cov.line.ifBlank { null }?.let { l -> if (mark != null) "$l · $mark" else l }
             StoryRow(
                 st, big = lead && i == 0, read = isRead, now = now,
                 onOpen = { actions.tap(st) }, onMenu = { menuKey = k }, onLater = { actions.later(st) },
@@ -571,7 +578,8 @@ private fun Paper(
                 place = at?.named, onPlace = { at?.let { onPlace(it) } },
                 popoverOpen = sideMenu && menuKey == k,
                 onPopoverDismiss = { menuKey = null },
-                coverage = coverage, onCoverage = { onStoryOpen(k) }
+                coverage = coverage, onCoverage = { onStoryOpen(k) },
+                note = roundup?.let { "Round-up of several stories" }
             ) {
                 StoryMenu(
                     st, isRead, onShelf, setup, at?.named, now, actions, onDismiss = { menuKey = null },
