@@ -4,6 +4,22 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 2.18.0 — 2026-12-24
+
+**Polish everywhere**
+
+- **Small text, properly spaced**: a line of small print was spaced like body text (24 points
+  apart whatever its size), so captions, details and notes looked loose and rows ran tall. Line
+  height now follows the size across the app: small print sits snug, body text is unchanged, and
+  large type keeps its own spacing.
+- **TalkBack hears every control**: 136 tappable rows, links and tiles now tell TalkBack they're
+  buttons ("double-tap to activate"), so the app reads as clearly as it looks.
+- **One set of corners**: 289 corners now come from the app's five shapes (4, 8, 12, 16 and
+  round); the near misses (10, 14 and 18) were brought onto them, so cards, rows and fields match
+  from screen to screen. A new ratchet keeps hand-typed corners from creeping back.
+- **The Express**: the list of what a section left out, and the note of what didn't come
+  through, open and close smoothly instead of jumping.
+
 ## SlothLlama 2.17.0 — 2026-12-24
 
 **The trial build: R8 and the newer Compose, tried first**

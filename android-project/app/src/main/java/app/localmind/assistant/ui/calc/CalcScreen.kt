@@ -1,5 +1,6 @@
 package app.localmind.assistant.ui.calc
 
+import app.localmind.assistant.ui.theme.SlothShapes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -271,7 +272,7 @@ private fun ModeSwitch(mode: CalcMode, onPick: (CalcMode) -> Unit, modifier: Mod
                     .clip(RoundedCornerShape(20.dp))
                     .background(if (on) P.AccentSoft else Color.Transparent)
                     .border(1.dp, if (on) P.Accent.copy(alpha = 0.5f) else Color.Transparent, RoundedCornerShape(20.dp))
-                    .clickable { onPick(m) }
+                    .clickable(role = Role.Button) { onPick(m) }
                     .semantics { role = Role.Tab },
                 contentAlignment = Alignment.Center
             ) {
@@ -289,7 +290,7 @@ private fun Pill(text: String, spoken: String, onClick: () -> Unit) {
             .heightIn(min = 40.dp)
             .clip(RoundedCornerShape(20.dp))
             .border(1.dp, P.BorderStrong, RoundedCornerShape(20.dp))
-            .clickable(onClick = onClick)
+            .clickable(role = Role.Button, onClick = onClick)
             .semantics { contentDescription = spoken; role = Role.Button }
             .padding(horizontal = 14.dp),
         contentAlignment = Alignment.Center
@@ -320,7 +321,7 @@ private fun Display(
         else -> 34.sp
     }
     Column(
-        modifier.clip(RoundedCornerShape(16.dp)).background(P.Card).border(1.dp, P.Border, RoundedCornerShape(16.dp)).padding(horizontal = 16.dp, vertical = 12.dp),
+        modifier.clip(SlothShapes.Card).background(P.Card).border(1.dp, P.Border, SlothShapes.Card).padding(horizontal = 16.dp, vertical = 12.dp),
         horizontalAlignment = Alignment.End,
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
@@ -328,12 +329,12 @@ private fun Display(
             Text(top, color = P.Faint, fontSize = 15.sp, fontFamily = SlothFonts.Mono, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Text(
-            big, color = P.Text, fontSize = size, fontFamily = SlothFonts.Mono, textAlign = TextAlign.End, maxLines = 3,
+            big, color = P.Text, lineHeight = 24.sp, fontSize = size, fontFamily = SlothFonts.Mono, textAlign = TextAlign.End, maxLines = 3,
             modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite }
         )
         when {
             error != null -> Text(error, color = P.Warning, fontSize = 13.sp, textAlign = TextAlign.End)
-            !showingAnswer && preview != null -> Text("= " + preview.text, color = P.Muted, fontSize = 18.sp, fontFamily = SlothFonts.Mono, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            !showingAnswer && preview != null -> Text("= " + preview.text, color = P.Muted, lineHeight = 24.sp, fontSize = 18.sp, fontFamily = SlothFonts.Mono, maxLines = 1, overflow = TextOverflow.Ellipsis)
             else -> Unit
         }
         preview?.hints?.firstOrNull()?.takeIf { !showingAnswer && error == null }?.let {
@@ -353,7 +354,7 @@ private fun Display(
 private fun SmallAction(label: String, onClick: () -> Unit) {
     Box(
         Modifier.heightIn(min = 40.dp).clip(RoundedCornerShape(20.dp)).border(1.dp, P.BorderStrong, RoundedCornerShape(20.dp))
-            .clickable(onClick = onClick).semantics { role = Role.Button }.padding(horizontal = 14.dp),
+            .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 14.dp),
         contentAlignment = Alignment.Center
     ) {
         Text(label, color = P.Text, fontSize = 13.sp)
@@ -397,7 +398,7 @@ private fun CalcKey(label: String, kind: KeyKind, on: Boolean, height: Dp, spoke
             .clip(RoundedCornerShape(if (height >= 64.dp) 22.dp else 12.dp))
             .background(bg)
             .border(1.dp, P.Border, RoundedCornerShape(if (height >= 64.dp) 22.dp else 12.dp))
-            .clickable(onClick = onClick)
+            .clickable(role = Role.Button, onClick = onClick)
             .semantics {
                 role = Role.Button
                 if (spoken != null) contentDescription = spoken
@@ -405,7 +406,7 @@ private fun CalcKey(label: String, kind: KeyKind, on: Boolean, height: Dp, spoke
         contentAlignment = Alignment.Center
     ) {
         Text(
-            label, color = fg, fontSize = size,
+            label, color = fg, lineHeight = 24.sp, fontSize = size,
             fontWeight = if (kind == KeyKind.EQUALS) FontWeight.SemiBold else FontWeight.Normal,
             fontStyle = if (italic) FontStyle.Italic else FontStyle.Normal,
             fontFamily = if (italic) SlothFonts.Serif else FontFamily.Default
@@ -437,8 +438,8 @@ private fun History(lines: List<CalcLine>, onUse: (CalcLine) -> Unit, onClear: (
                     Modifier
                         .fillMaxWidth()
                         .heightIn(min = 44.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .clickable { onUse(line) }
+                        .clip(SlothShapes.Field)
+                        .clickable(role = Role.Button) { onUse(line) }
                         .semantics { contentDescription = "${line.input} equals ${line.text}. Tap to use it." }
                         .padding(horizontal = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,

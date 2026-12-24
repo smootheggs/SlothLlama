@@ -269,7 +269,7 @@ private fun Corners(modifier: Modifier) {
 private fun Shutter(enabled: Boolean, onClick: () -> Unit) {
     Box(
         Modifier.size(72.dp).clip(CircleShape).border(4.dp, if (enabled) P.Text else P.Faint, CircleShape)
-            .clickable(enabled = enabled, onClick = onClick)
+            .clickable(role = Role.Button, enabled = enabled, onClick = onClick)
             .semantics { role = Role.Button; contentDescription = "Take the picture" },
         contentAlignment = Alignment.Center
     ) {
@@ -283,7 +283,7 @@ private fun SquareButton(icon: androidx.compose.ui.graphics.vector.ImageVector, 
         Modifier.size(52.dp).clip(SlothShapes.Field)
             .background(if (on) P.AccentSoft else P.Card)
             .border(1.dp, if (on) P.Accent else P.BorderStrong, SlothShapes.Field)
-            .clickable(onClick = onClick)
+            .clickable(role = Role.Button, onClick = onClick)
             .semantics { role = Role.Button; contentDescription = label },
         contentAlignment = Alignment.Center
     ) {
@@ -318,7 +318,7 @@ internal fun PillButton(text: String, primary: Boolean = false, onClick: () -> U
     Box(
         Modifier.clip(SlothShapes.Round)
             .then(if (primary) Modifier.background(P.Accent) else Modifier.border(1.dp, P.BorderStrong, SlothShapes.Round))
-            .clickable(onClick = onClick)
+            .clickable(role = Role.Button, onClick = onClick)
             .semantics { role = Role.Button }
             .padding(horizontal = 16.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center

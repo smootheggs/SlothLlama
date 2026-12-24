@@ -1,5 +1,6 @@
 package app.localmind.assistant.ui.edition
 
+import app.localmind.assistant.ui.theme.SlothShapes
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -21,7 +22,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.outlined.BookmarkBorder
@@ -66,9 +66,9 @@ internal val SERIF = SlothFonts.Serif
 @Composable
 internal fun Masthead(line: String, compact: Boolean) {
     Column(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text("The Sloth Express", color = P.Text, fontSize = if (compact) 30.sp else 38.sp, fontFamily = SERIF, textAlign = TextAlign.Center)
+        Text("The Sloth Express", color = P.Text, lineHeight = 24.sp, fontSize = if (compact) 30.sp else 38.sp, fontFamily = SERIF, textAlign = TextAlign.Center)
         Text(
-            Editions.MOTTO, color = P.Muted, fontSize = if (compact) 14.sp else 15.sp, fontFamily = SERIF, fontStyle = FontStyle.Italic,
+            Editions.MOTTO, color = P.Muted, lineHeight = 24.sp, fontSize = if (compact) 14.sp else 15.sp, fontFamily = SERIF, fontStyle = FontStyle.Italic,
             textAlign = TextAlign.Center, modifier = Modifier.padding(top = 2.dp)
         )
         Spacer(Modifier.height(12.dp))
@@ -135,7 +135,7 @@ internal fun StoryRow(
         Row(
             Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(12.dp))
+                .clip(SlothShapes.Field)
                 .combinedClickable(
                     onClickLabel = if (tapsClean) "Read it clean" else "Open the page",
                     onLongClickLabel = "More for this story",
@@ -170,7 +170,7 @@ internal fun StoryRow(
                         }
                         Text(
                             "$coverage  ›", color = P.Accent, style = SlothType.Small,
-                            modifier = Modifier.clip(RoundedCornerShape(8.dp))
+                            modifier = Modifier.clip(SlothShapes.Row)
                                 .clickable(role = Role.Button, onClickLabel = "See every outlet's article", onClick = onCoverage)
                                 .padding(vertical = 6.dp)
                         )
@@ -210,7 +210,7 @@ internal fun StoryRow(
 internal fun PlaceLink(name: String, onClick: () -> Unit) {
     Text(
         "  ·  $name ›", color = P.Accent, fontSize = 12.sp, maxLines = 1,
-        modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClickLabel = "Show $name in the Atlas", role = Role.Button, onClick = onClick)
+        modifier = Modifier.clip(SlothShapes.Row).clickable(onClickLabel = "Show $name in the Atlas", role = Role.Button, onClick = onClick)
             .padding(vertical = 4.dp)
     )
 }
@@ -242,7 +242,7 @@ internal fun MarketStrip(tiles: List<MarketTile>) {
 @Composable
 private fun MarketTileView(t: MarketTile, modifier: Modifier) {
     Column(
-        modifier.clip(RoundedCornerShape(16.dp)).background(P.Card).padding(horizontal = 12.dp, vertical = 8.dp)
+        modifier.clip(SlothShapes.Card).background(P.Card).padding(horizontal = 12.dp, vertical = 8.dp)
             .semantics(mergeDescendants = true) {}
     ) {
         Text(t.name, color = P.Faint, fontSize = 12.sp, maxLines = 1)
@@ -260,7 +260,7 @@ private fun MarketTileView(t: MarketTile, modifier: Modifier) {
 @Composable
 internal fun Badge(text: String, size: Dp = 28.dp, tone: Color? = null) {
     Box(Modifier.size(size).clip(CircleShape).background(P.AccentSoft), contentAlignment = Alignment.Center) {
-        Text(text, color = tone ?: P.Accent, fontSize = (size.value * 0.42f).sp, fontWeight = FontWeight.Medium, maxLines = 1)
+        Text(text, color = tone ?: P.Accent, lineHeight = 24.sp, fontSize = (size.value * 0.42f).sp, fontWeight = FontWeight.Medium, maxLines = 1)
     }
 }
 
@@ -286,19 +286,19 @@ internal fun RubyText(
             Column(
                 Modifier
                     .then(
-                        if (reading != null && onWord != null) Modifier.clip(RoundedCornerShape(4.dp)).clickable(onClickLabel = "Look up ${seg.text}") { onWord(seg.text) }
+                        if (reading != null && onWord != null) Modifier.clip(SlothShapes.Tag).clickable(role = Role.Button, onClickLabel = "Look up ${seg.text}") { onWord(seg.text) }
                         else Modifier
                     )
                     .padding(horizontal = 1.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 if (readings) {
-                    Text(reading.orEmpty(), color = P.Faint, fontSize = (size.value * 0.42f).sp, maxLines = 1)
+                    Text(reading.orEmpty(), color = P.Faint, lineHeight = 24.sp, fontSize = (size.value * 0.42f).sp, maxLines = 1)
                 }
                 val line = P.Faint
                 val underline = seg.text in hard
                 Text(
-                    seg.shown(traditional), color = color, fontSize = size, fontFamily = SERIF,
+                    seg.shown(traditional), color = color, lineHeight = 24.sp, fontSize = size, fontFamily = SERIF,
                     modifier = Modifier.drawBehind {
                         if (underline) {
                             drawLine(

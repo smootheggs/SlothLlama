@@ -1,5 +1,6 @@
 package app.localmind.assistant.ui.models
 
+import androidx.compose.ui.semantics.Role
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
@@ -26,7 +27,6 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DeleteOutline
@@ -415,7 +415,7 @@ private fun ImportCard(progress: Float?, folder: String, onImport: () -> Unit, o
             Button(
                 onClick = onImport,
                 colors = ButtonDefaults.buttonColors(containerColor = P.Accent, contentColor = P.OnAccent),
-                shape = RoundedCornerShape(12.dp),
+                shape = SlothShapes.Field,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Icon(Icons.Default.FileUpload, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -437,7 +437,7 @@ private fun ImportCard(progress: Float?, folder: String, onImport: () -> Unit, o
                 progress = { progress },
                 color = P.Accent,
                 trackColor = P.Border,
-                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(4.dp))
+                modifier = Modifier.fillMaxWidth().clip(SlothShapes.Tag)
             )
             TextButton(onClick = onCancel) { Text("Cancel", color = P.Muted) }
         }
@@ -475,7 +475,7 @@ private fun VoiceModelCard(
                     onClick = onImport,
                     colors = ButtonDefaults.buttonColors(containerColor = P.Elevated, contentColor = P.Text),
                     border = BorderStroke(1.dp, P.BorderStrong),
-                    shape = RoundedCornerShape(12.dp),
+                    shape = SlothShapes.Field,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Icon(Icons.Default.FileUpload, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -490,7 +490,7 @@ private fun VoiceModelCard(
                     progress = { state.progress },
                     color = P.Accent,
                     trackColor = P.Border,
-                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(4.dp))
+                    modifier = Modifier.fillMaxWidth().clip(SlothShapes.Tag)
                 )
             }
             is VoiceModelState.Ready -> {
@@ -520,7 +520,7 @@ private fun ModelCard(
     val loadingHere = engine is EngineRuntimeState.Loading && engine.modelName == model.file.name
     SlothCard(
         borderColor = if (isActive) P.Accent else P.Border,
-        modifier = Modifier.clickable(onClick = onClick)
+        modifier = Modifier.clickable(role = Role.Button, onClick = onClick)
     ) {
         Row(verticalAlignment = Alignment.Top) {
             Column(Modifier.weight(1f)) {
@@ -624,9 +624,9 @@ private fun Chip(text: String, color: Color) {
         fontSize = 10.sp,
         fontFamily = SlothFonts.Mono,
         modifier = Modifier
-            .clip(RoundedCornerShape(8.dp))
+            .clip(SlothShapes.Row)
             .background(P.Elevated)
-            .border(1.dp, P.Border, RoundedCornerShape(8.dp))
+            .border(1.dp, P.Border, SlothShapes.Row)
             .padding(horizontal = 6.dp, vertical = 2.dp)
     )
 }
@@ -663,7 +663,7 @@ private fun FoldList(folds: List<Fold>, open: Set<String>, onToggle: (String) ->
             val isOpen = f.title in open
             Row(
                 Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(SlothShapes.Row)
-                    .clickable(onClickLabel = if (isOpen) "Fold ${f.title}" else "Open ${f.title}") { onToggle(f.title) }
+                    .clickable(role = Role.Button, onClickLabel = if (isOpen) "Fold ${f.title}" else "Open ${f.title}") { onToggle(f.title) }
                     .semantics { role = androidx.compose.ui.semantics.Role.Button },
                 verticalAlignment = Alignment.CenterVertically
             ) {

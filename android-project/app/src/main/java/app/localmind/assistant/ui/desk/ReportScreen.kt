@@ -1,5 +1,6 @@
 package app.localmind.assistant.ui.desk
 
+import app.localmind.assistant.ui.theme.SlothShapes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -21,7 +22,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -116,7 +116,7 @@ private fun Summary(r: StrategyReport, ui: DeskUi, vm: DeskViewModel) {
         GateDots(r.gates)
         Text("  ${r.gatesPassed} of ${r.gates.size}", color = P.Faint, fontSize = 13.sp, style = Numbers)
     }
-    Text(headline, color = if (headline == "Research only") P.Text else P.Accent, fontSize = 24.sp, fontWeight = FontWeight.Medium,
+    Text(headline, color = if (headline == "Research only") P.Text else P.Accent, lineHeight = 24.sp, fontSize = 24.sp, fontWeight = FontWeight.Medium,
         modifier = Modifier.padding(top = 6.dp).semantics { heading() })
     Text(line, color = P.Muted, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(top = 4.dp))
     r.guardrail?.let { Text("⚠ $it", color = P.Warning, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(top = 8.dp)) }
@@ -172,7 +172,7 @@ private fun Questions(r: StrategyReport) {
 @Composable
 private fun Question(g: Gate) {
     var unfolded by rememberSaveable(g.name) { mutableStateOf(false) }
-    val shape = RoundedCornerShape(16.dp)
+    val shape = SlothShapes.Card
     val (mark, color, word) = when (g.passed) {
         true -> Triple("✓", P.Success, "Yes")
         false -> Triple("✕", P.Danger, "No")

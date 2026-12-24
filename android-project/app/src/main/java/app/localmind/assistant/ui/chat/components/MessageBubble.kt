@@ -1,5 +1,7 @@
 package app.localmind.assistant.ui.chat.components
 
+import app.localmind.assistant.ui.theme.SlothShapes
+import androidx.compose.ui.semantics.Role
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -167,7 +169,7 @@ fun AssistantMessageBubble(
             MessageStatus.FAILED -> Column(
                 Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
+                    .clip(SlothShapes.Card)
                     .background(P.DangerSoft)
                     .padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -180,7 +182,7 @@ fun AssistantMessageBubble(
                 Text(
                     "Try again",
                     color = P.Danger, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onRetry).padding(vertical = 4.dp)
+                    modifier = Modifier.clip(SlothShapes.Row).clickable(role = Role.Button, onClick = onRetry).padding(vertical = 4.dp)
                 )
             }
 
@@ -261,9 +263,9 @@ private fun ReplyFooter(message: ChatMessage, isLatest: Boolean) {
             color = P.Accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
             modifier = Modifier
                 .padding(top = 6.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .border(1.dp, P.Accent, RoundedCornerShape(12.dp))
-                .clickable(onClick = onContinue)
+                .clip(SlothShapes.Field)
+                .border(1.dp, P.Accent, SlothShapes.Field)
+                .clickable(role = Role.Button, onClick = onContinue)
                 .padding(horizontal = 14.dp, vertical = 7.dp)
         )
     }
@@ -310,7 +312,7 @@ private fun ActionIcon(icon: ImageVector, description: String, modifier: Modifie
         modifier
             .size(36.dp)
             .clip(CircleShape)
-            .clickable(onClickLabel = description, onClick = onClick),
+            .clickable(role = Role.Button, onClickLabel = description, onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
         Icon(icon, contentDescription = description, tint = P.Faint, modifier = Modifier.size(18.dp))
@@ -357,9 +359,9 @@ fun ToolInvocationNotice(message: ChatMessage, modifier: Modifier = Modifier) {
         fontSize = 12.sp,
         modifier = modifier
             .padding(vertical = 4.dp)
-            .clip(RoundedCornerShape(8.dp))
+            .clip(SlothShapes.Row)
             .background(P.AccentSoft)
-            .border(1.dp, Color.Transparent, RoundedCornerShape(8.dp))
+            .border(1.dp, Color.Transparent, SlothShapes.Row)
             .padding(horizontal = 10.dp, vertical = 6.dp)
     )
 }
@@ -385,7 +387,7 @@ private fun LookedUp(results: List<app.localmind.assistant.domain.attachments.To
  */
 @Composable
 private fun Suggestion(p: app.localmind.assistant.domain.tools.Proposal, enabled: Boolean, onDecide: (Boolean) -> Unit) {
-    val shape = RoundedCornerShape(16.dp)
+    val shape = SlothShapes.Card
     Column(
         Modifier
             .padding(top = 10.dp)
@@ -404,13 +406,13 @@ private fun Suggestion(p: app.localmind.assistant.domain.tools.Proposal, enabled
             else -> if (enabled) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
                     "Save it", color = P.OnAccent, fontSize = 14.sp, fontWeight = FontWeight.Medium,
-                    modifier = Modifier.clip(RoundedCornerShape(18.dp)).background(P.Accent).clickable { onDecide(true) }
+                    modifier = Modifier.clip(SlothShapes.Card).background(P.Accent).clickable(role = Role.Button) { onDecide(true) }
                         .padding(horizontal = 14.dp, vertical = 8.dp)
                 )
                 Text(
                     "Not now", color = P.Text, fontSize = 14.sp,
-                    modifier = Modifier.clip(RoundedCornerShape(18.dp)).border(1.dp, P.BorderStrong, RoundedCornerShape(18.dp))
-                        .clickable { onDecide(false) }.padding(horizontal = 14.dp, vertical = 8.dp)
+                    modifier = Modifier.clip(SlothShapes.Card).border(1.dp, P.BorderStrong, SlothShapes.Card)
+                        .clickable(role = Role.Button) { onDecide(false) }.padding(horizontal = 14.dp, vertical = 8.dp)
                 )
             }
         }

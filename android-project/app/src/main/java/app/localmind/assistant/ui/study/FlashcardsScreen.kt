@@ -1,5 +1,6 @@
 package app.localmind.assistant.ui.study
 
+import app.localmind.assistant.ui.theme.SlothShapes
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -193,7 +194,7 @@ private fun StartPane(state: FlashcardsUiState, vm: FlashcardsViewModel) {
         ) {
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(18.dp)) {
                 if (state.cards.isEmpty()) {
-                    Text("No flashcards yet", color = P.Text, fontSize = 26.sp, fontFamily = SlothFonts.Serif)
+                    Text("No flashcards yet", color = P.Text, lineHeight = 24.sp, fontSize = 26.sp, fontFamily = SlothFonts.Serif)
                     Text(
                         "In a chat with a tutor, tap ☆ under a reply to save its new words. They come back here for review just before you'd forget them.",
                         color = P.Muted, fontSize = 14.sp, lineHeight = 20.sp
@@ -203,7 +204,7 @@ private fun StartPane(state: FlashcardsUiState, vm: FlashcardsViewModel) {
                 Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(
                         if (plan.items.isEmpty()) "All caught up" else if (plan.items.size == 1) "1 card due" else "${plan.items.size} cards due",
-                        color = P.Text, fontSize = 30.sp, fontFamily = SlothFonts.Serif
+                        color = P.Text, lineHeight = 24.sp, fontSize = 30.sp, fontFamily = SlothFonts.Serif
                     )
                     Text(
                         if (plan.items.isEmpty()) nextDue(state.cards, state.now)
@@ -393,7 +394,7 @@ private fun Progress(done: Int, total: Int, modifier: Modifier) {
         LinearProgressIndicator(
             progress = { if (total == 0) 0f else done.toFloat() / total },
             color = P.Accent, trackColor = P.BorderStrong,
-            modifier = Modifier.weight(1f).height(6.dp).clip(RoundedCornerShape(4.dp))
+            modifier = Modifier.weight(1f).height(6.dp).clip(SlothShapes.Tag)
         )
         Spacer(Modifier.width(10.dp))
         Text("$done of $total", color = P.Muted, fontSize = 13.sp)
@@ -439,7 +440,7 @@ private fun CardFace(r: ReviewView, showReading: Boolean, typed: Boolean, big: B
             Text(c.meaning, color = P.Text, fontSize = 28.sp, lineHeight = 36.sp, fontFamily = SlothFonts.Serif, textAlign = TextAlign.Center)
         }
         if (c.pronunciation.isNotBlank() && (r.revealed || (askWord && showReading))) {
-            Text(c.pronunciation, color = P.Accent, fontSize = 22.sp, textAlign = TextAlign.Center)
+            Text(c.pronunciation, color = P.Accent, lineHeight = 24.sp, fontSize = 22.sp, textAlign = TextAlign.Center)
         }
         if (!r.revealed && typed) {
             OutlinedTextField(
@@ -483,12 +484,12 @@ private fun CheckedLine(ch: Checked, typed: String) {
         Match.WRONG -> (if (typed.isBlank()) "No answer" else "Not quite") to P.Danger
     }
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(P.Elevated).padding(14.dp),
+        Modifier.fillMaxWidth().clip(SlothShapes.Card).background(P.Elevated).padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         Text(title, color = tint, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
         if (ch.match != Match.EXACT) {
-            Text(marked(ch), color = P.Text, fontSize = 22.sp)
+            Text(marked(ch), color = P.Text, lineHeight = 24.sp, fontSize = 22.sp)
             if (typed.isNotBlank()) Text("You wrote: $typed", color = P.Muted, fontSize = 13.sp)
         }
     }
@@ -517,9 +518,9 @@ private fun Grades(r: ReviewView, vertical: Boolean, vm: FlashcardsViewModel) {
             val tint = tints.getValue(g)
             val on = g == suggested
             Column(
-                m.heightIn(min = if (vertical) 64.dp else 66.dp).clip(RoundedCornerShape(16.dp))
+                m.heightIn(min = if (vertical) 64.dp else 66.dp).clip(SlothShapes.Card)
                     .background(if (on) tint.copy(alpha = 0.14f) else Color.Transparent)
-                    .border(if (on) 2.dp else 1.dp, tint.copy(alpha = if (on) 1f else 0.7f), RoundedCornerShape(16.dp))
+                    .border(if (on) 2.dp else 1.dp, tint.copy(alpha = if (on) 1f else 0.7f), SlothShapes.Card)
                     .clickable(role = Role.Button) { vm.grade(g) }
                     .semantics { contentDescription = "${g.label}, key ${i + 1}" + (r.hints[g]?.let { ", back in $it" } ?: "") }
                     .padding(vertical = 8.dp),
@@ -541,7 +542,7 @@ private fun SummaryPane(s: ReviewSummary, canUndo: Boolean, vm: FlashcardsViewMo
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         Column(Modifier.widthIn(max = 560.dp).fillMaxSize().padding(horizontal = 20.dp).padding(bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                Text(if (s.practice) "Practice done" else "Done for now", color = P.Text, fontSize = 30.sp, fontFamily = SlothFonts.Serif, modifier = Modifier.padding(top = 8.dp))
+                Text(if (s.practice) "Practice done" else "Done for now", color = P.Text, lineHeight = 24.sp, fontSize = 30.sp, fontFamily = SlothFonts.Serif, modifier = Modifier.padding(top = 8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Tile("${s.reviewed}", if (s.practice) "gone over" else "reviewed", P.Text, Modifier.weight(1f))
                     Tile("${s.right}", "right first time", P.Success, Modifier.weight(1f))
@@ -553,7 +554,7 @@ private fun SummaryPane(s: ReviewSummary, canUndo: Boolean, vm: FlashcardsViewMo
                     Section(if (s.missed.size == 1) "THE ONE YOU MISSED" else "THE ${s.missed.size} YOU MISSED") {
                         s.missed.forEach { (c, _) ->
                             Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Text(c.term, color = P.Text, fontSize = 22.sp, modifier = Modifier.widthIn(min = 72.dp))
+                                Text(c.term, color = P.Text, lineHeight = 24.sp, fontSize = 22.sp, modifier = Modifier.widthIn(min = 72.dp))
                                 Spacer(Modifier.width(12.dp))
                                 Column(Modifier.weight(1f)) {
                                     if (c.pronunciation.isNotBlank()) Text(c.pronunciation, color = P.Accent, fontSize = 14.sp)
@@ -575,8 +576,8 @@ private fun SummaryPane(s: ReviewSummary, canUndo: Boolean, vm: FlashcardsViewMo
 
 @Composable
 private fun Tile(value: String, label: String, tint: Color, modifier: Modifier) {
-    Column(modifier.clip(RoundedCornerShape(16.dp)).background(P.Card).padding(14.dp)) {
-        Text(value, color = tint, fontSize = 26.sp, fontWeight = FontWeight.SemiBold)
+    Column(modifier.clip(SlothShapes.Card).background(P.Card).padding(14.dp)) {
+        Text(value, color = tint, lineHeight = 24.sp, fontSize = 26.sp, fontWeight = FontWeight.SemiBold)
         Text(label, color = P.Faint, fontSize = 12.sp)
     }
 }
@@ -637,7 +638,7 @@ private fun BrowseRow(c: Flashcard, now: Long, expanded: Boolean, onToggle: () -
                 Modifier.weight(1f).clickable(role = Role.Button, onClickLabel = if (expanded) "Hide the meaning" else "Show the meaning", onClick = onToggle).padding(vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(c.term, color = P.Text, fontSize = 22.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(min = 72.dp, max = 220.dp))
+                Text(c.term, color = P.Text, lineHeight = 24.sp, fontSize = 22.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(min = 72.dp, max = 220.dp))
                 Spacer(Modifier.width(16.dp))
                 Column(Modifier.weight(1f)) {
                     if (expanded) {

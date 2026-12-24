@@ -1,5 +1,6 @@
 package app.localmind.assistant.ui.desk
 
+import app.localmind.assistant.ui.theme.SlothShapes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -18,7 +19,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -272,7 +272,7 @@ internal fun Choices(options: List<Pair<String, String>>, selected: String, onPi
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         options.forEach { (code, words) ->
             val on = code == selected
-            val shape = RoundedCornerShape(16.dp)
+            val shape = SlothShapes.Card
             Text(words, color = if (on) P.Accent else P.Muted, fontSize = 14.sp, fontWeight = FontWeight.Medium,
                 modifier = Modifier.heightIn(min = 40.dp).clip(shape).background(if (on) P.AccentSoft else P.Elevated)
                     .border(1.dp, if (on) P.Accent else P.Control, shape)

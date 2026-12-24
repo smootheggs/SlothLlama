@@ -1,5 +1,6 @@
 package app.localmind.assistant.ui.calc
 
+import app.localmind.assistant.ui.theme.SlothShapes
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.background
@@ -84,10 +85,10 @@ fun ToolsPane(
         }
         val form = @Composable { t: CalcTool, m: Modifier ->
             Column(m, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                if (!wide) Box(Modifier.heightIn(min = 44.dp).clickable { open = null }.semantics { role = Role.Button }, contentAlignment = Alignment.CenterStart) {
+                if (!wide) Box(Modifier.heightIn(min = 44.dp).clickable(role = Role.Button) { open = null }, contentAlignment = Alignment.CenterStart) {
                     Text("‹ All tools", color = P.Accent, fontSize = 14.sp)
                 }
-                Text(t.label, color = P.Text, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.semantics { heading() })
+                Text(t.label, color = P.Text, lineHeight = 24.sp, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.semantics { heading() })
                 when (t) {
                     CalcTool.SOLVE -> SolveForm(onGraph, onAskTutor)
                     CalcTool.STATS -> StatsForm()
@@ -122,11 +123,11 @@ private fun ToolRow(t: CalcTool, chosen: Boolean, onClick: () -> Unit) = ToolRow
 /** [opens]: the row leads to a screen of its own, so it says so with a ›. */
 @Composable
 private fun ToolRow(label: String, line: String, chosen: Boolean, opens: Boolean, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(16.dp)
+    val shape = SlothShapes.Card
     Column(
         Modifier.fillMaxWidth().heightIn(min = 44.dp).clip(shape).background(if (chosen) P.AccentSoft else P.Card)
             .border(1.dp, if (chosen) P.Accent.copy(alpha = 0.5f) else P.Border, shape)
-            .clickable(onClick = onClick).semantics { role = Role.Button }.padding(horizontal = 14.dp, vertical = 12.dp),
+            .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 14.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
         Text(if (opens) "$label  ›" else label, color = P.Text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
@@ -168,7 +169,7 @@ private fun Note(text: String, color: Color = P.Faint) = Text(text, color = colo
 
 @Composable
 private fun Card(content: @Composable () -> Unit) {
-    val shape = RoundedCornerShape(16.dp)
+    val shape = SlothShapes.Card
     Column(Modifier.fillMaxWidth().clip(shape).background(P.Card).border(1.dp, P.Border, shape).padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) { content() }
 }
 
@@ -181,7 +182,7 @@ private fun Choice(options: List<String>, chosen: Int, onPick: (Int) -> Unit) {
                 Modifier.weight(1f).heightIn(min = 44.dp).clip(RoundedCornerShape(22.dp))
                     .background(if (on) P.AccentSoft else Color.Transparent)
                     .border(1.dp, if (on) P.Accent.copy(alpha = 0.5f) else P.BorderStrong, RoundedCornerShape(22.dp))
-                    .clickable { onPick(i) }.semantics { role = Role.Tab }.padding(horizontal = 8.dp, vertical = 4.dp),
+                    .clickable(role = Role.Button) { onPick(i) }.semantics { role = Role.Tab }.padding(horizontal = 8.dp, vertical = 4.dp),
                 contentAlignment = Alignment.Center
             ) { Text(o, color = if (on) P.Accent else P.Text, fontSize = 13.sp, lineHeight = 16.sp, maxLines = 2, textAlign = TextAlign.Center, overflow = TextOverflow.Ellipsis) }
         }
@@ -191,7 +192,7 @@ private fun Choice(options: List<String>, chosen: Int, onPick: (Int) -> Unit) {
 @Composable
 private fun Action(label: String, onClick: () -> Unit) {
     Box(
-        Modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(22.dp)).background(P.Accent).clickable(onClick = onClick)
+        Modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(22.dp)).background(P.Accent).clickable(role = Role.Button, onClick = onClick)
             .semantics { role = Role.Button }.padding(horizontal = 18.dp),
         contentAlignment = Alignment.Center
     ) { Text(label, color = P.OnAccent, fontSize = 14.sp, fontWeight = FontWeight.Medium) }
@@ -394,7 +395,7 @@ private fun FinanceForm() {
             Field(e.label, values.getValue(e).value, { values.getValue(e).value = it }, Modifier.weight(1f))
             Box(
                 Modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(22.dp)).border(1.dp, P.BorderStrong, RoundedCornerShape(22.dp))
-                    .clickable {
+                    .clickable(role = Role.Button) {
                         val get = { t: Tools.Tvm -> Tools.number(values.getValue(t).value) }
                         val result = Tools.tvm(e, get(Tools.Tvm.N), get(Tools.Tvm.RATE), get(Tools.Tvm.PV), get(Tools.Tvm.PMT), get(Tools.Tvm.FV), begin)
                         if (result == null) problem = "Fill in the other four to find ${e.label}; some mixes have no answer (paying and receiving the same way, say)."

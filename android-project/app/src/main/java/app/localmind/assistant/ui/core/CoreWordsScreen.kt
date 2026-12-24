@@ -1,5 +1,7 @@
 package app.localmind.assistant.ui.core
 
+import app.localmind.assistant.ui.theme.SlothShapes
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -137,7 +139,7 @@ fun CoreWordsScreen(
                             .width(420.dp)
                             .fillMaxHeight()
                             .padding(top = 12.dp, end = 20.dp, bottom = 20.dp)
-                            .clip(RoundedCornerShape(18.dp))
+                            .clip(SlothShapes.Card)
                             .background(P.Card)
                     ) {
                         if (shown != null) {
@@ -268,7 +270,7 @@ private fun SearchBox(query: String, language: CoreLanguage, onQuery: (String) -
         Modifier
             .fillMaxWidth()
             .padding(top = 12.dp)
-            .clip(RoundedCornerShape(16.dp))
+            .clip(SlothShapes.Card)
             .background(P.Elevated)
             .padding(horizontal = 14.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -301,7 +303,7 @@ private fun SearchBox(query: String, language: CoreLanguage, onQuery: (String) -
         if (query.isNotEmpty()) {
             Icon(
                 Icons.Outlined.Close, contentDescription = "Clear", tint = P.Faint,
-                modifier = Modifier.size(44.dp).clip(RoundedCornerShape(22.dp)).clickable { onQuery("") }.padding(12.dp)
+                modifier = Modifier.size(44.dp).clip(RoundedCornerShape(22.dp)).clickable(role = Role.Button) { onQuery("") }.padding(12.dp)
             )
         }
     }
@@ -338,9 +340,9 @@ private fun WordRow(
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(SlothShapes.Field)
             .then(if (selected) Modifier.background(P.AccentSoft) else Modifier)
-            .clickable(onClick = onClick)
+            .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 8.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -352,7 +354,7 @@ private fun WordRow(
             Row(verticalAlignment = Alignment.Bottom) {
                 Text(
                     CoreText.headword(word, language, script, withArticle = false),
-                    color = P.Text, fontSize = if (chinese) (20 * scale).sp else 18.sp,
+                    color = P.Text, lineHeight = 24.sp, fontSize = if (chinese) (20 * scale).sp else 18.sp,
                     maxLines = 1, overflow = TextOverflow.Ellipsis
                 )
                 val reading = CoreText.reading(word, language)
@@ -392,7 +394,7 @@ internal fun MarkDot(mark: CoreMark) {
 
 @Composable
 internal fun Chip(label: String, selected: Boolean, small: Boolean = false, quiet: Boolean = false, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(16.dp)
+    val shape = SlothShapes.Card
     val background = when {
         selected && quiet -> Modifier.background(P.AccentSoft)
         selected -> Modifier.background(P.Accent)
@@ -405,13 +407,13 @@ internal fun Chip(label: String, selected: Boolean, small: Boolean = false, quie
             selected -> P.Text
             else -> P.Muted
         },
-        fontSize = if (small) 12.sp else 13.sp,
+        lineHeight = 24.sp, fontSize = if (small) 12.sp else 13.sp,
         fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
         maxLines = 1,
         modifier = Modifier
             .clip(shape)
             .then(background)
-            .clickable(onClick = onClick)
+            .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = if (small) 12.dp else 14.dp, vertical = if (small) 9.dp else 10.dp)
     )
 }

@@ -1,5 +1,6 @@
 package app.localmind.assistant.ui.edition
 
+import app.localmind.assistant.ui.theme.SlothShapes
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -21,7 +22,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -191,9 +191,9 @@ internal fun EditionSettings(setup: EditionSetup, personas: List<Persona>, vm: E
                         Modifier
                             .fillMaxWidth()
                             .heightIn(min = 56.dp)
-                            .clip(RoundedCornerShape(12.dp))
+                            .clip(SlothShapes.Field)
                             .then(if (swapFrom == i) Modifier.background(P.AccentSoft) else Modifier)
-                            .clickable(onClickLabel = if (swapFrom < 0) "Choose to move" else "Swap with this") {
+                            .clickable(role = Role.Button, onClickLabel = if (swapFrom < 0) "Choose to move" else "Swap with this") {
                                 if (swapFrom < 0) swapFrom = i
                                 else {
                                     val from = swapFrom
@@ -275,8 +275,8 @@ internal fun EditionSettings(setup: EditionSetup, personas: List<Persona>, vm: E
                 plan.corners.forEachIndexed { i, c ->
                     val lang = CornerLanguage.of(c.lang)
                     Row(
-                        Modifier.fillMaxWidth().heightIn(min = 60.dp).clip(RoundedCornerShape(12.dp))
-                            .clickable(onClickLabel = "Edit the corner") { editing = Editing.Corner(i) }.padding(horizontal = 6.dp),
+                        Modifier.fillMaxWidth().heightIn(min = 60.dp).clip(SlothShapes.Field)
+                            .clickable(role = Role.Button, onClickLabel = "Edit the corner") { editing = Editing.Corner(i) }.padding(horizontal = 6.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Badge(lang?.badge ?: c.lang, 28.dp)
@@ -392,7 +392,7 @@ internal fun EditionSettings(setup: EditionSetup, personas: List<Persona>, vm: E
 @Composable
 private fun PressCard(setup: EditionSetup, devices: app.localmind.assistant.data.sync.DevicesState, onPress: (String) -> Unit) {
     Column(
-        Modifier.fillMaxWidth().padding(top = 12.dp).clip(RoundedCornerShape(16.dp)).background(P.Card).border(1.dp, P.Border, RoundedCornerShape(16.dp)).padding(14.dp),
+        Modifier.fillMaxWidth().padding(top = 12.dp).clip(SlothShapes.Card).background(P.Card).border(1.dp, P.Border, SlothShapes.Card).padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
         Text("PRINTED ON", color = P.Faint, style = SlothType.Label)
@@ -411,7 +411,7 @@ private fun PressCard(setup: EditionSetup, devices: app.localmind.assistant.data
 @Composable
 private fun PressRow(title: String, detail: String, chosen: Boolean, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(RoundedCornerShape(8.dp))
+        Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(SlothShapes.Row)
             .background(if (chosen) P.AccentSoft else androidx.compose.ui.graphics.Color.Transparent)
             .clickable(role = Role.RadioButton, onClick = onClick).padding(horizontal = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -438,7 +438,7 @@ private fun SendCard(setup: EditionSetup, lobsterVersion: String?, onSend: () ->
         else -> "In the mailbox since ${fmt.format(Date(setup.sentAt))}: the Lobster takes them at its next check."
     }
     Column(
-        Modifier.fillMaxWidth().padding(top = 8.dp).clip(RoundedCornerShape(18.dp)).background(P.Card).padding(16.dp),
+        Modifier.fillMaxWidth().padding(top = 8.dp).clip(SlothShapes.Card).background(P.Card).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Text(status, color = P.Muted, fontSize = 14.sp, lineHeight = 20.sp)
@@ -459,7 +459,7 @@ private fun SendCard(setup: EditionSetup, lobsterVersion: String?, onSend: () ->
 @Composable
 internal fun Stepper(value: Int, min: Int, max: Int, onChange: (Int) -> Unit) {
     Row(
-        Modifier.height(36.dp).border(1.dp, P.Control, RoundedCornerShape(18.dp)).padding(horizontal = 2.dp),
+        Modifier.height(36.dp).border(1.dp, P.Control, SlothShapes.Card).padding(horizontal = 2.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         StepButton("−", "Fewer", value > min) { onChange(value - 1) }
@@ -471,7 +471,7 @@ internal fun Stepper(value: Int, min: Int, max: Int, onChange: (Int) -> Unit) {
 @Composable
 private fun StepButton(label: String, description: String, enabled: Boolean, onClick: () -> Unit) {
     Box(
-        Modifier.size(32.dp).clip(RoundedCornerShape(16.dp)).clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+        Modifier.size(32.dp).clip(SlothShapes.Card).clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .semantics { contentDescription = description },
         contentAlignment = Alignment.Center
     ) {
@@ -671,7 +671,7 @@ private fun AcrossLanguages(setup: EditionSetup, vm: EditionViewModel, lobsterVe
                         .forEach { ed ->
                             Text(
                                 ed.label, color = P.Text, style = SlothType.Body,
-                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(8.dp))
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(SlothShapes.Row)
                                     .clickable(role = Role.Button) {
                                         vm.setCoverage(setup.plan.coverage + ed.spec)
                                         adding = false
@@ -730,7 +730,7 @@ private const val PAGE_SPECTRUM = "spectrum"
 @Composable
 private fun NavRow(title: String, detail: String, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(RoundedCornerShape(12.dp))
+        Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(SlothShapes.Field)
             .clickable(role = Role.Button, onClickLabel = "Open $title", onClick = onClick).padding(horizontal = 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {

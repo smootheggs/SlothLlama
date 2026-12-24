@@ -1,5 +1,6 @@
 package app.localmind.assistant.ui.lobster
 
+import app.localmind.assistant.ui.theme.SlothShapes
 import app.localmind.assistant.ui.theme.SharedLook
 import android.Manifest
 import android.content.ClipData
@@ -244,8 +245,8 @@ fun LobsterScreen(viewModel: LobsterViewModel, onBack: () -> Unit, onRead: (Stri
 @Composable
 private fun Intro(onTurnOn: () -> Unit) {
     Column(Modifier.widthIn(max = 640.dp).padding(20.dp)) {
-        Text("🦞", fontSize = 40.sp)
-        Text("The Lobster goes where the sloth doesn't.", color = P.Text, fontSize = 20.sp, fontWeight = FontWeight.SemiBold,
+        Text("🦞", lineHeight = 24.sp, fontSize = 40.sp)
+        Text("The Lobster goes where the sloth doesn't.", color = P.Text, lineHeight = 24.sp, fontSize = 20.sp, fontWeight = FontWeight.SemiBold,
             modifier = Modifier.padding(top = 8.dp))
         Text(
             "SlothLlama never goes online. The SlothLobster is a separate app that does: it researches, fetches " +
@@ -263,7 +264,7 @@ private fun Intro(onTurnOn: () -> Unit) {
 private fun FolderStep(missing: Boolean, onChoose: () -> Unit, onTurnOff: () -> Unit) {
     Column(Modifier.widthIn(max = 640.dp).padding(20.dp)) {
         Text(if (missing) "The mailbox folder can't be opened" else "Choose the mailbox folder",
-            color = P.Text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+            color = P.Text, lineHeight = 24.sp, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
         Text(
             if (missing) "It may have been moved or deleted. Choose it again (or a new one)."
             else "Make a new folder (for example Documents/SlothLobster) and choose it. The Lobster uses the same " +
@@ -292,7 +293,7 @@ private fun StatusBar(state: MailboxState) {
         else -> "Awake · checked ${ago(s.at)}"
     }
     val doing = s?.takeIf { awake }?.let { st -> st.working ?: if (st.queue > 0) "${st.queue} in its queue" else null }
-    val shape = RoundedCornerShape(16.dp)
+    val shape = SlothShapes.Card
     Row(
         Modifier
             .padding(top = 8.dp)
@@ -378,7 +379,7 @@ private fun OrderBox(enabled: Boolean, onSend: (OrderKind, String, Boolean, Stri
         if (tips) {
             val tip = LobsterTips.forKind(kind)
             Column(
-                Modifier.fillMaxWidth().padding(top = 12.dp).clip(RoundedCornerShape(12.dp)).background(P.Canvas).padding(14.dp)
+                Modifier.fillMaxWidth().padding(top = 12.dp).clip(SlothShapes.Field).background(P.Canvas).padding(14.dp)
             ) {
                 Text(LobsterTips.HOW_IT_WORKS, color = P.Muted, fontSize = 12.sp, lineHeight = 17.sp)
                 if (tip.rule.isNotBlank()) {
@@ -387,8 +388,8 @@ private fun OrderBox(enabled: Boolean, onSend: (OrderKind, String, Boolean, Stri
                 tip.examples.forEach { ex ->
                     Text(
                         ex, color = P.Lobster, fontSize = 12.sp, lineHeight = 17.sp, fontFamily = SlothFonts.Mono,
-                        modifier = Modifier.fillMaxWidth().padding(top = 6.dp).clip(RoundedCornerShape(8.dp))
-                            .clickable { text = ex }.padding(6.dp)
+                        modifier = Modifier.fillMaxWidth().padding(top = 6.dp).clip(SlothShapes.Row)
+                            .clickable(role = Role.Button) { text = ex }.padding(6.dp)
                     )
                 }
                 Text("Tap an example to use it.", color = P.Faint, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
@@ -513,7 +514,7 @@ internal fun catchLook(c: LobsterCatch): CatchLook {
 @Composable
 private fun HeroCatch(ci: CaughtItem, onOpen: (CaughtItem) -> Unit, menu: @Composable (CaughtItem) -> Unit) {
     val c = ci.item
-    val shape = RoundedCornerShape(18.dp)
+    val shape = SlothShapes.Card
     Row(
         Modifier
             .fillMaxWidth()
@@ -542,7 +543,7 @@ private fun HeroCatch(ci: CaughtItem, onOpen: (CaughtItem) -> Unit, menu: @Compo
                 )
                 menu(ci)
             }
-            Column(Modifier.padding(end = 12.dp).clip(RoundedCornerShape(8.dp)).clickable(onClickLabel = "Read it") { onOpen(ci) }) {
+            Column(Modifier.padding(end = 12.dp).clip(SlothShapes.Row).clickable(role = Role.Button, onClickLabel = "Read it") { onOpen(ci) }) {
                 Text(
                     look.title, color = P.Text, fontSize = 21.sp, lineHeight = 27.sp, fontFamily = SlothFonts.Serif,
                     maxLines = 2, overflow = TextOverflow.Ellipsis
@@ -577,7 +578,7 @@ private fun CatchRow(ci: CaughtItem, onOpen: (CaughtItem) -> Unit, menu: @Compos
     Row(
         Modifier
             .fillMaxWidth()
-            .clickable(enabled = c != null, onClickLabel = "Open it") { onOpen(ci) }
+            .clickable(role = Role.Button, enabled = c != null, onClickLabel = "Open it") { onOpen(ci) }
             .padding(vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -610,7 +611,7 @@ private fun KindMark(kind: String) {
         else -> Icons.Outlined.Description to P.Muted
     }
     Box(
-        Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(tint.copy(alpha = 0.14f)),
+        Modifier.size(40.dp).clip(SlothShapes.Field).background(tint.copy(alpha = 0.14f)),
         contentAlignment = Alignment.Center
     ) {
         Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
@@ -709,7 +710,7 @@ private fun Pairing(
 
 @Composable
 private fun Card(modifier: Modifier = Modifier, padding: androidx.compose.ui.unit.Dp = 16.dp, content: @Composable () -> Unit) {
-    val shape = RoundedCornerShape(18.dp)
+    val shape = SlothShapes.Card
     Column(
         modifier
             .fillMaxWidth()
@@ -733,11 +734,11 @@ private val LobsterSoft: androidx.compose.ui.graphics.Color @Composable get() = 
 
 @Composable
 internal fun Chip(label: String, selected: Boolean, small: Boolean = false, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(18.dp)
+    val shape = SlothShapes.Card
     Text(
         label,
         color = if (selected) P.Lobster else P.Muted,
-        fontSize = if (small) 12.sp else 14.sp,
+        lineHeight = 24.sp, fontSize = if (small) 12.sp else 14.sp,
         modifier = Modifier
             .heightIn(min = if (small) 32.dp else 38.dp)
             .clip(shape)
@@ -754,7 +755,7 @@ private fun Link(label: String, onClick: () -> Unit) {
     Text(
         label, color = P.Faint, fontSize = 13.sp,
         modifier = Modifier
-            .clip(RoundedCornerShape(8.dp))
+            .clip(SlothShapes.Row)
             .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 6.dp, vertical = 10.dp)
     )
@@ -805,8 +806,8 @@ private fun Action(label: String, muted: Boolean = false, onClick: () -> Unit) {
         fontSize = 14.sp,
         fontWeight = FontWeight.Medium,
         modifier = Modifier
-            .clip(RoundedCornerShape(8.dp))
-            .clickable(onClick = onClick)
+            .clip(SlothShapes.Row)
+            .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 8.dp)
     )
 }
@@ -821,7 +822,7 @@ private fun Button(label: String, onClick: () -> Unit, modifier: Modifier = Modi
         modifier = modifier
             .clip(RoundedCornerShape(20.dp))
             .background(if (enabled) P.Accent else P.Elevated)
-            .clickable(enabled = enabled, onClick = onClick)
+            .clickable(role = Role.Button, enabled = enabled, onClick = onClick)
             .padding(horizontal = 18.dp, vertical = 10.dp)
     )
 }

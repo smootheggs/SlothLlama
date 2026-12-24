@@ -1,5 +1,6 @@
 package app.localmind.assistant.ui.settings
 
+import app.localmind.assistant.ui.theme.SlothShapes
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -13,7 +14,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
@@ -84,7 +84,7 @@ internal fun HomeSettingsSection() {
             singleLine = true,
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
             modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 4.dp),
-            shape = RoundedCornerShape(12.dp),
+            shape = SlothShapes.Field,
             colors = OutlinedTextFieldDefaults.colors(
                 focusedTextColor = P.Text, unfocusedTextColor = P.Text,
                 focusedContainerColor = P.Card, unfocusedContainerColor = P.Card,
@@ -95,7 +95,7 @@ internal fun HomeSettingsSection() {
         Row(
             Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(12.dp))
+                .clip(SlothShapes.Field)
                 .clickable(role = Role.Button) { birthdayOpen = true }
                 .padding(horizontal = 4.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -220,8 +220,8 @@ private fun <T> ChoiceRow(title: String, detail: String, options: List<T>, curre
                     color = if (chosen) P.Accent else P.Muted, fontSize = 13.sp,
                     modifier = Modifier
                         .heightIn(min = 36.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .border(1.dp, if (chosen) P.Accent else P.Border, RoundedCornerShape(12.dp))
+                        .clip(SlothShapes.Field)
+                        .border(1.dp, if (chosen) P.Accent else P.Border, SlothShapes.Field)
                         .clickable(role = Role.RadioButton) { onChange(option) }
                         .semantics { selected = chosen }
                         .padding(horizontal = 12.dp, vertical = 8.dp)
@@ -258,8 +258,8 @@ private fun BirthdayDialog(current: Pair<Int, Int>?, onDone: (Pair<Int, Int>?) -
                         Text(
                             name, color = if (chosen) P.Accent else P.Muted, fontSize = 13.sp,
                             modifier = Modifier
-                                .clip(RoundedCornerShape(12.dp))
-                                .border(1.dp, if (chosen) P.Accent else P.Border, RoundedCornerShape(12.dp))
+                                .clip(SlothShapes.Field)
+                                .border(1.dp, if (chosen) P.Accent else P.Border, SlothShapes.Field)
                                 .clickable(role = Role.RadioButton) { month = i + 1 }
                                 .semantics { selected = chosen }
                                 .padding(horizontal = 10.dp, vertical = 8.dp)
@@ -275,7 +275,7 @@ private fun BirthdayDialog(current: Pair<Int, Int>?, onDone: (Pair<Int, Int>?) -
                     isError = dayText.isNotEmpty() && !valid,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
                     modifier = Modifier.width(120.dp),
-                    shape = RoundedCornerShape(12.dp),
+                    shape = SlothShapes.Field,
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedTextColor = P.Text, unfocusedTextColor = P.Text,
                         focusedBorderColor = P.Accent, unfocusedBorderColor = P.Control,

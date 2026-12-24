@@ -1,5 +1,7 @@
 package app.localmind.assistant.ui.music
 
+import app.localmind.assistant.ui.theme.SlothShapes
+import androidx.compose.ui.semantics.Role
 import android.content.ClipboardManager
 import android.content.Context
 import androidx.compose.foundation.ScrollState
@@ -15,7 +17,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.OutlinedButton
@@ -85,7 +86,7 @@ private fun SongList(songs: List<Song>, vm: MusicViewModel) {
         songs.forEach { s ->
             val chords = remember(s.text) { Songs.chordsUsed(Songs.parse(s.text), 0) }
             Row(
-                Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(RoundedCornerShape(12.dp)).clickable { vm.openSong(s.id) }.padding(horizontal = 4.dp, vertical = 6.dp),
+                Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(SlothShapes.Field).clickable(role = Role.Button) { vm.openSong(s.id) }.padding(horizontal = 4.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(Modifier.weight(1f)) {
@@ -154,7 +155,7 @@ private fun SongView(song: Song, vm: MusicViewModel, scroll: ScrollState) {
         TextButton(onClick = { renaming = true }) { Text("Rename", color = P.Muted) }
         TextButton(onClick = { deleting = true }) { Text("Delete", color = P.Muted) }
     }
-    Text(song.title, color = P.Text, fontSize = 26.sp, fontFamily = SlothFonts.Serif, fontWeight = FontWeight.Medium)
+    Text(song.title, color = P.Text, lineHeight = 24.sp, fontSize = 26.sp, fontFamily = SlothFonts.Serif, fontWeight = FontWeight.Medium)
     Panel {
         val sounding = first?.let { Music.symbol(Music.transpose(it, song.shift), Songs.flatsAfter(lines, song.shift)) }
         val shapes = first?.let { Music.symbol(Music.transpose(it, shapesShift), flats) }
@@ -172,8 +173,8 @@ private fun SongView(song: Song, vm: MusicViewModel, scroll: ScrollState) {
                 Text(if (song.capo == 0) "No capo" else "Capo ${song.capo}", color = P.Text, fontSize = 15.sp)
                 if (song.capo > 0 && shapes != null) Text("chords shown as the shapes you play ($shapes shapes)", color = P.Faint, fontSize = 12.sp)
             }
-            TextButton(onClick = { vm.saveSong(song.copy(capo = (song.capo - 1).coerceIn(0, 9))) }, enabled = song.capo > 0) { Text("−", color = P.Accent, fontSize = 18.sp) }
-            TextButton(onClick = { vm.saveSong(song.copy(capo = (song.capo + 1).coerceIn(0, 9))) }) { Text("+", color = P.Accent, fontSize = 18.sp) }
+            TextButton(onClick = { vm.saveSong(song.copy(capo = (song.capo - 1).coerceIn(0, 9))) }, enabled = song.capo > 0) { Text("−", color = P.Accent, lineHeight = 24.sp, fontSize = 18.sp) }
+            TextButton(onClick = { vm.saveSong(song.copy(capo = (song.capo + 1).coerceIn(0, 9))) }) { Text("+", color = P.Accent, lineHeight = 24.sp, fontSize = 18.sp) }
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Scroll", color = P.Text, fontSize = 15.sp, modifier = Modifier.weight(1f))
@@ -203,7 +204,7 @@ private fun SongView(song: Song, vm: MusicViewModel, scroll: ScrollState) {
                             Text(
                                 p.chord?.let { Songs.moved(it, shapesShift, flats) } ?: " ",
                                 color = P.Accent, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
-                                modifier = if (p.chord != null) Modifier.clickable { picked = Songs.moved(p.chord, shapesShift, flats) } else Modifier
+                                modifier = if (p.chord != null) Modifier.clickable(role = Role.Button) { picked = Songs.moved(p.chord, shapesShift, flats) } else Modifier
                             )
                             Text(p.words.ifEmpty { " " }, color = P.Text, fontSize = 18.sp, fontFamily = SlothFonts.Serif, lineHeight = 26.sp)
                         }
@@ -226,7 +227,7 @@ private fun PickedShape(name: String, vm: MusicViewModel) {
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         if (shapes.isEmpty()) Text("No shape for $name.", color = P.Faint, fontSize = 13.sp)
         shapes.forEach { v ->
-            Column(Modifier.clip(RoundedCornerShape(12.dp)).clickable { vm.playShape(v, tuning) }, horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(Modifier.clip(SlothShapes.Field).clickable(role = Role.Button) { vm.playShape(v, tuning) }, horizontalAlignment = Alignment.CenterHorizontally) {
                 ChordDiagram(v)
                 Text(v.text, color = P.Faint, fontSize = 11.sp, fontFamily = SlothFonts.Mono)
             }

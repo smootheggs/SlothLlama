@@ -1,5 +1,6 @@
 package app.localmind.assistant.ui.edition
 
+import app.localmind.assistant.ui.theme.SlothShapes
 import app.localmind.assistant.ui.theme.TraderGold
 import app.localmind.assistant.ui.common.room
 import app.localmind.assistant.ui.common.windowRoom
@@ -12,6 +13,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.material3.VerticalDivider
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -645,7 +647,7 @@ private fun Paper(
                     Text("$left unread", color = P.Faint, fontSize = 12.sp)
                     Text(
                         "Mark read", color = P.Accent, fontSize = 12.sp,
-                        modifier = Modifier.padding(start = 4.dp).clip(RoundedCornerShape(8.dp))
+                        modifier = Modifier.padding(start = 4.dp).clip(SlothShapes.Row)
                             .clickable(role = Role.Button, onClickLabel = "Mark $name read") { vm.setReadAll(stories, true) }
                             .padding(horizontal = 8.dp, vertical = 10.dp)
                     )
@@ -951,7 +953,8 @@ private fun SectionFoot(sec: app.localmind.assistant.domain.edition.EdSection, f
     val gone = if (folded > 0) "$folded folded away by your rules" else null
     if (tally == null && health == null && gone == null) return
     var listed by rememberSaveable(sec.name) { mutableStateOf(false) }
-    Column(Modifier.fillMaxWidth().padding(top = 4.dp)) {
+    // (2.18) The list of what was left out opens and closes smoothly rather than jumping.
+    Column(Modifier.fillMaxWidth().animateContentSize().padding(top = 4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 listOfNotNull(health?.text, tally, gone).joinToString(" · "),
@@ -1008,7 +1011,7 @@ private val PHONE_WIDTH = 600.dp
 @Composable
 private fun DeskJump(persona: Persona, has: Boolean, modifier: Modifier, onClick: () -> Unit) {
     Row(
-        modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(16.dp)).background(P.Card)
+        modifier.fillMaxWidth().heightIn(min = 48.dp).clip(SlothShapes.Card).background(P.Card)
             .clickable(role = Role.Button, onClickLabel = "Go to the desk", onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -1019,7 +1022,7 @@ private fun DeskJump(persona: Persona, has: Boolean, modifier: Modifier, onClick
             color = P.Text, fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f).padding(horizontal = 10.dp)
         )
-        Text("›", color = P.Accent, fontSize = 20.sp)
+        Text("›", color = P.Accent, lineHeight = 24.sp, fontSize = 20.sp)
     }
 }
 
@@ -1029,7 +1032,7 @@ private fun Notes(notes: List<String>) {
     Text(
         if (shown) notes.joinToString("\n") else "${notes.size} thing${if (notes.size == 1) "" else "s"} didn't come through · show",
         color = P.Faint, fontSize = 12.sp, lineHeight = 17.sp,
-        modifier = Modifier.padding(top = 16.dp).clip(RoundedCornerShape(8.dp)).clickable { shown = !shown }.padding(vertical = 6.dp)
+        modifier = Modifier.padding(top = 16.dp).animateContentSize().clip(SlothShapes.Row).clickable(role = Role.Button) { shown = !shown }.padding(vertical = 6.dp)
     )
 }
 
@@ -1051,7 +1054,7 @@ private fun Desk(s: SavedEdition, setup: EditionSetup, personas: List<Persona>, 
     }
     val note = s.desk.firstOrNull { it.personaId == persona.id }
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(P.Card).padding(horizontal = 16.dp, vertical = 14.dp),
+        Modifier.fillMaxWidth().clip(SlothShapes.Card).background(P.Card).padding(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1121,7 +1124,7 @@ private fun Corners(
     corner.stories.forEachIndexed { i, st ->
         if (i > 0) HorizontalDivider(color = P.Border)
         Column(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(onClickLabel = "Read the story") { vm.openStory(corner, st) }
+            Modifier.fillMaxWidth().clip(SlothShapes.Field).clickable(role = Role.Button, onClickLabel = "Read the story") { vm.openStory(corner, st) }
                 .padding(vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
@@ -1148,7 +1151,7 @@ private fun Archive(entries: List<EditionEntry>, shownId: String?, onOpen: (Edit
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 24.dp)) {
         items(entries, key = { it.file }) { en ->
             Row(
-                Modifier.fillMaxWidth().heightIn(min = 64.dp).clip(RoundedCornerShape(12.dp)).clickable { onOpen(en) }.padding(vertical = 10.dp),
+                Modifier.fillMaxWidth().heightIn(min = 64.dp).clip(SlothShapes.Field).clickable(role = Role.Button) { onOpen(en) }.padding(vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(Modifier.weight(1f)) {

@@ -1,5 +1,6 @@
 package app.localmind.assistant.ui.reader
 
+import app.localmind.assistant.ui.theme.SlothShapes
 import app.localmind.assistant.domain.edition.Editions
 import app.localmind.assistant.domain.persona.BuiltInPersonas
 import app.localmind.assistant.ui.ask.AskPane
@@ -376,9 +377,9 @@ private fun Shelf(viewModel: ReaderViewModel, selectedKey: String?, onOpen: (Rea
                     Modifier
                         .fillMaxWidth()
                         .padding(vertical = 3.dp)
-                        .clip(RoundedCornerShape(12.dp))
+                        .clip(SlothShapes.Field)
                         .background(if (selected) P.AccentSoft else Color.Transparent)
-                        .clickable { onOpen(r.source, r.ref) }
+                        .clickable(role = Role.Button) { onOpen(r.source, r.ref) }
                         .padding(horizontal = 10.dp, vertical = 10.dp)
                 ) {
                     Text(r.title, color = P.Text, fontSize = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -627,7 +628,7 @@ private fun ReadingPage(
                                 places.forEach { hit ->
                                     Text(
                                         hit.named + " ›", color = P.Accent, fontSize = 13.sp,
-                                        modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClickLabel = "Show ${hit.named} in the Atlas") { onPlace(hit) }
+                                        modifier = Modifier.clip(SlothShapes.Row).clickable(role = Role.Button, onClickLabel = "Show ${hit.named} in the Atlas") { onPlace(hit) }
                                             .padding(horizontal = 6.dp, vertical = 6.dp)
                                     )
                                 }
@@ -642,7 +643,7 @@ private fun ReadingPage(
                     Box(
                         Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(8.dp))
+                            .clip(SlothShapes.Row)
                             .background(if (listening && spokenBlock == i) P.AccentSoft else Color.Transparent)
                     ) {
                         BlockView(
@@ -688,8 +689,8 @@ private fun ReadingPage(
                                 Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                                     Text(
                                         "${n + 1}. ${s.title.ifBlank { s.url }}",
-                                        color = P.Accent, fontSize = (14 * scale).sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.weight(1f).clickable { linkMenu = s.url }
+                                        color = P.Accent, lineHeight = 24.sp, fontSize = (14 * scale).sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f).clickable(role = Role.Button) { linkMenu = s.url }
                                     )
                                     PickMark(s.url in picked) { viewModel.togglePick(s.url) }
                                 }
@@ -865,8 +866,8 @@ private fun BlockView(
             block.links.firstOrNull { isWeb(it.url) }?.let { l -> PickMark(l.url in picked) { onPick(l.url) } }
         }
         is ReaderBlock.Code -> Text(
-            block.text, color = P.CodeText, fontSize = (14 * scale).sp, fontFamily = SlothFonts.Mono,
-            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(P.CodeBackground)
+            block.text, color = P.CodeText, lineHeight = 24.sp, fontSize = (14 * scale).sp, fontFamily = SlothFonts.Mono,
+            modifier = Modifier.fillMaxWidth().clip(SlothShapes.Field).background(P.CodeBackground)
                 .horizontalScroll(rememberScrollState()).padding(12.dp)
                 .pointerInput(block) { detectTapGestures(onLongPress = { onHold() }) }
         )
@@ -892,9 +893,9 @@ private fun AsideView(
     Column(Modifier.fillMaxWidth()) {
         Text(
             (if (unfolded) "Fold the page's lines" else "$n ${if (n == 1) "line" else "lines"} from the page · links, dates, captions") + (if (unfolded) " ˄" else " ˅"),
-            color = P.Faint, fontSize = (13 * scale).sp,
-            modifier = Modifier.clip(RoundedCornerShape(8.dp))
-                .clickable(onClickLabel = if (unfolded) "Fold" else "Show") { unfolded = !unfolded }
+            color = P.Faint, lineHeight = 24.sp, fontSize = (13 * scale).sp,
+            modifier = Modifier.clip(SlothShapes.Row)
+                .clickable(role = Role.Button, onClickLabel = if (unfolded) "Fold" else "Show") { unfolded = !unfolded }
                 .padding(vertical = 6.dp)
         )
         if (unfolded) {
@@ -977,8 +978,8 @@ private fun Menu(title: String, hint: String, options: List<Pair<String, () -> U
                 options.forEach { (label, run) ->
                     Text(
                         label, color = P.Accent, fontSize = 16.sp,
-                        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
-                            .clickable { onDismiss(); run() }
+                        modifier = Modifier.fillMaxWidth().clip(SlothShapes.Row)
+                            .clickable(role = Role.Button) { onDismiss(); run() }
                             .padding(horizontal = 8.dp, vertical = 12.dp)
                     )
                 }
@@ -992,7 +993,7 @@ private fun Menu(title: String, hint: String, options: List<Pair<String, () -> U
 
 @Composable
 private fun PickMark(on: Boolean, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(12.dp)
+    val shape = SlothShapes.Field
     Text(
         if (on) "✓" else "+",
         color = if (on) P.OnAccent else P.Muted,
@@ -1004,7 +1005,7 @@ private fun PickMark(on: Boolean, onClick: () -> Unit) {
             .clip(shape)
             .background(if (on) P.Accent else P.Canvas)
             .border(1.dp, if (on) P.Accent else P.Border, shape)
-            .clickable(onClick = onClick)
+            .clickable(role = Role.Button, onClick = onClick)
             .padding(top = 3.dp),
         textAlign = TextAlign.Center
     )
@@ -1058,9 +1059,9 @@ private fun ContentsRail(heads: List<Triple<Int, Int, String>>, here: Int?, onGo
             Text(
                 text, color = if (on) P.Text else P.Muted, style = app.localmind.assistant.ui.theme.SlothType.Body, maxLines = 2, overflow = TextOverflow.Ellipsis,
                 fontWeight = if (on) FontWeight.Medium else FontWeight.Normal,
-                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
+                modifier = Modifier.fillMaxWidth().clip(SlothShapes.Row)
                     .background(if (on) P.AccentSoft else Color.Transparent)
-                    .clickable { onGo(i) }
+                    .clickable(role = Role.Button) { onGo(i) }
                     .padding(start = if (level >= 3) 20.dp else 8.dp, end = 8.dp, top = 8.dp, bottom = 8.dp)
             )
         }
@@ -1076,7 +1077,7 @@ private fun PageMenu(
     var menuOpen by remember { mutableStateOf(false) }
     Box {
         Text(
-            "Aa", color = P.Muted, fontSize = 17.sp, fontWeight = FontWeight.SemiBold,
+            "Aa", color = P.Muted, lineHeight = 24.sp, fontSize = 17.sp, fontWeight = FontWeight.SemiBold,
             modifier = Modifier.size(48.dp).clip(RoundedCornerShape(24.dp))
                 .clickable(role = Role.Button, onClickLabel = "Page and text size") { menuOpen = true }
                 .wrapContentSize(Alignment.Center)
@@ -1101,7 +1102,7 @@ private fun PhoneActions(main: List<Pair<String, () -> Unit>>, more: List<Pair<S
     var menuOpen by remember { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
         main.take(3).forEachIndexed { i, (label, go) ->
-            Box(Modifier.weight(1f).heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button, onClick = go), contentAlignment = Alignment.Center) {
+            Box(Modifier.weight(1f).heightIn(min = 48.dp).clip(SlothShapes.Field).clickable(role = Role.Button, onClick = go), contentAlignment = Alignment.Center) {
                 Text(label, color = if (i == 1) P.Text else P.Accent, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1)
             }
         }
@@ -1109,7 +1110,7 @@ private fun PhoneActions(main: List<Pair<String, () -> Unit>>, more: List<Pair<S
         if (rest.isNotEmpty()) {
             Box(Modifier.weight(1f)) {
                 Box(
-                    Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button) { menuOpen = true },
+                    Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(SlothShapes.Field).clickable(role = Role.Button) { menuOpen = true },
                     contentAlignment = Alignment.Center
                 ) { Text("More", color = P.Text, fontSize = 14.sp, fontWeight = FontWeight.Medium) }
                 DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }, modifier = Modifier.background(P.Elevated)) {
@@ -1130,15 +1131,15 @@ private fun SizeButton(label: String, enabled: Boolean, onClick: () -> Unit) {
         fontSize = 15.sp,
         fontWeight = FontWeight.Medium,
         modifier = Modifier
-            .clip(RoundedCornerShape(8.dp))
-            .clickable(enabled = enabled, onClick = onClick)
+            .clip(SlothShapes.Row)
+            .clickable(role = Role.Button, enabled = enabled, onClick = onClick)
             .padding(horizontal = 8.dp, vertical = 8.dp)
     )
 }
 
 @Composable
 private fun Field(value: String, onChange: (String) -> Unit, hint: String, modifier: Modifier) {
-    Box(modifier.clip(RoundedCornerShape(12.dp)).background(P.Elevated).padding(horizontal = 12.dp, vertical = 10.dp)) {
+    Box(modifier.clip(SlothShapes.Field).background(P.Elevated).padding(horizontal = 12.dp, vertical = 10.dp)) {
         if (value.isEmpty()) Text(hint, color = P.Faint, fontSize = 15.sp)
         BasicTextField(
             value = value,
@@ -1153,7 +1154,7 @@ private fun Field(value: String, onChange: (String) -> Unit, hint: String, modif
 
 @Composable
 private fun Chip(label: String, selected: Boolean, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(16.dp)
+    val shape = SlothShapes.Card
     Text(
         label,
         color = if (selected) P.Accent else P.Muted,
@@ -1162,7 +1163,7 @@ private fun Chip(label: String, selected: Boolean, onClick: () -> Unit) {
             .clip(shape)
             .background(if (selected) P.AccentSoft else P.Canvas)
             .border(1.dp, if (selected) P.Accent else P.Control, shape)
-            .clickable(onClick = onClick)
+            .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 6.dp)
     )
 }
@@ -1188,7 +1189,7 @@ private fun StoryPicture(viewModel: ReaderViewModel, name: String) {
         bmp?.let { b ->
             Image(
                 b.asImageBitmap(), contentDescription = null, contentScale = ContentScale.FillWidth,
-                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                modifier = Modifier.fillMaxWidth().clip(SlothShapes.Field)
             )
         }
     }
@@ -1202,8 +1203,8 @@ private fun Action(label: String, muted: Boolean = false, onClick: () -> Unit) {
         fontSize = 14.sp,
         fontWeight = FontWeight.Medium,
         modifier = Modifier
-            .clip(RoundedCornerShape(8.dp))
-            .clickable(onClick = onClick)
+            .clip(SlothShapes.Row)
+            .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 8.dp)
     )
 }
@@ -1211,7 +1212,7 @@ private fun Action(label: String, muted: Boolean = false, onClick: () -> Unit) {
 /** A thin bar: how far through an article you are. */
 @Composable
 private fun ProgressLine(progress: Float, modifier: Modifier = Modifier) {
-    Box(modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(4.dp)).background(P.Border)) {
+    Box(modifier.fillMaxWidth().height(3.dp).clip(SlothShapes.Tag).background(P.Border)) {
         Box(Modifier.fillMaxWidth(progress.coerceIn(0.02f, 1f)).height(3.dp).background(P.Accent))
     }
 }

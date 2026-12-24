@@ -31,7 +31,7 @@ fun SlothTopBar(
             title = {
                 Column {
                     Text(
-                        title, color = P.Text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold,
+                        title, color = P.Text, lineHeight = 24.sp, fontSize = 18.sp, fontWeight = FontWeight.SemiBold,
                         maxLines = 1, overflow = TextOverflow.Ellipsis
                     )
                     if (subtitle != null) {

@@ -1,5 +1,6 @@
 package app.localmind.assistant.ui.econ
 
+import app.localmind.assistant.ui.theme.SlothShapes
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -22,7 +23,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.MoreHoriz
@@ -265,7 +265,7 @@ fun EconScreen(
         Dialog.PASTE -> PasteDialog(onDismiss = { dialog = null }) { viewModel.paste(it); dialog = null }
         Dialog.SAMPLES -> Choose("Samples", onDismiss = { dialog = null }) {
             EconData.Samples.all.forEachIndexed { i, (name, _) ->
-                Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp)).clickable { viewModel.sample(i); dialog = null }
+                Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(SlothShapes.Field).clickable(role = Role.Button) { viewModel.sample(i); dialog = null }
                     .semantics { role = Role.Button }.padding(horizontal = 8.dp, vertical = 8.dp)) {
                     Column {
                         Text(name, color = P.Text, fontSize = 15.sp)
@@ -497,7 +497,7 @@ private class Sections(
             Column {
                 columns.forEach { c ->
                     Column(
-                        Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(8.dp)).clickable { act.column(c.name) }
+                        Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(SlothShapes.Row).clickable(role = Role.Button) { act.column(c.name) }
                             .semantics(mergeDescendants = true) { role = Role.Button }.padding(vertical = 8.dp),
                         verticalArrangement = Arrangement.spacedBy(2.dp)
                     ) {
@@ -526,7 +526,7 @@ private class Sections(
         val cw = 96.dp
         EconCard {
             Label("Data")
-            Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).border(1.dp, P.Border.copy(alpha = 0.6f), RoundedCornerShape(12.dp))) {
+            Box(Modifier.fillMaxWidth().clip(SlothShapes.Field).border(1.dp, P.Border.copy(alpha = 0.6f), SlothShapes.Field)) {
                 Column(Modifier.horizontalScroll(rememberScrollState()).padding(vertical = 4.dp)) {
                     Row(Modifier.padding(horizontal = 4.dp)) {
                         d.columns.forEach { c -> Text(c.name, color = P.Faint, fontSize = 11.sp, style = Serif, textAlign = TextAlign.End, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.width(cw).padding(horizontal = 6.dp, vertical = 6.dp)) }
@@ -866,7 +866,7 @@ private fun DeskDialog(names: List<String>, onDismiss: () -> Unit, onUse: (List<
                 names.forEach { n ->
                     val on = n in chosen
                     Row(
-                        Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { if (on) chosen.remove(n) else if (chosen.size < DESK_MAX) chosen.add(n) }
+                        Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button) { if (on) chosen.remove(n) else if (chosen.size < DESK_MAX) chosen.add(n) }
                             .semantics(mergeDescendants = true) { role = Role.Checkbox; selected = on },
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -928,7 +928,7 @@ private fun PredictDialog(fit: Ols.Fit, onDismiss: () -> Unit) {
                 else {
                     val p = Ols.predict(fit, row)
                     Column(Modifier.semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(fmt(p.value), color = P.Text, fontSize = 20.sp, fontFamily = Mono)
+                        Text(fmt(p.value), color = P.Text, lineHeight = 24.sp, fontSize = 20.sp, fontFamily = Mono)
                         Small("Mean there: ${fmt(p.meanLow)} to ${fmt(p.meanHigh)}")
                         Small("A new row there: ${fmt(p.low)} to ${fmt(p.high)}")
                     }

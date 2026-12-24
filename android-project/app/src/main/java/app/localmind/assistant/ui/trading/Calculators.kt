@@ -1,5 +1,6 @@
 package app.localmind.assistant.ui.trading
 
+import app.localmind.assistant.ui.theme.SlothShapes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -10,7 +11,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -68,7 +68,7 @@ internal fun Calculators(inputs: CalcInputs, facts: DeskFacts?, wide: Boolean, o
     // (1.62) The throughline to econometrics: the Desk's prices, as data for a regression.
     onEconometrics?.let { go ->
         Box(
-            Modifier.padding(top = 20.dp).heightIn(min = 44.dp).clip(RoundedCornerShape(8.dp)).clickable(onClick = go)
+            Modifier.padding(top = 20.dp).heightIn(min = 44.dp).clip(SlothShapes.Row).clickable(role = Role.Button, onClick = go)
                 .semantics { role = Role.Button }.padding(vertical = 8.dp)
         ) {
             Column {

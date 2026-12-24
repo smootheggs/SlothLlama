@@ -1,5 +1,6 @@
 package app.localmind.assistant.ui.desk
 
+import app.localmind.assistant.ui.theme.SlothShapes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -18,7 +19,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
@@ -141,7 +141,7 @@ private fun Days(t: Tonight) {
 
 @Composable
 private fun Cell(c: DeskPath.Day) {
-    val shape = RoundedCornerShape(4.dp)
+    val shape = SlothShapes.Tag
     val (fill, edge) = cellColors(c)
     Box(Modifier.size(14.dp).clip(shape).background(fill).border(1.dp, edge, shape))
 }

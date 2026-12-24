@@ -1,5 +1,6 @@
 package app.localmind.assistant.ui.personas
 
+import app.localmind.assistant.ui.theme.SlothShapes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -296,7 +297,7 @@ private fun statusLine(persona: Persona, levels: Map<SpeechLanguage, TutorLevel>
 /** Which model the personas run on; a tap goes to Models. */
 @Composable
 private fun ModelStrip(name: String, onModels: () -> Unit) {
-    val shape = RoundedCornerShape(16.dp)
+    val shape = SlothShapes.Card
     Row(
         Modifier
             .fillMaxWidth()
@@ -359,10 +360,10 @@ private fun PersonaTile(
     ) {
         Row(verticalAlignment = Alignment.Top) {
             Box(
-                Modifier.size(52.dp).clip(RoundedCornerShape(16.dp)).background(P.AccentSoft),
+                Modifier.size(52.dp).clip(SlothShapes.Card).background(P.AccentSoft),
                 contentAlignment = Alignment.Center
             ) {
-                Text(mark, color = P.Accent, fontSize = if (mark.length > 1) 18.sp else 26.sp, fontWeight = FontWeight.Medium)
+                Text(mark, color = P.Accent, lineHeight = 24.sp, fontSize = if (mark.length > 1) 18.sp else 26.sp, fontWeight = FontWeight.Medium)
             }
             Spacer(Modifier.weight(1f))
             IconButton(onClick = onFavourite, modifier = Modifier.size(44.dp)) {
@@ -403,7 +404,7 @@ private fun PersonaTile(
             }
         }
         Spacer(Modifier.height(14.dp))
-        Text(role, color = P.Text, fontSize = 18.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(role, color = P.Text, lineHeight = 24.sp, fontSize = 18.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
         if (persona.tagline.isNotBlank()) {
             Text(
                 persona.tagline, color = P.Muted, fontSize = 14.sp, lineHeight = 19.sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
@@ -482,7 +483,7 @@ private fun ModelChoice(title: String, detail: String, chosen: Boolean, onClick:
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(SlothShapes.Field)
             .clickable(role = Role.RadioButton, onClick = onClick)
             .semantics { selected = chosen }
             .padding(horizontal = 8.dp, vertical = 10.dp),
@@ -530,7 +531,7 @@ private fun PersonaEditor(
                         draft.id.isBlank() -> "Create Specialist Persona"
                         else -> "Edit persona"
                     },
-                    color = P.Text, fontSize = 20.sp, fontWeight = FontWeight.Bold
+                    color = P.Text, lineHeight = 24.sp, fontSize = 20.sp, fontWeight = FontWeight.Bold
                 )
                 if (draft.isCopy) {
                     Text("Built-in personas stay as they are; you're editing your own copy.", color = P.Muted, fontSize = 12.sp)
@@ -612,7 +613,7 @@ private fun PersonaEditor(
                         onClick = onSaveAndChat,
                         enabled = draft.canSave,
                         colors = ButtonDefaults.buttonColors(containerColor = P.Accent, contentColor = P.OnAccent),
-                        shape = RoundedCornerShape(12.dp)
+                        shape = SlothShapes.Field
                     ) { Text("Save & chat", fontWeight = FontWeight.SemiBold) }
                 }
                 Spacer(Modifier.height(24.dp))
@@ -637,7 +638,7 @@ private fun SlothField(
         singleLine = singleLine,
         minLines = minLines,
         modifier = modifier.heightIn(min = 56.dp),
-        shape = RoundedCornerShape(12.dp),
+        shape = SlothShapes.Field,
         colors = OutlinedTextFieldDefaults.colors(
             focusedTextColor = P.Text,
             unfocusedTextColor = P.Text,

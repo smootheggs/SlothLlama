@@ -1,5 +1,7 @@
 package app.localmind.assistant.ui.sports
 
+import app.localmind.assistant.ui.theme.SlothShapes
+import androidx.compose.ui.semantics.Role
 import androidx.compose.runtime.getValue
 import app.localmind.assistant.ui.common.AppMessages
 import app.localmind.assistant.ui.common.room
@@ -23,7 +25,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -159,10 +160,10 @@ fun SportsScreen(viewModel: SportsViewModel, onBack: () -> Unit) {
 @Composable
 private fun Setup(yours: SportsYours, vm: SportsViewModel) {
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(P.Card).padding(16.dp),
+        Modifier.fillMaxWidth().clip(SlothShapes.Card).background(P.Card).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text("What you follow", color = P.Text, fontSize = 22.sp, fontFamily = SlothFonts.Serif, fontWeight = FontWeight.Medium)
+        Text("What you follow", color = P.Text, lineHeight = 24.sp, fontSize = 22.sp, fontFamily = SlothFonts.Serif, fontWeight = FontWeight.Medium)
         Text(
             "The Lobster brings this season's results and the next two weeks' games (with the day's line, where ESPN shows one), " +
                 "then fresh ones every morning. Everything else is worked out here.",
@@ -205,7 +206,7 @@ private fun GameRowView(league: League, g: GameRow, data: LeagueData, yours: Spo
     // chance, and the market's with the margin out if there's a price.
     val lean = remember(g.id, data.games.size, notes) { if (g.played || g.state == "in") null else quickOffer(league, g, data, notes?.factors.orEmpty(), book) }
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(RoundedCornerShape(12.dp)).clickable { vm.open(Opened(league, g.id)) }.padding(vertical = 8.dp, horizontal = 4.dp),
+        Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(SlothShapes.Field).clickable(role = Role.Button) { vm.open(Opened(league, g.id)) }.padding(vertical = 8.dp, horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
@@ -258,7 +259,7 @@ private fun Races(league: League, data: LeagueData, vm: SportsViewModel) {
     Section("The calendar", note = next?.let { "Next: ${it.name}, ${it.date}" }) {
         data.races.forEach { r ->
             Row(
-                Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(RoundedCornerShape(12.dp)).clickable { vm.open(Opened(league, r.round.toString())) }.padding(vertical = 8.dp, horizontal = 4.dp),
+                Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(SlothShapes.Field).clickable(role = Role.Button) { vm.open(Opened(league, r.round.toString())) }.padding(vertical = 8.dp, horizontal = 4.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Text("R${r.round}", color = P.Faint, fontSize = 12.sp, modifier = Modifier.width(36.dp))

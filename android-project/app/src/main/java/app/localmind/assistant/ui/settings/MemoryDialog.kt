@@ -1,5 +1,6 @@
 package app.localmind.assistant.ui.settings
 
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -70,7 +71,7 @@ fun MemoryDialog(
                                 fontSize = 14.sp, lineHeight = 19.sp,
                                 modifier = Modifier
                                     .weight(1f)
-                                    .clickable { editing = m.id; draft = m.text }
+                                    .clickable(role = Role.Button) { editing = m.id; draft = m.text }
                                     .padding(vertical = 8.dp)
                             )
                             IconButton(onClick = {

@@ -1,5 +1,6 @@
 package app.localmind.assistant.ui.books
 
+import app.localmind.assistant.ui.theme.SlothShapes
 import android.graphics.Bitmap
 import android.util.LruCache
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -343,7 +344,7 @@ sealed interface Naming {
 private fun Empty(modifier: Modifier, onImport: () -> Unit, onAdd: () -> Unit) {
     Column(modifier.padding(vertical = 24.dp)) {
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(P.Card).padding(20.dp)) {
-            Text("Your shelf is empty", color = P.Text, fontSize = 21.sp, fontFamily = SERIF)
+            Text("Your shelf is empty", color = P.Text, lineHeight = 24.sp, fontSize = 21.sp, fontFamily = SERIF)
             Text(
                 "Bring in a spreadsheet of your books once (a Title column is all it needs; Author, Year, Genre and the rest are read if they're there), or add books one at a time.",
                 color = P.Muted, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(top = 6.dp, bottom = 14.dp)
@@ -385,7 +386,7 @@ private fun ShelvesRow(
             }
         }
         Box(
-            Modifier.heightIn(min = 40.dp).clip(RoundedCornerShape(18.dp)).border(1.dp, P.BorderStrong, RoundedCornerShape(18.dp))
+            Modifier.heightIn(min = 40.dp).clip(SlothShapes.Card).border(1.dp, P.BorderStrong, SlothShapes.Card)
                 .clickable(role = Role.Button, onClick = onNew).padding(horizontal = 12.dp),
             contentAlignment = Alignment.Center
         ) { Text("+ New shelf", color = P.Muted, fontSize = 12.sp) }
@@ -402,7 +403,7 @@ private fun ViewSwitch(view: BookView, onView: (BookView) -> Unit) {
         ).forEach { (v, icon, label) ->
             val on = v == view
             Box(
-                Modifier.size(width = 44.dp, height = 36.dp).clip(RoundedCornerShape(18.dp)).background(if (on) P.AccentSoft else Color.Transparent)
+                Modifier.size(width = 44.dp, height = 36.dp).clip(SlothShapes.Card).background(if (on) P.AccentSoft else Color.Transparent)
                     .clickable(role = Role.Tab) { onView(v) }.semantics { selected = on },
                 contentAlignment = Alignment.Center
             ) { Icon(icon, contentDescription = label, tint = if (on) P.Text else P.Faint, modifier = Modifier.size(20.dp)) }
@@ -433,27 +434,27 @@ private fun Letters(letters: List<String>, modifier: Modifier, onLetter: (String
 @Composable
 private fun NowCard(b: Book, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().padding(bottom = 12.dp).clip(RoundedCornerShape(22.dp)).background(P.Card).clickable(onClick = onClick).padding(horizontal = 18.dp, vertical = 14.dp),
+        Modifier.fillMaxWidth().padding(bottom = 12.dp).clip(RoundedCornerShape(22.dp)).background(P.Card).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 18.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         BookCover(b, 44.dp)
         Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
             Text("READING NOW", color = P.Faint, fontSize = 12.sp, letterSpacing = 1.4.sp)
-            Text(b.title, color = P.Text, fontSize = 19.sp, fontFamily = SERIF, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp))
+            Text(b.title, color = P.Text, lineHeight = 24.sp, fontSize = 19.sp, fontFamily = SERIF, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp))
             Text(listOfNotNull(b.author.ifBlank { null }, b.upTo.ifBlank { null }).joinToString(" · "), color = P.Muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Box(Modifier.padding(top = 8.dp).fillMaxWidth().height(4.dp).clip(CircleShape).background(P.Elevated)) {
                 Box(Modifier.fillMaxWidth(b.progress.coerceIn(0, 100) / 100f).height(4.dp).clip(CircleShape).background(P.Accent))
             }
         }
-        Text("${b.progress}%", color = P.Accent, fontSize = 19.sp, fontWeight = FontWeight.Medium)
+        Text("${b.progress}%", color = P.Accent, lineHeight = 24.sp, fontSize = 19.sp, fontWeight = FontWeight.Medium)
     }
 }
 
 @Composable
 internal fun BookRow(b: Book, picked: Boolean, copies: Int = 0, inStack: Boolean = false, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(start = if (inStack) 24.dp else 0.dp).clip(RoundedCornerShape(16.dp))
-            .background(if (picked) P.Card else Color.Transparent).clickable(onClick = onClick).padding(horizontal = 10.dp, vertical = 8.dp),
+        Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(start = if (inStack) 24.dp else 0.dp).clip(SlothShapes.Card)
+            .background(if (picked) P.Card else Color.Transparent).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 10.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         BookCover(b, 30.dp)
@@ -477,7 +478,7 @@ internal fun BookRow(b: Book, picked: Boolean, copies: Int = 0, inStack: Boolean
 private fun Badge(text: String) {
     Text(
         text, color = P.Muted, fontSize = 11.sp,
-        modifier = Modifier.padding(end = 10.dp).border(1.dp, P.Border, RoundedCornerShape(12.dp)).padding(horizontal = 9.dp, vertical = 3.dp)
+        modifier = Modifier.padding(end = 10.dp).border(1.dp, P.Border, SlothShapes.Field).padding(horizontal = 9.dp, vertical = 3.dp)
     )
 }
 
@@ -500,8 +501,8 @@ internal fun StatusDot(status: String) {
 @Composable
 private fun StackRow(st: Entry.Stack, opened: Boolean, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 64.dp).clip(RoundedCornerShape(16.dp)).background(if (opened) P.Card else Color.Transparent)
-            .clickable(onClick = onClick).padding(horizontal = 10.dp, vertical = 8.dp)
+        Modifier.fillMaxWidth().heightIn(min = 64.dp).clip(SlothShapes.Card).background(if (opened) P.Card else Color.Transparent)
+            .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 10.dp, vertical = 8.dp)
             .semantics { stateDescription = if (opened) "Open" else "Folded" },
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -533,16 +534,16 @@ private fun forms(form: String): String = when (form) {
 @Composable
 private fun CoverTile(b: Book, cell: Dp, large: Boolean, picked: Boolean, copies: Int = 0, onClick: () -> Unit) {
     Column(
-        Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onClick).padding(4.dp),
+        Modifier.clip(SlothShapes.Row).clickable(role = Role.Button, onClick = onClick).padding(4.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Box {
-            BookCover(b, cell, if (picked) Modifier.border(2.dp, P.Accent, RoundedCornerShape(8.dp)) else Modifier)
+            BookCover(b, cell, if (picked) Modifier.border(2.dp, P.Accent, SlothShapes.Row) else Modifier)
             if (b.status == Status.READ) Box(Modifier.align(Alignment.TopEnd).padding(6.dp).size(10.dp).clip(CircleShape).background(P.Accent).semantics { contentDescription = "Read" })
             if (b.upNext != null && b.status != Status.READ) {
                 Text(
                     "Up next", color = P.Accent, fontSize = 10.sp,
-                    modifier = Modifier.align(Alignment.TopStart).padding(6.dp).clip(RoundedCornerShape(8.dp)).background(Color.Black.copy(alpha = 0.6f)).padding(horizontal = 7.dp, vertical = 2.dp)
+                    modifier = Modifier.align(Alignment.TopStart).padding(6.dp).clip(SlothShapes.Row).background(Color.Black.copy(alpha = 0.6f)).padding(horizontal = 7.dp, vertical = 2.dp)
                 )
             }
             if (copies > 0) {
@@ -568,7 +569,7 @@ private fun CoverTile(b: Book, cell: Dp, large: Boolean, picked: Boolean, copies
 @Composable
 private fun StackTile(st: Entry.Stack, cell: Dp, large: Boolean, opened: Boolean, onClick: () -> Unit) {
     Column(
-        Modifier.clip(RoundedCornerShape(8.dp)).background(if (opened) P.Card else Color.Transparent).clickable(onClick = onClick).padding(4.dp)
+        Modifier.clip(SlothShapes.Row).background(if (opened) P.Card else Color.Transparent).clickable(role = Role.Button, onClick = onClick).padding(4.dp)
             .semantics { stateDescription = if (opened) "Open" else "Folded" },
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
@@ -580,7 +581,7 @@ private fun StackTile(st: Entry.Stack, cell: Dp, large: Boolean, opened: Boolean
             }
         }
         Column(Modifier.width(cell).padding(top = 8.dp)) {
-            Text(st.author, color = P.Text, fontSize = if (large) 14.sp else 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(st.author, color = P.Text, lineHeight = 24.sp, fontSize = if (large) 14.sp else 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text("${st.books.size} · ${if (opened) "tap to fold" else "tap to open"}", color = P.Muted, fontSize = 11.sp, maxLines = 1)
         }
     }
@@ -592,7 +593,7 @@ fun NameDialog(title: String, start: String, onDone: (String) -> Unit, onDismiss
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = P.Card,
-        title = { Text(title, color = P.Text, fontSize = 18.sp) },
+        title = { Text(title, color = P.Text, lineHeight = 24.sp, fontSize = 18.sp) },
         text = { Field("Name", name, "Rereads 2027, For the trip, Club picks…") { name = it.take(40) } },
         confirmButton = { FilledButton("Save", enabled = name.isNotBlank()) { onDone(name) } },
         dismissButton = { QuietButton("Cancel", onClick = onDismiss) }

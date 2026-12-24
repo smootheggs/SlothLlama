@@ -1,5 +1,6 @@
 package app.localmind.assistant.ui.edition
 
+import app.localmind.assistant.ui.theme.SlothShapes
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -17,7 +18,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
@@ -181,7 +181,7 @@ private fun fileName(name: String): String =
 @Composable
 private fun TestResult(t: FeedTest) {
     Column(
-        Modifier.fillMaxWidth().padding(top = 10.dp).clip(RoundedCornerShape(12.dp)).background(P.Card).padding(12.dp),
+        Modifier.fillMaxWidth().padding(top = 10.dp).clip(SlothShapes.Field).background(P.Card).padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(3.dp)
     ) {
         if (t.problem.isNotBlank()) {
@@ -213,8 +213,8 @@ private fun PackRow(p: SourcePack, sections: List<EditionSection>, expanded: Boo
     val names = sections.associate { it.id to it.name }
     val per = Packs.perSection(p).entries.sortedByDescending { it.value }
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 60.dp).clip(RoundedCornerShape(12.dp))
-            .clickable(onClickLabel = if (expanded) "Fold its feeds" else "Show its feeds", onClick = onExpand).padding(horizontal = 6.dp),
+        Modifier.fillMaxWidth().heightIn(min = 60.dp).clip(SlothShapes.Field)
+            .clickable(role = Role.Button, onClickLabel = if (expanded) "Fold its feeds" else "Show its feeds", onClick = onExpand).padding(horizontal = 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
@@ -279,7 +279,7 @@ private fun ImportPage(i: EditionViewModel.Importing, sections: List<EditionSect
                 .sortedWith(compareByDescending<app.localmind.assistant.domain.edition.PackCategory> { it.name in i.map }.thenByDescending { it.feeds.size })
             list.take(SHOWN_CATEGORIES).forEach { c ->
                 Row(
-                    Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(RoundedCornerShape(8.dp))
+                    Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(SlothShapes.Row)
                         .clickable(role = Role.Button, onClickLabel = "Choose its section") { choosing = c.name }.padding(horizontal = 8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -311,7 +311,7 @@ private fun ImportPage(i: EditionViewModel.Importing, sections: List<EditionSect
                     (sections.filter { it.id.isNotBlank() }.map { it.id to it.name } + (null to "Not used")).forEach { (id, label) ->
                         val on = i.map[name] == id
                         Row(
-                            Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(8.dp))
+                            Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(SlothShapes.Row)
                                 .background(if (on) P.AccentSoft else androidx.compose.ui.graphics.Color.Transparent)
                                 .clickable(role = Role.RadioButton) {
                                     vm.mapCategory(name, id)

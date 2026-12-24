@@ -1,5 +1,7 @@
 package app.localmind.assistant.ui.common
 
+import app.localmind.assistant.ui.theme.SlothShapes
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -48,8 +50,8 @@ internal fun SmallLabel(text: String, modifier: Modifier = Modifier, color: Colo
 /** A thin bar for done ÷ total, drawn from the percent the code worked out. */
 @Composable
 internal fun ProgressBar(percent: Int, modifier: Modifier = Modifier) {
-    Box(modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(4.dp)).background(P.Elevated)) {
-        Box(Modifier.fillMaxWidth(percent.coerceIn(0, 100) / 100f).height(4.dp).clip(RoundedCornerShape(4.dp)).background(P.Accent))
+    Box(modifier.fillMaxWidth().height(4.dp).clip(SlothShapes.Tag).background(P.Elevated)) {
+        Box(Modifier.fillMaxWidth(percent.coerceIn(0, 100) / 100f).height(4.dp).clip(SlothShapes.Tag).background(P.Accent))
     }
 }
 
@@ -62,7 +64,7 @@ internal fun ChoicePill(text: String, chosen: Boolean, onClick: () -> Unit, colo
             .clip(RoundedCornerShape(20.dp))
             .background(if (chosen) color.copy(alpha = 0.16f) else Color.Transparent)
             .border(1.dp, if (chosen) color else P.Control, RoundedCornerShape(20.dp))
-            .clickable(onClick = onClick)
+            .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -83,7 +85,7 @@ internal fun Section(
     content: @Composable () -> Unit
 ) {
     Column(
-        modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(P.Card).padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 12.dp),
+        modifier.fillMaxWidth().clip(SlothShapes.Card).background(P.Card).padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 12.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -113,7 +115,7 @@ internal fun ItemRow(
     trail: @Composable RowScope.() -> Unit = {}
 ) {
     Row(
-        modifier.fillMaxWidth().heightIn(min = 52.dp).clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick).padding(vertical = 6.dp, horizontal = 4.dp),
+        modifier.fillMaxWidth().heightIn(min = 52.dp).clip(SlothShapes.Field).clickable(role = Role.Button, onClick = onClick).padding(vertical = 6.dp, horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {

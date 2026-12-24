@@ -1,5 +1,6 @@
 package app.localmind.assistant.ui.edition
 
+import app.localmind.assistant.ui.theme.SlothShapes
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -18,7 +19,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
@@ -107,7 +107,7 @@ private fun AboutSearch(vm: EditionViewModel, hint: String, onPick: (Pick) -> Un
 @Composable
 private fun PickRow(icon: ImageVector, title: String, kind: String, detail: String, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 8.dp),
+        Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(SlothShapes.Row).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
@@ -306,7 +306,7 @@ internal fun SectionEditor(
             }
 
             Row(
-                Modifier.fillMaxWidth().padding(top = 14.dp).heightIn(min = 52.dp).clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button) { fine = !fine },
+                Modifier.fillMaxWidth().padding(top = 14.dp).heightIn(min = 52.dp).clip(SlothShapes.Row).clickable(role = Role.Button) { fine = !fine },
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(Modifier.weight(1f)) {
@@ -383,7 +383,7 @@ private fun FineTune(s: EditionSection, onChange: (EditionSection) -> Unit) {
 @Composable
 private fun TryCard(s: EditionSection, answer: TryOut?, askedAt: Long?, onTry: () -> Unit) {
     Column(
-        Modifier.fillMaxWidth().padding(top = 18.dp).clip(RoundedCornerShape(16.dp)).background(P.Card).border(1.dp, P.Border, RoundedCornerShape(16.dp)).padding(14.dp),
+        Modifier.fillMaxWidth().padding(top = 18.dp).clip(SlothShapes.Card).background(P.Card).border(1.dp, P.Border, SlothShapes.Card).padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {

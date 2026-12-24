@@ -1,5 +1,6 @@
 package app.localmind.assistant.ui.ask
 
+import app.localmind.assistant.ui.theme.SlothShapes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -150,7 +151,7 @@ private fun AskBody(subject: AskSubject, vm: AskViewModel, onClose: (() -> Unit)
             Spacer(Modifier.width(10.dp))
             Text(
                 "About: ${subject.about}", color = P.Muted, style = SlothType.Small, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f, fill = false).border(1.dp, P.BorderStrong, RoundedCornerShape(14.dp)).padding(horizontal = 10.dp, vertical = 4.dp)
+                modifier = Modifier.weight(1f, fill = false).border(1.dp, P.BorderStrong, SlothShapes.Field).padding(horizontal = 10.dp, vertical = 4.dp)
             )
         }
 
@@ -177,10 +178,10 @@ private fun AskBody(subject: AskSubject, vm: AskViewModel, onClose: (() -> Unit)
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(
                             t.question, color = P.Text, style = SlothType.Body,
-                            modifier = Modifier.align(Alignment.End).widthIn(max = 520.dp).clip(RoundedCornerShape(16.dp))
+                            modifier = Modifier.align(Alignment.End).widthIn(max = 520.dp).clip(SlothShapes.Card)
                                 .background(P.AccentSoft).padding(horizontal = 12.dp, vertical = 8.dp)
                         )
-                        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(P.Elevated).padding(horizontal = 12.dp, vertical = 8.dp)) {
+                        Column(Modifier.fillMaxWidth().clip(SlothShapes.Card).background(P.Elevated).padding(horizontal = 12.dp, vertical = 8.dp)) {
                             Text("${t.badge} · ${t.name}", color = P.Faint, style = SlothType.Small)
                             Text(t.answer.ifBlank { if (writing) "…" else "No answer." }, color = P.Text, style = SlothType.Body)
                         }
@@ -237,7 +238,7 @@ private fun AskBody(subject: AskSubject, vm: AskViewModel, onClose: (() -> Unit)
             if (here && state.turns.isNotEmpty()) {
                 Text(
                     "Continue in a chat", color = P.Accent, style = SlothType.Small,
-                    modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button) { vm.continueInChat(); onClose?.invoke() }
+                    modifier = Modifier.clip(SlothShapes.Row).clickable(role = Role.Button) { vm.continueInChat(); onClose?.invoke() }
                         .padding(horizontal = 6.dp, vertical = 8.dp)
                 )
             }

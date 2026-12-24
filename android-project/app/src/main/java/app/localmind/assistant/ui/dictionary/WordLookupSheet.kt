@@ -126,7 +126,7 @@ fun WordLookupContent(
 
         if (lookup.entries.isEmpty()) {
             // A Cantonese word CC-CEDICT doesn't have: its reading, then each character.
-            Text(lookup.word, color = P.Text, fontSize = 36.sp, fontWeight = FontWeight.Medium)
+            Text(lookup.word, color = P.Text, lineHeight = 24.sp, fontSize = 36.sp, fontWeight = FontWeight.Medium)
             lookup.cantoneseReading?.let { Text("Jyutping  $it", color = P.Accent, fontSize = 16.sp) }
             Text("Cantonese word · meanings of each character:", color = P.Faint, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
             lookup.characters.forEach { entry ->
@@ -163,7 +163,7 @@ private fun EntryBlock(
         Column(Modifier.weight(1f)) {
             Text(
                 entry.headword(script, language),
-                color = P.Text, fontSize = if (compact) 26.sp else 36.sp, fontWeight = FontWeight.Medium
+                color = P.Text, lineHeight = 24.sp, fontSize = if (compact) 26.sp else 36.sp, fontWeight = FontWeight.Medium
             )
             val jyutping = entry.jyutping.takeIf { it.isNotBlank() }
             if (language == SpeechLanguage.CANTONESE) {
@@ -217,7 +217,7 @@ private fun SheetAction(icon: ImageVector, label: String, showLabel: Boolean = t
         Modifier
             .clip(shape)
             .border(1.dp, P.BorderStrong, shape)
-            .clickable(onClickLabel = label, onClick = onClick)
+            .clickable(role = Role.Button, onClickLabel = label, onClick = onClick)
             .padding(horizontal = if (showLabel) 14.dp else 10.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {

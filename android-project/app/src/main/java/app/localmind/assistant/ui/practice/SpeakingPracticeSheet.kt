@@ -1,5 +1,7 @@
 package app.localmind.assistant.ui.practice
 
+import app.localmind.assistant.ui.theme.SlothShapes
+import androidx.compose.ui.semantics.Role
 import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -106,7 +108,7 @@ fun SpeakingPracticeSheet(
                         Text(
                             u.text,
                             color = if (u.heard) P.Success else P.Danger,
-                            fontSize = if (score.spaced) 26.sp else 30.sp,
+                            lineHeight = 24.sp, fontSize = if (score.spaced) 26.sp else 30.sp,
                             fontWeight = FontWeight.Medium
                         )
                     }
@@ -210,8 +212,8 @@ fun PracticeSentencePicker(sentences: List<String>, onPick: (String) -> Unit, on
                     color = P.Text, fontSize = 20.sp, lineHeight = 28.sp,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
-                        .clickable { onPick(s) }
+                        .clip(SlothShapes.Field)
+                        .clickable(role = Role.Button) { onPick(s) }
                         .padding(horizontal = 8.dp, vertical = 10.dp)
                 )
             }
@@ -232,7 +234,7 @@ private fun PracticeButton(
         Modifier
             .clip(shape)
             .then(if (filled) Modifier.background(if (enabled) P.Accent else P.Elevated) else Modifier.border(1.dp, P.BorderStrong, shape))
-            .clickable(enabled = enabled, onClick = onClick)
+            .clickable(role = Role.Button, enabled = enabled, onClick = onClick)
             .padding(horizontal = 18.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {

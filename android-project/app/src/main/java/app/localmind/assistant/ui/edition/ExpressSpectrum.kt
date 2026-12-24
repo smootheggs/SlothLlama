@@ -1,5 +1,6 @@
 package app.localmind.assistant.ui.edition
 
+import app.localmind.assistant.ui.theme.SlothShapes
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -89,7 +90,7 @@ internal fun LeanFilter.keeps(lean: String?): Boolean = when (this) {
 @Composable
 internal fun SpectrumView(s: Spread, oneSided: String?, credit: String, filter: LeanFilter, onFilter: (LeanFilter) -> Unit) {
     Column(
-        Modifier.fillMaxWidth().padding(top = 10.dp).clip(RoundedCornerShape(12.dp)).background(P.Card).padding(14.dp),
+        Modifier.fillMaxWidth().padding(top = 10.dp).clip(SlothShapes.Field).background(P.Card).padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         Text("Leanings of who carried it", color = P.Text, style = SlothType.Body, fontWeight = FontWeight.Medium)
@@ -132,7 +133,7 @@ internal fun OneSidedPart(items: List<Triple<EdStory, String, Spread>>, onStory:
         SectionHead("Seen mostly from one side", "${items.size}")
         items.forEach { (st, side, s) ->
             Column(
-                Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(8.dp))
+                Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(SlothShapes.Row)
                     .clickable(role = Role.Button, onClickLabel = "See who carried it") { onStory(st) }.padding(vertical = 6.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {

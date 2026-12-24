@@ -1,5 +1,7 @@
 package app.localmind.assistant.ui.ocr
 
+import app.localmind.assistant.ui.theme.SlothShapes
+import androidx.compose.ui.semantics.Role
 import android.graphics.Bitmap
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -217,11 +219,11 @@ fun PhotoReadScreen(viewModel: PhotoReadViewModel, onBack: () -> Unit) {
 private fun Start(take: () -> Unit, choose: () -> Unit) {
     Box(Modifier.fillMaxSize().padding(20.dp), contentAlignment = Alignment.Center) {
         Column(
-            Modifier.widthIn(max = 480.dp).clip(RoundedCornerShape(16.dp)).background(P.Card).padding(20.dp),
+            Modifier.widthIn(max = 480.dp).clip(SlothShapes.Card).background(P.Card).padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Icon(Icons.Outlined.PhotoCamera, contentDescription = null, tint = P.Accent, modifier = Modifier.size(28.dp))
-            Text("Read the text in a photo", color = P.Text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+            Text("Read the text in a photo", color = P.Text, lineHeight = 24.sp, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
             Text(
                 "A menu, a sign, a page: the text is found on this tablet, in Chinese, Japanese or Latin letters. " +
                     "Tap a word for the dictionary, or read it all with Pinyin. The photo isn't kept.",
@@ -261,7 +263,7 @@ internal fun PhotoWithText(
     }
     Canvas(
         modifier
-            .clip(RoundedCornerShape(12.dp))
+            .clip(SlothShapes.Field)
             .background(Color(0xFF2A2620))
             .onSizeChanged { area = it }
             .semantics { contentDescription = "The photo, with $found line${if (found == 1) "" else "s"} of text found. Tap a word to look it up." }
@@ -329,14 +331,14 @@ private fun Pills(items: List<String>, chosen: Int, onPick: (Int) -> Unit) {
 
 @Composable
 private fun ChipPill(text: String, on: Boolean, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(12.dp)
+    val shape = SlothShapes.Field
     Text(
         text,
         color = if (on) P.Accent else P.Muted, fontSize = 13.sp,
         modifier = Modifier
             .clip(shape)
             .border(1.dp, if (on) P.Accent else P.Border, shape)
-            .clickable(onClick = onClick)
+            .clickable(role = Role.Button, onClick = onClick)
             .heightIn(min = 32.dp)
             .padding(horizontal = 12.dp, vertical = 6.dp)
     )
@@ -349,7 +351,7 @@ private fun Pill(text: String, primary: Boolean = false, onClick: () -> Unit) {
         Modifier
             .clip(shape)
             .then(if (primary) Modifier.background(P.Accent) else Modifier.border(1.dp, P.BorderStrong, shape))
-            .clickable(onClick = onClick)
+            .clickable(role = Role.Button, onClick = onClick)
             .heightIn(min = 40.dp)
             .padding(horizontal = 14.dp),
         contentAlignment = Alignment.Center
@@ -367,7 +369,7 @@ private fun Actions(content: @Composable () -> Unit) {
 @Composable
 private fun Card(content: @Composable ColumnScope.() -> Unit) {
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(P.Card).padding(14.dp),
+        Modifier.fillMaxWidth().clip(SlothShapes.Card).background(P.Card).padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
         content = content
     )
@@ -392,7 +394,7 @@ internal fun WordCard(
         val entry = picked.lookup?.entries?.firstOrNull()
         if (entry != null) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(entry.headword(chineseScript, SpeechLanguage.MANDARIN), color = P.Text, fontSize = 34.sp)
+                Text(entry.headword(chineseScript, SpeechLanguage.MANDARIN), color = P.Text, lineHeight = 24.sp, fontSize = 34.sp)
                 Column {
                     Text(entry.reading(SpeechLanguage.MANDARIN), color = P.Accent, fontSize = 15.sp)
                     val canto = listOfNotNull(entry.jyutping.takeIf { it.isNotBlank() }?.let { "Cantonese $it" },
@@ -409,7 +411,7 @@ internal fun WordCard(
                 Pill("Copy") { onCopy(picked.word) }
             }
         } else {
-            Text(picked.word, color = P.Text, fontSize = 28.sp)
+            Text(picked.word, color = P.Text, lineHeight = 24.sp, fontSize = 28.sp)
             Text(
                 when {
                     script == OcrScript.CHINESE && picked.lookup != null -> picked.lookup.cantoneseReading?.let { "Cantonese $it · not in the dictionary as a word" }
@@ -438,7 +440,7 @@ private fun AllTextCard(lines: List<ReadLine>, script: OcrScript, onAsk: () -> U
         lines.take(shown).forEach { l ->
             Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
                 Row(verticalAlignment = Alignment.Top) {
-                    Text(l.text, color = P.Text, fontSize = 18.sp, modifier = Modifier.weight(1f))
+                    Text(l.text, color = P.Text, lineHeight = 24.sp, fontSize = 18.sp, modifier = Modifier.weight(1f))
                     if (l.reading.isNotBlank()) Text(l.reading, color = P.Muted, fontSize = 12.sp, modifier = Modifier.padding(start = 10.dp).widthIn(max = 180.dp))
                 }
                 if (l.gloss.isNotBlank()) Text(l.gloss, color = P.Muted, fontSize = 13.sp)

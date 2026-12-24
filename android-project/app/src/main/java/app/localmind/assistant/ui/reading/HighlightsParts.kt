@@ -1,5 +1,6 @@
 package app.localmind.assistant.ui.reading
 
+import app.localmind.assistant.ui.theme.SlothShapes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -15,7 +16,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -57,7 +57,7 @@ fun FromYourReading(modifier: Modifier = Modifier) {
     if (due.isEmpty()) return
     val today = vm.today()
     Column(
-        modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(P.Card).padding(horizontal = 16.dp, vertical = 12.dp)
+        modifier.fillMaxWidth().clip(SlothShapes.Card).background(P.Card).padding(horizontal = 16.dp, vertical = 12.dp)
     ) {
         Text(
             "FROM YOUR READING · ${due.size} TODAY", color = P.Muted, fontSize = 11.sp,
@@ -135,7 +135,7 @@ private fun Passage(h: Highlight, line: String, actions: @Composable () -> Unit)
 
 @Composable
 private fun Chip(text: String, quiet: Boolean = false, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(12.dp)
+    val shape = SlothShapes.Field
     Text(
         text, color = if (quiet) P.Muted else P.Text, fontSize = 13.sp,
         modifier = Modifier.clip(shape).border(1.dp, P.Control, shape)

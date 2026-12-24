@@ -558,7 +558,7 @@ private fun DateBlock(
     Box(modifier) {
         Column(
             Modifier
-                .clip(RoundedCornerShape(12.dp))
+                .clip(SlothShapes.Field)
                 .clickable(role = Role.Button, onClickLabel = "Open the almanac") { shown = true }
                 .padding(end = 8.dp, bottom = 2.dp)
         ) {
@@ -602,7 +602,7 @@ private fun ChineseHelloLine(zh: ChineseHello, onSpeak: (String, SpeechLanguage)
     val language = if (zh.cantonese) SpeechLanguage.CANTONESE else SpeechLanguage.MANDARIN
     Row(
         Modifier
-            .clip(RoundedCornerShape(8.dp))
+            .clip(SlothShapes.Row)
             .clickable(role = Role.Button, onClickLabel = "Say it") { onSpeak(zh.text, language) }
             .padding(bottom = 6.dp)
             .semantics { contentDescription = "${zh.text}, ${zh.reading}. ${language.label}." },
@@ -690,7 +690,7 @@ private fun WordLine(word: DailyWord, traditional: Boolean, script: ChineseScrip
     var menu by remember { mutableStateOf(false) }
     Row(modifier.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(languageMark(language, script), color = P.Faint, fontSize = 11.sp, modifier = Modifier.width(22.dp))
-        Text(written, color = P.Text, fontSize = 22.sp, maxLines = 1)
+        Text(written, color = P.Text, lineHeight = 24.sp, fontSize = 22.sp, maxLines = 1)
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
             Text(word.reading, color = P.Muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -727,12 +727,12 @@ private fun IdiomLine(idiom: Idiom, traditional: Boolean, actions: HomeActions, 
             Modifier
                 .fillMaxWidth()
                 .heightIn(min = 48.dp)
-                .clip(RoundedCornerShape(12.dp))
+                .clip(SlothShapes.Field)
                 .clickable(role = Role.Button, onClickLabel = "Tell its story") { story = true },
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text("成", color = P.Faint, fontSize = 11.sp, modifier = Modifier.width(22.dp).clearAndSetSemantics {})
-            Text(idiom.written(traditional), color = P.Text, fontSize = 22.sp, maxLines = 1)
+            Text(idiom.written(traditional), color = P.Text, lineHeight = 24.sp, fontSize = 22.sp, maxLines = 1)
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
                 Text(idiom.pinyin, color = P.Muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -741,7 +741,7 @@ private fun IdiomLine(idiom: Idiom, traditional: Boolean, actions: HomeActions, 
         }
         DropdownMenu(expanded = story, onDismissRequest = { story = false }, modifier = Modifier.background(P.Elevated)) {
             Column(Modifier.widthIn(min = 260.dp, max = 420.dp).padding(horizontal = 16.dp, vertical = 8.dp)) {
-                Text(idiom.written(traditional), color = P.Text, fontSize = 22.sp)
+                Text(idiom.written(traditional), color = P.Text, lineHeight = 24.sp, fontSize = 22.sp)
                 Text(idiom.pinyin, color = P.Muted, fontSize = 13.sp)
                 Text(idiom.meaning, color = P.Text, fontSize = 14.sp, lineHeight = 19.sp, modifier = Modifier.padding(top = 6.dp))
                 Text(
@@ -914,7 +914,7 @@ private fun StatusLine(notes: List<StatusNote>) {
     Row(
         Modifier
             .padding(top = 6.dp)
-            .clip(RoundedCornerShape(12.dp))
+            .clip(SlothShapes.Field)
             .clickable(role = Role.Button) { ordered.first().onClick() }
             .padding(vertical = 4.dp),
         // (2.4.1) The dot sits by the first line, and two lines sit close, not 24 sp apart.
@@ -932,7 +932,7 @@ private fun StatusLine(notes: List<StatusNote>) {
  */
 @Composable
 internal fun ThingTile(tile: HomeTile, stacked: Boolean, arranging: Boolean, picked: Boolean, modifier: Modifier, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(16.dp)
+    val shape = SlothShapes.Card
     val lit = tile.badge != null && tile.tone.needsYou
     val litColor = if (tile.tone == Tone.LOBSTER) P.Lobster else P.Accent
     val frame = when {
@@ -951,7 +951,7 @@ internal fun ThingTile(tile: HomeTile, stacked: Boolean, arranging: Boolean, pic
                         .offset(x = 9.dp, y = (-7).dp)
                         .heightIn(min = 16.dp)
                         .widthIn(min = 16.dp)
-                        .clip(RoundedCornerShape(8.dp))
+                        .clip(SlothShapes.Row)
                         .background(litColor)
                         .padding(horizontal = 4.dp),
                     contentAlignment = Alignment.Center
@@ -1087,8 +1087,8 @@ internal fun RecordRow(r: RecordLine) {
         Modifier
             .fillMaxWidth()
             .heightIn(min = 48.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .border(1.dp, P.Border, RoundedCornerShape(12.dp))
+            .clip(SlothShapes.Field)
+            .border(1.dp, P.Border, SlothShapes.Field)
             .clickable(role = Role.Button, onClick = r.onClick)
             .padding(horizontal = 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,

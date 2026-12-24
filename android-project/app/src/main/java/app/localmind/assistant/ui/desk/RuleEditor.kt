@@ -1,5 +1,6 @@
 package app.localmind.assistant.ui.desk
 
+import app.localmind.assistant.ui.theme.SlothShapes
 import app.localmind.assistant.ui.theme.SlothType
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -212,7 +213,7 @@ private fun RailLabel(text: String) {
 
 @Composable
 private fun RailItem(title: String, sub: String, selected: Boolean, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(12.dp)
+    val shape = SlothShapes.Field
     Column(
         Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(shape)
             .background(if (selected) P.AccentSoft else P.Canvas)
@@ -328,7 +329,7 @@ private fun BranchCard(rule: Rule, bi: Int, b: Branch, change: (Rule) -> Unit, u
     fun setConds(list: List<Condition>, anyMode: Boolean = any) =
         setBranch(b.copy(conditions = if (anyMode && list.isNotEmpty()) listOf(Condition.AnyOf(list)) else list))
 
-    val shape = RoundedCornerShape(16.dp)
+    val shape = SlothShapes.Card
     Column(
         Modifier.fillMaxWidth().padding(top = 14.dp).clip(shape).background(P.Card).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp)

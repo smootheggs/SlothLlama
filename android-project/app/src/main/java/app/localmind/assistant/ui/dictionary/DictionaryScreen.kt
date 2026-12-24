@@ -1,5 +1,7 @@
 package app.localmind.assistant.ui.dictionary
 
+import app.localmind.assistant.ui.theme.SlothShapes
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -103,7 +105,7 @@ fun DictionaryScreen(
                         Modifier
                             .fillMaxWidth()
                             .padding(top = 12.dp)
-                            .clip(RoundedCornerShape(16.dp))
+                            .clip(SlothShapes.Card)
                             .background(P.Elevated)
                             .padding(horizontal = 14.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically
@@ -120,7 +122,7 @@ fun DictionaryScreen(
                             modifier = Modifier.weight(1f).focusRequester(focus),
                             decorationBox = { inner ->
                                 Box {
-                                    if (query.isEmpty()) Text("汉字, pinyin (nihao) or English", color = P.Faint, fontSize = 17.sp)
+                                    if (query.isEmpty()) Text("汉字, pinyin (nihao) or English", color = P.Faint, lineHeight = 24.sp, fontSize = 17.sp)
                                     inner()
                                 }
                             }
@@ -128,7 +130,7 @@ fun DictionaryScreen(
                         if (query.isNotEmpty()) {
                             Icon(
                                 Icons.Outlined.Close, contentDescription = "Clear", tint = P.Faint,
-                                modifier = Modifier.size(44.dp).clip(RoundedCornerShape(22.dp)).clickable { viewModel.onQueryChange("") }.padding(12.dp)
+                                modifier = Modifier.size(44.dp).clip(RoundedCornerShape(22.dp)).clickable(role = Role.Button) { viewModel.onQueryChange("") }.padding(12.dp)
                             )
                         }
                     }
@@ -184,12 +186,12 @@ internal fun ResultRow(
     Column(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .clickable(onClick = onClick)
+            .clip(SlothShapes.Field)
+            .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 8.dp, vertical = 10.dp)
     ) {
         Row(verticalAlignment = Alignment.Bottom) {
-            Text(entry.headword(script, language), color = P.Text, fontSize = 22.sp)
+            Text(entry.headword(script, language), color = P.Text, lineHeight = 24.sp, fontSize = 22.sp)
             Spacer(Modifier.width(10.dp))
             Text(entry.reading(language), color = P.Accent, fontSize = 14.sp, modifier = Modifier.padding(bottom = 2.dp))
         }
@@ -202,7 +204,7 @@ internal fun ResultRow(
 
 @Composable
 internal fun LanguageChip(label: String, selected: Boolean, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(16.dp)
+    val shape = SlothShapes.Card
     Text(
         label,
         color = if (selected) P.OnAccent else P.Muted,
@@ -210,7 +212,7 @@ internal fun LanguageChip(label: String, selected: Boolean, onClick: () -> Unit)
         modifier = Modifier
             .clip(shape)
             .then(if (selected) Modifier.background(P.Accent) else Modifier.border(1.dp, P.Control, shape))
-            .clickable(onClick = onClick)
+            .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 7.dp)
     )
 }

@@ -1,5 +1,7 @@
 package app.localmind.assistant.ui.study
 
+import app.localmind.assistant.ui.theme.SlothShapes
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -13,7 +15,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
@@ -125,9 +126,9 @@ private fun Chip(label: String, selected: Boolean, onClick: () -> Unit) {
         color = if (selected) P.Accent else P.Muted,
         fontSize = 13.sp,
         modifier = Modifier
-            .clip(RoundedCornerShape(8.dp))
-            .border(1.dp, if (selected) P.Accent else P.Control, RoundedCornerShape(8.dp))
-            .clickable(onClick = onClick)
+            .clip(SlothShapes.Row)
+            .border(1.dp, if (selected) P.Accent else P.Control, SlothShapes.Row)
+            .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 6.dp)
     )
 }

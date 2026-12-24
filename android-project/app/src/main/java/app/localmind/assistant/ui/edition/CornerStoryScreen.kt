@@ -196,7 +196,7 @@ fun CornerStoryScreen(view: StoryView, vm: EditionViewModel, onBack: () -> Unit)
 @Composable
 private fun KeyWordRow(k: KeyWord, chinese: Boolean) {
     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(k.word, color = P.Text, fontSize = if (chinese) 20.sp else 16.sp, fontFamily = SERIF, modifier = Modifier.widthIn(min = 96.dp).padding(end = 12.dp))
+        Text(k.word, color = P.Text, lineHeight = 24.sp, fontSize = if (chinese) 20.sp else 16.sp, fontFamily = SERIF, modifier = Modifier.widthIn(min = 96.dp).padding(end = 12.dp))
         if (k.reading.isNotBlank()) Text(k.reading, color = P.Muted, fontSize = 14.sp, modifier = Modifier.widthIn(min = 110.dp).padding(end = 12.dp))
         Text(k.meaning, color = P.Text, fontSize = 14.sp, modifier = Modifier.weight(1f), maxLines = 2)
         Text(

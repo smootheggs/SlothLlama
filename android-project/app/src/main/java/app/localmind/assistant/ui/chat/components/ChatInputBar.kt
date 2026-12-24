@@ -1,5 +1,7 @@
 package app.localmind.assistant.ui.chat.components
 
+import app.localmind.assistant.ui.theme.SlothShapes
+import androidx.compose.ui.semantics.Role
 import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -409,7 +411,7 @@ private fun RoundAction(
             .clip(CircleShape)
             // (2.3) Send and Stop in white on OLED black (black on White), as in SlothLobster.
             .background(if (filled) P.Inverse else P.Border)
-            .clickable(enabled = enabled, onClickLabel = contentDescription, onClick = onClick),
+            .clickable(role = Role.Button, enabled = enabled, onClickLabel = contentDescription, onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
         icon(if (filled) P.OnInverse else P.Faint)
@@ -427,8 +429,8 @@ private fun PersonaChip(
     Box {
         Row(
             Modifier
-                .clip(RoundedCornerShape(12.dp))
-                .clickable(enabled = enabled) { menuOpen = true }
+                .clip(SlothShapes.Field)
+                .clickable(role = Role.Button, enabled = enabled) { menuOpen = true }
                 .padding(horizontal = 8.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {

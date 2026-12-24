@@ -1,5 +1,6 @@
 package app.localmind.assistant.ui.library
 
+import app.localmind.assistant.ui.theme.SlothShapes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -12,7 +13,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.Info
@@ -47,7 +47,7 @@ internal fun WikiFolderCard(
     modifier: Modifier = Modifier
 ) {
     val clipboard = LocalClipboardManager.current
-    val shape = RoundedCornerShape(16.dp)
+    val shape = SlothShapes.Card
     Column(
         modifier.clip(shape).background(P.Card).border(1.dp, P.Border, shape).padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -64,7 +64,7 @@ internal fun WikiFolderCard(
         )
         Text(
             folder, color = P.Text, style = SlothType.Data,
-            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(P.Elevated).padding(12.dp)
+            modifier = Modifier.fillMaxWidth().clip(SlothShapes.Row).background(P.Elevated).padding(12.dp)
         )
         Text(
             "Files: library.kiwix.org. \"mini\" keeps each article's opening and facts; \"nopic\" keeps whole articles without pictures.",

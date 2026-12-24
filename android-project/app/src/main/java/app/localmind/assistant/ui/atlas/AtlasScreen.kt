@@ -1,5 +1,6 @@
 package app.localmind.assistant.ui.atlas
 
+import app.localmind.assistant.ui.theme.SlothShapes
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -170,7 +171,7 @@ private fun LookSwitch(style: AtlasStyle, onPick: (AtlasStyle) -> Unit) {
             Box(
                 Modifier
                     .size(width = 44.dp, height = 36.dp)
-                    .clip(RoundedCornerShape(18.dp))
+                    .clip(SlothShapes.Card)
                     .background(if (on) P.AccentSoft else Color.Transparent)
                     .selectable(selected = on, role = Role.RadioButton) { onPick(s) }
                     .semantics { contentDescription = "${s.label} map" },
@@ -353,7 +354,7 @@ private fun LayerChips(places: YourPlaces, stories: Boolean, books: Boolean, col
 
 @Composable
 private fun LayerChip(label: String, on: Boolean, color: Color, round: Boolean, onChange: (Boolean) -> Unit) {
-    val shape = RoundedCornerShape(18.dp)
+    val shape = SlothShapes.Card
     Row(
         Modifier.height(36.dp).clip(shape)
             .background(if (on) P.Elevated else P.Canvas.copy(alpha = 0.88f))
@@ -373,7 +374,7 @@ private fun LayerChip(label: String, on: Boolean, color: Color, round: Boolean, 
  */
 @Composable
 private fun PinCallout(pin: MapPin, vm: AtlasViewModel, modifier: Modifier) {
-    val shape = RoundedCornerShape(16.dp)
+    val shape = SlothShapes.Card
     Column(
         modifier.widthIn(max = 320.dp).clip(shape).background(P.Card).border(1.dp, P.Border, shape)
             .padding(start = 14.dp, end = 4.dp, top = 4.dp, bottom = 4.dp)
@@ -407,7 +408,7 @@ private fun PinCallout(pin: MapPin, vm: AtlasViewModel, modifier: Modifier) {
         val more = pin.count - rows.size
         if (more > 0) Text("and $more more in the list", color = P.Faint, fontSize = 12.sp, modifier = Modifier.padding(bottom = 2.dp))
         Box(
-            Modifier.heightIn(min = 40.dp).clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button) { vm.pick(pin.a3) },
+            Modifier.heightIn(min = 40.dp).clip(SlothShapes.Row).clickable(role = Role.Button) { vm.pick(pin.a3) },
             contentAlignment = Alignment.CenterStart
         ) {
             Text("Country card ›", color = P.Muted, fontSize = 12.sp, modifier = Modifier.padding(end = 8.dp))
@@ -430,7 +431,7 @@ private fun PlacePanel(a: Arrival, vm: AtlasViewModel) {
     }
     if (a.why.isNotBlank()) {
         Column(
-            Modifier.padding(top = 16.dp).fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(P.Elevated).padding(horizontal = 14.dp, vertical = 12.dp),
+            Modifier.padding(top = 16.dp).fillMaxWidth().clip(SlothShapes.Field).background(P.Elevated).padding(horizontal = 14.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             Text("Why here", color = P.Muted, style = app.localmind.assistant.ui.theme.SlothType.Section)
@@ -455,10 +456,10 @@ internal fun Flag(vm: AtlasViewModel, code: String, width: Dp, label: String) {
     if (b != null) {
         Image(
             b, contentDescription = label, contentScale = ContentScale.FillBounds,
-            modifier = Modifier.size(width, height).clip(RoundedCornerShape(4.dp)).border(1.dp, P.Border, RoundedCornerShape(4.dp))
+            modifier = Modifier.size(width, height).clip(SlothShapes.Tag).border(1.dp, P.Border, SlothShapes.Tag)
         )
     } else {
-        Box(Modifier.size(width, height).clip(RoundedCornerShape(4.dp)).background(P.Elevated))
+        Box(Modifier.size(width, height).clip(SlothShapes.Tag).background(P.Elevated))
     }
 }
 
@@ -487,7 +488,7 @@ internal fun localNames(c: AtlasCountry, lang: String): String {
 /** A small fact: its name in capitals, the value, and a line about it. */
 @Composable
 private fun FactTile(name: String, value: String, note: String, modifier: Modifier) {
-    Column(modifier.clip(RoundedCornerShape(16.dp)).background(P.Elevated).padding(horizontal = 14.dp, vertical = 12.dp)) {
+    Column(modifier.clip(SlothShapes.Card).background(P.Elevated).padding(horizontal = 14.dp, vertical = 12.dp)) {
         Text(name.uppercase(), color = P.Faint, fontSize = 11.sp, letterSpacing = 1.2.sp, fontWeight = FontWeight.Medium)
         Text(value, color = P.Text, fontSize = 16.sp, lineHeight = 21.sp, modifier = Modifier.padding(top = 4.dp))
         if (note.isNotBlank()) Text(note, color = P.Faint, fontSize = 12.sp, lineHeight = 16.sp, modifier = Modifier.padding(top = 2.dp))
@@ -638,7 +639,7 @@ private fun WorldPanel(
             Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 row.forEach { (title, note, kind) ->
                     Column(
-                        Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(16.dp)).border(1.dp, P.Border, RoundedCornerShape(16.dp))
+                        Modifier.weight(1f).fillMaxHeight().clip(SlothShapes.Card).border(1.dp, P.Border, SlothShapes.Card)
                             .clickable(role = Role.Button) { onQuiz(kind) }.padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
@@ -656,7 +657,7 @@ private fun WorldPanel(
 @Composable
 private fun PlaceRow(pin: MapPin, on: Boolean, color: Color, vm: AtlasViewModel) {
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(if (on) P.Elevated else Color.Transparent)
+        Modifier.fillMaxWidth().clip(SlothShapes.Field).background(if (on) P.Elevated else Color.Transparent)
             .clickable(role = Role.Button, onClickLabel = "Show it on the map") { vm.selectPin(pin.key, frame = true) }
             .padding(horizontal = 10.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp)
@@ -703,7 +704,7 @@ private fun AtlasSearch(vm: AtlasViewModel, onBack: () -> Unit, onPick: (String)
         LazyColumn(Modifier.fillMaxSize().padding(top = 8.dp)) {
             items(results, key = { it.a3 + "|" + it.title + "|" + it.detail }) { hit ->
                 Column(
-                    Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(RoundedCornerShape(12.dp)).clickable { onPick(hit.a3) }.padding(vertical = 8.dp)
+                    Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(SlothShapes.Field).clickable(role = Role.Button) { onPick(hit.a3) }.padding(vertical = 8.dp)
                 ) {
                     Text(hit.title, color = P.Text, fontSize = 16.sp)
                     if (hit.detail.isNotBlank()) Text(hit.detail, color = P.Faint, fontSize = 12.sp)
@@ -742,7 +743,7 @@ private fun AtlasQuizPage(vm: AtlasViewModel, world: AtlasWorld, quiz: QuizState
             quiz == null -> Text("Pick a quiz above: ten questions, the missed ones again at the end.", color = P.Muted, fontSize = 15.sp)
             quiz.questions.isEmpty() -> Text("Not enough here to ask about: try another region or country.", color = P.Muted, fontSize = 15.sp)
             q == null -> {
-                Text("${quiz.right} of ${quiz.questions.size} right", color = P.Text, fontSize = 24.sp, fontFamily = SERIF)
+                Text("${quiz.right} of ${quiz.questions.size} right", color = P.Text, lineHeight = 24.sp, fontSize = 24.sp, fontFamily = SERIF)
                 Row {
                     if (quiz.missed.isNotEmpty()) FilledButton("Again, the ${quiz.missed.size} missed") { vm.retryMissed() }
                     QuietButton("A new round") { vm.startQuiz(quiz.kind, quiz.region) }
@@ -769,12 +770,12 @@ private fun QuizQuestion(vm: AtlasViewModel, world: AtlasWorld, quiz: QuizState,
                 Flag(vm, world.byA3[q.a3]?.flag.orEmpty(), 240.dp, "A flag to name")
             }
             "subdivision" -> Box(
-                Modifier.fillMaxWidth().height(320.dp).clip(RoundedCornerShape(18.dp)).border(1.dp, P.Border, RoundedCornerShape(18.dp))
+                Modifier.fillMaxWidth().height(320.dp).clip(SlothShapes.Card).border(1.dp, P.Border, SlothShapes.Card)
             ) {
                 AtlasMap(world, paths, regions, regionPaths, picked, pickedSub, emptyList(), "en", colors, frame, Modifier.fillMaxSize(), quiz = true)
             }
         }
-        Text(q.prompt, color = P.Text, fontSize = 20.sp, fontFamily = SERIF)
+        Text(q.prompt, color = P.Text, lineHeight = 24.sp, fontSize = 20.sp, fontFamily = SERIF)
         BoxWithConstraints {
             val full = maxWidth
             val two = full > 520.dp
@@ -787,10 +788,10 @@ private fun QuizQuestion(vm: AtlasViewModel, world: AtlasWorld, quiz: QuizState,
                         Modifier
                             .width(if (two) (full - 10.dp) / 2 else full)
                             .heightIn(min = 56.dp)
-                            .clip(RoundedCornerShape(16.dp))
+                            .clip(SlothShapes.Card)
                             .background(if (isRight) P.AccentSoft else androidx.compose.ui.graphics.Color.Transparent)
-                            .border(1.dp, if (isRight) P.Accent else if (isWrong) P.Danger else P.Border, RoundedCornerShape(16.dp))
-                            .clickable(enabled = chosen == null) { vm.answer(i) }
+                            .border(1.dp, if (isRight) P.Accent else if (isWrong) P.Danger else P.Border, SlothShapes.Card)
+                            .clickable(role = Role.Button, enabled = chosen == null) { vm.answer(i) }
                             .padding(horizontal = 16.dp, vertical = 12.dp),
                         contentAlignment = Alignment.CenterStart
                     ) {

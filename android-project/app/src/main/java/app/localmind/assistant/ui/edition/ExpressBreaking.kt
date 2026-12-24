@@ -1,5 +1,6 @@
 package app.localmind.assistant.ui.edition
 
+import app.localmind.assistant.ui.theme.SlothShapes
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -11,7 +12,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -52,8 +52,8 @@ internal fun BreakingBanner(
 ) {
     val b = kept.out
     Column(
-        modifier.fillMaxWidth().padding(top = 6.dp, bottom = 10.dp).clip(RoundedCornerShape(12.dp))
-            .border(1.dp, P.Warning, RoundedCornerShape(12.dp)).padding(horizontal = 14.dp, vertical = 12.dp),
+        modifier.fillMaxWidth().padding(top = 6.dp, bottom = 10.dp).clip(SlothShapes.Field)
+            .border(1.dp, P.Warning, SlothShapes.Field).padding(horizontal = 14.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         Text(Breaking.kicker(b, ZoneId.systemDefault()), color = P.Warning, style = SlothType.Small, fontWeight = FontWeight.Medium)
@@ -72,7 +72,7 @@ internal fun BreakingBanner(
 private fun BannerAction(label: String, onClick: () -> Unit, quiet: Boolean = false) {
     Text(
         label, color = if (quiet) P.Muted else P.Accent, style = SlothType.Small,
-        modifier = Modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(8.dp))
+        modifier = Modifier.heightIn(min = 44.dp).clip(SlothShapes.Row)
             .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 8.dp, vertical = 12.dp)
     )
 }

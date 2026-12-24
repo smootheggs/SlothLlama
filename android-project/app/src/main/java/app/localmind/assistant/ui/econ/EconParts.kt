@@ -1,5 +1,6 @@
 package app.localmind.assistant.ui.econ
 
+import app.localmind.assistant.ui.theme.SlothShapes
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -20,7 +21,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
@@ -142,7 +142,7 @@ internal fun StatsRow(f: Ols.Fit, size: Int = 18) {
 private fun RowScope.Stat(k: String, v: String, size: Int) {
     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text(k, color = P.Faint, fontSize = 11.sp, letterSpacing = 0.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(v, color = P.Text, fontSize = size.sp, fontFamily = Mono, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(v, color = P.Text, lineHeight = 24.sp, fontSize = size.sp, fontFamily = Mono, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -169,7 +169,7 @@ internal fun CoefTable(f: Ols.Fit, full: Boolean, size: Int = 13) {
                 Num(fmt(c.se), 1f, size)
                 if (full) Num(fmt(c.t, 3), 0.7f, size)
                 Row(Modifier.weight(1.15f), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
-                    Text(fmtP(c.p), color = P.Text, fontSize = size.sp, fontFamily = Mono, maxLines = 1)
+                    Text(fmtP(c.p), color = P.Text, lineHeight = 24.sp, fontSize = size.sp, fontFamily = Mono, maxLines = 1)
                     Box(Modifier.width(6.dp))
                     Gauge(c.p)
                 }
@@ -186,7 +186,7 @@ private fun RowScope.Head(t: String, w: Float, align: TextAlign = TextAlign.End)
 
 @Composable
 private fun RowScope.Num(t: String, w: Float, size: Int) =
-    Text(t, color = P.Text, fontSize = size.sp, fontFamily = Mono, textAlign = TextAlign.End, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(w).padding(start = 4.dp))
+    Text(t, color = P.Text, lineHeight = 24.sp, fontSize = size.sp, fontFamily = Mono, textAlign = TextAlign.End, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(w).padding(start = 4.dp))
 
 /** JASP's footnotes: what's worth knowing about the fit, warnings first. */
 @Composable
@@ -197,8 +197,8 @@ internal fun NotesList(notes: List<Ols.Note>, limit: Int? = null, onMore: (() ->
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 val warn = n.level == Ols.Note.Level.WARN
                 Box(
-                    Modifier.padding(top = 2.dp).width(16.dp).height(16.dp).clip(RoundedCornerShape(8.dp))
-                        .border(1.dp, if (warn) P.Warning else P.Muted, RoundedCornerShape(8.dp))
+                    Modifier.padding(top = 2.dp).width(16.dp).height(16.dp).clip(SlothShapes.Row)
+                        .border(1.dp, if (warn) P.Warning else P.Muted, SlothShapes.Row)
                         .semantics { contentDescription = if (warn) "Warning" else "Note" },
                     contentAlignment = Alignment.Center
                 ) { Text(if (warn) "!" else "i", color = if (warn) P.Warning else P.Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold) }
@@ -252,7 +252,7 @@ internal fun CompareTable(c: Compared, onColumn: (Int) -> Unit) {
             repeat(n) { i ->
                 val now = c.nowShown && i == n - 1
                 Box(
-                    Modifier.width(104.dp).heightIn(min = 44.dp).clip(RoundedCornerShape(8.dp)).clickable { onColumn(i) }
+                    Modifier.width(104.dp).heightIn(min = 44.dp).clip(SlothShapes.Row).clickable(role = Role.Button) { onColumn(i) }
                         .semantics { role = Role.Button; contentDescription = if (now) "The model on screen" else "Model ${i + 1}: use or take away" },
                     contentAlignment = Alignment.CenterEnd
                 ) { Text(if (now) "now" else "(${i + 1})", color = if (now) P.Accent else P.Muted, fontSize = 13.sp, fontFamily = Mono) }

@@ -1,5 +1,7 @@
 package app.localmind.assistant.ui.atlas
 
+import app.localmind.assistant.ui.theme.SlothShapes
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -17,7 +19,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
@@ -90,7 +91,7 @@ internal fun CountryPage(
             NamesBlock(c, info.reading)
         }
         val map: @Composable () -> Unit = {
-            Box(Modifier.fillMaxWidth().height(if (wide) 440.dp else 340.dp).clip(RoundedCornerShape(18.dp)).border(1.dp, P.Border, RoundedCornerShape(18.dp))) {
+            Box(Modifier.fillMaxWidth().height(if (wide) 440.dp else 340.dp).clip(SlothShapes.Card).border(1.dp, P.Border, SlothShapes.Card)) {
                 AtlasMap(
                     world, paths, regions, regionPaths, c.a3, pickedSub, emptyList(), lang, colors, frame,
                     modifier = Modifier.fillMaxSize(),
@@ -158,7 +159,7 @@ internal fun CountryPage(
                 )
                 subs.withIndex().sortedBy { it.value.english }.forEach { (i, s) ->
                     Row(
-                        Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp)).clickable { vm.pickSub(i) }.padding(vertical = 6.dp),
+                        Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(SlothShapes.Field).clickable(role = Role.Button) { vm.pickSub(i) }.padding(vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(s.english, color = if (i == pickedSub) P.Accent else P.Text, fontSize = 15.sp, modifier = Modifier.weight(1f))

@@ -1,5 +1,6 @@
 package app.localmind.assistant.ui.edition
 
+import app.localmind.assistant.ui.theme.SlothShapes
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -13,7 +14,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
@@ -126,7 +126,7 @@ private fun OutletRow(name: String, note: OutletNote?, setup: EditionSetup, list
         if (Outlets.muted(setup, name)) "left out" else null
     )
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(RoundedCornerShape(8.dp))
+        Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(SlothShapes.Row)
             .clickable(role = Role.Button, onClickLabel = "Change what's noted", onClick = onClick).padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {

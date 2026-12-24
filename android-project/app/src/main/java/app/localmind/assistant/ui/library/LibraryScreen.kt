@@ -1,5 +1,7 @@
 package app.localmind.assistant.ui.library
 
+import app.localmind.assistant.ui.theme.SlothShapes
+import androidx.compose.ui.semantics.Role
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -20,7 +22,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -269,13 +270,13 @@ private fun Shelf(
 
 @Composable
 private fun AddButton(icon: ImageVector, label: String, detail: String, modifier: Modifier, enabled: Boolean, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(16.dp)
+    val shape = SlothShapes.Card
     Row(
         modifier
             .clip(shape)
             .background(P.Card)
             .border(1.dp, P.Control, shape)
-            .clickable(enabled = enabled, onClick = onClick)
+            .clickable(role = Role.Button, enabled = enabled, onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -303,7 +304,7 @@ private fun ItemRow(item: LibraryItem, wikiReadable: Boolean, onToggle: (Boolean
         Spacer(Modifier.width(12.dp))
         // Documents open in the reader; (1.99) a Wikipedia file opens Wikipedia, to search and read.
         val readable = item.kind == LibraryKind.DOCUMENT || wikiReadable
-        Column(Modifier.weight(1f).clickable(enabled = readable, onClick = onRead)) {
+        Column(Modifier.weight(1f).clickable(role = Role.Button, enabled = readable, onClick = onRead)) {
             Text(item.name, color = if (item.enabled) P.Text else P.Muted, fontSize = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(item.detail, color = P.Faint, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
@@ -342,7 +343,7 @@ private fun TestSearch(
         Row(
             Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(16.dp))
+                .clip(SlothShapes.Card)
                 .background(P.Elevated)
                 .padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -376,7 +377,7 @@ private fun TestSearch(
             } else if (query.isNotBlank()) {
                 Text(
                     "Search", color = P.Accent, fontSize = 14.sp, fontWeight = FontWeight.Medium,
-                    modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { onSearch(query) }.padding(horizontal = 6.dp, vertical = 2.dp)
+                    modifier = Modifier.clip(SlothShapes.Row).clickable(role = Role.Button) { onSearch(query) }.padding(horizontal = 6.dp, vertical = 2.dp)
                 )
             }
         }
@@ -390,7 +391,7 @@ private fun TestSearch(
 
 @Composable
 private fun PassageCard(n: Int, p: LibraryPassage) {
-    val shape = RoundedCornerShape(16.dp)
+    val shape = SlothShapes.Card
     Column(
         Modifier
             .fillMaxWidth()
@@ -412,7 +413,7 @@ private fun PassageCard(n: Int, p: LibraryPassage) {
 /** Search by meaning: set it up, watch it read the library, or turn it off. */
 @Composable
 private fun MeaningCard(state: MeaningModelState, index: MeaningIndex, onImport: () -> Unit, onRemove: () -> Unit, modifier: Modifier) {
-    val shape = RoundedCornerShape(16.dp)
+    val shape = SlothShapes.Card
     Column(
         modifier
             .clip(shape)

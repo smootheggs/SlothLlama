@@ -1,5 +1,6 @@
 package app.localmind.assistant.ui.edition
 
+import app.localmind.assistant.ui.theme.SlothShapes
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -190,7 +191,7 @@ private fun Known(
         }
         Briefs.mark(brief, story, coverage, setup.corroboratedAt, made)?.let { mark ->
             Column(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(P.Card).padding(12.dp),
+                Modifier.fillMaxWidth().clip(SlothShapes.Field).background(P.Card).padding(12.dp),
                 verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
                 Text(mark, color = if (mark == Briefs.CORROBORATED) P.Accent else P.Text, style = SlothType.Body, fontWeight = FontWeight.Medium)
@@ -217,7 +218,7 @@ private fun KnownLine(l: BriefLine, numberOf: Map<String, Int>, onCite: (Int, St
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             ns.forEach { n ->
                 Box(
-                    Modifier.size(width = 36.dp, height = 28.dp).clip(RoundedCornerShape(8.dp)).background(P.AccentSoft)
+                    Modifier.size(width = 36.dp, height = 28.dp).clip(SlothShapes.Row).background(P.AccentSoft)
                         .clickable(role = Role.Button, onClickLabel = "Show what source $n says") { onCite(n, l.text) },
                     contentAlignment = Alignment.Center
                 ) { Text("$n", color = P.Accent, style = SlothType.Small) }
@@ -247,7 +248,7 @@ private fun CitationSheet(n: Int, line: String, s: EdStory, setup: EditionSetup,
                 Text("What it says:", color = P.Faint, style = SlothType.Small)
                 Text(
                     Briefs.passage(line, s), color = P.Text, style = SlothType.Body,
-                    modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(P.AccentSoft).padding(10.dp)
+                    modifier = Modifier.clip(SlothShapes.Row).background(P.AccentSoft).padding(10.dp)
                 )
                 if (!Editions.hasClean(s)) Text("Only its headline and summary came with the paper.", color = P.Faint, style = SlothType.Small)
             }
@@ -306,13 +307,13 @@ private fun Head(story: EdStory, kicker: String?, coverage: Coverage, now: Long)
 @Composable
 private fun CoverageView(c: Coverage, sources: List<EdStory>) {
     Column(
-        Modifier.fillMaxWidth().padding(top = 8.dp).clip(RoundedCornerShape(12.dp)).background(P.Card).padding(14.dp),
+        Modifier.fillMaxWidth().padding(top = 8.dp).clip(SlothShapes.Field).background(P.Card).padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Text(c.line.ifBlank { "Only one outlet told it" }, color = P.Text, style = SlothType.Heading)
         val known = c.countries.sumOf { it.second }
         if (known > 0) {
-            Row(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp))) {
+            Row(Modifier.fillMaxWidth().height(8.dp).clip(SlothShapes.Tag)) {
                 val shown = c.countries.take(SHADES.size)
                 shown.forEachIndexed { i, (_, n) ->
                     Box(Modifier.weight(n.toFloat()).fillMaxHeight().background(P.Accent.copy(alpha = SHADES[i])))
@@ -372,7 +373,7 @@ private fun SourceRow(n: Int, s: EdStory, setup: EditionSetup, onShelf: Boolean,
     val minutes = if (clean) readingMinutes(Editions.cleanText(s, asides = false)) else 0
     // (2.10) The one open in the reader beside the story is marked, so you know where you are.
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(if (open) P.AccentSoft else Color.Transparent)
+        Modifier.fillMaxWidth().clip(SlothShapes.Row).background(if (open) P.AccentSoft else Color.Transparent)
             .padding(vertical = 10.dp),
         verticalAlignment = Alignment.Top
     ) {
@@ -410,7 +411,7 @@ private fun SourceRow(n: Int, s: EdStory, setup: EditionSetup, onShelf: Boolean,
 private fun SourceAction(icon: ImageVector, label: String, enabled: Boolean, on: Boolean, onClick: () -> Unit) {
     Box(
         Modifier.size(44.dp).clip(RoundedCornerShape(22.dp))
-            .clickable(enabled = enabled, onClickLabel = label, onClick = onClick)
+            .clickable(role = Role.Button, enabled = enabled, onClickLabel = label, onClick = onClick)
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center
     ) {

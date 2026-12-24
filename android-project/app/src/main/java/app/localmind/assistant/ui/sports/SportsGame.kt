@@ -1,5 +1,6 @@
 package app.localmind.assistant.ui.sports
 
+import app.localmind.assistant.ui.theme.SlothShapes
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.foundation.Canvas
@@ -17,7 +18,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
@@ -74,7 +74,7 @@ internal data class Offer(val market: Market, val arg: String, val label: String
 @Composable
 internal fun Card(content: @Composable () -> Unit) {
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(P.Card).padding(16.dp),
+        Modifier.fillMaxWidth().clip(SlothShapes.Card).background(P.Card).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) { content() }
 }
@@ -82,7 +82,7 @@ internal fun Card(content: @Composable () -> Unit) {
 @Composable
 internal fun Stat(value: String, label: String, color: Color = P.Text) {
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(value, color = color, fontSize = 22.sp, fontFamily = SlothFonts.Serif, fontWeight = FontWeight.Medium)
+        Text(value, color = color, lineHeight = 24.sp, fontSize = 22.sp, fontFamily = SlothFonts.Serif, fontWeight = FontWeight.Medium)
         Text(label, color = P.Muted, fontSize = 12.sp)
     }
 }
@@ -103,8 +103,8 @@ internal fun Versus(label: String, model: Double, market: Double?) {
 
 @Composable
 private fun Bar(p: Double, color: Color) {
-    Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(4.dp)).background(P.Elevated)) {
-        Box(Modifier.fillMaxWidth(p.toFloat().coerceIn(0.01f, 1f)).height(6.dp).clip(RoundedCornerShape(4.dp)).background(color))
+    Box(Modifier.fillMaxWidth().height(6.dp).clip(SlothShapes.Tag).background(P.Elevated)) {
+        Box(Modifier.fillMaxWidth(p.toFloat().coerceIn(0.01f, 1f)).height(6.dp).clip(SlothShapes.Tag).background(color))
     }
 }
 
@@ -134,7 +134,7 @@ internal fun GamePage(league: League, g: GameRow, data: LeagueData, yours: Sport
                         TeamBlock(g.home, "home", records[g.home], Modifier.weight(1f))
                         Text(
                             if (g.played) "${g.homeScore} – ${g.awayScore}" else "v",
-                            color = if (g.played) P.Text else P.Faint, fontSize = if (g.played) 28.sp else 16.sp, fontFamily = SlothFonts.Serif
+                            color = if (g.played) P.Text else P.Faint, lineHeight = 24.sp, fontSize = if (g.played) 28.sp else 16.sp, fontFamily = SlothFonts.Serif
                         )
                         TeamBlock(g.away, "away", records[g.away], Modifier.weight(1f), end = true)
                     }
@@ -166,7 +166,7 @@ internal fun GamePage(league: League, g: GameRow, data: LeagueData, yours: Sport
 @Composable
 private fun TeamBlock(name: String, side: String, r: app.localmind.assistant.domain.sports.TeamRecord?, modifier: Modifier, end: Boolean = false) {
     Column(modifier, horizontalAlignment = if (end) Alignment.End else Alignment.Start, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(name, color = P.Text, fontSize = 22.sp, fontFamily = SlothFonts.Serif, fontWeight = FontWeight.Medium)
+        Text(name, color = P.Text, lineHeight = 24.sp, fontSize = 22.sp, fontFamily = SlothFonts.Serif, fontWeight = FontWeight.Medium)
         Text(side, color = P.Faint, fontSize = 12.sp)
         if (r != null && r.played > 0) {
             Text("${r.won}–${if (r.drawn > 0) "${r.drawn}–" else ""}${r.lost} · form ${r.form}", color = P.Muted, fontSize = 13.sp)
@@ -329,7 +329,7 @@ private fun ScoreGrid(x: Goals) {
                     val p = x.grid[h][a]
                     val alpha = (0.08 + 0.85 * p / top).toFloat()
                     Box(
-                        Modifier.weight(1f).height(40.dp).clip(RoundedCornerShape(8.dp)).background(P.Accent.copy(alpha = alpha)),
+                        Modifier.weight(1f).height(40.dp).clip(SlothShapes.Row).background(P.Accent.copy(alpha = alpha)),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(f1(p * 100), color = if (alpha > 0.5f) P.OnAccent else P.Text, fontSize = 12.sp, fontWeight = FontWeight.Medium)
@@ -407,7 +407,7 @@ private fun NotesDialog(g: GameRow, goals: Boolean, notes: GameNotes, book: Book
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(if (goals) "Goals" else "Points of margin", color = P.Muted, fontSize = 14.sp, modifier = Modifier.weight(1f))
-            Text(signed(value.toDouble()), color = if (value < 0) P.Warning else P.Accent, fontSize = 18.sp, fontWeight = FontWeight.Medium)
+            Text(signed(value.toDouble()), color = if (value < 0) P.Warning else P.Accent, lineHeight = 24.sp, fontSize = 18.sp, fontWeight = FontWeight.Medium)
         }
         Slider(
             value = value, onValueChange = { value = (it / step).roundToInt() * step },

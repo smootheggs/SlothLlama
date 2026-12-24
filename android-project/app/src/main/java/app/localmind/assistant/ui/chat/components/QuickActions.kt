@@ -1,5 +1,7 @@
 package app.localmind.assistant.ui.chat.components
 
+import app.localmind.assistant.ui.theme.SlothShapes
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -11,7 +13,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Abc
 import androidx.compose.material.icons.outlined.AutoAwesome
@@ -210,13 +211,13 @@ fun QuickActionRow(actions: List<QuickAction>, onAction: (QuickAction) -> Unit, 
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         actions.forEach { action ->
-            val shape = RoundedCornerShape(16.dp)
+            val shape = SlothShapes.Card
             Row(
                 Modifier
                     .heightIn(min = 34.dp)
                     .clip(shape)
                     .border(1.dp, P.Border, shape)
-                    .clickable { onAction(action) }
+                    .clickable(role = Role.Button) { onAction(action) }
                     .padding(start = 10.dp, end = 12.dp, top = 6.dp, bottom = 6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {

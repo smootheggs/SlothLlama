@@ -25,7 +25,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
@@ -341,7 +340,7 @@ internal fun SlipDialog(onDismiss: () -> Unit, onPick: (String) -> Unit) {
                 Text("Tags show, over time, which slips cost you most.", color = P.Muted, fontSize = 13.sp)
                 DeskPath.SLIPS.forEach { (code, words) ->
                     Text(words, color = P.Accent, fontSize = 16.sp,
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(8.dp))
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(SlothShapes.Row)
                             .clickable(role = Role.Button) { onPick(code); onDismiss() }
                             .padding(horizontal = 8.dp, vertical = 12.dp))
                 }

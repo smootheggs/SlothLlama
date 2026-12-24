@@ -1,5 +1,6 @@
 package app.localmind.assistant.ui.common
 
+import app.localmind.assistant.ui.theme.SlothShapes
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -299,7 +300,7 @@ fun SlothBar(current: Place?, counts: Map<Place, Int>, slot: NavSlot, onPlace: (
                 Modifier
                     .weight(1f)
                     .heightIn(min = 60.dp)
-                    .clip(RoundedCornerShape(14.dp))
+                    .clip(SlothShapes.Field)
                     .clickable(role = Role.Tab, onClick = item.onClick)
                     .semantics {
                         selected = on
@@ -330,7 +331,7 @@ private fun CountedIcon(icon: ImageVector, tint: androidx.compose.ui.graphics.Co
                     .offset(x = 12.dp, y = (-6).dp)
                     .heightIn(min = 16.dp)
                     .widthIn(min = 16.dp)
-                    .clip(RoundedCornerShape(8.dp))
+                    .clip(SlothShapes.Row)
                     .background(P.Accent)
                     .padding(horizontal = 4.dp),
                 contentAlignment = Alignment.Center

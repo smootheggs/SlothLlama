@@ -1,5 +1,6 @@
 package app.localmind.assistant.ui.desk
 
+import app.localmind.assistant.ui.theme.SlothShapes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -13,7 +14,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -58,7 +58,7 @@ import kotlin.math.roundToInt
 /** A part of a sentence you can change: tap it to edit. */
 @Composable
 internal fun Chip(label: String, muted: Boolean = false, description: String? = null, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(12.dp)
+    val shape = SlothShapes.Field
     Text(
         label,
         color = if (muted) P.Muted else P.Accent,
@@ -194,7 +194,7 @@ internal fun SmallDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = P.Card,
-        title = { Text(title, color = P.Text, fontSize = 19.sp, fontWeight = FontWeight.SemiBold) },
+        title = { Text(title, color = P.Text, lineHeight = 24.sp, fontSize = 19.sp, fontWeight = FontWeight.SemiBold) },
         text = { Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) { content() } },
         confirmButton = {
             TextButton(onClick = { onSave(); onDismiss() }, enabled = canSave) { Text(saveLabel, color = if (canSave) P.Accent else P.Faint) }
@@ -226,7 +226,7 @@ internal fun Suggestions(options: List<String>, selected: Set<String> = emptySet
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         options.take(40).forEach { o ->
             val on = o in selected
-            val shape = RoundedCornerShape(8.dp)
+            val shape = SlothShapes.Row
             Text(
                 o, color = if (on) P.OnAccent else P.Text, fontSize = 13.sp,
                 modifier = Modifier
@@ -371,7 +371,7 @@ internal fun SignalDialog(
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             kinds.forEach { k ->
                 val on = k == kind
-                val shape = RoundedCornerShape(8.dp)
+                val shape = SlothShapes.Row
                 Text(
                     k.label, color = if (on) P.OnAccent else P.Text, fontSize = 13.sp,
                     modifier = Modifier.heightIn(min = 36.dp).clip(shape).background(if (on) P.Accent else P.Elevated)

@@ -105,7 +105,7 @@ fun SlothChip(
     onClick: () -> Unit
 ) {
     Box(
-        modifier.heightIn(min = 44.dp).clip(SlothShapes.Round).clickable(onClick = onClick)
+        modifier.heightIn(min = 44.dp).clip(SlothShapes.Round).clickable(role = Role.Button, onClick = onClick)
             .semantics { role = Role.Button; selected = on; spoken?.let { contentDescription = it } },
         contentAlignment = Alignment.Center
     ) {
@@ -126,7 +126,7 @@ fun SlothButton(text: String, primary: Boolean = false, modifier: Modifier = Mod
     Box(
         modifier.heightIn(min = 44.dp).clip(SlothShapes.Round).background(if (primary && enabled) P.Accent else Color.Transparent)
             .then(if (primary) Modifier else Modifier.border(1.dp, P.Control, SlothShapes.Round))
-            .clickable(enabled = enabled, onClick = onClick).semantics { role = Role.Button }
+            .clickable(role = Role.Button, enabled = enabled, onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center
     ) {
@@ -142,7 +142,7 @@ fun SlothButton(text: String, primary: Boolean = false, modifier: Modifier = Mod
 @Composable
 fun SlothLink(text: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Box(
-        modifier.heightIn(min = 44.dp).clip(SlothShapes.Row).clickable(onClick = onClick).semantics { role = Role.Button }.padding(horizontal = 6.dp),
+        modifier.heightIn(min = 44.dp).clip(SlothShapes.Row).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 6.dp),
         contentAlignment = Alignment.Center
     ) { Text(text, color = P.Accent, style = SlothType.Small) }
 }
@@ -198,9 +198,9 @@ fun Stepper(name: String, value: Int, min: Int, max: Int, term: Boolean = true, 
 private fun StepButton(text: String, spoken: String, enabled: Boolean, onClick: () -> Unit) {
     Box(
         Modifier.size(44.dp).clip(CircleShape).border(1.dp, if (enabled) P.Control else P.Border, CircleShape)
-            .clickable(enabled = enabled, onClick = onClick).semantics { role = Role.Button; contentDescription = spoken },
+            .clickable(role = Role.Button, enabled = enabled, onClick = onClick).semantics { contentDescription = spoken },
         contentAlignment = Alignment.Center
-    ) { Text(text, color = if (enabled) P.Text else P.Faint, fontSize = 18.sp) }
+    ) { Text(text, color = if (enabled) P.Text else P.Faint, lineHeight = 24.sp, fontSize = 18.sp) }
 }
 
 /**
@@ -218,7 +218,7 @@ fun Segments(items: List<String>, chosen: Int, modifier: Modifier = Modifier, co
             val on = i == chosen
             Box(
                 (if (compact) Modifier else Modifier.weight(1f)).heightIn(min = 44.dp).clip(SlothShapes.Round)
-                    .clickable { onPick(i) }.semantics { role = Role.Tab; selected = on },
+                    .clickable(role = Role.Button) { onPick(i) }.semantics { role = Role.Tab; selected = on },
                 contentAlignment = Alignment.Center
             ) {
                 Box(
@@ -245,7 +245,7 @@ fun Underlines(items: List<String>, chosen: Int, modifier: Modifier = Modifier, 
             items.forEachIndexed { i, t ->
                 val on = i == chosen
                 Column(
-                    Modifier.width(IntrinsicSize.Max).heightIn(min = 44.dp).clickable { onPick(i) }.semantics { role = Role.Tab; selected = on },
+                    Modifier.width(IntrinsicSize.Max).heightIn(min = 44.dp).clickable(role = Role.Button) { onPick(i) }.semantics { role = Role.Tab; selected = on },
                     verticalArrangement = Arrangement.Bottom
                 ) {
                     Text(
@@ -279,7 +279,7 @@ fun SlothTabs(items: List<String>, chosen: Int, modifier: Modifier = Modifier, o
                 Modifier
                     .heightIn(min = 44.dp)
                     .clip(SlothShapes.Row)
-                    .clickable { onPick(i) }
+                    .clickable(role = Role.Button) { onPick(i) }
                     .semantics { role = Role.Tab; selected = on },
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Bottom

@@ -1,5 +1,7 @@
 package app.localmind.assistant.ui.music
 
+import app.localmind.assistant.ui.theme.SlothShapes
+import androidx.compose.ui.semantics.Role
 import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.BackHandler
@@ -26,7 +28,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -121,7 +122,7 @@ fun MusicScreen(viewModel: MusicViewModel, onBack: () -> Unit) {
 @Composable
 internal fun Panel(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     Column(
-        modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(P.Card).padding(16.dp),
+        modifier.fillMaxWidth().clip(SlothShapes.Card).background(P.Card).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) { content() }
 }
@@ -166,15 +167,15 @@ private fun TunerTab(vm: MusicViewModel) {
                 tuning.strings.forEach { m ->
                     val on = m == near
                     Column(
-                        Modifier.size(width = 64.dp, height = 60.dp).clip(RoundedCornerShape(12.dp))
+                        Modifier.size(width = 64.dp, height = 60.dp).clip(SlothShapes.Field)
                             .background(if (on) P.AccentSoft else Color.Transparent)
-                            .border(1.dp, if (on) P.Accent else P.Border, RoundedCornerShape(12.dp))
-                            .clickable { vm.playNote(m) }
+                            .border(1.dp, if (on) P.Accent else P.Border, SlothShapes.Field)
+                            .clickable(role = Role.Button) { vm.playNote(m) }
                             .semantics { contentDescription = "Play ${Music.noteName(m)}" },
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center
                     ) {
-                        Text(Music.name(m), color = P.Text, fontSize = 18.sp, fontWeight = FontWeight.Medium)
+                        Text(Music.name(m), color = P.Text, lineHeight = 24.sp, fontSize = 18.sp, fontWeight = FontWeight.Medium)
                         Text(String.format(java.util.Locale.ENGLISH, "%.1f", Music.frequency(m, a4.toDouble())), color = P.Faint, fontSize = 10.sp)
                     }
                 }
@@ -208,14 +209,14 @@ private fun NoteReadout(heard: Heard?, horn: Horn, strings: List<Int>?) {
     val text = P.Text
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         if (heard == null) {
-            Text("—", color = P.Faint, fontSize = 84.sp, fontFamily = SlothFonts.Serif)
+            Text("—", color = P.Faint, lineHeight = 24.sp, fontSize = 84.sp, fontFamily = SlothFonts.Serif)
             Text("Play a note", color = P.Faint, fontSize = 15.sp)
         } else {
             val shown = Music.written(heard.midi, horn)
             val inTune = abs(heard.cents) <= 5
             Row(verticalAlignment = Alignment.Bottom) {
-                Text(Music.name(shown), color = if (inTune) accent else text, fontSize = 84.sp, fontFamily = SlothFonts.Serif, fontWeight = FontWeight.Medium)
-                Text("${shown / 12 - 1}", color = P.Faint, fontSize = 22.sp, modifier = Modifier.padding(bottom = 18.dp, start = 4.dp))
+                Text(Music.name(shown), color = if (inTune) accent else text, lineHeight = 24.sp, fontSize = 84.sp, fontFamily = SlothFonts.Serif, fontWeight = FontWeight.Medium)
+                Text("${shown / 12 - 1}", color = P.Faint, lineHeight = 24.sp, fontSize = 22.sp, modifier = Modifier.padding(bottom = 18.dp, start = 4.dp))
             }
             val c = heard.cents.roundToInt()
             val way = when {
@@ -273,7 +274,7 @@ private fun MetronomeTab(vm: MusicViewModel) {
 
     Panel {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-            Text("$shownBpm", color = P.Text, fontSize = 64.sp, fontFamily = SlothFonts.Serif, fontWeight = FontWeight.Medium)
+            Text("$shownBpm", color = P.Text, lineHeight = 24.sp, fontSize = 64.sp, fontFamily = SlothFonts.Serif, fontWeight = FontWeight.Medium)
             Column(Modifier.weight(1f)) {
                 Text("BPM", color = P.Muted, fontSize = 13.sp)
                 Text(tempoName(shownBpm), color = P.Faint, fontSize = 14.sp, fontFamily = SlothFonts.Serif, fontStyle = FontStyle.Italic)
@@ -349,7 +350,7 @@ internal fun Stepper(label: String, value: String, onStep: (Int) -> Unit) {
     Row(Modifier.fillMaxWidth().heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(label, color = P.Muted, fontSize = 14.sp, modifier = Modifier.width(80.dp))
         Text(value, color = P.Text, fontSize = 15.sp, modifier = Modifier.weight(1f))
-        TextButton(onClick = { onStep(-1) }) { Text("−", color = P.Accent, fontSize = 18.sp) }
-        TextButton(onClick = { onStep(1) }) { Text("+", color = P.Accent, fontSize = 18.sp) }
+        TextButton(onClick = { onStep(-1) }) { Text("−", color = P.Accent, lineHeight = 24.sp, fontSize = 18.sp) }
+        TextButton(onClick = { onStep(1) }) { Text("+", color = P.Accent, lineHeight = 24.sp, fontSize = 18.sp) }
     }
 }

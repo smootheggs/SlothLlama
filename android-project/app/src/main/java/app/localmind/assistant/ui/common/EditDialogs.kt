@@ -96,7 +96,7 @@ internal fun EditDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = P.Card,
-        title = { Text(title, color = P.Text, fontSize = 20.sp, fontWeight = FontWeight.SemiBold) },
+        title = { Text(title, color = P.Text, lineHeight = 24.sp, fontSize = 20.sp, fontWeight = FontWeight.SemiBold) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) { content() }
         },

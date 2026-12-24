@@ -1,5 +1,6 @@
 package app.localmind.assistant.ui.desk
 
+import app.localmind.assistant.ui.theme.SlothShapes
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -241,7 +242,7 @@ internal fun PricesLine(
     }
     if (!ui.hasData) {
         Card(Modifier.padding(top = 12.dp)) {
-            Text("No prices yet", color = P.Text, fontSize = 17.sp, fontWeight = FontWeight.Medium)
+            Text("No prices yet", color = P.Text, lineHeight = 24.sp, fontSize = 17.sp, fontWeight = FontWeight.Medium)
             Text(
                 "SlothDesk tests your ideas as rules on daily prices, here on the tablet, writes tonight's tickets " +
                     "for paper trading and keeps score. Two ways to get prices:\n\n" +
@@ -416,8 +417,8 @@ internal fun OutlineButton(label: String, onClick: () -> Unit) {
         label, color = P.Text, fontSize = 13.sp,
         modifier = Modifier
             .heightIn(min = 36.dp)
-            .clip(RoundedCornerShape(18.dp))
-            .border(1.dp, P.BorderStrong, RoundedCornerShape(18.dp))
+            .clip(SlothShapes.Card)
+            .border(1.dp, P.BorderStrong, SlothShapes.Card)
             .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 8.dp)
     )
@@ -435,7 +436,7 @@ internal fun Action(label: String, muted: Boolean = false, onClick: () -> Unit) 
         color = if (muted) P.Muted else P.Accent,
         fontSize = 14.sp,
         fontWeight = FontWeight.Medium,
-        modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onClick).padding(horizontal = 10.dp, vertical = 8.dp)
+        modifier = Modifier.clip(SlothShapes.Row).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 10.dp, vertical = 8.dp)
     )
 }
 
@@ -446,7 +447,7 @@ internal fun Button(label: String, onClick: () -> Unit) {
         color = P.OnAccent,
         fontSize = 15.sp,
         fontWeight = FontWeight.Medium,
-        modifier = Modifier.clip(RoundedCornerShape(20.dp)).background(P.Accent).clickable(onClick = onClick)
+        modifier = Modifier.clip(RoundedCornerShape(20.dp)).background(P.Accent).clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 18.dp, vertical = 10.dp)
     )
 }

@@ -1,5 +1,6 @@
 package app.localmind.assistant.ui.econ
 
+import app.localmind.assistant.ui.theme.SlothShapes
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -15,7 +16,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -148,8 +148,8 @@ internal class SeriesSections(private val vm: EconViewModel, private val act: Se
                 found.take(4).forEach { f ->
                     val on = f.order.p == spec.p && f.order.q == spec.q && f.order.d == spec.d
                     Row(
-                        Modifier.fillMaxWidth().heightIn(min = 44.dp).clip(RoundedCornerShape(8.dp))
-                            .clickable { vm.setOrder(f.order.p, f.order.d, f.order.q) }.semantics { role = Role.Button },
+                        Modifier.fillMaxWidth().heightIn(min = 44.dp).clip(SlothShapes.Row)
+                            .clickable(role = Role.Button) { vm.setOrder(f.order.p, f.order.d, f.order.q) },
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(f.order.toString(), color = if (on) P.Accent else P.Muted, fontSize = 13.sp, modifier = Modifier.weight(1f))
@@ -224,8 +224,8 @@ internal class SeriesSections(private val vm: EconViewModel, private val act: Se
             kept.forEach { k ->
                 val o = k.order
                 Row(
-                    Modifier.fillMaxWidth().heightIn(min = 44.dp).clip(RoundedCornerShape(8.dp))
-                        .clickable { vm.setOrder(o.p, o.d, o.q); vm.setConstant(o.constant) }.semantics { role = Role.Button },
+                    Modifier.fillMaxWidth().heightIn(min = 44.dp).clip(SlothShapes.Row)
+                        .clickable(role = Role.Button) { vm.setOrder(o.p, o.d, o.q); vm.setConstant(o.constant) },
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     val on = k.fit != null && k.fit.aicc == best
@@ -238,7 +238,7 @@ internal class SeriesSections(private val vm: EconViewModel, private val act: Se
                         Text(fmtP(k.fit.tests.firstOrNull()?.p ?: Double.NaN), color = P.Muted, fontSize = 13.sp, fontFamily = Mono, modifier = Modifier.weight(1f), textAlign = TextAlign.End)
                     }
                     Box(
-                        Modifier.size(44.dp).clip(CircleShape).clickable { vm.unkeepOrder(o) }.semantics { role = Role.Button; contentDescription = "Take it away" },
+                        Modifier.size(44.dp).clip(CircleShape).clickable(role = Role.Button) { vm.unkeepOrder(o) }.semantics { contentDescription = "Take it away" },
                         contentAlignment = Alignment.Center
                     ) { Text("×", color = P.Faint, fontSize = 16.sp) }
                 }
@@ -294,7 +294,7 @@ internal class SeriesSections(private val vm: EconViewModel, private val act: Se
             v.var99?.let {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("1-step VaR, 99%, under a normal", color = P.Muted, fontSize = 13.sp, modifier = Modifier.weight(1f))
-                    Text(fmt(it, 3) + u, color = P.Text, fontSize = 18.sp, fontFamily = Mono)
+                    Text(fmt(it, 3) + u, color = P.Text, lineHeight = 24.sp, fontSize = 18.sp, fontFamily = Mono)
                 }
             }
             v.garchProblem?.let { Small("GARCH: $it. EWMA needs no fitting, so it's shown alone.", P.Warning) }

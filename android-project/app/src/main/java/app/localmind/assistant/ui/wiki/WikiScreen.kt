@@ -1,5 +1,7 @@
 package app.localmind.assistant.ui.wiki
 
+import app.localmind.assistant.ui.theme.SlothShapes
+import androidx.compose.ui.semantics.Role
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -301,7 +303,7 @@ private fun SearchPane(wiki: WikiViewModel, onBack: () -> Unit, onLibrary: () ->
                         Text(
                             "Search inside articles for “${query.trim()}”",
                             color = P.Accent, style = SlothType.Body,
-                            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable(onClick = wiki::searchInside).padding(vertical = 14.dp, horizontal = 4.dp)
+                            modifier = Modifier.fillMaxWidth().clip(SlothShapes.Row).clickable(role = Role.Button, onClick = wiki::searchInside).padding(vertical = 14.dp, horizontal = 4.dp)
                         )
                     }
                 }
@@ -342,7 +344,7 @@ private fun SearchField(value: String, onChange: (String) -> Unit, onSearch: () 
 /** One hit: its title, its file's language when there are several, and a search's snippet with the matches in bold. */
 @Composable
 private fun HitRow(title: String, badge: String?, snippet: String?, onClick: () -> Unit) {
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable(onClick = onClick).padding(vertical = 12.dp, horizontal = 4.dp)) {
+    Column(Modifier.fillMaxWidth().clip(SlothShapes.Row).clickable(role = Role.Button, onClick = onClick).padding(vertical = 12.dp, horizontal = 4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 title, color = P.Text, fontFamily = SlothFonts.Serif, style = SlothType.Heading,
@@ -351,7 +353,7 @@ private fun HitRow(title: String, badge: String?, snippet: String?, onClick: () 
             badge?.let {
                 Text(
                     it, color = P.Faint, style = SlothType.Label,
-                    modifier = Modifier.padding(start = 8.dp).border(1.dp, P.BorderStrong, RoundedCornerShape(10.dp)).padding(horizontal = 7.dp, vertical = 2.dp)
+                    modifier = Modifier.padding(start = 8.dp).border(1.dp, P.BorderStrong, SlothShapes.Row).padding(horizontal = 7.dp, vertical = 2.dp)
                 )
             }
         }

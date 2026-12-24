@@ -1,5 +1,6 @@
 package app.localmind.assistant.ui.chat.components
 
+import app.localmind.assistant.ui.theme.SlothShapes
 import app.localmind.assistant.ui.theme.TraderGold
 import java.util.Locale
 import java.time.format.DateTimeFormatter
@@ -140,8 +141,8 @@ fun ConversationDrawerContent(
                             .fillMaxWidth()
                             .padding(top = 8.dp)
                             .heightIn(min = 44.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .clickable { archivedOpen = !archivedOpen }
+                            .clip(SlothShapes.Field)
+                            .clickable(role = Role.Button) { archivedOpen = !archivedOpen }
                             .padding(horizontal = 10.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -178,8 +179,8 @@ fun ConversationDrawerContent(
                             .fillMaxWidth()
                             .padding(top = 12.dp, bottom = 8.dp)
                             .heightIn(min = 44.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .clickable(onClick = onClearAll)
+                            .clip(SlothShapes.Field)
+                            .clickable(role = Role.Button, onClick = onClearAll)
                             .padding(horizontal = 12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -250,7 +251,7 @@ private fun SearchField(query: String, onChange: (String) -> Unit) {
         if (query.isNotEmpty()) {
             Icon(
                 Icons.Outlined.Close, contentDescription = "Clear search", tint = P.Faint,
-                modifier = Modifier.size(44.dp).clip(RoundedCornerShape(22.dp)).clickable { onChange("") }.padding(13.dp)
+                modifier = Modifier.size(44.dp).clip(RoundedCornerShape(22.dp)).clickable(role = Role.Button) { onChange("") }.padding(13.dp)
             )
         }
     }
@@ -277,10 +278,10 @@ fun ConversationDrawerItem(
             Modifier
                 .fillMaxWidth()
                 .heightIn(min = 60.dp)
-                .clip(RoundedCornerShape(12.dp))
+                .clip(SlothShapes.Field)
                 // (2.4) The open chat is a filled grey block, as in SlothLobster's lists.
                 .background(if (isActive) P.Elevated else Color.Transparent)
-                .clickable(onClick = onSelect)
+                .clickable(role = Role.Button, onClick = onSelect)
                 .semantics { selected = isActive }
                 .padding(start = 10.dp, end = 2.dp, top = 6.dp, bottom = 6.dp),
             verticalAlignment = Alignment.CenterVertically

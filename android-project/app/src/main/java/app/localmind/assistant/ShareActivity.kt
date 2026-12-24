@@ -1,5 +1,6 @@
 package app.localmind.assistant
 
+import app.localmind.assistant.ui.theme.SlothShapes
 import app.localmind.assistant.domain.persona.BuiltInPersonas
 import androidx.compose.material.icons.outlined.ShowChart
 import android.content.Intent
@@ -146,7 +147,7 @@ class ShareActivity : ComponentActivity() {
                 .navigationBarsPadding()
                 .padding(horizontal = 20.dp, vertical = 18.dp)
         ) {
-            Text("Share to SlothLlama 🦥", color = P.Text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+            Text("Share to SlothLlama 🦥", color = P.Text, lineHeight = 24.sp, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
             Text(
                 preview, color = P.Muted, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(top = 4.dp, bottom = 10.dp)
@@ -178,7 +179,7 @@ class ShareActivity : ComponentActivity() {
         Row(
             Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(12.dp))
+                .clip(SlothShapes.Field)
                 .clickable { start(c) }
                 .padding(horizontal = 8.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically

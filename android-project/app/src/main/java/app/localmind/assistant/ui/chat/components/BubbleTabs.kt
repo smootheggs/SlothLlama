@@ -47,7 +47,7 @@ fun BubbleTabs(chosen: BubbleTab, onPick: (BubbleTab) -> Unit) {
             BubbleTab.entries.forEach { t ->
                 val on = t == chosen
                 Column(
-                    Modifier.weight(1f).heightIn(min = 48.dp).clickable { onPick(t) }
+                    Modifier.weight(1f).heightIn(min = 48.dp).clickable(role = Role.Button) { onPick(t) }
                         .semantics { role = Role.Tab; selected = on },
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Bottom

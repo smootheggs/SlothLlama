@@ -21,6 +21,11 @@ The rules the Home, Personas, Lobster, SlothDesk and SlothBooks pages follow. Ke
   label sits 14 dp above its content. When a page is taller than the screen it scrolls; gaps
   never shrink below their minimum to fit.
 - Touch targets are at least 44–48 dp, even when the mark inside is small.
+- (2.18) Anything that acts on a tap says so to TalkBack: a clickable carries a role (a button,
+  unless it's a switch or a choice), and an icon-only control has a label.
+- (2.18) Corners come from SlothShapes (4, 8, 12, 16, round); the ratchet counts any other.
+- (2.18) Line height follows the size: a Text that sets only its size gets 1.5× it (the theme's
+  default is relative), so small print isn't spaced like body text. Large type sets its own.
 
 ## Navigation and chips
 

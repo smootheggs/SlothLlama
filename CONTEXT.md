@@ -215,6 +215,9 @@ Wed"), **Continue** and **New chat**, **Favourites**, then three pillars and a q
 - **Personal details stay out of the repo.** Tests and examples use neutral data; never the
   user's own books, people or messages.
 - **Saved data uses JSON files, not new Room tables**, so updates never need a migration.
+- **The design system is the source of look.** Type from SlothType, corners from SlothShapes,
+  colours from SlothPalette; every clickable has a role. `scripts/check-design.sh` ratchets what's
+  still typed by hand (Llama 2.18).
 - **Long lists are lazy.** A screen that can hold dozens of rows (the paper, the archive, the
   Library) is a lazy list with a key and a content type per row, and work a row needs is done
   once and kept, never redone for every row in composition (Llama 2.15).

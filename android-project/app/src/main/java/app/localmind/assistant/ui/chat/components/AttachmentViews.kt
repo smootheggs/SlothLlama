@@ -1,5 +1,7 @@
 package app.localmind.assistant.ui.chat.components
 
+import app.localmind.assistant.ui.theme.SlothShapes
+import androidx.compose.ui.semantics.Role
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -16,7 +18,6 @@ import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Description
@@ -87,7 +88,7 @@ fun PhotoThumbnail(name: String, maxSide: Dp, modifier: Modifier = Modifier) {
             BitmapFactory.decodeFile(file.path, BitmapFactory.Options().apply { inSampleSize = sample })?.asImageBitmap()
         }
     }
-    val shape = RoundedCornerShape(16.dp)
+    val shape = SlothShapes.Card
     val bitmap = image
     if (bitmap != null) {
         Image(
@@ -109,7 +110,7 @@ fun PhotoThumbnail(name: String, maxSide: Dp, modifier: Modifier = Modifier) {
 /** A document as a compact chip: name, size, and an optional remove button. */
 @Composable
 fun DocumentChip(doc: DocumentText, onRemove: (() -> Unit)? = null, modifier: Modifier = Modifier) {
-    val shape = RoundedCornerShape(12.dp)
+    val shape = SlothShapes.Field
     Row(
         modifier
             .widthIn(max = 360.dp)
@@ -148,14 +149,14 @@ val LocalOpenSource = androidx.compose.runtime.staticCompositionLocalOf<((Librar
 fun LibraryChip(passages: List<LibraryPassage>, modifier: Modifier = Modifier) {
     val openSource = LocalOpenSource.current
     var expanded by remember { mutableStateOf(false) }
-    val shape = RoundedCornerShape(12.dp)
+    val shape = SlothShapes.Field
     Column(
         modifier
             .widthIn(max = 480.dp)
             .clip(shape)
             .background(P.Elevated)
             .border(1.dp, P.Border, shape)
-            .clickable { expanded = !expanded }
+            .clickable(role = Role.Button) { expanded = !expanded }
             .padding(horizontal = 12.dp, vertical = 8.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -185,7 +186,7 @@ fun LibraryChip(passages: List<LibraryPassage>, modifier: Modifier = Modifier) {
                         "[${i + 1}] ${p.title}" + (if (p.where.isNotBlank()) " — ${p.where}" else "") + (if (openSource != null) "  ›" else ""),
                         color = P.Accent, fontSize = 12.sp, fontWeight = FontWeight.Medium,
                         maxLines = 2, overflow = TextOverflow.Ellipsis,
-                        modifier = if (openSource != null) Modifier.clickable(onClickLabel = "Open ${p.title}") { openSource(p) } else Modifier
+                        modifier = if (openSource != null) Modifier.clickable(role = Role.Button, onClickLabel = "Open ${p.title}") { openSource(p) } else Modifier
                     )
                     Text(
                         p.text, color = P.Muted, fontSize = 12.sp, lineHeight = 17.sp,
@@ -205,7 +206,7 @@ fun ToolChips(results: List<ToolResult>, modifier: Modifier = Modifier) {
             Row(
                 Modifier
                     .widthIn(max = 480.dp)
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(SlothShapes.Field)
                     .background(P.AccentSoft)
                     .padding(horizontal = 10.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically
@@ -265,7 +266,7 @@ private fun RemoveButton(description: String, onClick: () -> Unit, onImage: Bool
             .size(24.dp)
             .clip(CircleShape)
             .background(if (onImage) P.Canvas.copy(alpha = 0.8f) else P.Elevated)
-            .clickable(onClickLabel = description, onClick = onClick),
+            .clickable(role = Role.Button, onClickLabel = description, onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
         Icon(Icons.Outlined.Close, contentDescription = description, tint = P.Muted, modifier = Modifier.size(14.dp))

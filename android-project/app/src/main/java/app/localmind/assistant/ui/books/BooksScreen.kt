@@ -1,5 +1,6 @@
 package app.localmind.assistant.ui.books
 
+import app.localmind.assistant.ui.theme.SlothShapes
 import app.localmind.assistant.ui.common.SlothTabs
 import android.content.Intent
 import android.net.Uri
@@ -402,8 +403,8 @@ private fun PapersList(
             item { Text("CONTINUE READING", color = P.Faint, style = SlothType.Label, modifier = Modifier.padding(top = 16.dp, bottom = 8.dp)) }
             items(going, key = { "go-" + it.first.id }) { (p, at) ->
                 Row(
-                    Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(RoundedCornerShape(16.dp)).background(P.Card)
-                        .clickable(onClickLabel = "Continue reading ${p.title}") { onOpen(p) }.padding(horizontal = 10.dp, vertical = 8.dp),
+                    Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(SlothShapes.Card).background(P.Card)
+                        .clickable(role = Role.Button, onClickLabel = "Continue reading ${p.title}") { onOpen(p) }.padding(horizontal = 10.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     BookCover(p, 26.dp)
@@ -431,7 +432,7 @@ private fun PapersList(
         if (papers.isEmpty()) {
             item {
                 Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(P.Card).padding(20.dp)) {
-                    Text("No papers yet", color = P.Text, fontSize = 19.sp, fontFamily = SERIF)
+                    Text("No papers yet", color = P.Text, lineHeight = 24.sp, fontSize = 19.sp, fontFamily = SERIF)
                     Text(
                         "Ask the Lobster to fetch a PDF link, share one to SlothLlama, or add PDFs that are already on the tablet: one, many, or a whole folder.",
                         color = P.Muted, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(top = 6.dp, bottom = 14.dp)
@@ -445,9 +446,9 @@ private fun PapersList(
         }
         items(papers.sortedByDescending { it.addedAt }, key = { it.id }) { p ->
             Row(
-                Modifier.fillMaxWidth().heightIn(min = 64.dp).clip(RoundedCornerShape(16.dp))
+                Modifier.fillMaxWidth().heightIn(min = 64.dp).clip(SlothShapes.Card)
                     .background(if (p.id == picked) P.Card else Color.Transparent)
-                    .clickable(onClickLabel = "Open ${p.title}") { onOpen(p) }.padding(start = 10.dp, top = 8.dp, bottom = 8.dp),
+                    .clickable(role = Role.Button, onClickLabel = "Open ${p.title}") { onOpen(p) }.padding(start = 10.dp, top = 8.dp, bottom = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 BookCover(p, 30.dp)
@@ -558,7 +559,7 @@ private fun BookCard(
             Label("Copies", "${copies.size + 1}")
             copies.forEach { c ->
                 Row(
-                    Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(RoundedCornerShape(12.dp)).clickable { onPick(c) }.padding(horizontal = 6.dp, vertical = 6.dp),
+                    Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(SlothShapes.Field).clickable(role = Role.Button) { onPick(c) }.padding(horizontal = 6.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     BookCover(c, 30.dp)
@@ -627,7 +628,7 @@ private fun BookCard(
                 QuietButton("Draft with the Librarian") { vm.draftGist(book) }
             }
             book.isFiction && book.status != Status.READ && !reveal -> Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).border(1.dp, P.BorderStrong, RoundedCornerShape(16.dp)).padding(start = 16.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+                Modifier.fillMaxWidth().clip(SlothShapes.Card).border(1.dp, P.BorderStrong, SlothShapes.Card).padding(start = 16.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text("Folded while you read, so nothing is spoiled. It opens when you mark the book Read.", color = P.Muted, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.weight(1f))
@@ -656,7 +657,7 @@ private fun BookCard(
             Label("On your shelf too")
             links.forEach { l ->
                 Row(
-                    Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(RoundedCornerShape(12.dp)).clickable { onPick(l.book) }.padding(horizontal = 6.dp, vertical = 6.dp),
+                    Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(SlothShapes.Field).clickable(role = Role.Button) { onPick(l.book) }.padding(horizontal = 6.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     BookCover(l.book, 30.dp)
@@ -675,7 +676,7 @@ private fun BookCard(
             book.recall.forEach { q ->
                 Text(
                     q, color = P.Text, fontSize = 15.sp, lineHeight = 22.sp,
-                    modifier = Modifier.padding(bottom = 8.dp).fillMaxWidth().clip(RoundedCornerShape(16.dp)).border(1.dp, P.Border, RoundedCornerShape(16.dp)).padding(14.dp)
+                    modifier = Modifier.padding(bottom = 8.dp).fillMaxWidth().clip(SlothShapes.Card).border(1.dp, P.Border, SlothShapes.Card).padding(14.dp)
                 )
             }
             QuietButton("Quiz me") { vm.quizMe(book) }
@@ -706,7 +707,7 @@ private fun ShelfChips(book: Book, shelves: List<UserShelf>, vm: BooksViewModel)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         shelves.forEach { s -> Pill(s.name, selected = s.id in book.shelves, quiet = true, small = true) { vm.setOnShelf(book, s, s.id !in book.shelves) } }
         Box(
-            Modifier.heightIn(min = 40.dp).clip(RoundedCornerShape(18.dp)).border(1.dp, P.BorderStrong, RoundedCornerShape(18.dp))
+            Modifier.heightIn(min = 40.dp).clip(SlothShapes.Card).border(1.dp, P.BorderStrong, SlothShapes.Card)
                 .clickable(role = Role.Button) { naming = true }.padding(horizontal = 12.dp),
             contentAlignment = Alignment.Center
         ) { Text(if (shelves.isEmpty()) "+ Make a shelf for it" else "+ New shelf", color = P.Muted, fontSize = 12.sp) }
@@ -721,7 +722,7 @@ private fun Label(text: String, right: String? = null) {
         if (right != null) {
             Text(
                 right, color = P.Faint, fontSize = 12.sp,
-                modifier = Modifier.padding(start = 12.dp).border(1.dp, P.Border, RoundedCornerShape(12.dp)).padding(horizontal = 8.dp, vertical = 1.dp)
+                modifier = Modifier.padding(start = 12.dp).border(1.dp, P.Border, SlothShapes.Field).padding(horizontal = 8.dp, vertical = 1.dp)
             )
         }
     }
@@ -782,7 +783,7 @@ private fun Quotes(book: Book, onChange: (List<String>) -> Unit) {
     )
     book.quotes.forEachIndexed { i, q ->
         Row(
-            Modifier.fillMaxWidth().padding(bottom = 6.dp).clip(RoundedCornerShape(16.dp)).border(1.dp, P.Border, RoundedCornerShape(16.dp)).padding(start = 14.dp),
+            Modifier.fillMaxWidth().padding(bottom = 6.dp).clip(SlothShapes.Card).border(1.dp, P.Border, SlothShapes.Card).padding(start = 14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(q, color = P.Muted, fontSize = 15.sp, lineHeight = 22.sp, fontFamily = SERIF, modifier = Modifier.weight(1f).padding(vertical = 10.dp))
@@ -812,7 +813,7 @@ private fun BookNotes(book: Book, vm: BooksViewModel) {
     )
     mine.take(3).forEach { n ->
         Column(
-            Modifier.fillMaxWidth().padding(bottom = 6.dp).clip(RoundedCornerShape(16.dp)).border(1.dp, P.Border, RoundedCornerShape(16.dp))
+            Modifier.fillMaxWidth().padding(bottom = 6.dp).clip(SlothShapes.Card).border(1.dp, P.Border, SlothShapes.Card)
                 .padding(horizontal = 14.dp, vertical = 10.dp)
         ) {
             if (n.quote.isNotBlank()) Text(n.quote, color = P.Muted, style = SlothType.Body.copy(fontFamily = SERIF), maxLines = 3, overflow = TextOverflow.Ellipsis)
@@ -849,7 +850,7 @@ private fun Insights(s: ShelfStats, modifier: Modifier, wide: Boolean, onAsk: (S
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp), maxItemsInEachRow = 2) {
                     s.series.take(8).forEach { sp ->
                         Column(
-                            Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).border(1.dp, P.Border, RoundedCornerShape(16.dp)).padding(14.dp)
+                            Modifier.weight(1f).clip(SlothShapes.Card).border(1.dp, P.Border, SlothShapes.Card).padding(14.dp)
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(sp.name, color = P.Text, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
@@ -913,9 +914,9 @@ private fun Insights(s: ShelfStats, modifier: Modifier, wide: Boolean, onAsk: (S
 
 @Composable
 private fun Figure(label: String, value: String, detail: String, modifier: Modifier, accent: Boolean = false) {
-    Column(modifier.clip(RoundedCornerShape(16.dp)).background(P.Card).padding(14.dp)) {
+    Column(modifier.clip(SlothShapes.Card).background(P.Card).padding(14.dp)) {
         Text(label, color = P.Faint, fontSize = 12.sp)
-        Text(value, color = if (accent) P.Accent else P.Text, fontSize = 26.sp, fontWeight = FontWeight.Medium)
+        Text(value, color = if (accent) P.Accent else P.Text, lineHeight = 24.sp, fontSize = 26.sp, fontWeight = FontWeight.Medium)
         Text(detail, color = P.Muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
@@ -942,7 +943,7 @@ private fun BookEditor(start: Book, isNew: Boolean, onSave: (Book) -> Unit, onDi
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet, containerColor = P.Card) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).padding(bottom = 28.dp)) {
-            Text(if (isNew) (if (b.isPaper) "New paper" else "New book") else "Edit details", color = P.Text, fontSize = 20.sp, fontWeight = FontWeight.Medium)
+            Text(if (isNew) (if (b.isPaper) "New paper" else "New book") else "Edit details", color = P.Text, lineHeight = 24.sp, fontSize = 20.sp, fontWeight = FontWeight.Medium)
             Text("The catalogue half of the card. Your reading is kept separately.", color = P.Faint, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
             Field("Title", b.title, "") { b = b.copy(title = it) }
             Field("Author", b.author, "As you'd file it: Jane Austen, Ezra Klein and Derek Thompson") { b = b.copy(author = it) }
@@ -988,7 +989,7 @@ private fun CoverSheet(book: Book, all: List<Book>, vm: BooksViewModel, onDismis
     val current = all.firstOrNull { it.id == book.id } ?: book
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet, containerColor = P.Card) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).padding(bottom = 28.dp)) {
-            Text("Cover · ${current.title}", color = P.Text, fontSize = 20.sp, fontWeight = FontWeight.Medium)
+            Text("Cover · ${current.title}", color = P.Text, lineHeight = 24.sp, fontSize = 20.sp, fontWeight = FontWeight.Medium)
             Row(Modifier.padding(top = 16.dp), verticalAlignment = Alignment.Top) {
                 BookCover(current, 120.dp)
                 Column(Modifier.weight(1f).padding(start = 18.dp)) {
@@ -1043,7 +1044,7 @@ private fun Candidate(book: Book, choice: Int, vm: BooksViewModel, onClick: () -
         value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { vm.candidateBitmap(book, choice, px)?.asImageBitmap() }
     }
     Box(
-        Modifier.size(width = 96.dp, height = 144.dp).clip(RoundedCornerShape(8.dp)).background(P.Elevated)
+        Modifier.size(width = 96.dp, height = 144.dp).clip(SlothShapes.Row).background(P.Elevated)
             .clickable(role = Role.Button, onClick = onClick).semantics { contentDescription = "Use cover $choice" }
     ) {
         image?.let { androidx.compose.foundation.Image(it, contentDescription = null, contentScale = androidx.compose.ui.layout.ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
@@ -1057,7 +1058,7 @@ private fun ImportSheet(p: ShelfImport.Preview, onConfirm: () -> Unit, onDismiss
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet, containerColor = P.Card) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).padding(bottom = 28.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("${p.fresh.size}", color = P.Text, fontSize = 34.sp, fontWeight = FontWeight.Medium)
+                Text("${p.fresh.size}", color = P.Text, lineHeight = 24.sp, fontSize = 34.sp, fontWeight = FontWeight.Medium)
                 Column(Modifier.padding(start = 14.dp)) {
                     Text(if (p.fresh.size == 1) "book to bring in" else "books to bring in", color = P.Text, fontSize = 16.sp)
                     Text("All start as not read yet. Read on this tablet; nothing is sent.", color = P.Muted, fontSize = 13.sp)

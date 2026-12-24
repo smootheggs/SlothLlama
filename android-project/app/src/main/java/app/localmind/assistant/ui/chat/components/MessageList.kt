@@ -1,5 +1,7 @@
 package app.localmind.assistant.ui.chat.components
 
+import app.localmind.assistant.ui.theme.SlothShapes
+import androidx.compose.ui.semantics.Role
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -27,7 +29,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDownward
@@ -145,7 +146,7 @@ fun MessageList(
                     .clip(CircleShape)
                     .background(P.Card)
                     .border(1.dp, P.Border, CircleShape)
-                    .clickable { coroutineScope.launch { listState.animateScrollToItem(messages.size - 1, Int.MAX_VALUE / 2) } },
+                    .clickable(role = Role.Button) { coroutineScope.launch { listState.animateScrollToItem(messages.size - 1, Int.MAX_VALUE / 2) } },
                 contentAlignment = Alignment.Center
             ) {
                 Icon(Icons.Default.ArrowDownward, contentDescription = "Scroll to latest", tint = P.Text, modifier = Modifier.size(18.dp))
@@ -185,11 +186,11 @@ fun EmptyConversationPlaceholder(
                     Modifier.size(52.dp).clip(CircleShape).background(P.AccentSoft),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(badge, color = P.Accent, fontSize = 24.sp)
+                    Text(badge, color = P.Accent, lineHeight = 24.sp, fontSize = 24.sp)
                 }
             }
             Spacer(Modifier.height(16.dp))
-            Text(title, color = P.Text, fontSize = 26.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+            Text(title, color = P.Text, lineHeight = 24.sp, fontSize = 26.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
             Spacer(Modifier.height(6.dp))
             Text(subtitle, color = P.Muted, fontSize = 14.sp, textAlign = TextAlign.Center)
             Spacer(Modifier.height(32.dp))
@@ -218,9 +219,9 @@ private fun StarterCard(prompt: String, onClick: (String) -> Unit, modifier: Mod
         lineHeight = 20.sp,
         maxLines = 2,
         modifier = modifier
-            .clip(RoundedCornerShape(16.dp))
-            .border(1.dp, P.Border, RoundedCornerShape(16.dp))
-            .clickable { onClick(prompt) }
+            .clip(SlothShapes.Card)
+            .border(1.dp, P.Border, SlothShapes.Card)
+            .clickable(role = Role.Button) { onClick(prompt) }
             .padding(horizontal = 16.dp, vertical = 14.dp)
     )
 }

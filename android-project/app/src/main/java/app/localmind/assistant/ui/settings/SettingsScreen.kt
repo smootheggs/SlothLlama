@@ -1,5 +1,7 @@
 package app.localmind.assistant.ui.settings
 
+import app.localmind.assistant.ui.theme.SlothShapes
+import androidx.compose.ui.semantics.Role
 import app.localmind.assistant.data.settings.AssistantSettingsStore
 
 import android.Manifest
@@ -23,7 +25,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -361,9 +362,9 @@ fun SettingsScreen(
                                 "${tokens / 1024}K",
                                 color = if (selected) P.Accent else P.Muted, fontSize = 13.sp,
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .border(1.dp, if (selected) P.Accent else P.Border, RoundedCornerShape(12.dp))
-                                    .clickable { vm.setContextTokens(tokens) }
+                                    .clip(SlothShapes.Field)
+                                    .border(1.dp, if (selected) P.Accent else P.Border, SlothShapes.Field)
+                                    .clickable(role = Role.Button) { vm.setContextTokens(tokens) }
                                     .padding(horizontal = 12.dp, vertical = 6.dp)
                             )
                         }
@@ -442,9 +443,9 @@ fun SettingsScreen(
                                     hourLabel(hour),
                                     color = if (selected) P.Accent else P.Muted, fontSize = 13.sp,
                                     modifier = Modifier
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .border(1.dp, if (selected) P.Accent else P.Border, RoundedCornerShape(12.dp))
-                                        .clickable { vm.setReviewReminder(true, hour) }
+                                        .clip(SlothShapes.Field)
+                                        .border(1.dp, if (selected) P.Accent else P.Border, SlothShapes.Field)
+                                        .clickable(role = Role.Button) { vm.setReviewReminder(true, hour) }
                                         .padding(horizontal = 12.dp, vertical = 6.dp)
                                 )
                             }
@@ -657,31 +658,31 @@ private fun ThemeOption(
     val selected = current == mode
     Column(
         modifier
-            .clip(RoundedCornerShape(16.dp))
-            .border(if (selected) 2.dp else 1.dp, if (selected) P.Accent else P.Border, RoundedCornerShape(16.dp))
-            .clickable { onSelect(mode) }
+            .clip(SlothShapes.Card)
+            .border(if (selected) 2.dp else 1.dp, if (selected) P.Accent else P.Border, SlothShapes.Card)
+            .clickable(role = Role.Button) { onSelect(mode) }
             .padding(10.dp)
     ) {
         Column(
             Modifier
                 .fillMaxWidth()
                 .height(96.dp)
-                .clip(RoundedCornerShape(12.dp))
+                .clip(SlothShapes.Field)
                 .background(preview.canvas)
-                .border(1.dp, preview.border, RoundedCornerShape(12.dp))
+                .border(1.dp, preview.border, SlothShapes.Field)
                 .padding(10.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             Box(
                 Modifier.align(Alignment.End).width(56.dp).height(14.dp)
-                    .clip(RoundedCornerShape(8.dp)).background(preview.elevated)
+                    .clip(SlothShapes.Row).background(preview.elevated)
             )
-            Box(Modifier.fillMaxWidth(0.85f).height(6.dp).clip(RoundedCornerShape(4.dp)).background(preview.muted.copy(alpha = 0.6f)))
-            Box(Modifier.fillMaxWidth(0.6f).height(6.dp).clip(RoundedCornerShape(4.dp)).background(preview.muted.copy(alpha = 0.6f)))
+            Box(Modifier.fillMaxWidth(0.85f).height(6.dp).clip(SlothShapes.Tag).background(preview.muted.copy(alpha = 0.6f)))
+            Box(Modifier.fillMaxWidth(0.6f).height(6.dp).clip(SlothShapes.Tag).background(preview.muted.copy(alpha = 0.6f)))
             Spacer(Modifier.weight(1f))
             Box(
-                Modifier.fillMaxWidth().height(14.dp).clip(RoundedCornerShape(8.dp))
-                    .background(preview.elevated).border(1.dp, preview.border, RoundedCornerShape(8.dp))
+                Modifier.fillMaxWidth().height(14.dp).clip(SlothShapes.Row)
+                    .background(preview.elevated).border(1.dp, preview.border, SlothShapes.Row)
             )
         }
         Spacer(Modifier.height(10.dp))
@@ -698,8 +699,8 @@ private fun SettingRow(title: String, detail: String, selected: Boolean, onClick
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .clickable(onClick = onClick)
+            .clip(SlothShapes.Field)
+            .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 6.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -770,9 +771,9 @@ private fun LevelRow(language: SpeechLanguage, level: TutorLevel, onChange: (Tut
                     option.label,
                     color = if (selected) P.Accent else P.Muted, fontSize = 13.sp,
                     modifier = Modifier
-                        .clip(RoundedCornerShape(12.dp))
-                        .border(1.dp, if (selected) P.Accent else P.Border, RoundedCornerShape(12.dp))
-                        .clickable { onChange(option) }
+                        .clip(SlothShapes.Field)
+                        .border(1.dp, if (selected) P.Accent else P.Border, SlothShapes.Field)
+                        .clickable(role = Role.Button) { onChange(option) }
                         .padding(horizontal = 12.dp, vertical = 6.dp)
                 )
             }
@@ -785,8 +786,8 @@ internal fun ToggleRow(title: String, detail: String, checked: Boolean, onChecke
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .clickable { onCheckedChange(!checked) }
+            .clip(SlothShapes.Field)
+            .clickable(role = Role.Button) { onCheckedChange(!checked) }
             .padding(horizontal = 4.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -814,7 +815,7 @@ private fun LinkRow(title: String, detail: String, onClick: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
+            .clickable(role = Role.Button, onClick = onClick)
             .padding(vertical = 14.dp, horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {

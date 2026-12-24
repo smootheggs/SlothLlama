@@ -1,5 +1,6 @@
 package app.localmind.assistant.ui.models
 
+import app.localmind.assistant.ui.theme.SlothShapes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -160,8 +161,8 @@ private fun shortGpu(raw: String): String =
 @Composable
 private fun Card(content: @Composable () -> Unit) {
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(P.Card)
-            .border(1.dp, P.Border, RoundedCornerShape(16.dp)).padding(18.dp),
+        Modifier.fillMaxWidth().clip(SlothShapes.Card).background(P.Card)
+            .border(1.dp, P.Border, SlothShapes.Card).padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) { content() }
 }
@@ -176,7 +177,7 @@ private fun DeviceCard(state: BenchUiState) {
     val d = state.device ?: return
     Card {
         Label("This device")
-        Text(d.name, color = P.Text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+        Text(d.name, color = P.Text, lineHeight = 24.sp, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
         Text(
             listOf(d.chip, gpuLine(state).ifBlank { "checking the GPU" }, "${d.ramGb} GB", "${d.cores} cores")
                 .filter { it.isNotBlank() }.joinToString(" · "),
@@ -195,7 +196,7 @@ private fun TestCard(state: BenchUiState, actions: BenchActions) {
         state.models.forEach { m ->
             val picked = m.path == state.selected
             Row(
-                Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp))
+                Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(SlothShapes.Field)
                     .selectable(picked, enabled = !state.running, role = Role.RadioButton) { actions.select(m.path) }
                     .padding(horizontal = 4.dp),
                 verticalAlignment = Alignment.CenterVertically
@@ -204,7 +205,7 @@ private fun TestCard(state: BenchUiState, actions: BenchActions) {
                     Modifier.size(18.dp).clip(CircleShape)
                         .border(2.dp, if (picked) P.Accent else P.BorderStrong, CircleShape),
                     contentAlignment = Alignment.Center
-                ) { if (picked) Box(Modifier.size(8.dp).clip(RoundedCornerShape(4.dp)).background(P.Accent)) }
+                ) { if (picked) Box(Modifier.size(8.dp).clip(SlothShapes.Tag).background(P.Accent)) }
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text(m.displayName, color = P.Text, fontSize = 15.sp)
@@ -274,7 +275,7 @@ private fun RunButton(state: BenchUiState, actions: BenchActions) {
                 Text("${state.stage} · Stop", color = P.Text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
             }
         } else {
-            Text("Run · about a minute", color = P.OnAccent, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+            Text("Run · about a minute", color = P.OnAccent, lineHeight = 24.sp, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
         }
     }
 }
@@ -331,7 +332,7 @@ private fun Metric(title: String, tps: Double, note: String) {
     ) {
         Text(title, color = P.Muted, fontSize = 14.sp)
         Row(verticalAlignment = Alignment.Bottom) {
-            Text(Bench.speed(tps), color = P.Text, fontSize = 38.sp, fontFamily = SlothFonts.Serif, fontWeight = FontWeight.SemiBold)
+            Text(Bench.speed(tps), color = P.Text, lineHeight = 24.sp, fontSize = 38.sp, fontFamily = SlothFonts.Serif, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.width(6.dp))
             Text("tokens/s", color = P.Muted, fontSize = 14.sp, modifier = Modifier.padding(bottom = 7.dp))
         }

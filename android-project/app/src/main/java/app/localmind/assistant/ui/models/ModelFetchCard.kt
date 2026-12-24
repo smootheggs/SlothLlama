@@ -1,5 +1,6 @@
 package app.localmind.assistant.ui.models
 
+import app.localmind.assistant.ui.theme.SlothShapes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -13,7 +14,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
@@ -110,7 +110,7 @@ fun LobsterFetchCard() {
                 }
                 LinearProgressIndicator(
                     progress = { if (p.total > 0) (p.done.toFloat() / p.total).coerceIn(0f, 1f) else 0f },
-                    color = P.Accent, trackColor = P.Border, modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(4.dp))
+                    color = P.Accent, trackColor = P.Border, modifier = Modifier.fillMaxWidth().clip(SlothShapes.Tag)
                 )
                 Text("The Lobster is downloading · on Wi-Fi only", color = P.Faint, fontSize = 12.sp)
             }

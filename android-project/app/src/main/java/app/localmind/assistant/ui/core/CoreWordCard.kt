@@ -1,5 +1,7 @@
 package app.localmind.assistant.ui.core
 
+import app.localmind.assistant.ui.theme.SlothShapes
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -60,18 +62,18 @@ fun WordCard(
     val spoken = CoreText.headword(word, language, script, withArticle = true)
 
     Row(verticalAlignment = Alignment.Bottom) {
-        Text(head, color = P.Text, fontSize = if (chinese) (38 * scale).sp else 32.sp, fontWeight = FontWeight.Medium)
+        Text(head, color = P.Text, lineHeight = 24.sp, fontSize = if (chinese) (38 * scale).sp else 32.sp, fontWeight = FontWeight.Medium)
         // The other script, quietly, for Mandarin words that differ (学习 / 學習).
         val other = if (language == CoreLanguage.MANDARIN) {
             if (script == ChineseScript.TRADITIONAL) word.word.takeIf { word.traditional != null } else word.traditional
         } else null
         if (other != null && other != head) {
             Spacer(Modifier.width(10.dp))
-            Text(other, color = P.Faint, fontSize = (20 * scale).sp, modifier = Modifier.padding(bottom = 4.dp))
+            Text(other, color = P.Faint, lineHeight = 24.sp, fontSize = (20 * scale).sp, modifier = Modifier.padding(bottom = 4.dp))
         }
     }
     val reading = CoreText.reading(word, language)
-    if (reading.isNotBlank()) Text(reading, color = P.Accent, fontSize = 17.sp)
+    if (reading.isNotBlank()) Text(reading, color = P.Accent, lineHeight = 24.sp, fontSize = 17.sp)
     Text(tagLine(word, language), color = P.Faint, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
 
     Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -93,7 +95,7 @@ fun WordCard(
             modifier = Modifier
                 .clip(RoundedCornerShape(20.dp))
                 .background(P.Accent)
-                .clickable { actions.onFlashcard(word) }
+                .clickable(role = Role.Button) { actions.onFlashcard(word) }
                 .padding(horizontal = 16.dp, vertical = 10.dp)
         )
         Text(
@@ -101,7 +103,7 @@ fun WordCard(
             color = P.Accent, fontSize = 14.sp,
             modifier = Modifier
                 .clip(RoundedCornerShape(20.dp))
-                .clickable { actions.onAsk(word) }
+                .clickable(role = Role.Button) { actions.onAsk(word) }
                 .padding(horizontal = 12.dp, vertical = 10.dp)
         )
     }
@@ -120,11 +122,11 @@ fun WordCard(
                 Modifier
                     .padding(top = 12.dp)
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
-                    .clickable(onClickLabel = "Listen") { actions.onSpeak(e.text) }
+                    .clip(SlothShapes.Field)
+                    .clickable(role = Role.Button, onClickLabel = "Listen") { actions.onSpeak(e.text) }
                     .padding(vertical = 4.dp)
             ) {
-                Text(e.text, color = P.Text, fontSize = if (chinese) (19 * scale).sp else 16.sp)
+                Text(e.text, color = P.Text, lineHeight = 24.sp, fontSize = if (chinese) (19 * scale).sp else 16.sp)
                 if (e.roman.isNotBlank()) Text(e.roman, color = P.Accent, fontSize = 13.sp)
                 Text(e.meaning, color = P.Muted, fontSize = 14.sp)
             }
@@ -166,7 +168,7 @@ private fun MandarinGrammar(word: CoreWord, scale: Float) {
     if (cls.isNotEmpty()) {
         Section("Measure words")
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            cls.forEach { c -> Text("一$c${word.word}", color = P.Text, fontSize = (19 * scale).sp) }
+            cls.forEach { c -> Text("一$c${word.word}", color = P.Text, lineHeight = 24.sp, fontSize = (19 * scale).sp) }
         }
     }
     if (word.otherReadings.isNotEmpty()) {
@@ -290,8 +292,8 @@ private fun FormLine(line: String, actions: CardActions) {
         fontSize = 15.sp,
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(8.dp))
-            .then(if (line != "-") Modifier.clickable(onClickLabel = "Listen") { actions.onSpeak(line) } else Modifier)
+            .clip(SlothShapes.Row)
+            .then(if (line != "-") Modifier.clickable(role = Role.Button, onClickLabel = "Listen") { actions.onSpeak(line) } else Modifier)
             .padding(vertical = 5.dp)
     )
 }
@@ -303,7 +305,7 @@ private fun Action(icon: ImageVector, label: String, onClick: () -> Unit) {
         Modifier
             .clip(shape)
             .border(1.dp, P.BorderStrong, shape)
-            .clickable(onClickLabel = label, onClick = onClick)
+            .clickable(role = Role.Button, onClickLabel = label, onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {

@@ -1,5 +1,6 @@
 package app.localmind.assistant.ui.trading
 
+import app.localmind.assistant.ui.theme.SlothShapes
 import androidx.compose.ui.semantics.heading
 import app.localmind.assistant.ui.common.SlothTabs
 import androidx.compose.foundation.background
@@ -223,8 +224,8 @@ private fun IdeaRow(idea: Idea, today: LocalDate, onClick: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .clickable(onClick = onClick)
+            .clip(SlothShapes.Field)
+            .clickable(role = Role.Button, onClick = onClick)
             .padding(vertical = 10.dp, horizontal = 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -274,7 +275,7 @@ private fun DraftSheet(d: IdeaDraft, onChange: (IdeaDraft) -> Unit, onSave: () -
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet, containerColor = P.Card) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).padding(bottom = 28.dp)) {
-            Text(if (d.source == "trader") "The Trader's idea" else "New idea", color = P.Text, fontSize = 20.sp, fontWeight = FontWeight.Medium)
+            Text(if (d.source == "trader") "The Trader's idea" else "New idea", color = P.Text, lineHeight = 24.sp, fontSize = 20.sp, fontWeight = FontWeight.Medium)
             Text(
                 "Make it yours before saving: once saved, the thesis, levels and conviction are fixed.",
                 color = P.Faint, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp)
@@ -357,8 +358,8 @@ private fun IdeaSheet(
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet, containerColor = P.Card) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).padding(bottom = 28.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(arrow(idea.direction) + "  ", color = P.Muted, fontSize = 18.sp)
-                Text(idea.instrument, color = P.Text, fontSize = 20.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+                Text(arrow(idea.direction) + "  ", color = P.Muted, lineHeight = 24.sp, fontSize = 18.sp)
+                Text(idea.instrument, color = P.Text, lineHeight = 24.sp, fontSize = 20.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
             }
             Text(
                 "${idea.direction.replaceFirstChar { it.uppercase() }} · ${idea.conviction}% sure · ${dayOf(idea.createdAt)}" +
@@ -493,7 +494,7 @@ internal fun Field(label: String, value: String, hint: String, number: Boolean =
                 .padding(top = 4.dp)
                 .fillMaxWidth()
                 .then(box)
-                .clip(RoundedCornerShape(12.dp))
+                .clip(SlothShapes.Field)
                 .background(P.Elevated)
                 .padding(horizontal = 12.dp, vertical = if (lines == 1) 0.dp else 10.dp),
             decorationBox = { inner ->
@@ -511,18 +512,18 @@ internal fun Field(label: String, value: String, hint: String, number: Boolean =
 
 @Composable
 internal fun Pill(label: String, selected: Boolean, quiet: Boolean = false, small: Boolean = false, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(18.dp)
+    val shape = SlothShapes.Card
     val bg: Modifier = when {
         selected && quiet -> Modifier.background(P.AccentSoft)
         selected -> Modifier.background(P.Accent)
         else -> Modifier.border(1.dp, P.Control, shape)
     }
     Box(
-        Modifier.heightIn(min = 40.dp).clip(shape).then(bg).clickable(onClick = onClick).padding(horizontal = if (small) 12.dp else 16.dp),
+        Modifier.heightIn(min = 40.dp).clip(shape).then(bg).clickable(role = Role.Button, onClick = onClick).padding(horizontal = if (small) 12.dp else 16.dp),
         contentAlignment = Alignment.Center
     ) {
         Text(
-            label, fontSize = if (small) 12.sp else 14.sp, maxLines = 1,
+            label, lineHeight = 24.sp, fontSize = if (small) 12.sp else 14.sp, maxLines = 1,
             color = when {
                 selected && !quiet -> P.OnAccent
                 selected -> P.Text
@@ -540,7 +541,7 @@ internal fun FilledButton(label: String, enabled: Boolean = true, onClick: () ->
             .heightIn(min = 44.dp)
             .clip(RoundedCornerShape(22.dp))
             .background(if (enabled) P.Accent else P.Border)
-            .clickable(enabled = enabled, onClick = onClick)
+            .clickable(role = Role.Button, enabled = enabled, onClick = onClick)
             .padding(horizontal = 18.dp),
         contentAlignment = Alignment.Center
     ) {
@@ -551,7 +552,7 @@ internal fun FilledButton(label: String, enabled: Boolean = true, onClick: () ->
 @Composable
 internal fun QuietButton(label: String, muted: Boolean = false, onClick: () -> Unit) {
     Box(
-        Modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(22.dp)).clickable(onClick = onClick).padding(horizontal = 12.dp),
+        Modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(22.dp)).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 12.dp),
         contentAlignment = Alignment.Center
     ) {
         Text(label, color = if (muted) P.Faint else P.Accent, fontSize = 14.sp)

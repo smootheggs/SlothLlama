@@ -1,5 +1,7 @@
 package app.localmind.assistant.ui.music
 
+import app.localmind.assistant.ui.theme.SlothShapes
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -14,7 +16,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -90,7 +91,7 @@ internal fun ChordsTab(vm: MusicViewModel) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 shapes.forEach { v ->
                     Column(
-                        Modifier.clip(RoundedCornerShape(12.dp)).clickable { vm.playShape(v, tuning) }.semantics { contentDescription = "${query} as ${v.text}; tap to hear it" },
+                        Modifier.clip(SlothShapes.Field).clickable(role = Role.Button) { vm.playShape(v, tuning) }.semantics { contentDescription = "${query} as ${v.text}; tap to hear it" },
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         ChordDiagram(v)
@@ -189,15 +190,15 @@ private fun NameThisChord(vm: MusicViewModel, tuning: Tuning) {
                 }
             }
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(named?.let { Music.symbol(it) } ?: "—", color = if (named != null) P.Accent else P.Faint, fontSize = 34.sp, fontFamily = SlothFonts.Serif, fontWeight = FontWeight.Medium)
+                Text(named?.let { Music.symbol(it) } ?: "—", color = if (named != null) P.Accent else P.Faint, lineHeight = 24.sp, fontSize = 34.sp, fontFamily = SlothFonts.Serif, fontWeight = FontWeight.Medium)
                 Text(Voicing(frets).text, color = P.Faint, fontSize = 13.sp, fontFamily = SlothFonts.Mono)
                 val notes = frets.withIndex().filter { it.value >= 0 }.map { Music.name(tuning.strings[it.index] + it.value) }
                 Text(notes.joinToString(" "), color = P.Muted, fontSize = 14.sp)
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text("Frets from", color = P.Muted, fontSize = 13.sp)
-                    TextButton(onClick = { base = (base - 1).coerceAtLeast(1) }) { Text("−", color = P.Accent, fontSize = 18.sp) }
+                    TextButton(onClick = { base = (base - 1).coerceAtLeast(1) }) { Text("−", color = P.Accent, lineHeight = 24.sp, fontSize = 18.sp) }
                     Text("$base", color = P.Text, fontSize = 15.sp)
-                    TextButton(onClick = { base = (base + 1).coerceAtMost(15) }) { Text("+", color = P.Accent, fontSize = 18.sp) }
+                    TextButton(onClick = { base = (base + 1).coerceAtMost(15) }) { Text("+", color = P.Accent, lineHeight = 24.sp, fontSize = 18.sp) }
                 }
                 OutlinedButton(onClick = { vm.playShape(Voicing(frets), tuning) }, enabled = frets.any { it >= 0 }) { Text("Hear it", color = P.Text) }
             }
@@ -232,7 +233,7 @@ internal fun ScalesTab(vm: MusicViewModel) {
     }
     Panel {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("${Music.COMMON[root]} ${scale.name.lowercase()}", color = P.Text, fontSize = 20.sp, fontFamily = SlothFonts.Serif, modifier = Modifier.weight(1f))
+            Text("${Music.COMMON[root]} ${scale.name.lowercase()}", color = P.Text, lineHeight = 24.sp, fontSize = 20.sp, fontFamily = SlothFonts.Serif, modifier = Modifier.weight(1f))
             OutlinedButton(onClick = {
                 val low = tuning.strings.first() + 12
                 val start = low + ((root - low) % 12 + 12) % 12

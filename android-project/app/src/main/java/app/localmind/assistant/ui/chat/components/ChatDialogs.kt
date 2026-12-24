@@ -3,7 +3,6 @@ package app.localmind.assistant.ui.chat.components
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -30,7 +29,7 @@ fun RenameConversationDialog(
             Text(
                 text = "Rename conversation",
                 color = P.Text,
-                fontSize = 18.sp,
+                lineHeight = 24.sp, fontSize = 18.sp,
                 fontWeight = FontWeight.SemiBold
             )
         },
@@ -83,7 +82,7 @@ fun DeleteConversationDialog(
             Text(
                 text = "Delete conversation?",
                 color = P.Text,
-                fontSize = 18.sp,
+                lineHeight = 24.sp, fontSize = 18.sp,
                 fontWeight = FontWeight.SemiBold
             )
         },
@@ -128,7 +127,7 @@ fun ClearAllConversationsDialog(
             Text(
                 text = "Delete all conversations?",
                 color = P.Text,
-                fontSize = 18.sp,
+                lineHeight = 24.sp, fontSize = 18.sp,
                 fontWeight = FontWeight.SemiBold
             )
         },

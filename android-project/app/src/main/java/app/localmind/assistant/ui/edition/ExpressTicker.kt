@@ -1,5 +1,6 @@
 package app.localmind.assistant.ui.edition
 
+import app.localmind.assistant.ui.theme.SlothShapes
 import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
@@ -21,7 +22,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
@@ -100,7 +100,7 @@ internal fun TickerBand(quotes: QuotesOut?, setup: EditionSetup, onSymbol: (Stri
                 Modifier.fillMaxWidth().heightIn(min = 40.dp)
                     // (2.15) Moving, the band draws in a layer of its own, so each frame of it redraws only
                     // the band and not the paper around it.
-                    .then(if (moving) Modifier.clickable(onClickLabel = "Stop the ticker") { paused = true }.graphicsLayer { }.basicMarquee(iterations = Int.MAX_VALUE) else Modifier.horizontalScroll(rememberScrollState())),
+                    .then(if (moving) Modifier.clickable(role = Role.Button, onClickLabel = "Stop the ticker") { paused = true }.graphicsLayer { }.basicMarquee(iterations = Int.MAX_VALUE) else Modifier.horizontalScroll(rememberScrollState())),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(18.dp)
             ) {
@@ -114,7 +114,7 @@ internal fun TickerBand(quotes: QuotesOut?, setup: EditionSetup, onSymbol: (Stri
                 if (!still) {
                     Text(
                         if (paused) "Move" else "Stop", color = P.Accent, style = SlothType.Small,
-                        modifier = Modifier.heightIn(min = 40.dp).clip(RoundedCornerShape(8.dp))
+                        modifier = Modifier.heightIn(min = 40.dp).clip(SlothShapes.Row)
                             .clickable(role = Role.Button) { paused = !paused }.padding(horizontal = 8.dp, vertical = 10.dp)
                     )
                 }
@@ -128,7 +128,7 @@ private fun BandItem(q: Quote, onClick: (() -> Unit)?) {
     val pct = Ticker.pct(q)
     val color = when { pct == null || pct == 0.0 -> P.Muted; pct > 0 -> P.Success; else -> P.Danger }
     Row(
-        (if (onClick != null) Modifier.clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button, onClickLabel = "Open ${Ticker.label(q.symbol)}", onClick = onClick) else Modifier)
+        (if (onClick != null) Modifier.clip(SlothShapes.Row).clickable(role = Role.Button, onClickLabel = "Open ${Ticker.label(q.symbol)}", onClick = onClick) else Modifier)
             .padding(horizontal = 4.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -146,7 +146,7 @@ internal fun TickerChips(chips: List<TickerChip>, onSymbol: (String) -> Unit) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         chips.forEach { c ->
             Row(
-                Modifier.heightIn(min = 32.dp).clip(RoundedCornerShape(16.dp)).border(1.dp, P.Border, RoundedCornerShape(16.dp))
+                Modifier.heightIn(min = 32.dp).clip(SlothShapes.Card).border(1.dp, P.Border, SlothShapes.Card)
                     .clickable(role = Role.Button, onClickLabel = "Open ${c.label}") { onSymbol(c.symbol) }.padding(horizontal = 10.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -165,7 +165,7 @@ internal fun TickersInNews(items: List<Pair<String, EdStory>>, onStory: (EdStory
         SectionHead("Your tickers in the news", "${items.size}")
         items.forEach { (s, st) ->
             Row(
-                Modifier.fillMaxWidth().heightIn(min = 44.dp).clip(RoundedCornerShape(8.dp))
+                Modifier.fillMaxWidth().heightIn(min = 44.dp).clip(SlothShapes.Row)
                     .clickable(role = Role.Button) { onStory(st) }.padding(vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -259,7 +259,7 @@ internal fun SymbolSheet(
         stories.take(8).forEach { st ->
             Text(
                 st.title, color = P.Text, style = SlothType.Body.copy(fontFamily = SERIF), maxLines = 2, overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 40.dp).clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button) { onStory(st) }.padding(vertical = 6.dp)
+                modifier = Modifier.fillMaxWidth().heightIn(min = 40.dp).clip(SlothShapes.Row).clickable(role = Role.Button) { onStory(st) }.padding(vertical = 6.dp)
             )
         }
         FlowRow(Modifier.padding(top = 6.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

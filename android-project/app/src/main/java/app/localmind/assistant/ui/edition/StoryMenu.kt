@@ -1,5 +1,6 @@
 package app.localmind.assistant.ui.edition
 
+import app.localmind.assistant.ui.theme.SlothShapes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -13,7 +14,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.BookmarkBorder
@@ -194,7 +194,7 @@ private fun MenuRow(icon: ImageVector, label: String, detail: String?, enabled: 
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(SlothShapes.Field)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(vertical = 10.dp, horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -212,9 +212,9 @@ private fun MenuRow(icon: ImageVector, label: String, detail: String?, enabled: 
 private fun Choice(label: String, on: Boolean, onClick: () -> Unit) {
     Box(
         Modifier
-            .clip(RoundedCornerShape(16.dp))
+            .clip(SlothShapes.Card)
             .background(if (on) P.AccentSoft else P.Elevated)
-            .border(1.dp, if (on) P.Accent else P.Control, RoundedCornerShape(16.dp))
+            .border(1.dp, if (on) P.Accent else P.Control, SlothShapes.Card)
             .clickable(role = Role.RadioButton, onClick = onClick)
             .padding(horizontal = 14.dp)
             .height(34.dp),

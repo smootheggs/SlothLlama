@@ -142,7 +142,7 @@ private fun RaceFactorDialog(drivers: List<String>, onDismiss: () -> Unit, onSav
         FormField("Why", label, { label = it.take(60) }, hint = "Five-place grid penalty")
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Places (− is better)", color = P.Muted, fontSize = 14.sp, modifier = Modifier.weight(1f))
-            Text(String.format(Locale.ENGLISH, "%+.1f", places), color = if (places > 0) P.Warning else P.Accent, fontSize = 18.sp)
+            Text(String.format(Locale.ENGLISH, "%+.1f", places), color = if (places > 0) P.Warning else P.Accent, lineHeight = 24.sp, fontSize = 18.sp)
         }
         Slider(
             value = places, onValueChange = { places = (it * 2).roundToInt() / 2f }, valueRange = -5f..5f,
