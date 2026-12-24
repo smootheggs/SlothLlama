@@ -131,6 +131,9 @@ the pictures to `app/build/outputs/roborazzi/`.
    fetches the Khronos OpenCL headers and loader at pinned commits; CI always runs it. Without
    it the app builds CPU-only.
 4. Open `android-project/`, sync Gradle, press ▶ with the tablet selected.
+   (2.15) `app/src/main/baseline-prof.txt` is SlothLlama's baseline profile: the code for startup,
+   Home, the Express, the reader and chats, compiled at install (ProfileInstaller writes it on the
+   first launch of a sideloaded install), so an update isn't slow until the tablet idles.
    The first build compiles llama.cpp and takes several minutes; later builds are quick.
    The app needs Android 13+ (minSdk 33).
 
@@ -242,6 +245,11 @@ the pictures to `app/build/outputs/roborazzi/`.
   words list for French) to add to Flashcards, and the language's partner to talk it over with.
   Listen reads the edition aloud offline; past editions are kept 30 days (or as you set, 2.6) with
   what you've read.
+  **Smooth to scroll** (2.15): the paper is a lazy list (`LazyColumn`, a key and a content type
+  per row), so only the rows on screen are built; a row's small print (coverage line, marks,
+  round-up note, leanings, symbols) is worked out once per row shown and kept until what it
+  depends on changes; the moving ticker draws in its own layer. Each paper keeps your place.
+  Sideways, the desk and the corners are a page of their own beside the news.
   **Reading** (1.43, needs SlothLobster 1.11): the Lobster reads every news story clean with the
   paper (its text and lead picture, kept here), and a tap opens that clean text at once, offline,
   in the Reader (1.45). Google News links, paywalls and sites that don't answer are page only

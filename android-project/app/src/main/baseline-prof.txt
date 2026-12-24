@@ -1,0 +1,33 @@
+# SlothLlama's baseline profile (2.15).
+#
+# The app is sideloaded and updated often, and each update starts with its code interpreted until
+# the tablet compiles it while idle. The rules below name the code worth compiling at install
+# instead: startup, the shared look, Home, the Sloth Express, the reader and the chat. The Compose
+# libraries bring their own profiles; these are SlothLlama's own classes. ProfileInstaller writes
+# the profile on the first launch after an install, and ART compiles what it names.
+#
+# Format: H (hot), S (startup), P (post-startup) + a class descriptor and a method; ** matches any
+# characters, including '/'.
+
+# Startup
+HSPLapp/localmind/assistant/MainActivity;->**(**)**
+HSPLapp/localmind/assistant/LocalMindApp;->**(**)**
+HSPLapp/localmind/assistant/ui/core/**->**(**)**
+HSPLapp/localmind/assistant/ui/theme/**->**(**)**
+HSPLapp/localmind/assistant/ui/common/**->**(**)**
+
+# Home
+HSPLapp/localmind/assistant/ui/home/**->**(**)**
+
+# The Sloth Express: the paper, its rows, and what they're worked out from
+HSPLapp/localmind/assistant/ui/edition/**->**(**)**
+HSPLapp/localmind/assistant/ui/trading/**->**(**)**
+HSPLapp/localmind/assistant/domain/edition/**->**(**)**
+HSPLapp/localmind/assistant/data/edition/**->**(**)**
+
+# Reading: the reader and Later
+HSPLapp/localmind/assistant/ui/reader/**->**(**)**
+HSPLapp/localmind/assistant/ui/library/**->**(**)**
+
+# Chat
+HSPLapp/localmind/assistant/ui/chat/**->**(**)**

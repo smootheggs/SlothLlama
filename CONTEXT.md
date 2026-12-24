@@ -247,6 +247,9 @@ Wed"), **Continue** and **New chat**, **Favourites**, then three pillars and a q
 - **Personal details stay out of the repo.** Tests and examples use neutral data; never the
   user's own books, people or messages.
 - **Saved data uses JSON files, not new Room tables**, so updates never need a migration.
+- **Long lists are lazy.** A screen that can hold dozens of rows (the paper, the archive, the
+  Library) is a lazy list with a key and a content type per row, and work a row needs is done
+  once and kept, never redone for every row in composition (Llama 2.15).
 - **Only syntax-checked until CI.** Changes arrive as `git am` patches; CI's build is the first
   real compile, and its release is what Obtainium installs.
 

@@ -29,6 +29,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -476,6 +479,22 @@ private fun roundupWordsAll(setup: EditionSetup): Int = setup.roundupAdded.hashC
 private data class PaperPart(val key: String, val label: String, val unread: Int)
 
 /**
+ * (2.15) One row of the lazy paper: its [key] (kept while the paper updates, so a row isn't rebuilt
+ * when another changes), its [type] (rows of a type are reused as you scroll) and the [part] of the
+ * paper it starts, for the contents.
+ */
+private class PaperEntry(val key: String, val type: String, val part: String? = null, val content: @Composable () -> Unit)
+
+/** (2.15) What a story's row shows beyond the story itself, worked out once. */
+private class RowFacts(
+    val coverage: String?,
+    val roundup: Boolean,
+    val spread: app.localmind.assistant.domain.edition.Spread?,
+    val tapsClean: Boolean,
+    val mentions: List<String>
+)
+
+/**
  * The paper: the masthead and the markets, then the top stories and the sections, the desk and
  * the language corners. A contents bar stays under the top bar: each part with what's unread in
  * it, the part you're in picked, a tap to jump there. Wide: news on the left, the desk and the
@@ -510,11 +529,15 @@ private fun Paper(
     // (2.8) The paper with its stories joined across languages, when the meaning model has done so.
     val e = remember(s.edition.id, s.joins) { s.shown }
     val now = remember(e.id) { System.currentTimeMillis() }
-    val read = s.read.toSet()
-    val line = Editions.masthead(e, ZoneId.systemDefault(), Editions.listenMinutes(e))
-    val scroll = rememberScrollState()
+    val read = remember(s.read) { s.read.toSet() }
+    val line = remember(e) { Editions.masthead(e, ZoneId.systemDefault(), Editions.listenMinutes(e)) }
+    // (2.15) The paper is a lazy list: only the rows on screen are built, each kept by its own key,
+    // so a long paper scrolls as lightly as a short one. Where you were is kept for each paper.
+    val list = rememberSaveable(e.id, saver = LazyListState.Saver) { LazyListState() }
+    // Sideways, the desk and the corners are a page of their own beside the news, scrolled on its own.
+    val side = rememberScrollState()
     val scope = rememberCoroutineScope()
-    // Where each part starts in the scrolled column, measured as it's laid out.
+    // Where the desk and the corners start on that page, measured as it's laid out.
     val marks = remember(e.id) { mutableStateMapOf<String, Float>() }
     var content by remember { mutableStateOf<LayoutCoordinates?>(null) }
     fun anchor(key: String): Modifier = Modifier.onGloballyPositioned { c ->
@@ -524,7 +547,7 @@ private fun Paper(
             if (marks[key] != y) marks[key] = y
         }
     }
-    fun unread(list: List<EdStory>) = list.count { Editions.storyKey(it) !in read }
+    fun unread(stories: List<EdStory>) = stories.count { Editions.storyKey(it) !in read }
     // (1.97) Your rules as they are now: a story a rule made since the paper was printed folds away.
     // (2.11) With the round-up words when round-ups are left out, so a paper from an older Lobster
     // folds them away too.
@@ -571,9 +594,27 @@ private fun Paper(
     val tickerNews = remember(e.id, s.joins, setup.plan.ticker, setup.tickerNames, view) {
         if (setup.plan.ticker.symbols.isEmpty()) emptyList() else Ticker.inNews(view.top + view.sections.flatMap { it.stories }, setup)
     }
-    fun chipsFor(st: EdStory): List<app.localmind.assistant.domain.edition.TickerChip> =
-        if (!setup.tickerChips || setup.plan.ticker.symbols.isEmpty()) emptyList()
-        else Ticker.mentions(st, setup).map { sym -> quoteOf[sym]?.let(Ticker::chip) ?: app.localmind.assistant.domain.edition.TickerChip(sym, Ticker.label(sym), "", null) }
+    // (2.15) What each row shows beyond its own story (the coverage line and its marks, a round-up's
+    // note, the leanings, the symbols it names), worked out once for the rows that are shown and kept
+    // until what it depends on changes, rather than again for every story whenever anything moved.
+    val factsKept = remember(e.id, s.joins, setup, s.briefs, spreads, roundupWords) { HashMap<String, RowFacts>() }
+    fun facts(st: EdStory): RowFacts = factsKept.getOrPut(Editions.storyKey(st)) {
+        val k = Editions.storyKey(st)
+        val cov = app.localmind.assistant.domain.edition.Coverages.of(st, setup)
+        val mark = Briefs.mark(s.brief(k), st, cov, setup.corroboratedAt, e.made)
+        val roundup = Roundups.find(st.title, roundupWords) != null
+        val spread = spreads[k]
+        val oneSide = spread?.let { Spectrum.oneSided(it, setup) }?.let(Spectrum::oneSidedMark)
+        RowFacts(
+            coverage = if (st.articles.isEmpty() || roundup) null else cov.line.ifBlank { null }?.let { l -> listOfNotNull(l, mark, oneSide).joinToString(" \u00b7 ") },
+            roundup = roundup,
+            spread = spread,
+            tapsClean = Editions.tapsClean(setup, st),
+            mentions = if (!setup.tickerChips || setup.plan.ticker.symbols.isEmpty()) emptyList() else Ticker.mentions(st, setup)
+        )
+    }
+    fun chipsFor(f: RowFacts): List<app.localmind.assistant.domain.edition.TickerChip> =
+        f.mentions.map { sym -> quoteOf[sym]?.let(Ticker::chip) ?: app.localmind.assistant.domain.edition.TickerChip(sym, Ticker.label(sym), "", null) }
     val symbolSheet: @Composable (String) -> Unit = { sym ->
         SymbolSheet(
             sym, quoteOf[sym], remember(sym, quotes) { vm.month(sym) },
@@ -594,63 +635,57 @@ private fun Paper(
         add(PaperPart("desk", "The desk", 0))
         if (hasCorners) add(PaperPart("corners", "Corners", 0))
     }
-    val keys = parts.map { it.key }
-    val current by remember(e.id, keys) {
-        derivedStateOf {
-            val y = scroll.value + 48f
-            keys.lastOrNull { k -> (marks[k] ?: Float.MAX_VALUE) <= y } ?: keys.firstOrNull()
-        }
-    }
+    // (1.97) The Later-only sections whose stories you've asked to see in the paper too.
+    var laterShown by rememberSaveable(e.id) { mutableStateOf(emptyList<String>()) }
 
-    /** A run of stories under its head: unread count and "mark read" on the right, hairlines between. */
-    val block: @Composable (String, String, List<EdStory>, Boolean) -> Unit = { key, name, list, lead ->
-        val left = unread(list)
-        SectionHead(name, modifier = anchor(key)) {
-            if (left == 0) {
-                Text("All read", color = P.Faint, fontSize = 12.sp)
-            } else {
-                Text("$left unread", color = P.Faint, fontSize = 12.sp)
-                Text(
-                    "Mark read", color = P.Accent, fontSize = 12.sp,
-                    modifier = Modifier.padding(start = 4.dp).clip(RoundedCornerShape(8.dp))
-                        .clickable(role = Role.Button, onClickLabel = "Mark $name read") { vm.setReadAll(list, true) }
-                        .padding(horizontal = 8.dp, vertical = 10.dp)
-                )
+    /** A run of stories under its head: the head (unread count, "Mark read"), then a row each. */
+    fun MutableList<PaperEntry>.block(key: String, name: String, stories: List<EdStory>, lead: Boolean) {
+        val left = unread(stories)
+        add(PaperEntry("head:$key", "head", key) {
+            SectionHead(name) {
+                if (left == 0) {
+                    Text("All read", color = P.Faint, fontSize = 12.sp)
+                } else {
+                    Text("$left unread", color = P.Faint, fontSize = 12.sp)
+                    Text(
+                        "Mark read", color = P.Accent, fontSize = 12.sp,
+                        modifier = Modifier.padding(start = 4.dp).clip(RoundedCornerShape(8.dp))
+                            .clickable(role = Role.Button, onClickLabel = "Mark $name read") { vm.setReadAll(stories, true) }
+                            .padding(horizontal = 8.dp, vertical = 10.dp)
+                    )
+                }
             }
-        }
-        list.forEachIndexed { i, st ->
-            if (i > 0) HorizontalDivider(color = P.Border)
+        })
+        val seen = HashSet<String>()
+        stories.forEachIndexed { i, st ->
             val k = Editions.storyKey(st)
-            val at = places[k]
-            val isRead = k in read
-            val onShelf = st.url in shelved
-            // (2.7) A story told by other outlets too opens its own page from its coverage line.
-            val cov = app.localmind.assistant.domain.edition.Coverages.of(st, setup)
-            // (2.9) With its mark, once its summary is written and checked.
-            val mark = app.localmind.assistant.domain.edition.Briefs.mark(s.brief(k), st, cov, setup.corroboratedAt, e.made)
-            // (2.11) A round-up kept is marked, and has no coverage of its own to open.
-            val roundup = Roundups.find(st.title, roundupWords)
-            // (2.14) Mostly from one side, after the coverage line's mark.
-            val spread = spreads[k]
-            val side = spread?.let { Spectrum.oneSided(it, setup) }?.let(Spectrum::oneSidedMark)
-            val coverage = if (st.articles.isEmpty() || roundup != null) null else cov.line.ifBlank { null }?.let { l -> listOfNotNull(l, mark, side).joinToString(" · ") }
-            StoryRow(
-                st, big = lead && i == 0, read = isRead, now = now,
-                onOpen = { actions.tap(st) }, onMenu = { menuKey = k }, onLater = { actions.later(st) },
-                shelved = onShelf, tapsClean = Editions.tapsClean(setup, st),
-                place = at?.named, onPlace = { at?.let { onPlace(it) } },
-                popoverOpen = sideMenu && menuKey == k,
-                onPopoverDismiss = { menuKey = null },
-                coverage = coverage, onCoverage = { onStoryOpen(k) },
-                note = roundup?.let { "Round-up of several stories" },
-                tickers = chipsFor(st), onTicker = { symbolOpen = it },
-                spectrum = spread
-            ) {
-                StoryMenu(
-                    st, isRead, onShelf, setup, at?.named, now, actions, onDismiss = { menuKey = null },
-                    section = sectionOf[k], onFollow = { vm.follow(st, sectionOf[k]) }, onNotFor = { notFor = k to sectionOf[k] }
-                )
-            }
+            val rowKey = "story:$key:$k".let { if (seen.add(it)) it else "$it:$i" }
+            add(PaperEntry(rowKey, if (lead && i == 0) "lead" else "story") {
+                Column {
+                    if (i > 0) HorizontalDivider(color = P.Border)
+                    val f = facts(st)
+                    val at = places[k]
+                    StoryRow(
+                        st, big = lead && i == 0, read = k in read, now = now,
+                        onOpen = { actions.tap(st) }, onMenu = { menuKey = k }, onLater = { actions.later(st) },
+                        shelved = st.url in shelved, tapsClean = f.tapsClean,
+                        place = at?.named, onPlace = { at?.let { onPlace(it) } },
+                        popoverOpen = sideMenu && menuKey == k,
+                        onPopoverDismiss = { menuKey = null },
+                        // (2.7) A story told by other outlets too opens its own page from its coverage line.
+                        coverage = f.coverage, onCoverage = { onStoryOpen(k) },
+                        // (2.11) A round-up kept is marked, and has no coverage of its own to open.
+                        note = if (f.roundup) "Round-up of several stories" else null,
+                        tickers = chipsFor(f), onTicker = { symbolOpen = it },
+                        spectrum = f.spread
+                    ) {
+                        StoryMenu(
+                            st, k in read, st.url in shelved, setup, at?.named, now, actions, onDismiss = { menuKey = null },
+                            section = sectionOf[k], onFollow = { vm.follow(st, sectionOf[k]) }, onNotFor = { notFor = k to sectionOf[k] }
+                        )
+                    }
+                }
+            })
         }
     }
 
@@ -680,10 +715,108 @@ private fun Paper(
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val wide = (if (rail) maxWidth - RAIL_WIDTH else maxWidth) >= WIDE
         val pad = if (wide) 40.dp else 20.dp
-        val jump: (String) -> Unit = { key -> marks[key]?.let { y -> scope.launch { scroll.animateScrollTo(y.toInt()) } } }
+        val deskPersona = setup.desk.firstNotNullOfOrNull { id -> personas.firstOrNull { it.id == id } }
+        // A tap on a part in the contents goes there: a row in the list, or a place on the page beside.
+        val shownRows = remember { ArrayList<PaperEntry>() }
+        fun jumpTo(key: String) {
+            val i = shownRows.indexOfFirst { it.part == key }
+            if (i >= 0) scope.launch { list.animateScrollToItem(i) }
+            else marks[key]?.let { y -> scope.launch { side.animateScrollTo(y.toInt()) } }
+        }
+        // The paper's rows, top to bottom. Sideways, the desk and the corners are on the page beside.
+        val entries = buildList<PaperEntry> {
+            banner?.let { b ->
+                add(PaperEntry("flash", "flash", "flash") {
+                    val st = b.out.story
+                    BreakingBanner(
+                        b,
+                        onRead = if (Editions.hasClean(st)) ({ actions.readClean(st) }) else null,
+                        onCoverage = { onStoryOpen(BREAKING_PREFIX + Editions.storyKey(st)) },
+                        onDismiss = { vm.dismissBreaking(b.out.id) }
+                    )
+                })
+            }
+            add(PaperEntry("masthead", "masthead") {
+                Column {
+                    Masthead(line, compact = !wide)
+                    ready?.let { r ->
+                        Text(
+                            r, color = P.Faint, style = SlothType.Small,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 4.dp)
+                        )
+                    }
+                }
+            })
+            // (2.13) The moving ticker, when it has symbols.
+            if (setup.plan.ticker.symbols.isNotEmpty()) add(PaperEntry("ticker", "ticker") { TickerBand(quotes, setup) { symbolOpen = it } })
+            // (2.8) While this paper's stories are being joined across languages.
+            add(PaperEntry("grouping", "grouping") {
+                val grouping by vm.groupingState.collectAsStateWithLifecycle()
+                (grouping as? app.localmind.assistant.data.edition.GroupingState.Working)?.takeIf { it.paperId == e.id }?.let { w ->
+                    Text(
+                        "Joining the same stories across languages\u2026 ${w.done} of ${w.total}",
+                        color = P.Faint, style = SlothType.Small, modifier = Modifier.padding(top = 6.dp)
+                    )
+                }
+            })
+            // (2.6) A strip you've emptied in the settings isn't shown.
+            add(PaperEntry("strip", "strip") {
+                Column {
+                    Spacer(Modifier.height(14.dp))
+                    if (setup.strip.isNotEmpty()) MarketStrip(tiles)
+                }
+            })
+            if (!wide) {
+                // Upright, the desk sits after the news: a line near the top says it's there (1.53).
+                if (deskPersona != null) add(PaperEntry("deskjump", "deskjump") {
+                    DeskJump(deskPersona, has = s.desk.any { it.personaId == deskPersona.id }, modifier = Modifier.padding(top = 12.dp)) { jumpTo("desk") }
+                })
+                add(PaperEntry("due", "due") { DueCalls(Modifier.padding(top = 14.dp), onRecord) })
+                add(PaperEntry("reading", "reading") { app.localmind.assistant.ui.reading.FromYourReading(Modifier.padding(top = 14.dp)) })
+            }
+            if (top.isNotEmpty()) block("top", "Top stories", top, true)
+            if (setup.tickerPart) add(PaperEntry("tickers", "tickers", "tickers") { TickersInNews(tickerNews, onStory = { actions.tap(it) }) })
+            if (setup.spectrum.on && setup.spectrum.part) add(PaperEntry("sides", "sides", "sides") {
+                OneSidedPart(oneSidedList, onStory = { onStoryOpen(Editions.storyKey(it)) })
+            })
+            sections.forEach { sec ->
+                val key = "s:" + sec.name
+                if (laterOnly(sec.name)) {
+                    // (1.97) Its stories went to Later: one line here, the stories a tap away.
+                    val showing = sec.name in laterShown
+                    if (showing) block(key, sec.name, sec.stories, false)
+                    else add(PaperEntry("head:$key", "head", key) { SectionHead(sec.name) { Text("Later only", color = P.Faint, style = SlothType.Small) } })
+                    if (sec.stories.isNotEmpty()) add(PaperEntry("later:$key", "laterline") {
+                        LaterOnlyLine(sec, shelved, showing) { laterShown = if (showing) laterShown - sec.name else laterShown + sec.name }
+                    })
+                } else {
+                    block(key, sec.name, sec.stories, false)
+                }
+                add(PaperEntry("foot:$key", "foot") { SectionFoot(sec, view.folded[sec.name] ?: 0, onLookBack = { vm.lookBack(sec.name) }) })
+            }
+            add(PaperEntry("briefing", "briefing", "briefing") { BriefingPart(Modifier, onPlace) })
+            if (e.notes.isNotEmpty()) add(PaperEntry("notes", "notes") { Notes(e.notes) })
+            if (!wide) {
+                add(PaperEntry("desk", "desk", "desk") { Desk(s, setup, personas, vm, onSettings) })
+                add(PaperEntry("corners", "corners", "corners") { Corners(e.corners, vm, now, places, onPlace) })
+            }
+        }
+        // Where each part starts in the list, and the part you're in: the last whose head is at the top or above.
+        val starts by rememberUpdatedState(entries.mapIndexedNotNull { i, en -> en.part?.let { it to i } })
+        val current by remember(e.id, wide) {
+            derivedStateOf {
+                val i = list.firstVisibleItemIndex
+                starts.lastOrNull { it.second <= i }?.first ?: starts.firstOrNull()?.first
+            }
+        }
+        shownRows.clear()
+        shownRows.addAll(entries)
+        val rows: androidx.compose.foundation.lazy.LazyListScope.() -> Unit = {
+            items(entries, key = { it.key }, contentType = { it.type }) { it.content() }
+        }
         Row(Modifier.fillMaxSize()) {
         if (rail) {
-            PartsRail(parts, current, jump)
+            PartsRail(parts, current) { jumpTo(it) }
             VerticalDivider(color = P.Border)
         }
         Column(Modifier.weight(1f).fillMaxHeight()) {
@@ -694,92 +827,35 @@ private fun Paper(
             ) {
                 parts.forEach { part ->
                     Pill(
-                        if (part.unread > 0) "${part.label} · ${part.unread}" else part.label,
+                        if (part.unread > 0) "${part.label} \u00b7 ${part.unread}" else part.label,
                         selected = part.key == current, quiet = true, small = true
-                    ) {
-                        marks[part.key]?.let { y -> scope.launch { scroll.animateScrollTo(y.toInt()) } }
-                    }
+                    ) { jumpTo(part.key) }
                 }
             }
             if (!rail) HorizontalDivider(color = P.Border)
-            Column(
-                Modifier.fillMaxSize().verticalScroll(scroll).onGloballyPositioned { content = it }
-                    .padding(horizontal = pad).padding(top = 12.dp, bottom = 48.dp)
-            ) {
-                banner?.let { b ->
-                    val st = b.out.story
-                    BreakingBanner(
-                        b,
-                        onRead = if (Editions.hasClean(st)) ({ actions.readClean(st) }) else null,
-                        onCoverage = { onStoryOpen(BREAKING_PREFIX + Editions.storyKey(st)) },
-                        onDismiss = { vm.dismissBreaking(b.out.id) },
-                        modifier = anchor("flash")
+            if (wide) {
+                Row(Modifier.fillMaxSize().padding(horizontal = pad)) {
+                    LazyColumn(
+                        Modifier.weight(1.4f).fillMaxHeight(), state = list,
+                        contentPadding = PaddingValues(top = 12.dp, bottom = 48.dp), content = rows
                     )
-                }
-                Masthead(line, compact = !wide)
-                ready?.let { r ->
-                    Text(
-                        r, color = P.Faint, style = app.localmind.assistant.ui.theme.SlothType.Small,
-                        textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 4.dp)
-                    )
-                }
-                // (2.13) The moving ticker, when it has symbols.
-                if (setup.plan.ticker.symbols.isNotEmpty()) TickerBand(quotes, setup) { symbolOpen = it }
-                // (2.8) While this paper's stories are being joined across languages.
-                val grouping by vm.groupingState.collectAsStateWithLifecycle()
-                (grouping as? app.localmind.assistant.data.edition.GroupingState.Working)?.takeIf { it.paperId == e.id }?.let { w ->
-                    Text(
-                        "Joining the same stories across languages… ${w.done} of ${w.total}",
-                        color = P.Faint, style = app.localmind.assistant.ui.theme.SlothType.Small, modifier = Modifier.padding(top = 6.dp)
-                    )
-                }
-                Spacer(Modifier.height(14.dp))
-                // (2.6) A strip you've emptied in the settings isn't shown.
-                if (setup.strip.isNotEmpty()) MarketStrip(tiles)
-                val news: @Composable () -> Unit = {
-                    if (top.isNotEmpty()) block("top", "Top stories", top, true)
-                    if (setup.tickerPart) TickersInNews(tickerNews, onStory = { actions.tap(it) }, modifier = anchor("tickers"))
-                    if (setup.spectrum.on && setup.spectrum.part) OneSidedPart(oneSidedList, onStory = { onStoryOpen(Editions.storyKey(it)) }, modifier = anchor("sides"))
-                    sections.forEach { sec ->
-                        if (laterOnly(sec.name)) {
-                            // (1.97) Its stories went to Later: one line here, the stories a tap away.
-                            LaterOnlyPart(sec, shelved, anchor("s:" + sec.name)) { block("s:" + sec.name, sec.name, sec.stories, false) }
-                        } else {
-                            block("s:" + sec.name, sec.name, sec.stories, false)
-                        }
-                        SectionFoot(sec, view.folded[sec.name] ?: 0, onLookBack = { vm.lookBack(sec.name) })
+                    Box(Modifier.padding(horizontal = 28.dp, vertical = 24.dp).width(1.dp).fillMaxHeight().background(P.Card))
+                    Column(
+                        Modifier.weight(1f).fillMaxHeight().verticalScroll(side).onGloballyPositioned { content = it }
+                            .padding(top = 12.dp, bottom = 48.dp)
+                    ) {
+                        // Watch items due today: asked at the top of the right-hand page.
+                        DueCalls(Modifier.padding(top = 18.dp), onRecord)
+                        app.localmind.assistant.ui.reading.FromYourReading(Modifier.padding(top = 14.dp))
+                        Desk(s, setup, personas, vm, onSettings, anchor("desk"))
+                        Corners(e.corners, vm, now, places, onPlace, anchor("corners"))
                     }
-                    BriefingPart(anchor("briefing"), onPlace)
-                    if (e.notes.isNotEmpty()) Notes(e.notes)
                 }
-                val desk: @Composable () -> Unit = { Desk(s, setup, personas, vm, onSettings, anchor("desk")) }
-                val corners: @Composable () -> Unit = { Corners(e.corners, vm, now, places, onPlace, anchor("corners")) }
-                if (wide) {
-                    Row(Modifier.fillMaxWidth()) {
-                        Column(Modifier.weight(1.4f)) { news() }
-                        Box(Modifier.padding(horizontal = 28.dp, vertical = 24.dp).width(1.dp).heightIn(min = 400.dp).background(P.Card))
-                        Column(Modifier.weight(1f)) {
-                            // Watch items due today: asked at the top of the right-hand page.
-                            DueCalls(Modifier.padding(top = 18.dp), onRecord)
-                            app.localmind.assistant.ui.reading.FromYourReading(Modifier.padding(top = 14.dp))
-                            desk()
-                            corners()
-                        }
-                    }
-                } else {
-                    // Upright, the desk sits after the news: a line near the top says it's there (1.53).
-                    val deskPersona = setup.desk.firstNotNullOfOrNull { id -> personas.firstOrNull { it.id == id } }
-                    if (deskPersona != null) {
-                        DeskJump(deskPersona, has = s.desk.any { it.personaId == deskPersona.id }, modifier = Modifier.padding(top = 12.dp)) {
-                            marks["desk"]?.let { y -> scope.launch { scroll.animateScrollTo(y.toInt()) } }
-                        }
-                    }
-                    DueCalls(Modifier.padding(top = 14.dp), onRecord)
-                    app.localmind.assistant.ui.reading.FromYourReading(Modifier.padding(top = 14.dp))
-                    news()
-                    desk()
-                    corners()
-                }
+            } else {
+                LazyColumn(
+                    Modifier.fillMaxSize(), state = list,
+                    contentPadding = PaddingValues(start = pad, end = pad, top = 12.dp, bottom = 48.dp), content = rows
+                )
             }
         }
         }
@@ -846,23 +922,16 @@ private fun foldAway(e: app.localmind.assistant.domain.edition.EditionOut, plan:
 }
 
 /**
- * (1.97) A section whose stories go to Later only: its head, how many are on the shelf (and how
- * many stayed in the paper because they couldn't be read), and the stories themselves on asking.
+ * (1.97) A section whose stories go to Later only: how many are on the shelf (and how many stayed in
+ * the paper because they couldn't be read), and the stories themselves on asking.
  */
 @Composable
-private fun LaterOnlyPart(
+private fun LaterOnlyLine(
     sec: app.localmind.assistant.domain.edition.EdSection,
     shelved: Set<String>,
-    modifier: Modifier,
-    stories: @Composable () -> Unit
+    showing: Boolean,
+    onToggle: () -> Unit
 ) {
-    var showing by rememberSaveable(sec.name) { mutableStateOf(false) }
-    if (showing) {
-        stories()
-    } else {
-        SectionHead(sec.name, modifier = modifier) { Text("Later only", color = P.Faint, style = SlothType.Small) }
-    }
-    if (sec.stories.isEmpty()) return
     val on = sec.stories.count { it.url in shelved }
     val rest = sec.stories.size - on
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -873,7 +942,7 @@ private fun LaterOnlyPart(
             },
             color = P.Muted, style = SlothType.Small, modifier = Modifier.weight(1f)
         )
-        QuietButton(if (showing) "Hide them" else "Show them", muted = showing) { showing = !showing }
+        QuietButton(if (showing) "Hide them" else "Show them", muted = showing, onClick = onToggle)
     }
 }
 

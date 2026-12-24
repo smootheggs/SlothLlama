@@ -4,6 +4,24 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 2.15.0 — 2026-12-24
+
+**A smooth Sloth Express**
+
+- **Scrolling without the stutter**: the paper no longer builds every story the moment it opens.
+  It's now a list that builds only the rows on screen, each kept by its story so one change
+  doesn't rebuild the rest. What a row shows beyond its story (its coverage line and marks, a
+  round-up's note, the leanings bar, the symbols it names) is worked out once for the rows that
+  are shown, not again for every story each time a price or a summary arrives. The moving ticker
+  draws in a layer of its own, so its motion no longer redraws the paper around it.
+- **Where you were**: each paper keeps your place in it, and the contents bar still marks the part
+  you're in and jumps to any part.
+- **Sideways, two pages**: the desk and the language corners are a page of their own beside the
+  news, scrolled on its own, so the news can be read top to bottom without the desk scrolling away.
+- **Faster from the first launch after an update**: SlothLlama now carries a baseline profile, so
+  the code for starting up, Home, the Express, the reader and chats is compiled when the app is
+  installed, instead of running slowly until the tablet compiles it while idle.
+
 ## SlothLlama 2.14.0 — 2026-12-18
 
 **The spectrum (part 9 of the news portal)**

@@ -6,6 +6,9 @@ coreKtx = "1.15.0"
 lifecycleRuntimeKtx = "2.8.7"
 activityCompose = "1.9.3"
 composeBom = "2024.10.01"
+# (2.15) Installs the app's baseline profile on a sideloaded install, so the code it names runs
+# compiled from the first launch after an update instead of interpreted until the tablet idles.
+profileinstaller = "1.4.1"
 navigationCompose = "2.8.4"
 hilt = "2.52"
 hiltNavigationCompose = "1.2.0"
@@ -35,6 +38,7 @@ espressoCore = "3.6.1"
 turbine = "1.2.0"
 
 [libraries]
+androidx-profileinstaller = { group = "androidx.profileinstaller", name = "profileinstaller", version.ref = "profileinstaller" }
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
 # The Sloth Lobster mailbox: a folder you pick, read and written through the system's file picker
 androidx-documentfile = { group = "androidx.documentfile", name = "documentfile", version.ref = "documentfile" }

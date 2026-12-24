@@ -33,6 +33,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Path
@@ -97,7 +98,9 @@ internal fun TickerBand(quotes: QuotesOut?, setup: EditionSetup, onSymbol: (Stri
             val moving = !paused && !still
             Row(
                 Modifier.fillMaxWidth().heightIn(min = 40.dp)
-                    .then(if (moving) Modifier.clickable(onClickLabel = "Stop the ticker") { paused = true }.basicMarquee(iterations = Int.MAX_VALUE) else Modifier.horizontalScroll(rememberScrollState())),
+                    // (2.15) Moving, the band draws in a layer of its own, so each frame of it redraws only
+                    // the band and not the paper around it.
+                    .then(if (moving) Modifier.clickable(onClickLabel = "Stop the ticker") { paused = true }.graphicsLayer { }.basicMarquee(iterations = Int.MAX_VALUE) else Modifier.horizontalScroll(rememberScrollState())),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(18.dp)
             ) {

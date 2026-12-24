@@ -16,8 +16,8 @@ android {
         applicationId = "app.localmind.assistant"
         minSdk = 33 // required by the llama.cpp module
         targetSdk = 35
-        versionCode = 155
-        versionName = "2.14.0"
+        versionCode = 156
+        versionName = "2.15.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -132,6 +132,8 @@ dependencies {
     // (1.89) Knowing when the app comes to the front, to sync then.
     implementation(libs.androidx.lifecycle.process)
     implementation(libs.androidx.activity.compose)
+    // (2.15) The baseline profile (src/main/baseline-prof.txt) installed on a sideloaded install.
+    implementation(libs.androidx.profileinstaller)
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.ui)
     implementation(libs.androidx.ui.graphics)
