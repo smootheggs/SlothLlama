@@ -51,7 +51,7 @@ data class HomeSettings(
     }
 
     companion object {
-        val DEFAULT_PINNED = listOf("calculator", "notes", "lobster", "projects", "atlas")
+        val DEFAULT_PINNED = listOf("calculator", "notes", "lobster", "edition", "atlas")
 
         val DEFAULT_FAVOURITES = listOf(
             "persona-trader", "persona-librarian", "persona-mandarin-partner", "persona-cantonese-partner", "persona-general-assistant"

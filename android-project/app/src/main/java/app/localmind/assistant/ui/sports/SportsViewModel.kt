@@ -3,24 +3,16 @@ package app.localmind.assistant.ui.sports
 import android.util.Base64
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import app.localmind.assistant.data.forecasts.ForecastBook
 import app.localmind.assistant.data.lobster.LobsterMailbox
 import app.localmind.assistant.data.lobster.OrderKind
 import app.localmind.assistant.data.sports.GameNotes
 import app.localmind.assistant.data.sports.SportsStore
 import app.localmind.assistant.data.sports.SportsYours
-import app.localmind.assistant.domain.forecasts.Area
-import app.localmind.assistant.domain.forecasts.Call
-import app.localmind.assistant.domain.forecasts.CallKind
-import app.localmind.assistant.domain.forecasts.Chance
-import app.localmind.assistant.domain.forecasts.Forecasts
 import app.localmind.assistant.domain.sports.Factor
 import app.localmind.assistant.domain.sports.GameRow
 import app.localmind.assistant.domain.sports.League
-import app.localmind.assistant.domain.sports.Market
 import app.localmind.assistant.domain.sports.SportsBundle
 import app.localmind.assistant.domain.sports.SportsFile
-import app.localmind.assistant.domain.sports.SportsLines
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -32,28 +24,22 @@ import kotlinx.coroutines.withContext
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
-import java.util.UUID
 import javax.inject.Inject
 
-enum class SportsTab(val label: String) { GAMES("Games"), TABLES("Tables"), PICKS("Your picks") }
+enum class SportsTab(val label: String) { GAMES("Games"), TABLES("Tables") }
 
 /** Which game or race is open: "nba:401909305", "f1:21". */
 data class Opened(val league: League, val id: String)
 
-/**
- * Sports: results the Lobster brings, your prices and factors, the models, and picks that go to
- * Forecasts and mark themselves when the score comes in.
- */
+/** Sports: results the Lobster brings, your prices and factors, and the models. */
 @HiltViewModel
 class SportsViewModel @Inject constructor(
     private val store: SportsStore,
-    private val forecasts: ForecastBook,
     private val mailbox: LobsterMailbox
 ) : ViewModel() {
 
     val results: StateFlow<SportsBundle?> = store.results
     val yours: StateFlow<SportsYours> = store.yours
-    val calls: StateFlow<List<Call>> = forecasts.calls
 
     private val _tab = MutableStateFlow(SportsTab.GAMES)
     val tab: StateFlow<SportsTab> = _tab.asStateFlow()
@@ -71,7 +57,6 @@ class SportsViewModel @Inject constructor(
     init {
         viewModelScope.launch {
             store.load()
-            forecasts.load()
             refresh()
         }
     }
@@ -93,7 +78,7 @@ class SportsViewModel @Inject constructor(
         _message.value = null
     }
 
-    /** Takes any results the Lobster brought, then marks the picks they settle. */
+    /** Takes any results the Lobster brought. */
     fun refresh() = viewModelScope.launch {
         if (mailbox.state.value.enabled) {
             runCatching { mailbox.refresh() }
@@ -111,25 +96,6 @@ class SportsViewModel @Inject constructor(
                     _message.value = "The Lobster's results couldn't be read: ${e.message ?: "unknown problem"}"
                 }
                 runCatching { mailbox.remove(ci) }
-            }
-        }
-        settle()
-    }
-
-    /** Picks whose game is over get marked: it happened, it didn't, or (a line landed exactly) it doesn't count. */
-    private suspend fun settle() {
-        val bundle = store.results.value ?: return
-        forecasts.load()
-        for (call in forecasts.calls.value.filter { it.open && it.source.startsWith("sports:") }) {
-            val pick = SportsLines.pickOf(call.source) ?: continue
-            val data = bundle.leagues[pick.league.id] ?: continue
-            val game = data.games.firstOrNull { it.id == pick.id }
-            val race = pick.id.toIntOrNull()?.let { r -> data.races.firstOrNull { it.round == r } }
-            val result = SportsLines.outcome(pick, game, race)
-            when {
-                result == true -> forecasts.mark(call.id, 0)
-                result == false -> forecasts.mark(call.id, 1)
-                game?.played == true -> forecasts.mark(call.id, null, void = true)
             }
         }
     }
@@ -173,34 +139,6 @@ class SportsViewModel @Inject constructor(
     fun saveRaceFactors(round: Int, factors: List<Factor>) = viewModelScope.launch {
         store.update { it.copy(raceFactors = it.raceFactors + ("f1:$round" to factors)) }
     }
-
-    /**
-     * A pick, as a call in Forecasts: your chance (the model's, unless you moved it), the market's
-     * if there's a price, checked on the day of the game. It marks itself from the score.
-     */
-    fun pick(league: League, id: String, day: LocalDate, market: Market, arg: String, question: String, yours: Double, marketChance: Double?, marketFrom: String, why: String) =
-        viewModelScope.launch {
-            val now = System.currentTimeMillis()
-            val today = LocalDate.now().toString()
-            val source = SportsLines.source(league, id, market, arg)
-            if (forecasts.calls.value.any { it.source == source && it.open }) {
-                _message.value = "That pick is already in Forecasts."
-                return@launch
-            }
-            val call = Call(
-                id = UUID.randomUUID().toString(),
-                question = question.take(Forecasts.MAX_QUESTION),
-                area = Area.SPORTS,
-                kind = CallKind.YES_NO,
-                checkOn = day.toString(),
-                createdAt = now,
-                estimates = listOf(Chance(today, now, Forecasts.binary(yours), why.take(400))),
-                market = marketChance?.let { listOf(Chance(today, now, Forecasts.binary(it), marketFrom.take(80))) } ?: emptyList(),
-                source = source
-            )
-            forecasts.save(call)
-            _message.value = "Picked: in Forecasts, and marked when the result comes in."
-        }
 
     companion object {
         /** The local day a game starts on. */

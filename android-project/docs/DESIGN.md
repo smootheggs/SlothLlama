@@ -40,10 +40,10 @@ spread over the height, 20–48 dp apart, and the page scrolls only if they can'
 - **Left page, you** (1.44): the hello with its status line, Continue and New chat,
   **Favourites** (a chip per favourite persona, + to choose them in Personas), **Learn** (the
   week's practice dots and the word tools as quiet links) and **A little Chinese**.
-- **Right page, places**: **Know** (Library, News, Atlas, Later) and **Weigh** (Markets, Sports,
-  World, then Your record), with taller tiles. Neither page scrolls.
+- **Right page, places**: **Know** (Library, News, Atlas, Later) and **Weigh** (Markets and
+  Sports), with taller tiles. Neither page scrolls.
 - **The quiet row** runs under both pages, the full width, so its links fit on one line with
-  their names: Chats, Personas, Models, Notes, Projects, the Lobster, Ourjong, Arrange. (Until
+  their names: Chats, Personas, Models, Notes, the Lobster, Ourjong, Arrange. (Until
   1.44 it shared the right page and wrapped onto two lines.)
 - **Names**: plain on Home, the rooms' own inside. Library opens SlothBooks (and What the llama
   reads, its last tab); News opens The Sloth Express; Markets opens SlothDesk.
@@ -184,20 +184,6 @@ sleepy z's) are decoration: hidden from TalkBack and switchable in Settings → 
   above your level, and a tap looks a word up. Key words come from the dictionary and the word lists,
   never a model. "Talk it over" opens the language's partner with the story.
 
-## The Briefing
-
-- A part of the edition, after the sections and before the desk, with the pasted paper's source
-  and time in small print. Each story is a row: the rank in faint serif, the headline in serif,
-  its source rating as three small dots at the right. Opened: the place (a link to the Atlas)
-  and region, what happened, Why it matters in muted type, and What's unclear folded away.
-- The source rating is the briefing's own, so it's dots, never a word, with its note in small
-  print ("Its sources: …").
-- The watchlist keeps What it saw (a list) apart from Its guess, as it labelled it, set in
-  italics, so the two never run together. The preface and anything that didn't fit are folded at
-  the top and foot.
-- Actions are quiet text buttons. The Lobster's coral is only on the ones that send it an order:
-  Check with the Lobster (a story) and Lobster: watch the news (a watchlist line).
-
 ## SlothBooks
 
 - Shelf, Papers and Insights are text tabs, like SlothDesk's. Sideways, the list sits beside the
@@ -217,58 +203,6 @@ sleepy z's) are decoration: hidden from TalkBack and switchable in Settings → 
 - Made covers: the title in serif and the author on a dark colour by genre, so the grid never
   has holes; a real cover replaces it when there is one.
 
-## Projects
-
-- The list is cards: the name in serif, the phase as a small label, the status you gave (a dot:
-  green, amber, red; hollow before the first update), a thin progress bar from the milestones,
-  the next milestone, and amber only for what's late or a high risk.
-- A project's page: the five phases as one segmented line (tap to move), facts the code counted
-  as small tiles, then one filled button (Write it up) and two outlined ones (Grill the plan,
-  Write an update). The record follows in cards; sideways, Brief, Milestones and Stakeholders on
-  the left, Updates, Risks, Decisions and Documents on the right.
-- The app never sets a status: the latest update's is the project's. Risk scores show as a number
-  in a soft circle with its band beside it.
-- Documents read like a page: a serif title, small-caps headings, the chat's markdown for the
-  rest. A note at the foot says whether it was built on the tablet or kept from a chat.
-
-## Weigh and Your record
-
-- Home's pillars are Learn, Know and Weigh. Weigh is for things with a chance attached: SlothDesk,
-  Sports and World, with **Your record** as one bordered line under the tiles
-  (calls, Brier, beat the reference; "N to mark" in moss). Projects, the Lobster and Ourjong are
-  places you go, so they sit in the bottom row; when the names don't fit on one line, the Lobster,
-  Ourjong and Projects keep only their marks first, then every link but Models.
-- **Call it** is one sheet: upright it rises from the bottom (at most 720 dp wide); on a screen
-  840 dp or wider lying on its side it opens at the right, 460 dp, so what you were looking at
-  stays in view. The chance is large in moss with a slider and one-tap presets (the model's, the
-  market's, the crowd's, round numbers); the check is either a line saying how it settles by
-  itself or a few date chips.
-- Marking happens where the call was made: a pick by its score; a watch item by "Did this
-  happen?" at the top of the paper (a soft moss card, one at a time); a price call by a "Check this
-  result" card that shows the close, its source and a second source with a tick, and needs a
-  confirm. The reasoning question is optional, quiet pills: Sound, Partly, Shaky.
-- Your record: the calibration card (what you said across, how often it happened up; dots grow
-  with the number of calls), the Brier score with a thin gauge toward 0.25, beat the reference in
-  moss, then By place, Reasoning and result (four cells), To check and Checked. Sideways: the
-  card and reasoning on the left, places and lists on the right.
-- A call's page: the question in serif, your chance large in moss, a market's in grey, the days
-  to the check date, whether it beat its reference, what settled it, the trail of your chance
-  (solid) and the market's (dashed), and your reasons newest first.
-- Sideways (840 dp and wider, lying on its side), lists keep their place on the left and what you
-  open shows beside them: Sports' games, SlothDesk's price calls (chart and calls left, checks and
-  the new call right).
-
-## World
-
-- Rows like Sports': the question in serif, the platform small, a small grey line of the crowd's
-  chance, the crowd's chance and its move this week, then yours in moss with its check date (or
-  Call it). The crowd is always grey, you are always moss, as market and model are in Sports.
-- News on a call and settlements to confirm are soft moss cards at the top, one per call, each
-  with its source; nothing settles without your tap.
-- A market's page: the question, the crowd, you, the gap, the check date; the trail (you solid in
-  steps, the crowd dashed); How it settles in the market's own words; your reasons. The Lobster's
-  coral only on "Ask the Lobster" and "Lobster: watch the news".
-
 ## Music
 
 - One page under Learn with six tabs as pills: Tuner, Metronome, Chords, Scales, Songbook, Ear.
@@ -283,7 +217,7 @@ sleepy z's) are decoration: hidden from TalkBack and switchable in Settings → 
 
 ## Sports
 
-- Pills for Games, Tables and Your picks, then the leagues you follow, greyed. Games are rows:
+- Pills for Games and Tables, then the leagues you follow, greyed. Games are rows:
   the time, "Lakers at Warriors" (the away side first for American leagues; "Arsenal v Chelsea"
   for football), the score, or the model's favourite and its chance.
 - A game's page reads top down: the two sides with their records and form, what goes in

@@ -40,7 +40,6 @@ import androidx.compose.material.icons.outlined.ShowChart
 import app.localmind.assistant.domain.books.GistCard
 import androidx.compose.material.icons.outlined.LibraryAdd
 import androidx.compose.material.icons.outlined.Newspaper
-import androidx.compose.material.icons.outlined.WorkOutline
 import androidx.compose.material.icons.outlined.BookmarkAdd
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -156,8 +155,6 @@ fun AssistantMessageBubble(
     val saveGist = LocalChatActions.current.onSaveGist
     val hasGist = remember(message.content, saveGist != null) { saveGist != null && GistCard.has(message.content) }
     val keepOnDesk = LocalChatActions.current.onKeepOnDesk
-    val keepInProject = LocalChatActions.current.onKeepInProject
-    val projectName = LocalChatActions.current.projectName
     val onProposal = LocalChatActions.current.onProposal
     // (1.65) What the model looked up while answering, and saves it offered, ride in the text.
     val parsed = remember(message.content) { Attachments.parse(message.content) }
@@ -236,9 +233,6 @@ fun AssistantMessageBubble(
                 }
                 if (keepOnDesk != null) {
                     ActionIcon(Icons.Outlined.Newspaper, "Keep on today's desk") { keepOnDesk(replyText) }
-                }
-                if (keepInProject != null) {
-                    ActionIcon(Icons.Outlined.WorkOutline, projectName?.let { "Keep in $it" } ?: "Keep in the project") { keepInProject(replyText) }
                 }
                 ActionIcon(Icons.Outlined.Share, "Share") {
                     val send = Intent(Intent.ACTION_SEND).apply {

@@ -30,7 +30,11 @@ import javax.crypto.spec.SecretKeySpec
 import javax.inject.Inject
 import javax.inject.Singleton
 
-/** Everything a backup holds. Models aren't included: they're large and can be imported again. */
+/**
+ * Everything a backup holds. Models aren't included: they're large and can be imported again.
+ * (2.16) An older backup's projects, forecasts, briefings and world parts are passed over: those
+ * places left the app.
+ */
 @Serializable
 data class BackupContents(
     val format: Int = BackupManager.FORMAT,
@@ -56,18 +60,10 @@ data class BackupContents(
     val books: String? = null,
     /** The edition's settings (editions/setup.json); the papers themselves aren't kept. */
     val edition: String? = null,
-    /** Projects: each project's record and its documents (projects/projects.json). */
-    val projects: String? = null,
-    /** Forecasts: your calls and their chances (forecasts/calls.json). SlothDesk's ideas are in their own part. */
-    val forecasts: String? = null,
     /** Music: the songbook's chord sheets (music/songs.json). */
     val songs: String? = null,
     /** Sports: the leagues you follow, your prices and factors (sports/yours.json); results are fetched again. */
     val sports: String? = null,
-    /** Briefings you pasted into the Sloth Express (editions/briefings.json). */
-    val briefings: String? = null,
-    /** World: the markets you follow, the crowd's history and the news watches (world/world.json); prices are read again. */
-    val world: String? = null,
     /** Flashcard review: settings and each card's meaning→word schedule (study/study.json); the cards are in [flashcards]. */
     val study: String? = null,
     /** (1.80) Notes (notes/notes.json). Older backups carry them in [settings] instead. */
@@ -118,13 +114,9 @@ class BackupManager @Inject constructor(
     private val ideas: app.localmind.assistant.data.trading.IdeaBook,
     private val books: app.localmind.assistant.data.books.BookShelf,
     private val editions: app.localmind.assistant.data.edition.EditionStore,
-    private val projects: app.localmind.assistant.data.projects.ProjectBook,
-    private val forecasts: app.localmind.assistant.data.forecasts.ForecastBook,
     private val songs: app.localmind.assistant.data.music.SongBook,
     private val study: app.localmind.assistant.data.study.StudyBook,
     private val sports: app.localmind.assistant.data.sports.SportsStore,
-    private val briefings: app.localmind.assistant.data.briefing.BriefingBook,
-    private val world: app.localmind.assistant.data.world.WorldStore,
     private val highlights: app.localmind.assistant.data.reading.HighlightStore
 ) {
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
@@ -145,13 +137,9 @@ class BackupManager @Inject constructor(
             trading = runCatching { ideas.backupText() }.getOrNull(),
             books = runCatching { books.backupText() }.getOrNull(),
             edition = runCatching { editions.backupText() }.getOrNull(),
-            projects = runCatching { projects.backupText() }.getOrNull(),
-            forecasts = runCatching { forecasts.backupText() }.getOrNull(),
             songs = runCatching { songs.backupText() }.getOrNull(),
             study = runCatching { study.backupText() }.getOrNull(),
             sports = runCatching { sports.backupText() }.getOrNull(),
-            briefings = runCatching { briefings.backupText() }.getOrNull(),
-            world = runCatching { world.backupText() }.getOrNull(),
             notes = runCatching { notes.backupText() }.getOrNull()
         )
         val payload = gzip(json.encodeToString(BackupContents.serializer(), contents).toByteArray())
@@ -202,13 +190,9 @@ class BackupManager @Inject constructor(
         contents.trading?.let { runCatching { ideas.mergeBackup(it) } }
         contents.books?.let { runCatching { books.mergeBackup(it) } }
         contents.edition?.let { runCatching { editions.mergeBackup(it) } }
-        contents.projects?.let { runCatching { projects.mergeBackup(it) } }
-        contents.forecasts?.let { runCatching { forecasts.mergeBackup(it) } }
         contents.songs?.let { runCatching { songs.mergeBackup(it) } }
         contents.study?.let { runCatching { study.mergeBackup(it) } }
         contents.sports?.let { runCatching { sports.mergeBackup(it) } }
-        contents.briefings?.let { runCatching { briefings.mergeBackup(it) } }
-        contents.world?.let { runCatching { world.mergeBackup(it) } }
         val here = inventory()
         contents.summary().copy(
             missingModels = contents.inventory.models - here.models.toSet(),

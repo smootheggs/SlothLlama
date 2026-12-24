@@ -123,8 +123,6 @@ fun EditionScreen(
     reader: ReaderViewModel,
     onBack: () -> Unit,
     onPlace: (app.localmind.assistant.domain.atlas.PlaceHit) -> Unit = {},
-    /** Your record (1.45: reached from the places calls are made, not Home). */
-    onRecord: () -> Unit = {},
     /** A new idea on SlothDesk from a story (1.49). */
     onNewIdea: ((app.localmind.assistant.domain.edition.EdStory) -> Unit)? = null,
     /** (1.99) A story's place on Wikipedia. */
@@ -375,7 +373,7 @@ fun EditionScreen(
                             else -> {
                                 if (late != null) LateLine(late, if (viewModel.quiet(setup)) null else lobsterNote, viewModel.pressName(setup), onMake = { viewModel.send(now = true) })
                                 Paper(
-                                    e, tiles, setup, personas, viewModel, actions, shelved, onSettings = { page = EditionPage.SETTINGS }, onPlace = onPlace, onRecord = onRecord, rail = ultra,
+                                    e, tiles, setup, personas, viewModel, actions, shelved, onSettings = { page = EditionPage.SETTINGS }, onPlace = onPlace, rail = ultra,
                                     storyOpen = storyOpen, onStoryOpen = { storyOpen = it },
                                     reading = clean?.ref?.substringAfter('|', "")?.ifBlank { null }
                                 )
@@ -512,7 +510,6 @@ private fun Paper(
     shelved: Set<String>,
     onSettings: () -> Unit,
     onPlace: (app.localmind.assistant.domain.atlas.PlaceHit) -> Unit,
-    onRecord: () -> Unit,
     /** A very large screen lying sideways (1.54): the contents as a rail down the left. */
     rail: Boolean = false,
     /** (2.7) The story whose own page is open, by key (kept by the screen, see there). */
@@ -631,7 +628,6 @@ private fun Paper(
         if (setup.tickerPart && tickerNews.isNotEmpty()) add(PaperPart("tickers", "Tickers", 0))
         if (setup.spectrum.on && setup.spectrum.part && oneSidedList.isNotEmpty()) add(PaperPart("sides", "One side", 0))
         sections.forEach { add(PaperPart("s:" + it.name, it.name, if (laterOnly(it.name)) 0 else unread(it.stories))) }
-        add(PaperPart("briefing", "Briefing", 0))
         add(PaperPart("desk", "The desk", 0))
         if (hasCorners) add(PaperPart("corners", "Corners", 0))
     }
@@ -771,7 +767,6 @@ private fun Paper(
                 if (deskPersona != null) add(PaperEntry("deskjump", "deskjump") {
                     DeskJump(deskPersona, has = s.desk.any { it.personaId == deskPersona.id }, modifier = Modifier.padding(top = 12.dp)) { jumpTo("desk") }
                 })
-                add(PaperEntry("due", "due") { DueCalls(Modifier.padding(top = 14.dp), onRecord) })
                 add(PaperEntry("reading", "reading") { app.localmind.assistant.ui.reading.FromYourReading(Modifier.padding(top = 14.dp)) })
             }
             if (top.isNotEmpty()) block("top", "Top stories", top, true)
@@ -794,7 +789,6 @@ private fun Paper(
                 }
                 add(PaperEntry("foot:$key", "foot") { SectionFoot(sec, view.folded[sec.name] ?: 0, onLookBack = { vm.lookBack(sec.name) }) })
             }
-            add(PaperEntry("briefing", "briefing", "briefing") { BriefingPart(Modifier, onPlace) })
             if (e.notes.isNotEmpty()) add(PaperEntry("notes", "notes") { Notes(e.notes) })
             if (!wide) {
                 add(PaperEntry("desk", "desk", "desk") { Desk(s, setup, personas, vm, onSettings) })
@@ -844,9 +838,7 @@ private fun Paper(
                         Modifier.weight(1f).fillMaxHeight().verticalScroll(side).onGloballyPositioned { content = it }
                             .padding(top = 12.dp, bottom = 48.dp)
                     ) {
-                        // Watch items due today: asked at the top of the right-hand page.
-                        DueCalls(Modifier.padding(top = 18.dp), onRecord)
-                        app.localmind.assistant.ui.reading.FromYourReading(Modifier.padding(top = 14.dp))
+                        app.localmind.assistant.ui.reading.FromYourReading(Modifier.padding(top = 18.dp))
                         Desk(s, setup, personas, vm, onSettings, anchor("desk"))
                         Corners(e.corners, vm, now, places, onPlace, anchor("corners"))
                     }

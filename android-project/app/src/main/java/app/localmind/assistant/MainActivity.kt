@@ -137,6 +137,8 @@ class LocalMindApp : Application(), Configuration.Provider {
         // Tidy photos left behind by deleted chats, in the background.
         kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO).launch {
             runCatching { attachmentStore.cleanUp() }
+            // (2.16) Projects, the calls, World and the pasted briefings left the app: their data goes, once.
+            runCatching { app.localmind.assistant.data.retired.RetiredData.clear(filesDir) }
         }
         // (1.89) Whatever the Lobster brought from your other devices, merged as the app opens.
         androidx.lifecycle.ProcessLifecycleOwner.get().lifecycle.addObserver(object : androidx.lifecycle.DefaultLifecycleObserver {
@@ -276,12 +278,12 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private enum class Destination { HOME, LEARN, KNOW, CHAT, PERSONAS, MODELS, BENCHMARK, SETTINGS, FLASHCARDS, DICTIONARY, LIBRARY, NOTES, LOBSTER, READER, DESK, CORE, BOOKS, EDITION, ATLAS, PROJECTS, FORECASTS, MUSIC, SPORTS, WORLD, CALC, ECON, PHOTO, PINYIN, SEARCH, DEVICES, PRACTICE, WIKI }
+private enum class Destination { HOME, LEARN, KNOW, CHAT, PERSONAS, MODELS, BENCHMARK, SETTINGS, FLASHCARDS, DICTIONARY, LIBRARY, NOTES, LOBSTER, READER, DESK, CORE, BOOKS, EDITION, ATLAS, MUSIC, SPORTS, CALC, ECON, PHOTO, PINYIN, SEARCH, DEVICES, PRACTICE, WIKI }
 
 /**
  * (1.73) Which place a screen belongs to, for the rail and the bar. Models, Personas, the benchmark
- * and Settings belong to none: Settings is marked instead. (1.74) Markets, Sports, World and your
- * record are Know's "The world"; the calculator and the Lobster are Home's (pinned there).
+ * and Settings belong to none: Settings is marked instead. (1.74) Markets and Sports are Know's
+ * "The world"; the calculator and the Lobster are Home's (pinned there).
  */
 private fun placeOf(d: Destination): Place? = when (d) {
     Destination.HOME, Destination.LOBSTER, Destination.CALC -> Place.HOME
@@ -289,8 +291,7 @@ private fun placeOf(d: Destination): Place? = when (d) {
     Destination.LEARN, Destination.FLASHCARDS, Destination.DICTIONARY, Destination.CORE, Destination.MUSIC, Destination.PHOTO,
     Destination.PINYIN, Destination.PRACTICE -> Place.LEARN
     Destination.KNOW, Destination.LIBRARY, Destination.BOOKS, Destination.NOTES, Destination.EDITION, Destination.ATLAS, Destination.WIKI,
-    Destination.READER, Destination.PROJECTS, Destination.DESK, Destination.SPORTS, Destination.WORLD, Destination.FORECASTS,
-    Destination.ECON -> Place.KNOW
+    Destination.READER, Destination.DESK, Destination.SPORTS, Destination.ECON -> Place.KNOW
     Destination.PERSONAS, Destination.MODELS, Destination.BENCHMARK, Destination.SETTINGS, Destination.SEARCH, Destination.DEVICES -> null
 }
 
@@ -452,11 +453,6 @@ private fun SlothRoot(
     LaunchedEffect(expressAsk) {
         if (expressAsk != null) navigate(Destination.EDITION)
     }
-    // Projects: one for the whole app, so a write-up or decision record kept in a chat lands in its project.
-    val projects: app.localmind.assistant.ui.projects.ProjectsViewModel = hiltViewModel()
-    val projectAsk by projects.pending.collectAsStateWithLifecycle()
-    val projectList by projects.projects.collectAsStateWithLifecycle()
-    val askedProject = projectAsk?.let { ask -> projectList.firstOrNull { it.id == ask.projectId }?.let { ask.personaId to it.name } }
     // The Atlas: one for the whole app, so a place in a story or an article opens on its map.
     val atlas: app.localmind.assistant.ui.atlas.AtlasViewModel = hiltViewModel()
     val showPlace: (app.localmind.assistant.domain.atlas.PlaceHit) -> Unit = { hit ->
@@ -686,11 +682,8 @@ private fun SlothRoot(
                                 onBooks = { navigate(Destination.BOOKS) },
                                 onEdition = { navigate(Destination.EDITION) },
                                 onAtlas = { navigate(Destination.ATLAS) },
-                                onProjects = { navigate(Destination.PROJECTS) },
-                                onForecasts = { navigate(Destination.FORECASTS) },
                                 onMusic = { navigate(Destination.MUSIC) },
                                 onSports = { navigate(Destination.SPORTS) },
-                                onWorld = { navigate(Destination.WORLD) },
                                 onNotes = { navigate(Destination.NOTES) },
                                 onCalc = { calcTools = false; navigate(Destination.CALC) },
                                 onDesk = { navigate(Destination.DESK) },
@@ -726,12 +719,6 @@ private fun SlothRoot(
                                 onKeepOnDesk = { reply ->
                                     rootScope.launch {
                                         app.localmind.assistant.ui.common.AppMessages.show(edition.keepDesk(reply))
-                                    }
-                                },
-                                projectAsk = askedProject,
-                                onKeepInProject = { reply ->
-                                    rootScope.launch {
-                                        app.localmind.assistant.ui.common.AppMessages.show(projects.keep(reply))
                                     }
                                 }
                             ) }
@@ -818,19 +805,17 @@ private fun SlothRoot(
                                 onBack = goHome,
                                 onRead = { fileName -> read(ReaderSource.CATCH, fileName) },
                                 onDesk = { navigate(Destination.DESK) },
-                                onSports = { navigate(Destination.SPORTS) },
-                                onWorld = { navigate(Destination.WORLD) }
+                                onSports = { navigate(Destination.SPORTS) }
                             )
                             Destination.DESK -> DeskScreen(
                                 viewModel = hiltViewModel<DeskViewModel>(),
                                 trading = trading,
                                 onBack = goHome,
                                 onOpenLobster = { navigate(Destination.LOBSTER) },
-                                onRecord = { navigate(Destination.FORECASTS) },
                                 onEconometrics = { navigate(Destination.ECON) }
                             )
                             Destination.EDITION -> app.localmind.assistant.ui.edition.EditionScreen(
-                                viewModel = edition, reader = expressReader, onBack = goHome, onPlace = showPlace, onRecord = { navigate(Destination.FORECASTS) },
+                                viewModel = edition, reader = expressReader, onBack = goHome, onPlace = showPlace,
                                 onNewIdea = { st ->
                                     trading.newPathIdea(listOf(st.title, st.outlet).filter { it.isNotBlank() }.joinToString(" · "))
                                     navigate(Destination.DESK)
@@ -842,11 +827,8 @@ private fun SlothRoot(
                                 wiki = wikiVm, reader = wikiReader, onBack = goBack,
                                 onLibrary = { navigate(Destination.LIBRARY) }, onPlace = showPlace
                             )
-                            Destination.PROJECTS -> app.localmind.assistant.ui.projects.ProjectsScreen(viewModel = projects, onBack = goHome)
                             Destination.MUSIC -> app.localmind.assistant.ui.music.MusicScreen(viewModel = hiltViewModel(), onBack = goHome)
-                            Destination.SPORTS -> app.localmind.assistant.ui.sports.SportsScreen(
-                                viewModel = hiltViewModel(), onBack = goHome, onForecasts = { navigate(Destination.FORECASTS) }
-                            )
+                            Destination.SPORTS -> app.localmind.assistant.ui.sports.SportsScreen(viewModel = hiltViewModel(), onBack = goHome)
                             Destination.CALC -> app.localmind.assistant.ui.calc.CalcScreen(
                                 viewModel = hiltViewModel(), graphViewModel = hiltViewModel(), onBack = goHome,
                                 // (1.59) A question about the graph or an equation, ready in the maths tutor's box.
@@ -861,12 +843,6 @@ private fun SlothRoot(
                                     trading.newPathIdea(line)
                                     navigate(Destination.DESK)
                                 }
-                            )
-                            Destination.WORLD -> app.localmind.assistant.ui.world.WorldScreen(
-                                viewModel = hiltViewModel(), onBack = goHome, onRecord = { navigate(Destination.FORECASTS) }
-                            )
-                            Destination.FORECASTS -> app.localmind.assistant.ui.forecasts.ForecastsScreen(
-                                viewModel = hiltViewModel(), onBack = goHome, onDesk = { navigate(Destination.DESK) }
                             )
                             Destination.READER -> ReaderScreen(
                                 viewModel = reader,

@@ -74,7 +74,7 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 /** SlothDesk's three tabs: the strategies, the idea book, the desk's sums. */
-enum class DeskTab(val label: String) { STRATEGIES("Desk"), IDEAS("Trade ideas"), CALLS("Price calls"), SUMS("Calculators") }
+enum class DeskTab(val label: String) { STRATEGIES("Desk"), IDEAS("Trade ideas"), SUMS("Calculators") }
 
 /** The desk's tabs: the shared [SlothTabs], which scroll rather than wrap on a phone. */
 @Composable

@@ -4,6 +4,28 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 2.16.0 — 2026-12-24
+
+**A lighter app: what you don't use, gone**
+
+- **Retired, with their data**: Projects; World; the calls (Your record, SlothDesk's Price calls
+  tab, Sports' picks and Call it); and the Sloth Express's pasted Briefing (the Grok paste) with
+  its watch items and "Did this happen?". Their files are deleted once, on the first start of
+  2.16; nothing else is touched. Backups no longer carry them, and an older backup's parts for
+  them are passed over.
+- **What stays**: SlothDesk keeps its strategies, paper tickets, ideas, the Sunday review (now
+  without price calls) and the calculators. Sports keeps its games, tables, ratings, your factors
+  and prices, and the games played out; it shows the model's chances, with nothing to pick. The
+  Scribe and the Grill stay as personas to talk to. The Express's desk card no longer adds the
+  last pasted briefing.
+- **Home**: the News, Markets and Sports tiles no longer count calls; Know's "The world" is
+  Markets and Sports; "Your own" is Notes. A pin of a retired place simply goes; a fresh install
+  pins News where Projects was.
+- **The Lobster page**: a catch from an old World order says World has left and can only be
+  dismissed.
+- **Tests**: five test names that Kotlin rejects on the JVM (a colon or a semicolon in their names)
+  are reworded, so the unit tests compile in CI again.
+
 ## SlothLlama 2.15.0 — 2026-12-24
 
 **A smooth Sloth Express**

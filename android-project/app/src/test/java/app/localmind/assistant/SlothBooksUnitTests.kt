@@ -126,7 +126,7 @@ class SlothBooksUnitTests {
     // --- the shelf ---
 
     @Test
-    fun `finishing a book dates it and counts the read; starting again starts afresh`() {
+    fun `finishing a book dates it and counts the read, and starting again starts afresh`() {
         val today = LocalDate.of(2026, 11, 20)
         val read = book("Tide Clock").withStatus(Status.READING, today).copy(progress = 40).withStatus(Status.READ, today)
         assertEquals("2026-11-20", read.finished)
@@ -201,7 +201,7 @@ class SlothBooksUnitTests {
     }
 
     @Test
-    fun `an illustrated edition and a translation are copies; a sequel isn't`() {
+    fun `an illustrated edition and a translation are copies, but a sequel isn't`() {
         val a = book("The Long Road", "Ines Varga")
         val b = book("The Long Road Illustrated", "Ines Varga")
         val c = book("Romance of the Two Rivers", "Lo Wen")
@@ -230,7 +230,7 @@ class SlothBooksUnitTests {
     }
 
     @Test
-    fun `topics split history; your own topic wins`() {
+    fun `topics split history, and your own topic wins`() {
         val h = book("Dragon Courts", form = Forms.NONFICTION, genre = "History").copy(subgenre = "Asian History")
         assertEquals("History · China and East Asia", Topics.of(h))
         assertEquals("Harbours", Topics.of(h.copy(topic = "Harbours")))

@@ -36,8 +36,8 @@ import java.util.Locale
 
 /**
  * Sunday's review (1.49), about five minutes: the week's tickets and slips, each rule's week
- * beside what plain holding did, each idea beside the week (you judge whether they fit), the
- * price calls, then your call for each rule and one line for the week ahead. The numbers are
+ * beside what plain holding did, each idea beside the week (you judge whether they fit), then
+ * your call for each rule and one line for the week ahead. The numbers are
  * the Desk's; the Trader can talk them through but never makes new ones.
  */
 @OptIn(ExperimentalLayoutApi::class)
@@ -107,18 +107,6 @@ fun ReviewScreen(ui: DeskUi, vm: DeskViewModel, onBack: () -> Unit) {
                                 lineHeight = 20.sp, modifier = Modifier.padding(top = 6.dp))
                         }
                         Text("On the Trade ideas tab.", color = P.Faint, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
-                    }
-                }
-                if (f.callsSettled.isNotEmpty() || f.callsOpen.isNotEmpty()) {
-                    Label("Price calls")
-                    Card {
-                        f.callsSettled.forEach { c ->
-                            val happened = c.happened?.let { c.outcomes.getOrNull(it) } ?: "–"
-                            Text("${c.question}: $happened", color = P.Text, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(top = 4.dp))
-                        }
-                        if (f.callsOpen.isNotEmpty()) {
-                            Text("${f.callsOpen.size} still open", color = P.Faint, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
-                        }
                     }
                 }
 

@@ -78,8 +78,8 @@ import kotlin.math.ln
 
 /**
  * The SlothDesk page (1.49): the path every idea takes (Idea → Test → Paper → Review) on its
- * front, with tonight's tickets and the Sunday review; trade ideas, price calls and the
- * calculators on their tabs. The report, the rule editor, an idea, its paper days and the
+ * front, with tonight's tickets and the Sunday review; trade ideas and the calculators on
+ * their tabs. The report, the rule editor, an idea, its paper days and the
  * review open over it. Paper trading only; nothing here reaches a broker.
  */
 @Composable
@@ -88,8 +88,6 @@ fun DeskScreen(
     trading: TradingViewModel,
     onBack: () -> Unit,
     onOpenLobster: () -> Unit,
-    /** Your record (1.45: reached from the places calls are made, not Home). */
-    onRecord: () -> Unit = {},
     /** (1.62) Econometrics on the Desk's prices, from the Calculators tab. */
     onEconometrics: (() -> Unit)? = null
 ) {
@@ -188,7 +186,6 @@ fun DeskScreen(
                             if (!lobsterReady) {
                                 DropdownMenuItem(text = { Text("Set up the Lobster", color = P.Text) }, onClick = { menu = false; onOpenLobster() })
                             }
-                            DropdownMenuItem(text = { Text("Your record", color = P.Text) }, onClick = { menu = false; onRecord() })
                             DropdownMenuItem(text = { Text("Import a prices file", color = P.Text) }, onClick = { menu = false; pick() })
                             if (ui.state.hidden.isNotEmpty()) {
                                 DropdownMenuItem(
@@ -209,10 +206,6 @@ fun DeskScreen(
             }
             DeskTabs(tab, onTab = { tab = it }, modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 4.dp))
             when (tab) {
-                DeskTab.CALLS -> {
-                    val priceCalls: PriceCallsViewModel = hiltViewModel()
-                    BoxWithConstraints(Modifier.fillMaxSize()) { PriceCallsPane(priceCalls, room().wide, onAskPrices = { viewModel.updateNow() }) }
-                }
                 DeskTab.STRATEGIES -> BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
                     val dailyMissing = remember(ui.state) { viewModel.dailyMissing() }
                     DeskFront(ui, viewModel, trading, wide = room().wide, prices = {

@@ -3,6 +3,7 @@ package app.localmind.assistant.domain.sports
 import app.localmind.assistant.domain.odds.Odds
 import app.localmind.assistant.domain.odds.Price
 import kotlinx.serialization.Serializable
+import kotlin.math.roundToInt
 
 /**
  * A game's prices, as written (so "−115" stays "−115"): money lines for each side (and the draw,
@@ -128,47 +129,6 @@ object SportsLines {
         )
     }
 
-    // --- picks, in Forecasts ---
-
-    /** "sports:nba:401909305:HOME_LINE:-1.5" and back. */
-    fun source(league: League, id: String, market: Market, arg: String = ""): String = "sports:${league.id}:$id:${market.name}:$arg"
-
-    data class Pick(val league: League, val id: String, val market: Market, val arg: String)
-
-    fun pickOf(source: String): Pick? {
-        val p = source.split(':')
-        if (p.size < 5 || p[0] != "sports") return null
-        val league = League.of(p[1]) ?: return null
-        val market = runCatching { Market.valueOf(p[3]) }.getOrNull() ?: return null
-        return Pick(league, p[2], market, p.drop(4).joinToString(":"))
-    }
-
-    /**
-     * How a pick came out from the result: true (it happened), false (it didn't), null (not
-     * played yet, or a push: a line landed exactly).
-     */
-    fun outcome(pick: Pick, game: GameRow?, race: RaceRow?): Boolean? {
-        if (pick.market == Market.WIN || pick.market == Market.PODIUM) {
-            val r = race ?: return null
-            if (r.results.isEmpty()) return null
-            val f = r.results.firstOrNull { it.driver == pick.arg } ?: return false
-            val pos = f.pos?.takeIf { f.classified } ?: return false
-            return if (pick.market == Market.WIN) pos == 1 else pos <= 3
-        }
-        val g = game?.takeIf { it.played } ?: return null
-        val h = g.homeScore!!.toDouble()
-        val a = g.awayScore!!.toDouble()
-        val n = pick.arg.toDoubleOrNull()
-        return when (pick.market) {
-            Market.HOME -> h > a
-            Market.AWAY -> a > h
-            Market.DRAW -> h == a
-            Market.HOME_LINE -> n?.let { val v = h + it - a; if (v == 0.0) null else v > 0 }
-            Market.AWAY_LINE -> n?.let { val v = a + it - h; if (v == 0.0) null else v > 0 }
-            Market.OVER -> n?.let { if (h + a == it) null else h + a > it }
-            Market.UNDER -> n?.let { if (h + a == it) null else h + a < it }
-            Market.BOTH_SCORE -> h > 0 && a > 0
-            else -> null
-        }
-    }
+    /** A chance as a whole percent, for showing (0.537 → 54). */
+    fun percent(p: Double): Int = (p * 100).roundToInt()
 }

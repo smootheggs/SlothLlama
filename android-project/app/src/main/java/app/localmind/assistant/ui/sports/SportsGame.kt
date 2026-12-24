@@ -1,5 +1,7 @@
 package app.localmind.assistant.ui.sports
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -17,35 +19,28 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.localmind.assistant.data.sports.GameNotes
 import app.localmind.assistant.data.sports.SportsYours
-import app.localmind.assistant.domain.forecasts.Call
-import app.localmind.assistant.domain.forecasts.Forecasts
 import app.localmind.assistant.domain.odds.Odds
 import app.localmind.assistant.domain.sports.Book
 import app.localmind.assistant.domain.sports.Factor
@@ -101,8 +96,8 @@ internal fun Versus(label: String, model: Double, market: Double?) {
             Bar(model, P.Accent)
             if (market != null) Bar(market, P.Muted)
         }
-        Text("${Forecasts.percent(model)}%", color = P.Accent, fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.width(44.dp))
-        Text(market?.let { "${Forecasts.percent(it)}%" } ?: "—", color = P.Muted, fontSize = 15.sp, modifier = Modifier.width(44.dp))
+        Text("${SportsLines.percent(model)}%", color = P.Accent, fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.width(44.dp))
+        Text(market?.let { "${SportsLines.percent(it)}%" } ?: "—", color = P.Muted, fontSize = 15.sp, modifier = Modifier.width(44.dp))
     }
 }
 
@@ -115,11 +110,10 @@ private fun Bar(p: Double, color: Color) {
 
 /** A game's page: football by goals, the rest by points. */
 @Composable
-internal fun GamePage(league: League, g: GameRow, data: LeagueData, yours: SportsYours, calls: List<Call>, vm: SportsViewModel) {
+internal fun GamePage(league: League, g: GameRow, data: LeagueData, yours: SportsYours, vm: SportsViewModel) {
     val notes = yours.notes[vm.key(league, g.id)] ?: GameNotes()
     val book = notes.book ?: SportsLines.fromLine(g)
     var editing by remember { mutableStateOf(false) }
-    var picking by remember { mutableStateOf(false) }
     var seed by remember { mutableIntStateOf(1) }
     val goals = league.kind == Kind.GOALS
     val records = remember(data.games) { SportsModels.records(data.games.filter { it.date < g.date }).associateBy { it.team } }
@@ -145,10 +139,7 @@ internal fun GamePage(league: League, g: GameRow, data: LeagueData, yours: Sport
                         TeamBlock(g.away, "away", records[g.away], Modifier.weight(1f), end = true)
                     }
                 }
-                val offers = if (goals) goalsCards(g, data, notes, book, seed) else pointsCards(league, g, data, notes, book, seed)
-                if (picking) PickDialog(offers, onDismiss = { picking = false }) { o, chance, why ->
-                    vm.pick(league, g.id, SportsViewModel.dayOf(g), o.market, o.arg, o.question, chance, o.marketChance, book?.source ?: "", why)
-                }
+                if (goals) goalsCards(g, data, notes, book, seed) else pointsCards(league, g, data, notes, book, seed)
                 Card {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         SmallLabel("Your prices and what you know", Modifier.weight(1f))
@@ -164,12 +155,7 @@ internal fun GamePage(league: League, g: GameRow, data: LeagueData, yours: Sport
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    if (!g.played) Button(onClick = { picking = true }, colors = ButtonDefaults.buttonColors(containerColor = P.Accent, contentColor = P.OnAccent)) { Text("Make a pick") }
                     OutlinedButton(onClick = { seed++ }) { Text("Play it again", color = P.Text) }
-                }
-                val existing = calls.filter { it.source.startsWith("sports:${league.id}:${g.id}:") }
-                if (existing.isNotEmpty()) {
-                    Text("In Forecasts: " + existing.joinToString(" · ") { "${it.question} (${Forecasts.percent(it.latest?.chances?.get(0) ?: 0.0)}%)" }, color = P.Muted, fontSize = 13.sp, lineHeight = 18.sp)
                 }
             }
         }
@@ -312,8 +298,8 @@ private fun goalsCards(g: GameRow, data: LeagueData, notes: GameNotes, book: Boo
         Versus("Draw", x.draw, fair?.get(2))
         Versus(g.away, x.awayWin, fair?.get(1))
         Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-            Stat("${Forecasts.percent(x.over(2.5))}%", "over 2.5 goals")
-            Stat("${Forecasts.percent(x.bothScore)}%", "both teams score")
+            Stat("${SportsLines.percent(x.over(2.5))}%", "over 2.5 goals")
+            Stat("${SportsLines.percent(x.bothScore)}%", "both teams score")
             Stat(f2(Odds.fairOdds(x.homeWin.coerceIn(0.01, 0.99))), "fair odds, ${g.home}")
         }
     }
@@ -403,7 +389,7 @@ private fun NotesDialog(g: GameRow, goals: Boolean, notes: GameNotes, book: Book
         if (prices.size == (if (goals) 3 else 2)) {
             val fair = Odds.fair(prices)
             Text(
-                "The book's margin: ${f1(Odds.margin(prices) * 100)}%. Without it: " + fair.joinToString(" · ") { "${Forecasts.percent(it)}%" },
+                "The book's margin: ${f1(Odds.margin(prices) * 100)}%. Without it: " + fair.joinToString(" · ") { "${SportsLines.percent(it)}%" },
                 color = P.Muted, fontSize = 13.sp
             )
         }
@@ -432,41 +418,5 @@ private fun NotesDialog(g: GameRow, goals: Boolean, notes: GameNotes, book: Book
             factors = factors + Factor(label.trim(), toHome, value.toDouble())
             label = ""; value = 0f
         }, enabled = label.isNotBlank() && value != 0f) { Text("Add the factor", color = P.Accent) }
-    }
-}
-
-@Composable
-internal fun PickDialog(offers: List<Offer>, onDismiss: () -> Unit, onPick: (Offer, Double, String) -> Unit) {
-    var chosen by remember { mutableStateOf(offers.firstOrNull()) }
-    var chance by remember { mutableFloatStateOf(((offers.firstOrNull()?.model ?: 0.5) * 100).roundToInt().toFloat().coerceIn(1f, 99f)) }
-    var why by remember { mutableStateOf("") }
-    EditDialog("Make a pick", onDismiss, {
-        chosen?.let { o -> onPick(o, chance / 100.0, "model ${Forecasts.percent(o.model)}%" + (o.marketChance?.let { m -> ", market ${Forecasts.percent(m)}%" } ?: "") + if (why.isBlank()) "" else ". $why") }
-        onDismiss()
-    }, canSave = chosen != null, saveLabel = "Pick it") {
-        offers.forEach { o ->
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                ChoicePill(o.label, chosen == o, { chosen = o; chance = (o.model * 100).roundToInt().toFloat().coerceIn(1f, 99f) })
-                Box(Modifier.weight(1f))
-                Text("${Forecasts.percent(o.model)}%" + (o.marketChance?.let { " · market ${Forecasts.percent(it)}%" } ?: ""), color = P.Muted, fontSize = 13.sp)
-            }
-        }
-        chosen?.let { o ->
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Your chance", color = P.Muted, fontSize = 14.sp, modifier = Modifier.weight(1f))
-                Text("${chance.roundToInt()}%", color = P.Accent, fontSize = 24.sp, fontFamily = SlothFonts.Serif)
-            }
-            Slider(
-                value = chance, onValueChange = { chance = it.roundToInt().toFloat() }, valueRange = 1f..99f, steps = 97,
-                colors = SliderDefaults.colors(thumbColor = P.Accent, activeTrackColor = P.Accent, inactiveTrackColor = P.Elevated)
-            )
-            Text(
-                "Starts at the model's ${Forecasts.percent(o.model)}%; move it if you know better." +
-                    (o.marketChance?.let { m -> " Against the market: ${signed(Odds.edgePoints(chance / 100.0, m))} points." } ?: ""),
-                color = P.Faint, fontSize = 12.sp, lineHeight = 16.sp
-            )
-        }
-        FormField("Why (optional)", why, { why = it.take(300) }, lines = 2)
-        Text("It goes to Forecasts, and marks itself when the result comes in. Paper only.", color = P.Faint, fontSize = 12.sp)
     }
 }

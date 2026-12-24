@@ -46,10 +46,9 @@ Wed"), **Continue** and **New chat**, **Favourites**, then three pillars and a q
 
 - **Learn**: the tutors (as favourites and practice dots), Core words, Flashcards, Dictionary, Music.
 - **Know**: Library, News, Atlas, Later.
-- **Weigh** (was Do, until 1.37): Markets, Sports and World. **Your record** is reached from
-  each of them (and the News's due calls); since 1.45 its line shows on Home only when one of
-  your own calls is due, as no tile lights up for those.
-- **Quiet row**: Chats, Personas, Models (with the model's name), Notes, Projects, the Lobster
+- **Weigh** (was Do, until 1.37): Markets and Sports. (Llama 2.16) World, Projects, the calls
+  (Your record, price calls, picks) and the pasted briefing were retired with their data.
+- **Quiet row**: Chats, Personas, Models (with the model's name), Notes, the Lobster
   (coral with a count when there's a catch), Ourjong (a separate mahjong app, opened from here),
   Arrange.
 - **Plain names on Home, own names inside** (1.44): the tiles say what a place is (Library, News,
@@ -193,49 +192,18 @@ Wed"), **Continue** and **New chat**, **Favourites**, then three pillars and a q
   them), each marked **followed** or not with a **slip** (late, skipped it, traded early, changed
   the size, didn't trust it); a new tested version starts its 60 again. **Sunday's review**
   looks back on the week (Monday to Sunday): the tickets, each rule's week against holding, each
-  idea against the week, price calls; then your **call** per rule (keep, change, take off paper)
+  idea against the week; then your **call** per rule (keep, change, take off paper)
   and **one line** for next week. A story's menu has **New idea from this story**. **Prices**
   (1.50): the Desk's order asks the Lobster for the shelf's series and whatever your rules read:
   any ticker, **crypto** (every day), **FX** pairs and any **FRED** series; bars carry **highs and
   lows**, for the **ATR** (a day's range as a share of the price) and **ATR stops** (risk per trade
   sizes against them). "Your rules need …" fetches what's missing; the daily order can be updated.
-- **Projects**: your own projects, one record each. **Phase** (Initiating, Planning, Executing,
-  Monitoring, Closing), **brief**, **milestones** ("late" once the due day has passed), **risks**
-  (score = likelihood × impact, 1 to 9: low, medium, high), **stakeholders** (the power/interest
-  grid: manage closely, keep satisfied, keep informed, monitor), **decisions**, **updates** (dated,
-  each with your **status**: on track, at risk, off track). The **facts sheet** is the record as
-  plain text with the sums done, attached to a chat. **Write it up** makes a **document**: built
-  on the tablet (risk register, stakeholder map) or written by the Scribe and kept with "Keep in
-  <project>". Personal projects, not team scheduling.
-- **Your record** (Forecasts until 1.41; still `forecasts` in code): every **call** (a question, its
-  outcomes, your **chance** for each, a **check date**), in **areas** (Markets, Sports, Politics,
-  Watchlist, Other) that fall into **places** (Markets, Sports, World, your own). **Call it** is the
-  one sheet calls are made on. The **reference** is the market's (or the crowd's) chance when you
-  called; you **beat the reference** when your Brier score is lower than its. **Reasoning**
-  (sound, partly, shaky) is rated when marking, kept apart from the result. A **price call** is a
-  level by a date on GLD, SLV or USD/JPY, **checked** against SlothDesk's closes (a **second
-  source** where there is one) and **confirmed** by you; its **evidence** stays on the call. Each change of chance keeps
-  its **reason**. **Marking** says what happened (or that it doesn't count). The **Brier score**
-  (0 never wrong, 0.25 a coin flip on a yes-or-no) is averaged over the days you held the call;
-  **calibration** is how often your calls at each level came true. A **market's chance** is one
-  you entered, from a percent or a **price** (decimal, American, fractional); the **margin** is
-  what a book's prices add up to over 100%. SlothDesk's ideas appear as calls, read in place.
-- **Briefing**: a paper pasted from elsewhere into the edition, read into **stories** (what it
-  says happened, why it matters, what's unclear, its **source rating**) and its **watchlist**
-  (what it **saw**, kept apart from its **speculation**). Its words, not checked on the tablet; **Check
-  it** sends a story to the Lobster. A **watch item** is a Watchlist call made from one, asked
-  about ("Did this happen?") at the top of the paper when its day comes.
-- **World** (1.42): **markets** you **follow** on Polymarket or Kalshi (a **ref**, from a pasted
-  link), the **crowd**'s chance of yes (their price, read by the Lobster; nothing traded), your
-  calls against it, **news on a call** (alerts from the Lobster watch tied to it) and
-  **settlements** proposed for you to confirm. Also your own questions and the briefing's watch items.
 - **Sports**: the **leagues** you follow; **games** and **races** with their **results**, brought by
   the Lobster; **tables** counted from them. A game has **ratings** (Elo, or attack and defence),
   your **factors** (points, goals or places toward one side, each with a reason) and a **book**
   (the prices: money lines, the home side's **spread**, the **total**). It's **played out** many
   times for its chances; **fair odds** are 1 ÷ chance; the **edge** is the model's chance less the
-  market's. A **pick** is a call in Forecasts that marks itself from the score; the **closing
-  line** is the market's last price before the start.
+  market's.
 
 ## House rules
 
@@ -263,12 +231,4 @@ Wed"), **Continue** and **New chat**, **Favourites**, then three pillars and a q
 | SlothBooks (your reading) vs Library (the app's reading) | using either for both |
 | tutor / partner | teacher, bot |
 | de facto borders | "real" borders, disputed borders |
-| status (yours, from an update) | health, score (nothing sets it for you) |
-| facts sheet | context, prompt data |
-| call, chance | bet, prediction, confidence |
 | Weigh | Do (the old name) |
-| pick (paper) | bet, wager, stake |
-| Your record | Forecasts (the old name), stats, scoreboard |
-| Call it (make a call) | predict, bet |
-| the crowd (a market's price) | the odds, the consensus, the truth |
-| briefing (pasted) | report, intel, digest |

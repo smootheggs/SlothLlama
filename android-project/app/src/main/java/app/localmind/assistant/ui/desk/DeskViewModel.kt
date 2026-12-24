@@ -18,13 +18,11 @@ import app.localmind.assistant.data.desk.PaperRun
 import app.localmind.assistant.data.desk.SavedRule
 import app.localmind.assistant.data.desk.WeekReview
 import app.localmind.assistant.data.files.readAtMost
-import app.localmind.assistant.data.forecasts.ForecastBook
 import app.localmind.assistant.data.trading.IdeaBook
 import app.localmind.assistant.domain.desk.DeskPath
 import app.localmind.assistant.domain.desk.PricesOrder
 import app.localmind.assistant.domain.desk.RuleCard
 import app.localmind.assistant.domain.desk.RuleWords
-import app.localmind.assistant.domain.forecasts.Call
 import app.localmind.assistant.domain.trading.Idea
 import app.localmind.assistant.data.lobster.LobsterMailbox
 import app.localmind.assistant.data.lobster.MailboxState
@@ -131,9 +129,6 @@ data class WeekFacts(
     val ideas: List<Idea>,
     /** Trade ideas whose review date has come. */
     val tradeIdeasDue: List<Idea>,
-    /** Price calls checked this week, and those still open. */
-    val callsSettled: List<Call>,
-    val callsOpen: List<Call>,
     val done: WeekReview?
 )
 
@@ -177,8 +172,7 @@ class DeskViewModel @Inject constructor(
     private val mailbox: LobsterMailbox,
     private val attachments: AttachmentStore,
     private val askInbox: AskInbox,
-    private val book: IdeaBook,
-    private val forecasts: ForecastBook
+    private val book: IdeaBook
 ) : ViewModel() {
 
     private val _ui = MutableStateFlow(DeskUi())
@@ -221,7 +215,6 @@ class DeskViewModel @Inject constructor(
         viewModelScope.launch {
             store.load()
             book.load()
-            runCatching { forecasts.load() }
             takeFromMailbox()
             recompute()
         }
@@ -633,14 +626,11 @@ class DeskViewModel @Inject constructor(
             )
         }.sortedBy { it.name }
         val onPaper = rules.mapNotNull { it.idea?.id }.toSet()
-        val calls = forecasts.calls.value.filter { it.price != null }
         return WeekFacts(
             sunday = sunday,
             rules = rules,
             ideas = ideas.filter { it.onPath && it.isOpen && it.id !in onPaper },
             tradeIdeasDue = ideas.filter { !it.onPath && it.isDue(sunday) },
-            callsSettled = calls.filter { !it.open && it.markedOn.isNotBlank() && LocalDate.parse(it.markedOn) in week },
-            callsOpen = calls.filter { it.open },
             done = s.reviews.firstOrNull { it.sunday == sunday.toString() }
         )
     }
@@ -670,7 +660,6 @@ class DeskViewModel @Inject constructor(
                 appendLine("Paper days: ${w.progress.days} of $PAPER_DAYS.")
             }
             f.ideas.forEach { appendLine("Another idea, not on paper yet: \"${it.thesis}\"") }
-            f.callsSettled.forEach { appendLine("Price call settled: ${it.question}") }
         }
         askInbox.post(
             LaunchRequest.Shared(

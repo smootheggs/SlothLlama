@@ -2,7 +2,6 @@ package app.localmind.assistant.ui.home
 
 import app.localmind.assistant.ui.chat.components.rememberFloatAsBubble
 import app.localmind.assistant.ui.common.Place
-import androidx.compose.material.icons.outlined.Checklist
 import app.localmind.assistant.data.home.HomeSettings
 import android.text.format.DateUtils
 import androidx.compose.material.icons.Icons
@@ -12,7 +11,6 @@ import androidx.compose.material.icons.outlined.MusicNote
 import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.TaskAlt
 import androidx.compose.material.icons.outlined.Newspaper
-import androidx.compose.material.icons.outlined.Balance
 import androidx.compose.material.icons.outlined.Calculate
 import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material.icons.outlined.Sailing
@@ -26,7 +24,6 @@ import app.localmind.assistant.ui.common.AppMessages
 import app.localmind.assistant.ui.trading.TradingViewModel
 import androidx.compose.material.icons.outlined.TrackChanges
 import androidx.compose.material.icons.outlined.Translate
-import androidx.compose.material.icons.outlined.WorkOutline
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -77,10 +74,6 @@ fun HomeRoute(
     onEdition: () -> Unit = {},
     /** The Atlas: the world map on the tablet. */
     onAtlas: () -> Unit = {},
-    /** Projects: the record of each project, and write-ups from it. */
-    onProjects: () -> Unit = {},
-    /** Forecasts: every call with a chance and a date. */
-    onForecasts: () -> Unit = {},
     /** Music: tuner, metronome, chords, scales, songbook, ear training. */
     onMusic: () -> Unit = {},
     /** (1.77) The Pinyin table. */
@@ -88,10 +81,8 @@ fun HomeRoute(
     /** (1.91) Practice: the tutors' corrections, and [practiceWorth] habits worth a card. */
     onPractice: () -> Unit = {},
     practiceWorth: Int = 0,
-    /** Sports: results from the Lobster, the models, and picks. */
+    /** Sports: results from the Lobster, and the models. */
     onSports: () -> Unit = {},
-    /** World: events you follow, the crowd's prices, and your calls against them (1.42). */
-    onWorld: () -> Unit = {},
     onCalc: () -> Unit = {},
     onNotes: () -> Unit,
     onDesk: () -> Unit = {},
@@ -113,15 +104,9 @@ fun HomeRoute(
     val home: HomeViewModel = hiltViewModel()
     val trading: TradingViewModel = hiltViewModel()
     val tradingStats by trading.stats.collectAsStateWithLifecycle()
-    val worldVm: app.localmind.assistant.ui.world.WorldViewModel = hiltViewModel()
-    val worldYours by worldVm.yours.collectAsStateWithLifecycle()
     val sportsVm: app.localmind.assistant.ui.sports.SportsViewModel = hiltViewModel()
     val sportsResults by sportsVm.results.collectAsStateWithLifecycle()
     val sportsYours by sportsVm.yours.collectAsStateWithLifecycle()
-    val forecastsVm: app.localmind.assistant.ui.forecasts.ForecastsViewModel = hiltViewModel()
-    val callList by forecastsVm.calls.collectAsStateWithLifecycle()
-    val projectsVm: app.localmind.assistant.ui.projects.ProjectsViewModel = hiltViewModel()
-    val projectList by projectsVm.projects.collectAsStateWithLifecycle()
     val backup by home.backup.collectAsStateWithLifecycle()
     val meaningOn by home.meaningOn.collectAsStateWithLifecycle()
     val settings by home.settings.collectAsStateWithLifecycle()
@@ -179,9 +164,6 @@ fun HomeRoute(
         HomeTile(Icons.Outlined.MusicNote, "Music", "", onMusic)
     )
 
-    // Watch items from the briefing whose day has come: marked in the paper.
-    val watchDue = callList.count { it.source == "briefing" && app.localmind.assistant.domain.forecasts.Forecasts.due(it, todayDate) }
-
     // Know: what you read (SlothBooks), what you note, and what's saved for later.
     val know = buildList {
         val reading = bookList.filter { !it.isPaper && it.status == app.localmind.assistant.domain.books.Status.READING }
@@ -211,14 +193,9 @@ fun HomeRoute(
                     Icons.Outlined.Newspaper, "News",
                     // (1.72.1) What's new is said on the tile's second line, like Library's and
                     // Later's, rather than as a badge over the icon.
-                    when {
-                        watchDue == 1 -> "1 to mark"
-                        watchDue > 1 -> "$watchDue to mark"
-                        unreadNews != null -> "${badgeCount(unreadNews)} new"
-                        else -> ""
-                    },
+                    unreadNews?.let { "${badgeCount(it)} new" } ?: "",
                     onEdition,
-                    if (unreadNews != null || watchDue > 0) Tone.ACCENT else Tone.QUIET,
+                    if (unreadNews != null) Tone.ACCENT else Tone.QUIET,
                     key = "edition"
                 )
             )
@@ -235,23 +212,20 @@ fun HomeRoute(
         )
     }
 
-    // Weigh: SlothDesk (strategies, ideas, price calls), Sports and World; Your record is the line beneath.
+    // Weigh: SlothDesk (strategies and ideas) and Sports.
     val act = buildList {
         val ideasDue = tradingStats.due
-        val priceDue = callList.count { it.price != null && app.localmind.assistant.domain.forecasts.Forecasts.due(it, todayDate) }
         add(
             HomeTile(
                 Icons.Outlined.ShowChart, "Markets",
                 when {
-                    priceDue == 1 -> "1 price call to check"
-                    priceDue > 1 -> "$priceDue price calls to check"
                     ideasDue == 1 -> "1 idea to review"
                     ideasDue > 1 -> "$ideasDue ideas to review"
                     ticketsToMark != null -> if (ticketsToMark == 1) "1 ticket to mark" else "$ticketsToMark tickets to mark"
                     else -> glance?.let { pricesAge(it.dataDate, todayDate) } ?: ""
                 },
                 onDesk,
-                if (ideasDue > 0 || priceDue > 0 || ticketsToMark != null) Tone.ACCENT else Tone.QUIET,
+                if (ideasDue > 0 || ticketsToMark != null) Tone.ACCENT else Tone.QUIET,
                 key = "desk"
             )
         )
@@ -269,53 +243,13 @@ fun HomeRoute(
                 key = "sports"
             )
         )
-        // World: lit with settlements to confirm and your own questions due; otherwise the first
-        // market you follow and the crowd's chance on it.
-        val toConfirm = callList.count { c ->
-            c.open && when {
-                c.source == "world:own" -> app.localmind.assistant.domain.forecasts.Forecasts.due(c, todayDate)
-                c.source.startsWith("world:") ->
-                    app.localmind.assistant.domain.world.WorldData.settlement(app.localmind.assistant.domain.world.WorldData.keyOf(c)?.let { worldYours.markets[it] }) != null
-                else -> false
-            }
-        }
-        val firstMarket = app.localmind.assistant.domain.world.WorldData.followed(worldYours).firstOrNull { it.chance != null && it.status == "open" }
-        add(
-            HomeTile(
-                Icons.Outlined.Balance, "World",
-                when {
-                    toConfirm == 1 -> "1 to confirm"
-                    toConfirm > 1 -> "$toConfirm to confirm"
-                    firstMarket != null -> "${firstMarket.question.take(36).trimEnd()}… · crowd ${app.localmind.assistant.domain.forecasts.Forecasts.percent(firstMarket.chance!!)}%"
-                    else -> ""
-                },
-                onWorld,
-                if (toConfirm > 0) Tone.ACCENT else Tone.QUIET,
-                key = "world",
-                badge = toConfirm.takeIf { it > 0 }?.let(::badgeCount)
-            )
-        )
     }
-
-    // Projects (in the bottom row since 1.41): lit when a milestone is late, across your projects.
-    val current = projectList.filter { !it.archived }
-    val glances = current.map { app.localmind.assistant.domain.projects.Projects.glance(it, todayDate) }
-    val late = glances.sumOf { it.overdue.size }
-    val projectsTile =
-        HomeTile(
-            Icons.Outlined.WorkOutline, "Projects",
-            // The bottom row shows a short status only when a milestone is late.
-            if (late > 0) "$late late" else "",
-            onProjects,
-            if (late > 0) Tone.ACCENT else Tone.QUIET,
-            key = "projects"
-        )
 
     // (1.73) Home's tools: what isn't a pillar of its own. Chats is one of the five places now, and
     // Personas and Models sit under Settings (Personas also behind the favourites' "+").
     val calcTile = HomeTile(Icons.Outlined.Calculate, "Calculator", "", onCalc, key = "calculator")
     val notesTile = HomeTile(Icons.Outlined.StickyNote2, "Notes", "", onNotes, key = "notes")
-    val tools = listOf(calcTile, notesTile, projectsTile) + buildList {
+    val tools = listOf(calcTile, notesTile) + buildList {
         // The Lobster is a place you go, not a thing to weigh: it joined this row in 1.37.
         // A catch still shows: the Lobster's coral, with the count.
         if (onLobster != null && lobsterLine != null) {
@@ -358,21 +292,6 @@ fun HomeRoute(
     val favourites = settings.favourites.mapNotNull { id -> ui.personas.firstOrNull { it.id == id } }
     val favouriteNotes = favourites.mapNotNull { p -> practisedAgo(lastByPersona[p.id], todayDate, zone)?.let { p.id to it } }.toMap()
 
-    // Your record lives in the places you make calls (Sports, World, Markets, the News) since
-    // 1.45. Home shows its line only when a call no tile lights up is due to be marked: price
-    // calls light Markets, the paper's watch items light News, followed markets light World.
-    val uncovered = callList.count { c ->
-        app.localmind.assistant.domain.forecasts.Forecasts.due(c, todayDate) &&
-            c.price == null && c.source != "briefing" && !c.source.startsWith("world:")
-    }
-
-    // (1.74) Your record, as a tile: on Know's "The world", and pinnable.
-    val recordTile = HomeTile(
-        Icons.Outlined.Checklist, "Your record",
-        if (uncovered > 0) "$uncovered to mark" else "every call, and how it went",
-        onForecasts, if (uncovered > 0) Tone.ACCENT else Tone.QUIET, key = "record"
-    )
-
     when (page) {
         Place.LEARN -> {
             val groups = tutorGroups(ui.personas)
@@ -407,8 +326,8 @@ fun HomeRoute(
                 Place.KNOW,
                 listOf(
                     PlaceSection("Reading", tiles = knowArranged),
-                    PlaceSection("The world", tiles = actArranged + recordTile),
-                    PlaceSection("Your own", tiles = listOf(notesTile, projectsTile))
+                    PlaceSection("The world", tiles = actArranged),
+                    PlaceSection("Your own", tiles = listOf(notesTile))
                 )
             )
             return
@@ -417,17 +336,16 @@ fun HomeRoute(
     }
 
     // (1.74) Today: only what's waiting, from every place, each card saying where it's from. A
-    // lit tile is one that needs you (cards due, unread news, a catch, a late milestone); Later
+    // lit tile is one that needs you (cards due, unread news, a catch, ideas to review); Later
     // counts when something's saved to read.
     val today = buildList {
         learn.filter { it.tone.needsYou }.forEach { add(TodayItem("Learn", it)) }
         knowArranged.filter { it.tone.needsYou || (it.key == "later" && it.detail.isNotBlank()) }.forEach { add(TodayItem("Know", it)) }
         actArranged.filter { it.tone.needsYou }.forEach { add(TodayItem("The world", it)) }
-        if (uncovered > 0) add(TodayItem("The world", recordTile))
         tools.filter { it.tone.needsYou }.forEach { add(TodayItem(if (it.key == "lobster") "Lobster" else "Yours", it)) }
     }
     // Pinned: any place, by its key, in your order. What isn't pinned can be.
-    val pinnable = (tools + knowArranged + actArranged + recordTile + learn).distinctBy { it.key }
+    val pinnable = (tools + knowArranged + actArranged + learn).distinctBy { it.key }
     val pinned = settings.pinned.mapNotNull { key -> pinnable.firstOrNull { it.key == key } }
 
     HomeScreen(

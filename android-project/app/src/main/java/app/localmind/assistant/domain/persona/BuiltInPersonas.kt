@@ -300,9 +300,9 @@ object BuiltInPersonas {
     )
 
     /**
-     * Writes project documents (a charter, a status report, a retro…) from the facts sheet a
-     * project in Projects attaches. It only words what it's given: the app has already counted
-     * and dated everything, and anything missing stays a [bracket] for you to fill.
+     * Writes project documents (a charter, a status report, a retro…) from the facts you give it
+     * in the chat. It only words what it's given, and anything missing stays a [bracket] for you
+     * to fill.
      */
     val SCRIBE = Persona(
         id = "persona-scribe",

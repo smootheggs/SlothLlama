@@ -1,5 +1,7 @@
 package app.localmind.assistant.ui.sports
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -12,34 +14,28 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.localmind.assistant.data.sports.SportsYours
-import app.localmind.assistant.domain.forecasts.Forecasts
 import app.localmind.assistant.domain.sports.DriverOdds
 import app.localmind.assistant.domain.sports.Factor
 import app.localmind.assistant.domain.sports.LeagueData
-import app.localmind.assistant.domain.sports.Market
+import app.localmind.assistant.domain.sports.SportsLines
 import app.localmind.assistant.domain.sports.SportsModels
 import app.localmind.assistant.ui.common.ChoicePill
 import app.localmind.assistant.ui.common.EditDialog
@@ -49,7 +45,6 @@ import app.localmind.assistant.ui.common.SmallLabel
 import app.localmind.assistant.ui.theme.SlothPalette as P
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.time.LocalDate
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -61,7 +56,6 @@ internal fun RacePage(o: Opened, data: LeagueData, yours: SportsYours, vm: Sport
     val factors = yours.raceFactors["f1:$round"].orEmpty()
     var seed by remember { mutableIntStateOf(1) }
     var adding by remember { mutableStateOf(false) }
-    var picking by remember { mutableStateOf(false) }
     val before = remember(data.races, round) { data.races.filter { it.round < round } }
     val odds by produceState(emptyList<DriverOdds>(), before, factors, seed) {
         value = withContext(Dispatchers.Default) { SportsModels.race(before, factors, seed = seed) }
@@ -101,10 +95,10 @@ internal fun RacePage(o: Opened, data: LeagueData, yours: SportsYours, vm: Sport
                                 Text(d.team, color = P.Faint, fontSize = 11.sp, maxLines = 1)
                             }
                             Text(d.avg?.let { String.format(Locale.ENGLISH, "%.1f", it) } ?: "—", color = P.Muted, fontSize = 13.sp, modifier = Modifier.width(56.dp))
-                            Text("${Forecasts.percent(d.dnfRate)}%", color = P.Muted, fontSize = 13.sp, modifier = Modifier.width(56.dp))
-                            Text("${Forecasts.percent(d.win)}%", color = P.Accent, fontSize = 13.sp, fontWeight = FontWeight.Medium, modifier = Modifier.width(56.dp))
-                            Text("${Forecasts.percent(d.podium)}%", color = P.Text, fontSize = 13.sp, modifier = Modifier.width(56.dp))
-                            Text("${Forecasts.percent(d.points)}%", color = P.Muted, fontSize = 13.sp, modifier = Modifier.width(56.dp))
+                            Text("${SportsLines.percent(d.dnfRate)}%", color = P.Muted, fontSize = 13.sp, modifier = Modifier.width(56.dp))
+                            Text("${SportsLines.percent(d.win)}%", color = P.Accent, fontSize = 13.sp, fontWeight = FontWeight.Medium, modifier = Modifier.width(56.dp))
+                            Text("${SportsLines.percent(d.podium)}%", color = P.Text, fontSize = 13.sp, modifier = Modifier.width(56.dp))
+                            Text("${SportsLines.percent(d.points)}%", color = P.Muted, fontSize = 13.sp, modifier = Modifier.width(56.dp))
                         }
                     }
                     Text(
@@ -127,26 +121,12 @@ internal fun RacePage(o: Opened, data: LeagueData, yours: SportsYours, vm: Sport
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    if (race.results.isEmpty() && odds.isNotEmpty()) {
-                        Button(onClick = { picking = true }, colors = ButtonDefaults.buttonColors(containerColor = P.Accent, contentColor = P.OnAccent)) { Text("Make a pick") }
-                    }
                     OutlinedButton(onClick = { seed++ }) { Text("Run it again", color = P.Text) }
                 }
             }
         }
     }
     if (adding) RaceFactorDialog(odds.map { it.driver }, onDismiss = { adding = false }) { vm.saveRaceFactors(round, factors + it) }
-    if (picking) {
-        val offers = odds.take(8).flatMap { d ->
-            listOf(
-                Offer(Market.WIN, d.driver, "${d.driver} wins", "${d.driver} wins the ${race.name}", d.win, null),
-                Offer(Market.PODIUM, d.driver, "${d.driver} on the podium", "${d.driver} finishes on the podium at the ${race.name}", d.podium, null)
-            )
-        }
-        PickDialog(offers, onDismiss = { picking = false }) { pick, chance, why ->
-            vm.pick(o.league, round.toString(), runCatching { LocalDate.parse(race.date) }.getOrDefault(LocalDate.now()), pick.market, pick.arg, pick.question, chance, null, "", why)
-        }
-    }
 }
 
 @Composable

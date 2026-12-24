@@ -129,9 +129,6 @@ fun ChatScreen(
     /** The persona the edition asked for desk notes, and where its reply is kept. */
     deskPersonaId: String? = null,
     onKeepOnDesk: ((String) -> Unit)? = null,
-    /** Who a project asked (the Scribe or the Grill) and the project's name, while that ask is open. */
-    projectAsk: Pair<String, String>? = null,
-    onKeepInProject: ((String) -> Unit)? = null,
     /**
      * (1.76) Set when the chat is shown in a bubble over another app: just this chat, its tutor's
      * name, the model and a way into the app, with no chat list.
@@ -276,8 +273,6 @@ fun ChatScreen(
                 onSaveRule = if (persona.id == BuiltInPersonas.TRADER.id) onSaveRule else null,
                 onSaveGist = if (persona.id == BuiltInPersonas.LIBRARIAN.id) onSaveGist else null,
                 onKeepOnDesk = if (persona.id == deskPersonaId) onKeepOnDesk else null,
-                onKeepInProject = if (projectAsk != null && persona.id == projectAsk.first) onKeepInProject else null,
-                projectName = projectAsk?.second,
                 onProposal = viewModel::decideProposal
             ),
             LocalWordTapAction provides wordTap,

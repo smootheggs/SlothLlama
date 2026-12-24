@@ -1,13 +1,9 @@
 package app.localmind.assistant.ui.sports
 
+import androidx.compose.runtime.getValue
 import app.localmind.assistant.ui.common.AppMessages
 import app.localmind.assistant.ui.common.room
-import app.localmind.assistant.ui.home.WIDE
-import app.localmind.assistant.ui.common.Preset
-import app.localmind.assistant.ui.common.CallItSheet
 import app.localmind.assistant.domain.sports.Market
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.activity.compose.BackHandler
@@ -31,30 +27,24 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.localmind.assistant.data.sports.SportsYours
-import app.localmind.assistant.domain.forecasts.Call
-import app.localmind.assistant.domain.forecasts.Forecasts
 import app.localmind.assistant.domain.sports.GameRow
 import app.localmind.assistant.domain.sports.Kind
 import app.localmind.assistant.domain.sports.League
 import app.localmind.assistant.domain.sports.LeagueData
-import app.localmind.assistant.domain.sports.SportsBundle
 import app.localmind.assistant.domain.sports.SportsLines
 import app.localmind.assistant.domain.sports.SportsModels
 import app.localmind.assistant.ui.common.ChoicePill
@@ -77,18 +67,17 @@ internal fun whenOf(g: GameRow): String =
         .getOrDefault(g.date.take(10))
 
 /**
- * Sports, under Weigh: games and results the Lobster brings, tables worked out from them, and your
- * picks. A game opens to its numbers: ratings, your factors and prices, and the game played out.
+ * Sports, under Weigh: games and results the Lobster brings, and tables worked out from them. A
+ * game opens to its numbers: ratings, your factors and prices, and the game played out.
  */
 @Composable
-fun SportsScreen(viewModel: SportsViewModel, onBack: () -> Unit, onForecasts: () -> Unit) {
+fun SportsScreen(viewModel: SportsViewModel, onBack: () -> Unit) {
     val results by viewModel.results.collectAsStateWithLifecycle()
     val yours by viewModel.yours.collectAsStateWithLifecycle()
     val tab by viewModel.tab.collectAsStateWithLifecycle()
     val chosen by viewModel.league.collectAsStateWithLifecycle()
     val opened by viewModel.opened.collectAsStateWithLifecycle()
     val message by viewModel.message.collectAsStateWithLifecycle()
-    val calls by viewModel.calls.collectAsStateWithLifecycle()
     LaunchedEffect(message) {
         message?.let { AppMessages.show(it, long = true); viewModel.clearMessage() }
     }
@@ -120,13 +109,12 @@ fun SportsScreen(viewModel: SportsViewModel, onBack: () -> Unit, onForecasts: ()
                 ) {
                     when {
                         results == null -> Setup(yours, viewModel)
-                        tab == SportsTab.PICKS -> Picks(calls, results!!, onForecasts)
                         league == null || data == null -> {
                             EmptyLine("Nothing for ${league?.label ?: "this league"} yet. Ask the Lobster, or pick another.")
                             Setup(yours, viewModel)
                         }
                         tab == SportsTab.TABLES -> Tables(league, data)
-                        else -> Games(league, data, yours, calls, viewModel)
+                        else -> Games(league, data, yours, viewModel)
                     }
                     Text(
                         "Results from ESPN's scoreboard and Jolpica-F1, through the Lobster. Ratings, tables and chances are worked out on the tablet. Paper only: nothing is ever bet.",
@@ -142,7 +130,7 @@ fun SportsScreen(viewModel: SportsViewModel, onBack: () -> Unit, onForecasts: ()
         val d = data
         if (o != null && d != null) {
             if (o.league.kind == Kind.RACE) RacePage(o, d, yours, viewModel)
-            else d.games.firstOrNull { it.id == o.id }?.let { g -> GamePage(o.league, g, d, yours, calls, viewModel) }
+            else d.games.firstOrNull { it.id == o.id }?.let { g -> GamePage(o.league, g, d, yours, viewModel) }
                 ?: Text("That game isn't here any more.", color = P.Muted, modifier = Modifier.padding(24.dp))
         }
     }
@@ -194,30 +182,28 @@ private fun Setup(yours: SportsYours, vm: SportsViewModel) {
 }
 
 @Composable
-private fun Games(league: League, data: LeagueData, yours: SportsYours, calls: List<Call>, vm: SportsViewModel) {
+private fun Games(league: League, data: LeagueData, yours: SportsYours, vm: SportsViewModel) {
     if (league.kind == Kind.RACE) return Races(league, data, vm)
     val today = LocalDate.now()
     val coming = data.games.filter { !it.played && SportsViewModel.dayOf(it) >= today.minusDays(1) }.take(40)
     val done = data.games.filter { it.played }.sortedByDescending { it.date }.take(30)
     Section("Coming up", note = if (coming.isEmpty()) null else "Tap a game for its numbers") {
         if (coming.isEmpty()) EmptyLine("No games in the next two weeks.")
-        coming.forEach { g -> GameRowView(league, g, data, yours, calls, vm) }
+        coming.forEach { g -> GameRowView(league, g, data, yours, vm) }
     }
     Section("Results") {
         if (done.isEmpty()) EmptyLine("No results yet.")
-        done.forEach { g -> GameRowView(league, g, data, yours, calls, vm) }
+        done.forEach { g -> GameRowView(league, g, data, yours, vm) }
     }
 }
 
 @Composable
-private fun GameRowView(league: League, g: GameRow, data: LeagueData, yours: SportsYours, calls: List<Call>, vm: SportsViewModel) {
+private fun GameRowView(league: League, g: GameRow, data: LeagueData, yours: SportsYours, vm: SportsViewModel) {
     val notes = yours.notes[vm.key(league, g.id)]
     val book = notes?.book ?: SportsLines.fromLine(g)
-    // The model's favourite, for games still to come (a quick look; the page plays it out), as a
-    // pick you can call from the row: its chance, and the market's with the margin out if there's a price.
+    // The model's favourite, for games still to come (a quick look; the page plays it out): its
+    // chance, and the market's with the margin out if there's a price.
     val lean = remember(g.id, data.games.size, notes) { if (g.played || g.state == "in") null else quickOffer(league, g, data, notes?.factors.orEmpty(), book) }
-    val picked = calls.firstOrNull { it.open && it.source.startsWith("sports:${league.id}:${g.id}:") }
-    var calling by remember { mutableStateOf(false) }
     Row(
         Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(RoundedCornerShape(12.dp)).clickable { vm.open(Opened(league, g.id)) }.padding(vertical = 8.dp, horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -235,45 +221,11 @@ private fun GameRowView(league: League, g: GameRow, data: LeagueData, yours: Spo
             g.state == "in" -> Text("on now", color = P.Accent, fontSize = 13.sp)
             lean != null -> {
                 Column(horizontalAlignment = Alignment.End) {
-                    Text("${lean.label} ${Forecasts.percent(lean.model)}%", color = P.Muted, fontSize = 13.sp, maxLines = 1)
-                    lean.marketChance?.let { m -> Text("market ${Forecasts.percent(m)}%", color = P.Faint, fontSize = 11.sp, maxLines = 1) }
-                }
-                if (picked != null) {
-                    Text(
-                        "picked · ${picked.latest?.chances?.firstOrNull()?.let { Forecasts.percent(it) } ?: "—"}%",
-                        color = P.Accent, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1,
-                        modifier = Modifier.clip(RoundedCornerShape(16.dp)).background(P.AccentSoft).padding(horizontal = 10.dp, vertical = 6.dp)
-                    )
-                } else {
-                    Text(
-                        "Call it", color = P.Accent, fontSize = 13.sp, fontWeight = FontWeight.Medium,
-                        modifier = Modifier.heightIn(min = 40.dp).clip(RoundedCornerShape(20.dp)).clickable { calling = true }.padding(horizontal = 12.dp, vertical = 10.dp)
-                    )
+                    Text("${lean.label} ${SportsLines.percent(lean.model)}%", color = P.Muted, fontSize = 13.sp, maxLines = 1)
+                    lean.marketChance?.let { m -> Text("market ${SportsLines.percent(m)}%", color = P.Faint, fontSize = 11.sp, maxLines = 1) }
                 }
             }
         }
-    }
-    if (calling && lean != null) {
-        CallItSheet(
-            where = "Sports · ${league.label}",
-            question = lean.question,
-            context = "Model ${Forecasts.percent(lean.model)}%" +
-                (lean.marketChance?.let { " · market ${Forecasts.percent(it)}% (${book?.source ?: "the line"}, margin out)" } ?: " · no price yet") +
-                (if (notes?.factors.isNullOrEmpty()) "" else " · with your factors"),
-            start = lean.model,
-            presets = listOfNotNull(
-                Preset("Model ${Forecasts.percent(lean.model)}%", lean.model),
-                lean.marketChance?.let { Preset("Market ${Forecasts.percent(it)}%", it) }
-            ) + listOf(0.55, 0.7, 0.8).map { Preset("${Forecasts.percent(it)}", it) },
-            settles = "Marks itself from the final score. Nothing to remember.",
-            fixedCheckOn = SportsViewModel.dayOf(g).toString(),
-            onDismiss = { calling = false },
-            onCall = { _, chance, _, why ->
-                val c = chance ?: lean.model
-                val made = "model ${Forecasts.percent(lean.model)}%" + (lean.marketChance?.let { m -> ", market ${Forecasts.percent(m)}%" } ?: "")
-                vm.pick(league, g.id, SportsViewModel.dayOf(g), lean.market, lean.arg, lean.question, c, lean.marketChance, book?.source ?: "", if (why.isBlank()) made else "$made. $why")
-            }
-        )
     }
 }
 
@@ -353,43 +305,4 @@ private fun Tables(league: League, data: LeagueData) {
             }
         }
     }
-}
-
-@Composable
-private fun Picks(calls: List<Call>, results: SportsBundle, onForecasts: () -> Unit) {
-    val mine = calls.filter { it.source.startsWith("sports:") }.sortedByDescending { it.createdAt }
-    // Beating the closing line: the market's chance at the start against the one you picked at.
-    val clv = mine.mapNotNull { c ->
-        val pick = SportsLines.pickOf(c.source) ?: return@mapNotNull null
-        val atPick = c.market.firstOrNull()?.chances?.get(0) ?: return@mapNotNull null
-        val g = results.leagues[pick.league.id]?.games?.firstOrNull { it.id == pick.id } ?: return@mapNotNull null
-        val fair = SportsLines.fromLine(g)?.fair(false) ?: return@mapNotNull null
-        val closing = when (pick.market) {
-            app.localmind.assistant.domain.sports.Market.HOME -> fair[0]
-            app.localmind.assistant.domain.sports.Market.AWAY -> fair[1]
-            else -> return@mapNotNull null
-        }
-        (closing - atPick) * 100
-    }
-    Section("Your picks", note = if (mine.isEmpty()) null else "Kept in Forecasts; each marks itself when its result comes in") {
-        if (mine.isEmpty()) EmptyLine("Open a game and make a pick: it goes to Forecasts with your chance and the market's.")
-        mine.take(40).forEach { c ->
-            Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(c.question, color = P.Text, fontSize = 15.sp, fontFamily = SlothFonts.Serif, modifier = Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Text("${Forecasts.percent(c.latest?.chances?.get(0) ?: 0.0)}%", color = P.Text, fontSize = 14.sp)
-                Text(
-                    when { c.void -> "void"; c.happened == 0 -> "won"; c.happened == 1 -> "lost"; else -> "open" },
-                    color = when (c.happened) { 0 -> P.Success; 1 -> P.Warning; else -> P.Faint }, fontSize = 13.sp, modifier = Modifier.width(44.dp)
-                )
-            }
-        }
-    }
-    if (clv.isNotEmpty()) {
-        val avg = clv.average()
-        Text(
-            String.format(Locale.ENGLISH, "Against the closing line: %+.1f points on average over %d money-line picks. Above 0 means the price moved your way after you picked.", avg, clv.size),
-            color = P.Muted, fontSize = 14.sp, lineHeight = 20.sp
-        )
-    }
-    OutlinedButton(onClick = onForecasts) { Text("Your record", color = P.Text) }
 }

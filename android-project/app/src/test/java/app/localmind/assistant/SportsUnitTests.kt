@@ -67,7 +67,7 @@ class SportsUnitTests {
     }
 
     @Test
-    fun `goals: every score adds to one, and the stronger side is likelier`() {
+    fun `in football every score adds to one, and the stronger side is likelier`() {
         val league = listOf(
             game("a", 1, "Reds", "Blues", 3, 0), game("b", 2, "Blues", "Reds", 0, 2),
             game("c", 3, "Greens", "Blues", 1, 1), game("d", 4, "Reds", "Greens", 2, 1)
@@ -82,7 +82,7 @@ class SportsUnitTests {
     }
 
     @Test
-    fun `races: the quickest is likeliest, and the championship counts places`() {
+    fun `in races the quickest is likeliest, and the championship counts places`() {
         val races = (1..3).map { r ->
             RaceRow(r, "Race $r", "2026-0$r-01", listOf(
                 Finish(1, "A Driver", "Team One", "Finished"),
@@ -127,22 +127,6 @@ class SportsUnitTests {
         assertEquals("2.05", s.homeMoney)
         assertEquals("3.50", s.draw)
         assertEquals("3.70", s.awayMoney)
-    }
-
-    @Test
-    fun `picks settle from the score`() {
-        val src = SportsLines.source(League.NBA, "9", Market.HOME_LINE, "-1.5")
-        val pick = SportsLines.pickOf(src)!!
-        assertEquals(Market.HOME_LINE, pick.market)
-        val won = game("9", 9, "Hawks", "Hornets", 110, 105)
-        assertEquals(true, SportsLines.outcome(pick, won, null))
-        assertEquals(false, SportsLines.outcome(pick, won.copy(awayScore = 109), null))
-        assertNull(SportsLines.outcome(SportsLines.pickOf(SportsLines.source(League.NBA, "9", Market.OVER, "215"))!!, won, null)) // exactly 215: a push
-        assertNull(SportsLines.outcome(pick, won.copy(state = "pre", homeScore = null, awayScore = null), null))
-        val race = RaceRow(4, "R", "2026-04-01", listOf(Finish(1, "A Driver", status = "Finished"), Finish(2, "B Driver", status = "Finished")))
-        assertEquals(true, SportsLines.outcome(SportsLines.pickOf(SportsLines.source(League.F1, "4", Market.WIN, "A Driver"))!!, null, race))
-        assertEquals(true, SportsLines.outcome(SportsLines.pickOf(SportsLines.source(League.F1, "4", Market.PODIUM, "B Driver"))!!, null, race))
-        assertNull(SportsLines.pickOf("idea:1"))
     }
 
     @Test

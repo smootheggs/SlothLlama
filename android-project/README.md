@@ -16,7 +16,7 @@ mailbox folder with SlothLlama and never anything more.
 and Know, as a rail on the left (the SlothLlama mark on top, Search and Settings at the foot) or,
 on a phone held upright, a bar along the bottom with a fifth button you choose (Settings to
 start). Learn and Know each have a page with everything in them; Know's includes The world
-(Markets, Sports, World). Home is Today: your chats, what's waiting, favourites and what you've
+(Markets, Sports). Home is Today: your chats, what's waiting, favourites and what you've
 pinned, with Edit beside what it changes. Pages sit in a clipped area beside the rail and leave
 the mark to it (`LocalRailShown`); only the app's frame pads for the navigation bar. A layout's size is read in its own scope, never from a box nested inside it (1.74.1). (1.75) The chat list holds only chats (New chat, search, conversations
 by day); the top bar holds the chat's title, the model chip and ⋯; an empty chat shows the persona
@@ -379,38 +379,10 @@ the pictures to `app/build/outputs/roborazzi/`.
   the sea, the globe's grid and atlas lettering; shaded relief (Natural Earth's, public domain,
   about 3 MB) switches on and off. Upright, the map takes the top half and the country's card,
   or the world's, the rest.
-- **World** (1.42, with SlothLobster 1.10). Home → Weigh → World: events you follow on Polymarket
-  and Kalshi (paste a link: elections, central banks, anything with a market), the **crowd's**
-  chance of yes on each and how it moved this week, read from their public market data by the
-  Lobster when you open World (at most every six hours; nothing is traded and nothing about you is
-  sent). **Call it** on a market and the crowd's chance at that moment is your call's reference.
-  Have the Lobster watch the news on a call and its alerts show on the call: "Still 55%?" with
-  −5 / Keep / +5. When a market settles, the result is shown with its source and you confirm it.
-  Your own questions and the briefing's watch items sit here too. Sideways, the list stays on the
-  left and the market (the crowd and you over time, how it settles, your reasons) opens beside it.
-- **Weigh, streamlined** (1.41). Calls are made where you see them and marked where you made
-  them. **Call it** is one sheet everywhere (rising from the bottom upright, opening at the side
-  when the tablet lies on its side): a game row in Sports, a line the briefing's watchlist saw, a
-  price level in SlothDesk. Picks mark themselves from the score; a watch item asks **Did this
-  happen?** at the top of the Express when its day comes. SlothDesk's new **Price calls** tab:
-  GLD, SLV or USD/JPY above or below a level at the close on a day, checked against SlothDesk's
-  prices (and FRED's daily rate for USD/JPY): it proposes the result with its sources and you
-  confirm; too near the level, sources that disagree, or no prices for the day, and it asks.
-  Forecasts is now **Your record** (opened from Sports, World, SlothDesk's menu and the paper's due
-  calls; on Home only when one of your own calls is due, since 1.45): calibration, the Brier score, the
-  record **by place** (Markets, Sports, World, your own), how often you **beat the reference**
-  (the market, the price or the crowd when you called), and **reasoning against result** when you
-  rate a call as you mark it. Projects moved to the bottom row. Sports, SlothDesk's price calls and
-  Your record lay out side by side when the tablet lies on its side.
-- **The Briefing** (1.40). A briefing written elsewhere (a scheduled Grok task, say) can't always
-  be shared, so copy it and paste it into The Sloth Express → Briefing. It's read into its parts:
-  each story with its region, what it says happened, why it matters in its view, what's unclear,
-  and its own rating of its sources as dots; then the watchlist, with what it saw kept apart from
-  its speculation. Nothing is guessed: what doesn't fit the template is kept as written. A story
-  opens its place on the Atlas, can be sent to the Lobster to check (it comes back with sources),
-  or talked over with the Trader. Each thing the watchlist saw can become a **watch item** (a
-  Watchlist call in Forecasts with a check date and, if you like, your chance) or a news watch for
-  the Lobster. Briefings are kept 30 days and are in backups; the desk's card sees the last day's.
+- **Retired in 2.16**: Projects, World, the calls (Your record, SlothDesk's price calls and
+  Sports' picks) and the pasted Briefing left the app, with their data: it's deleted on the first
+  start of 2.16, an older backup's parts for them are passed over, and an old World order's catch
+  can only be dismissed. The Scribe and the Grill stay as personas to talk to.
 - **Sports** (1.39, with SlothLobster 1.9). Home → Weigh → Sports: the leagues you follow (NBA,
   NFL, F1 and football: the Premier League, LaLiga, Bundesliga, Serie A, Ligue 1, MLS, the
   Champions League). The Lobster brings this season's results and the next two weeks' games from
@@ -421,9 +393,7 @@ the pictures to `app/build/outputs/roborazzi/`.
   pasted in any style (the book's margin is taken out); then the game played 20,000 times on the
   tablet: the margins, the chance of each result, cover and total, fair odds, and the model
   against the market. F1: each driver's chance to win, reach the podium or score, from recent
-  races and your factors. **Make a pick** puts it in Forecasts with your chance and the market's;
-  it marks itself when the result comes in, and Your picks shows how often you beat the closing
-  line. Paper only: nothing is ever bet. Your prices and factors are in backups.
+  races and your factors. Paper only: nothing is ever bet. Your prices and factors are in backups.
 - **Music** (1.38). Home → Learn → Music, all played and heard on the tablet. **Tuner**: guitar
   tunings (standard, Drop D, DADGAD, open G and D, half a step down) with each string's note to
   play, or chromatic; for saxophone it shows the note as written for alto, tenor or soprano, and
@@ -436,26 +406,6 @@ the pictures to `app/build/outputs/roborazzi/`.
   words, or ChordPro); move it to another key, put a capo on (chords then show as the shapes you
   play), tap a chord for its shape, and let it scroll while you play. **Ear**: intervals and chord
   types, played and guessed; the tally isn't kept. Songs are in backups.
-- **Weigh and Forecasts** (1.37). Home's third pillar is now **Weigh**: SlothDesk, Forecasts and
-  Projects (Sports joins it next). The Lobster moved to the bottom row; a catch still
-  shows there in coral, with its count. **Forecasts** keeps every call with a chance and a date: a
-  yes-or-no, one of several outcomes, or above or below a number. Change your chance whenever you
-  learn something, with a line on why; add a market's chance or price if you like (33%, 1.87, −115,
-  20/23). On the check day, mark what happened. The tablet keeps the score: the Brier score
-  (averaged over each day you held the call, so being right early counts) and how often your 60%,
-  70%, 80% calls came true. SlothDesk's ideas join in at the conviction you saved them with, read
-  in place. Tabs for Markets, Sports, Politics, the Watchlist and Other. In backups.
-- **Projects** (1.36). Home → Do → Projects: one page per project with the record a project
-  manager keeps: the phase (Initiating, Planning, Executing, Monitoring, Closing), the brief (goal,
-  sponsor, scope in and out, constraints, success measures, deadline), milestones, risks
-  (likelihood × impact, scored on the tablet), stakeholders on the power/interest grid, decisions,
-  and dated updates with the status you give them. Counts, late milestones, days to the deadline
-  and risk scores are worked out in code. **Write it up** builds a risk register or stakeholder
-  map on the tablet, or hands the **Scribe** persona a facts sheet made from the record for a
-  charter, one-pager, status report, retrospective or closeout: it only words what's there, and
-  anything you haven't written stays a [bracket]. **Grill the plan** opens the **Grill** persona,
-  which interviews you one question at a time and writes a decision record. Keep either reply with
-  the button under it and it's filed with the project, to read, copy or share. In backups.
 - **Organising SlothBooks.** The default shelves (All, Reading, Up next, To read, Read,
   Reference) are always there; make your own with **+ New shelf**, rename or remove them from
   their ⋯ (the books stay), and put a book on any of them from its card. **Group by** author,
@@ -536,8 +486,8 @@ the pictures to `app/build/outputs/roborazzi/`.
   tall. The left page is now: the time, today in Chinese, a hello, Continue and New chat,
   **Today** (flashcards due, what the Lobster brought back, SlothDesk's tickets, the weekly
   backup), **Favourites**, Learn and the day's Chinese. The right page is places: Know (Library,
-  News, Atlas, Later) and Weigh (Markets, Sports, World, then Your record). The quiet row (Chats,
-  Personas, Models, Notes, Projects, the Lobster) runs under both pages on one line
+  News, Atlas, Later) and Weigh (Markets and Sports). The quiet row (Chats,
+  Personas, Models, Notes, the Lobster) runs under both pages on one line
   (1.44). OLED black with a moss-green accent, kept for the main action and live numbers; coral
   is the Lobster's. Home uses plain names; the places keep theirs inside (Library → SlothBooks,
   News → The Sloth Express, Markets → SlothDesk).
