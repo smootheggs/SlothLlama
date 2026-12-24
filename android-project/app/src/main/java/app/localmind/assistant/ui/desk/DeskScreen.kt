@@ -277,7 +277,7 @@ internal fun PricesLine(
             color = P.Warning, fontSize = 13.sp, modifier = Modifier.padding(start = 20.dp, top = 2.dp))
     }
     s.pricesNotes.take(3).forEach {
-        Text("· $it", color = P.Faint, fontSize = 12.sp, modifier = Modifier.padding(start = 20.dp, top = 2.dp))
+        Text("· $it", color = P.Faint, fontSize = 13.sp, modifier = Modifier.padding(start = 20.dp, top = 2.dp))
     }
     // What your rules read and the prices don't have yet (1.50): the Lobster fetches any of it.
     val needs = ui.waiting.values.flatten().distinct()
@@ -302,7 +302,7 @@ internal fun PricesLine(
 @Composable
 internal fun Figure(label: String, value: String, modifier: Modifier) {
     Column(modifier) {
-        Text(label, color = P.Faint, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(label, color = P.Faint, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text(value, color = P.Text, fontSize = 22.sp, style = Numbers, modifier = Modifier.padding(top = 2.dp))
     }
 }
@@ -325,7 +325,7 @@ internal fun GateRow(g: Gate) {
             fontSize = 14.sp, modifier = Modifier.width(22.dp))
         Column {
             Text(g.name, color = P.Text, fontSize = 13.sp)
-            Text(g.detail, color = P.Faint, fontSize = 12.sp)
+            Text(g.detail, color = P.Faint, fontSize = 13.sp)
         }
     }
 }
@@ -386,7 +386,7 @@ internal fun Footer() {
         "Simulated results: daily data, fills at the next open, slippage, commission, borrow and financing costs " +
             "included; options are modelled from the volatility index, not real quotes. Past results don't promise " +
             "future ones. This is a practice desk, not advice, and it never connects to a broker.",
-        color = P.Faint, fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(vertical = 16.dp)
+        color = P.Faint, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(vertical = 16.dp)
     )
 }
 

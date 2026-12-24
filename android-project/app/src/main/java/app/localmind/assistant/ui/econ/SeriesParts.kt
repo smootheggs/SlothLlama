@@ -231,7 +231,7 @@ internal class SeriesSections(private val vm: EconViewModel, private val act: Se
                     val on = k.fit != null && k.fit.aicc == best
                     val c = if (on) P.Accent else P.Text
                     Text("(${o.p}, ${o.d}, ${o.q})${if (!o.constant && o.d < 2) " no ${if (o.d == 0) "mean" else "drift"}" else ""}", color = c, fontSize = 13.sp, modifier = Modifier.weight(1.6f))
-                    if (k.fit == null) Text("doesn't fit", color = P.Faint, fontSize = 12.sp, modifier = Modifier.weight(3f), textAlign = TextAlign.End)
+                    if (k.fit == null) Text("doesn't fit", color = P.Faint, fontSize = 13.sp, modifier = Modifier.weight(3f), textAlign = TextAlign.End)
                     else {
                         Text(fmt(k.fit.aicc, 4), color = c, fontSize = 13.sp, fontFamily = Mono, modifier = Modifier.weight(1f), textAlign = TextAlign.End)
                         Text(fmt(k.fit.sigma2, 3), color = P.Muted, fontSize = 13.sp, fontFamily = Mono, modifier = Modifier.weight(1f), textAlign = TextAlign.End)
@@ -503,7 +503,7 @@ internal fun Correlogram(r: DoubleArray, band: Double, title: String, height: In
     val outside = r.indices.filter { abs(r[it]) > band }.map { it + 1 }
     val spoken = "$title, ${r.size} lags. Outside the band: ${if (outside.isEmpty()) "none" else outside.joinToString(", ")}"
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(title, color = P.Muted, fontSize = 12.sp, style = Serif)
+        Text(title, color = P.Muted, fontSize = 13.sp, style = Serif)
         Canvas(Modifier.fillMaxWidth().height(height.dp).semantics { contentDescription = spoken }) {
             val top = 4.dp.toPx(); val bottom = 4.dp.toPx()
             val h = size.height - top - bottom

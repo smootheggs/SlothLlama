@@ -169,7 +169,7 @@ fun ChatInputBar(
                 ) {
                     Text(
                         "Editing your message",
-                        color = P.Accent, fontSize = 12.sp, fontWeight = FontWeight.Medium,
+                        color = P.Accent, fontSize = 13.sp, fontWeight = FontWeight.Medium,
                         modifier = Modifier.weight(1f)
                     )
                     IconButton(onClick = onCancelEdit, modifier = Modifier.size(24.dp)) {
@@ -191,7 +191,7 @@ fun ChatInputBar(
                         Row(Modifier.padding(bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                             Icon(toolIcon(tool), contentDescription = null, tint = P.Faint, modifier = Modifier.size(14.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text(text, color = P.Faint, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(text, color = P.Faint, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
                 }
@@ -199,7 +199,7 @@ fun ChatInputBar(
                     Row(Modifier.padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                         CircularProgressIndicator(Modifier.size(12.dp), color = P.Accent, strokeWidth = 1.5.dp)
                         Spacer(Modifier.width(8.dp))
-                        Text("Looking in your library…", color = P.Accent, fontSize = 12.sp)
+                        Text("Looking in your library…", color = P.Accent, fontSize = 13.sp)
                     }
                 }
                 BasicTextField(
@@ -312,7 +312,7 @@ private fun AttachButton(enabled: Boolean, onPhoto: () -> Unit, onDocument: () -
                 text = {
                     Column {
                         Text("Document", color = P.Text)
-                        Text("PDF, EPUB, HTML or text", color = P.Faint, fontSize = 12.sp)
+                        Text("PDF, EPUB, HTML or text", color = P.Faint, fontSize = 13.sp)
                     }
                 },
                 leadingIcon = { Icon(Icons.Outlined.Description, contentDescription = null, tint = P.Muted) },
@@ -351,7 +351,7 @@ private fun HandsFreeBar(state: HandsFreeState, level: Float, onStop: () -> Unit
                 },
                 color = P.Text, fontSize = 15.sp
             )
-            Text("Hands-free · pause to send", color = P.Faint, fontSize = 12.sp)
+            Text("Hands-free · pause to send", color = P.Faint, fontSize = 13.sp)
         }
         RoundAction(onClick = onStop, filled = true, contentDescription = "Stop hands-free") { tint ->
             Icon(Icons.Default.Stop, null, tint = tint, modifier = Modifier.size(18.dp))
@@ -378,7 +378,7 @@ private fun VoiceBar(state: VoiceInputState, level: Float, onFinish: () -> Unit,
             Spacer(Modifier.width(8.dp))
             Column(Modifier.weight(1f)) {
                 Text("Listening…", color = P.Text, fontSize = 15.sp)
-                Text("Tap ✓ when you're done", color = P.Faint, fontSize = 12.sp)
+                Text("Tap ✓ when you're done", color = P.Faint, fontSize = 13.sp)
             }
             IconButton(onClick = onCancel) {
                 Icon(Icons.Default.Close, contentDescription = "Discard recording", tint = P.Muted)
@@ -453,7 +453,7 @@ private fun PersonaChip(
                                 fontSize = 14.sp, fontWeight = FontWeight.Medium
                             )
                             if (persona.tagline.isNotBlank()) {
-                                Text(persona.tagline, color = P.Muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(persona.tagline, color = P.Muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         }
                     },

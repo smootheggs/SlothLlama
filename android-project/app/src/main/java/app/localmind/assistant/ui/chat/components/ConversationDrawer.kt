@@ -33,7 +33,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Archive
 import androidx.compose.material.icons.outlined.DeleteOutline
@@ -200,7 +199,7 @@ private fun NewChatButton(onClick: () -> Unit) {
     Row(
         Modifier
             .heightIn(min = 44.dp)
-            .clip(RoundedCornerShape(22.dp))
+            .clip(SlothShapes.Round)
             .background(P.Inverse)
             .clickable(role = Role.Button, onClick = onClick)
             .padding(start = 12.dp, end = 16.dp),
@@ -227,7 +226,7 @@ private fun SearchField(query: String, onChange: (String) -> Unit) {
         Modifier
             .fillMaxWidth()
             .heightIn(min = 48.dp)
-            .clip(RoundedCornerShape(24.dp))
+            .clip(SlothShapes.Round)
             .background(P.Elevated)
             .padding(start = 16.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -251,7 +250,7 @@ private fun SearchField(query: String, onChange: (String) -> Unit) {
         if (query.isNotEmpty()) {
             Icon(
                 Icons.Outlined.Close, contentDescription = "Clear search", tint = P.Faint,
-                modifier = Modifier.size(44.dp).clip(RoundedCornerShape(22.dp)).clickable(role = Role.Button) { onChange("") }.padding(13.dp)
+                modifier = Modifier.size(44.dp).clip(SlothShapes.Round).clickable(role = Role.Button) { onChange("") }.padding(13.dp)
             )
         }
     }

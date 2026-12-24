@@ -74,7 +74,7 @@ fun WordCard(
     }
     val reading = CoreText.reading(word, language)
     if (reading.isNotBlank()) Text(reading, color = P.Accent, lineHeight = 24.sp, fontSize = 17.sp)
-    Text(tagLine(word, language), color = P.Faint, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
+    Text(tagLine(word, language), color = P.Faint, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp))
 
     Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Action(Icons.AutoMirrored.Filled.VolumeUp, "Listen") { actions.onSpeak(spoken) }
@@ -208,11 +208,11 @@ private fun FrenchGrammar(word: CoreWord, actions: CardActions) {
 private fun FormGrid(header: List<Pair<String, String>>, rows: List<Pair<String, String>>, labels: List<String>) {
     Row {
         Spacer(Modifier.width(96.dp))
-        header.forEach { (_, h) -> Text(h, color = P.Faint, fontSize = 12.sp, modifier = Modifier.weight(1f)) }
+        header.forEach { (_, h) -> Text(h, color = P.Faint, fontSize = 13.sp, modifier = Modifier.weight(1f)) }
     }
     rows.forEachIndexed { i, (a, b) ->
         Row(Modifier.padding(top = 6.dp)) {
-            Text(labels[i], color = P.Faint, fontSize = 12.sp, modifier = Modifier.width(96.dp).padding(top = 2.dp))
+            Text(labels[i], color = P.Faint, fontSize = 13.sp, modifier = Modifier.width(96.dp).padding(top = 2.dp))
             Text(a, color = P.Text, fontSize = 16.sp, modifier = Modifier.weight(1f))
             Text(b, color = P.Text, fontSize = 16.sp, modifier = Modifier.weight(1f))
         }

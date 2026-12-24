@@ -459,7 +459,7 @@ private fun PapersList(
                         color = P.Muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis
                     )
                 }
-                if (p.fresh) Text("New", color = P.Accent, fontSize = 12.sp, modifier = Modifier.padding(end = 6.dp))
+                if (p.fresh) Text("New", color = P.Accent, fontSize = 13.sp, modifier = Modifier.padding(end = 6.dp))
                 StatusDot(p.status)
                 IconButton(onClick = { onCard(p) }) {
                     Icon(Icons.Outlined.Info, contentDescription = "${p.title}: its card", tint = P.Muted, modifier = Modifier.size(20.dp))
@@ -585,19 +585,19 @@ private fun BookCard(
         if (dates.isNotEmpty()) Text(dates.joinToString(" · "), color = P.Muted, fontSize = 13.sp, modifier = Modifier.padding(top = 10.dp))
         if (book.status == Status.READING) ProgressEditor(book) { p, upTo -> vm.setProgress(book, p, upTo) }
 
-        Text("Reading in", color = P.Faint, fontSize = 12.sp, modifier = Modifier.padding(top = 14.dp, bottom = 6.dp))
+        Text("Reading in", color = P.Faint, fontSize = 13.sp, modifier = Modifier.padding(top = 14.dp, bottom = 6.dp))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             val langs = (READING_LANGUAGES + listOf(book.language, book.readIn)).filter { it.isNotBlank() }.distinct()
             langs.forEach { l -> Pill(l, selected = book.readingIn == l, quiet = true, small = true) { vm.edit(book) { it.copy(readIn = if (l == it.language) "" else l) } } }
         }
-        Text("Your copy", color = P.Faint, fontSize = 12.sp, modifier = Modifier.padding(top = 12.dp, bottom = 6.dp))
+        Text("Your copy", color = P.Faint, fontSize = 13.sp, modifier = Modifier.padding(top = 12.dp, bottom = 6.dp))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             FORMATS.forEach { f -> Pill(f, selected = book.format == f, quiet = true, small = true) { vm.edit(book) { it.copy(format = if (it.format == f) "" else f) } } }
         }
         if (book.status == Status.READ || book.status == Status.READING || book.rating > 0) {
             Stars(book.rating) { r -> vm.edit(book) { it.copy(rating = if (it.rating == r) 0 else r) } }
         }
-        Text("Tags", color = P.Faint, fontSize = 12.sp, modifier = Modifier.padding(top = 12.dp, bottom = 6.dp))
+        Text("Tags", color = P.Faint, fontSize = 13.sp, modifier = Modifier.padding(top = 12.dp, bottom = 6.dp))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             (MOODS + PACES).forEach { t ->
                 Pill(t, selected = t in book.tags, quiet = true, small = true) {
@@ -692,7 +692,7 @@ private fun BookCard(
                     book.format.isNotBlank() -> "No file · ${book.format}"
                     else -> ""
                 },
-                color = P.Faint, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 220.dp)
+                color = P.Faint, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 220.dp)
             )
         }
     }
@@ -703,14 +703,14 @@ private fun BookCard(
 @Composable
 private fun ShelfChips(book: Book, shelves: List<UserShelf>, vm: BooksViewModel) {
     var naming by remember { mutableStateOf(false) }
-    Text("Shelves", color = P.Faint, fontSize = 12.sp, modifier = Modifier.padding(top = 14.dp, bottom = 6.dp))
+    Text("Shelves", color = P.Faint, fontSize = 13.sp, modifier = Modifier.padding(top = 14.dp, bottom = 6.dp))
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         shelves.forEach { s -> Pill(s.name, selected = s.id in book.shelves, quiet = true, small = true) { vm.setOnShelf(book, s, s.id !in book.shelves) } }
         Box(
             Modifier.heightIn(min = 40.dp).clip(SlothShapes.Card).border(1.dp, P.BorderStrong, SlothShapes.Card)
                 .clickable(role = Role.Button) { naming = true }.padding(horizontal = 12.dp),
             contentAlignment = Alignment.Center
-        ) { Text(if (shelves.isEmpty()) "+ Make a shelf for it" else "+ New shelf", color = P.Muted, fontSize = 12.sp) }
+        ) { Text(if (shelves.isEmpty()) "+ Make a shelf for it" else "+ New shelf", color = P.Muted, fontSize = 13.sp) }
     }
     if (naming) NameDialog("New shelf for ${book.title}", "", onDone = { vm.createShelf(it, addTo = book); naming = false }, onDismiss = { naming = false })
 }
@@ -721,7 +721,7 @@ private fun Label(text: String, right: String? = null) {
         Text(text, color = P.Muted, style = app.localmind.assistant.ui.theme.SlothType.Section)
         if (right != null) {
             Text(
-                right, color = P.Faint, fontSize = 12.sp,
+                right, color = P.Faint, fontSize = 13.sp,
                 modifier = Modifier.padding(start = 12.dp).border(1.dp, P.Border, SlothShapes.Field).padding(horizontal = 8.dp, vertical = 1.dp)
             )
         }
@@ -752,7 +752,7 @@ private fun ProgressEditor(book: Book, onSave: (Int, String) -> Unit) {
 @Composable
 private fun Stars(rating: Int, onRate: (Int) -> Unit) {
     Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text("Rating", color = P.Faint, fontSize = 12.sp, modifier = Modifier.width(56.dp))
+        Text("Rating", color = P.Faint, fontSize = 13.sp, modifier = Modifier.width(56.dp))
         (1..5).forEach { r ->
             IconButton(onClick = { onRate(r) }, modifier = Modifier.size(44.dp)) {
                 Icon(
@@ -779,7 +779,7 @@ private fun Quotes(book: Book, onChange: (List<String>) -> Unit) {
     var draft by remember(book.id) { mutableStateOf("") }
     Text(
         if (book.quotes.isEmpty()) "Quotes you kept" else "Quotes you kept · ${book.quotes.size}",
-        color = P.Faint, fontSize = 12.sp, modifier = Modifier.padding(top = 14.dp, bottom = 6.dp)
+        color = P.Faint, fontSize = 13.sp, modifier = Modifier.padding(top = 14.dp, bottom = 6.dp)
     )
     book.quotes.forEachIndexed { i, q ->
         Row(
@@ -915,7 +915,7 @@ private fun Insights(s: ShelfStats, modifier: Modifier, wide: Boolean, onAsk: (S
 @Composable
 private fun Figure(label: String, value: String, detail: String, modifier: Modifier, accent: Boolean = false) {
     Column(modifier.clip(SlothShapes.Card).background(P.Card).padding(14.dp)) {
-        Text(label, color = P.Faint, fontSize = 12.sp)
+        Text(label, color = P.Faint, fontSize = 13.sp)
         Text(value, color = if (accent) P.Accent else P.Text, lineHeight = 24.sp, fontSize = 26.sp, fontWeight = FontWeight.Medium)
         Text(detail, color = P.Muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
@@ -944,14 +944,14 @@ private fun BookEditor(start: Book, isNew: Boolean, onSave: (Book) -> Unit, onDi
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet, containerColor = P.Card) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).padding(bottom = 28.dp)) {
             Text(if (isNew) (if (b.isPaper) "New paper" else "New book") else "Edit details", color = P.Text, lineHeight = 24.sp, fontSize = 20.sp, fontWeight = FontWeight.Medium)
-            Text("The catalogue half of the card. Your reading is kept separately.", color = P.Faint, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
+            Text("The catalogue half of the card. Your reading is kept separately.", color = P.Faint, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp))
             Field("Title", b.title, "") { b = b.copy(title = it) }
             Field("Author", b.author, "As you'd file it: Jane Austen, Ezra Klein and Derek Thompson") { b = b.copy(author = it) }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Box(Modifier.weight(1f)) { Field("Year", year, "First published; -440 for 440 BC", number = true) { year = it } }
                 Box(Modifier.weight(2f)) { Field("Written in", b.language, "English, French, Classical Chinese…") { b = b.copy(language = it) } }
             }
-            Text("Form", color = P.Faint, fontSize = 12.sp, modifier = Modifier.padding(top = 14.dp, bottom = 6.dp))
+            Text("Form", color = P.Faint, fontSize = 13.sp, modifier = Modifier.padding(top = 14.dp, bottom = 6.dp))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Forms.ALL.forEach { f -> Pill(f, selected = b.form == f, quiet = true, small = true) { b = b.copy(form = f) } }
             }
@@ -1004,7 +1004,7 @@ private fun CoverSheet(book: Book, all: List<Book>, vm: BooksViewModel, onDismis
                         },
                         color = P.Muted, fontSize = 14.sp, lineHeight = 20.sp
                     )
-                    Text("Covers stay on this tablet and aren't in backups.", color = P.Faint, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
+                    Text("Covers stay on this tablet and aren't in backups.", color = P.Faint, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp))
                 }
             }
             Label("Found by the Lobster")

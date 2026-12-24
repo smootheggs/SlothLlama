@@ -35,7 +35,7 @@ fun SlothTopBar(
                         maxLines = 1, overflow = TextOverflow.Ellipsis
                     )
                     if (subtitle != null) {
-                        Text(subtitle, color = P.Muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(subtitle, color = P.Muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             },

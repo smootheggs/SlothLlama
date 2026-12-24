@@ -76,7 +76,7 @@ fun ReviewScreen(ui: DeskUi, vm: DeskViewModel, onBack: () -> Unit) {
                             Row2("The idea", "“${i.thesis}”" + (if (i.wrongIf.isNotBlank()) " Wrong if: ${i.wrongIf}" else "") +
                                 " Does the week fit it? One week is little to go on; note it if it doesn't.")
                         }
-                        Text("Your call for next week", color = P.Faint, fontSize = 12.sp, modifier = Modifier.padding(top = 14.dp, bottom = 6.dp))
+                        Text("Your call for next week", color = P.Faint, fontSize = 13.sp, modifier = Modifier.padding(top = 14.dp, bottom = 6.dp))
                         Choices(listOf("keep" to "Keep paper-trading it", "change" to "Change a setting (a new try)", "retire" to "Take it off paper"),
                             calls.value[w.key].orEmpty()) { c ->
                             calls.value = calls.value + (w.key to c)
@@ -95,7 +95,7 @@ fun ReviewScreen(ui: DeskUi, vm: DeskViewModel, onBack: () -> Unit) {
                             Text("“${i.thesis.lineSequence().first().take(160)}”", color = P.Text, fontSize = 14.sp, lineHeight = 20.sp,
                                 modifier = Modifier.padding(top = 6.dp))
                             Text((item?.line ?: "Idea") + if (i.isDue(sunday)) " · its review date has come" else "",
-                                color = P.Faint, fontSize = 12.sp)
+                                color = P.Faint, fontSize = 13.sp)
                         }
                     }
                 }
@@ -106,7 +106,7 @@ fun ReviewScreen(ui: DeskUi, vm: DeskViewModel, onBack: () -> Unit) {
                             Text("${i.instrument} ${i.direction}: ${i.thesis.lineSequence().first().take(140)}", color = P.Text, fontSize = 14.sp,
                                 lineHeight = 20.sp, modifier = Modifier.padding(top = 6.dp))
                         }
-                        Text("On the Trade ideas tab.", color = P.Faint, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
+                        Text("On the Trade ideas tab.", color = P.Faint, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp))
                     }
                 }
 
@@ -125,7 +125,7 @@ fun ReviewScreen(ui: DeskUi, vm: DeskViewModel, onBack: () -> Unit) {
                     }
                 }
                 Text("About five minutes. It's the step that turns tickets into a record you can learn from.",
-                    color = P.Faint, fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(top = 12.dp))
+                    color = P.Faint, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(top = 12.dp))
                 Spacer(Modifier.height(32.dp))
             }
         }
@@ -134,6 +134,6 @@ fun ReviewScreen(ui: DeskUi, vm: DeskViewModel, onBack: () -> Unit) {
 
 @Composable
 private fun Row2(label: String, text: String) {
-    Text(label, color = P.Faint, fontSize = 12.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(top = 10.dp))
+    Text(label, color = P.Faint, fontSize = 13.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(top = 10.dp))
     Text(text, color = P.Text, fontSize = 14.sp, lineHeight = 20.sp)
 }

@@ -103,7 +103,7 @@ internal fun RacePage(o: Opened, data: LeagueData, yours: SportsYours, vm: Sport
                     }
                     Text(
                         "Form is the average finishing place over the last six races; Out is the chance of not finishing, from how often they didn't. A spread of about two and a half places either way.",
-                        color = P.Faint, fontSize = 12.sp, lineHeight = 16.sp
+                        color = P.Faint, fontSize = 13.sp, lineHeight = 18.sp
                     )
                 }
                 Card {

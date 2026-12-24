@@ -142,7 +142,7 @@ fun FencedCodeBlock(
             Text(
                 text = language.ifBlank { "code" }.lowercase(),
                 color = P.Faint,
-                fontSize = 12.sp,
+                fontSize = 13.sp,
                 fontWeight = FontWeight.Medium
             )
             IconButton(

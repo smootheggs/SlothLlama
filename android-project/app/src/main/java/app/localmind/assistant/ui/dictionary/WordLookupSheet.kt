@@ -128,7 +128,7 @@ fun WordLookupContent(
             // A Cantonese word CC-CEDICT doesn't have: its reading, then each character.
             Text(lookup.word, color = P.Text, lineHeight = 24.sp, fontSize = 36.sp, fontWeight = FontWeight.Medium)
             lookup.cantoneseReading?.let { Text("Jyutping  $it", color = P.Accent, fontSize = 16.sp) }
-            Text("Cantonese word · meanings of each character:", color = P.Faint, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
+            Text("Cantonese word · meanings of each character:", color = P.Faint, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp))
             lookup.characters.forEach { entry ->
                 HorizontalDivider(color = P.Border, modifier = Modifier.padding(vertical = 12.dp))
                 EntryBlock(entry, script, language, compact = true, onSave = onSave, onSyllable = onSyllable)

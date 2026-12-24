@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
@@ -410,7 +409,7 @@ private fun SourceRow(n: Int, s: EdStory, setup: EditionSetup, onShelf: Boolean,
 @Composable
 private fun SourceAction(icon: ImageVector, label: String, enabled: Boolean, on: Boolean, onClick: () -> Unit) {
     Box(
-        Modifier.size(44.dp).clip(RoundedCornerShape(22.dp))
+        Modifier.size(44.dp).clip(SlothShapes.Round)
             .clickable(role = Role.Button, enabled = enabled, onClickLabel = label, onClick = onClick)
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center

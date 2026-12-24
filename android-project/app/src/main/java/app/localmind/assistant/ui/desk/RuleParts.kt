@@ -152,7 +152,7 @@ internal fun NumberField(label: String, text: String, onChange: (String) -> Unit
             modifier = Modifier.fillMaxWidth()
         )
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(spec.range(), color = P.Faint, fontSize = 12.sp, modifier = Modifier.weight(1f))
+            Text(spec.range(), color = P.Faint, fontSize = 13.sp, modifier = Modifier.weight(1f))
             if (spec.min < 0) {
                 TextButton(onClick = { onChange(if (text.trim().startsWith("-")) text.trim().removePrefix("-") else "-" + text.trim()) }) {
                     Text("±", color = P.Accent, fontSize = 16.sp)
@@ -249,7 +249,7 @@ internal fun TickerDialog(title: String, value: String, options: List<String>, o
     SmallDialog(title, onDismiss, canSave = ok, onSave = { onSave(text) }) {
         TextInput("Ticker", text, { text = it }, upper = true, error = text.isNotBlank() && !ok, hint = "GLD")
         if (text.isNotBlank() && text !in options) {
-            Text("No prices for $text yet: the Lobster can fetch them, or import a file.", color = P.Warning, fontSize = 12.sp)
+            Text("No prices for $text yet: the Lobster can fetch them, or import a file.", color = P.Warning, fontSize = 13.sp)
         }
         Suggestions(options, setOf(text)) { text = it }
     }

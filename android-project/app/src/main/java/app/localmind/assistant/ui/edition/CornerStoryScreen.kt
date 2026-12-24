@@ -124,7 +124,7 @@ fun CornerStoryScreen(view: StoryView, vm: EditionViewModel, onBack: () -> Unit)
                         }
                         Text(
                             listOf(view.story.outlet, "read on the tablet").filter { it.isNotBlank() }.joinToString(" · "),
-                            color = P.Faint, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp)
+                            color = P.Faint, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp)
                         )
                     }
 
@@ -163,7 +163,7 @@ fun CornerStoryScreen(view: StoryView, vm: EditionViewModel, onBack: () -> Unit)
                             KeyWordRow(idiom, chinese)
                         }
                     }
-                    if (view.levelNote.isNotBlank()) Text(view.levelNote, color = P.Faint, fontSize = 12.sp, lineHeight = 17.sp)
+                    if (view.levelNote.isNotBlank()) Text(view.levelNote, color = P.Faint, fontSize = 13.sp, lineHeight = 18.sp)
 
                     HorizontalDivider(color = P.Border, modifier = Modifier.padding(top = 8.dp))
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -201,7 +201,7 @@ private fun KeyWordRow(k: KeyWord, chinese: Boolean) {
         Text(k.meaning, color = P.Text, fontSize = 14.sp, modifier = Modifier.weight(1f), maxLines = 2)
         Text(
             listOf(k.note, if (k.known) "in your cards" else "new").filter { it.isNotBlank() }.joinToString(" · "),
-            color = if (k.known) P.Faint else P.Accent, fontSize = 12.sp, modifier = Modifier.padding(start = 8.dp)
+            color = if (k.known) P.Faint else P.Accent, fontSize = 13.sp, modifier = Modifier.padding(start = 8.dp)
         )
     }
     HorizontalDivider(color = P.Border)

@@ -208,7 +208,7 @@ internal fun EditionSettings(setup: EditionSetup, personas: List<Persona>, vm: E
                             Text(s.name, color = P.Text, fontSize = 15.sp)
                             Text(
                                 Sections.summary(s).ifBlank { s.sources.joinToString(", ", transform = Editions::sourceLabel) },
-                                color = P.Faint, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis
+                                color = P.Faint, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis
                             )
                         }
                         QuietButton("Edit", muted = true) { vm.openSection(s, isNew = false) }
@@ -284,7 +284,7 @@ internal fun EditionSettings(setup: EditionSetup, personas: List<Persona>, vm: E
                             Text(lang?.label ?: c.name, color = if (c.on) P.Text else P.Faint, fontSize = 15.sp)
                             Text(
                                 (c.sources.take(1).map(Editions::sourceLabel) + listOfNotNull(c.topic.takeIf { it.isNotBlank() }?.let { "topic: $it" }, lang?.help)).joinToString(" · "),
-                                color = P.Faint, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis
+                                color = P.Faint, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis
                             )
                         }
                         Stepper(c.count, 1, 4) { n -> vm.edit { st -> st.copy(plan = st.plan.copy(corners = st.plan.corners.mapIndexed { j, x -> if (j == i) x.copy(count = n) else x })) } }
@@ -307,7 +307,7 @@ internal fun EditionSettings(setup: EditionSetup, personas: List<Persona>, vm: E
                 }
                 Text(
                     "Mandarin key words are those above your HSK level, set in Settings → Tutors.",
-                    color = P.Faint, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp)
+                    color = P.Faint, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp)
                 )
 
                 SectionHead("The desk")
@@ -318,7 +318,7 @@ internal fun EditionSettings(setup: EditionSetup, personas: List<Persona>, vm: E
                         Badge(p.badge, 28.dp)
                         Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                             Text(p.name, color = P.Text, fontSize = 15.sp)
-                            Text(p.tagline, color = P.Faint, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(p.tagline, color = P.Faint, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                         OnSwitch(seated, "${p.name} on the desk") { on ->
                             vm.edit { st -> st.copy(desk = if (on) (st.desk + p.id).distinct() else st.desk - p.id) }
@@ -327,7 +327,7 @@ internal fun EditionSettings(setup: EditionSetup, personas: List<Persona>, vm: E
                 }
                 Text(
                     "A crypto or equities desk: make the persona in Personas, then seat it here. Its notes are written in a chat, from the edition's headlines and SlothDesk's prices.",
-                    color = P.Faint, fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(top = 6.dp)
+                    color = P.Faint, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(top = 6.dp)
                 )
             }
 
@@ -501,7 +501,7 @@ internal fun OnSwitch(checked: Boolean, description: String, onChange: (Boolean)
 internal fun WordChips(label: String, detail: String, words: List<String>, onChange: (List<String>) -> Unit) {
     var adding by remember { mutableStateOf("") }
     Column(Modifier.padding(vertical = 6.dp)) {
-        Text("$label · $detail", color = P.Faint, fontSize = 12.sp)
+        Text("$label · $detail", color = P.Faint, fontSize = 13.sp)
         FlowRow(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             words.forEach { w -> Pill("$w  ×", selected = true, quiet = true, small = true) { onChange(words - w) } }
         }
@@ -579,7 +579,7 @@ private fun SourcesDialog(
                 Field("Sources, one a line", lines, "https://…/rss.xml\nsearch: gold OR silver\ntop", lines = 5) { lines = it.take(2_000) }
                 Text(
                     "A feed or a page that lists stories (sites without a feed), \"search:\" and words for a news search, or \"top\" for the region's top stories. At most six.",
-                    color = P.Faint, fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(top = 6.dp)
+                    color = P.Faint, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(top = 6.dp)
                 )
                 if (topic != null) Field("Topic (words to prefer)", newTopic, "economy, trade") { newTopic = it.take(80) }
             }

@@ -74,7 +74,7 @@ fun FromYourReading(modifier: Modifier = Modifier) {
         }
         Text(
             "Spaced like flashcards: what you remember comes back less often. All of them are in Library › Highlights.",
-            color = P.Faint, fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(top = 8.dp)
+            color = P.Faint, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(top = 8.dp)
         )
     }
 }
@@ -99,7 +99,7 @@ fun HighlightsList(modifier: Modifier = Modifier) {
     }
     LazyColumn(modifier.fillMaxSize().padding(horizontal = 24.dp)) {
         item {
-            Text("${all.size} highlight${if (all.size == 1) "" else "s"}", color = P.Faint, fontSize = 12.sp, modifier = Modifier.padding(vertical = 10.dp))
+            Text("${all.size} highlight${if (all.size == 1) "" else "s"}", color = P.Faint, fontSize = 13.sp, modifier = Modifier.padding(vertical = 10.dp))
         }
         items(all, key = { it.id }) { h ->
             Passage(h, Highlights.next(h, today)) {
@@ -128,7 +128,7 @@ private fun Passage(h: Highlight, line: String, actions: @Composable () -> Unit)
             "“${h.text}”", color = P.Text, fontSize = 15.sp, lineHeight = 23.sp,
             fontFamily = SlothFonts.Serif, fontStyle = if (chinese) FontStyle.Normal else FontStyle.Italic
         )
-        Text(listOf(h.title, h.where, line).filter { it.isNotBlank() }.joinToString(" · "), color = P.Faint, fontSize = 12.sp)
+        Text(listOf(h.title, h.where, line).filter { it.isNotBlank() }.joinToString(" · "), color = P.Faint, fontSize = 13.sp)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { actions() }
     }
 }

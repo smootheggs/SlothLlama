@@ -202,7 +202,7 @@ private fun AskBody(subject: AskSubject, vm: AskViewModel, onClose: (() -> Unit)
 
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(
-                Modifier.weight(1f).heightIn(min = 44.dp).clip(RoundedCornerShape(22.dp)).background(P.Elevated).padding(horizontal = 14.dp, vertical = 11.dp),
+                Modifier.weight(1f).heightIn(min = 44.dp).clip(SlothShapes.Round).background(P.Elevated).padding(horizontal = 14.dp, vertical = 11.dp),
                 contentAlignment = Alignment.CenterStart
             ) {
                 BasicTextField(
@@ -272,7 +272,7 @@ private fun More(people: List<Persona>, selected: String, onPick: (String) -> Un
     var expanded by remember { mutableStateOf(false) }
     Box {
         Row(
-            Modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(22.dp)).border(1.dp, P.BorderStrong, RoundedCornerShape(22.dp))
+            Modifier.heightIn(min = 44.dp).clip(SlothShapes.Round).border(1.dp, P.BorderStrong, SlothShapes.Round)
                 .clickable(role = Role.Button, onClickLabel = "Choose who answers") { expanded = true }.padding(horizontal = 14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) { Text("More", color = P.Muted, style = SlothType.Small) }
@@ -296,7 +296,7 @@ private fun More(people: List<Persona>, selected: String, onPick: (String) -> Un
 private fun Chip(label: String, enabled: Boolean, onClick: () -> Unit) {
     Text(
         label, color = if (enabled) P.Text else P.Faint, style = SlothType.Small,
-        modifier = Modifier.heightIn(min = 40.dp).clip(RoundedCornerShape(20.dp)).border(1.dp, P.BorderStrong, RoundedCornerShape(20.dp))
+        modifier = Modifier.heightIn(min = 40.dp).clip(SlothShapes.Round).border(1.dp, P.BorderStrong, SlothShapes.Round)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick).padding(horizontal = 14.dp, vertical = 10.dp)
     )
 }

@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.MoreHoriz
@@ -463,7 +462,7 @@ private fun RightParts(c: Condition.Compare, ui: DeskUi, onChange: (Condition) -
         }) {
             NumberField("Percentile", q, { q = it }, qs)
             NumberField("Of the last", d, { d = it }, NumSpec.DAYS)
-            Text("With less than half that history, the comparison doesn't block.", color = P.Faint, fontSize = 12.sp)
+            Text("With less than half that history, the comparison doesn't block.", color = P.Faint, fontSize = 13.sp)
         }
     }
 }
@@ -590,7 +589,7 @@ private fun Assumptions(rule: Rule, change: (Rule) -> Unit, ui: DeskUi) {
     val crypto = RuleEngine.MarketCosts()
     Text("TRADING ASSUMPTIONS", color = P.Faint, fontSize = 11.sp, letterSpacing = 1.3.sp, fontWeight = FontWeight.Medium,
         modifier = Modifier.padding(top = 4.dp).semantics { heading() })
-    Text("How the test trades, kept apart from the rule itself.", color = P.Faint, fontSize = 12.sp, modifier = Modifier.padding(bottom = 6.dp))
+    Text("How the test trades, kept apart from the rule itself.", color = P.Faint, fontSize = 13.sp, modifier = Modifier.padding(bottom = 6.dp))
 
     Fact("Costs", "${RuleWords.num(costs.slippageBp / 100)}% a trade on funds and stocks, ${RuleWords.num(costs.fxSlippageBp / 100)}% on " +
         "currency pairs, ${RuleWords.num(crypto.cryptoSlippageBp / 100)}% on crypto; and a check with every cost doubled")
@@ -702,7 +701,7 @@ private fun CarrySetting(rule: Rule, a: String, change: (Rule) -> Unit, ui: Desk
 private fun Fact(label: String, text: String) {
     Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
         Text(label, color = P.Text, fontSize = 14.sp)
-        Text(text, color = P.Faint, fontSize = 12.sp, lineHeight = 16.sp)
+        Text(text, color = P.Faint, fontSize = 13.sp, lineHeight = 18.sp)
     }
     HorizontalDivider(color = P.Border)
 }
@@ -742,7 +741,7 @@ private fun TestBar(my: MyRule, rule: Rule, ui: DeskUi, problems: List<String>, 
             Column(Modifier.weight(1f)) {
                 Text((if (my.tries == 1) "1 try" else "${my.tries} tries") + " so far on this rule", color = P.Text, fontSize = 14.sp)
                 Text("Each change you test is one more try; the luck question gets harder with every one.",
-                    color = P.Faint, fontSize = 12.sp, lineHeight = 16.sp)
+                    color = P.Faint, fontSize = 13.sp, lineHeight = 18.sp)
             }
             // Edited since the test: the saved copy says so, or an edit is still being saved.
             val changed = my.changed || rule != my.rule
@@ -768,7 +767,7 @@ private fun PrimaryButton(label: String, enabled: Boolean, onClick: () -> Unit) 
         fontWeight = FontWeight.Medium,
         modifier = Modifier
             .heightIn(min = 44.dp)
-            .clip(RoundedCornerShape(22.dp))
+            .clip(SlothShapes.Round)
             .background(if (enabled) P.Accent else P.Elevated)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(horizontal = 20.dp, vertical = 12.dp)

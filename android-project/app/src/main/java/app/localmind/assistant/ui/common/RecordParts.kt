@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material3.Icon
@@ -61,9 +60,9 @@ internal fun ChoicePill(text: String, chosen: Boolean, onClick: () -> Unit, colo
     Row(
         Modifier
             .heightIn(min = 40.dp)
-            .clip(RoundedCornerShape(20.dp))
+            .clip(SlothShapes.Round)
             .background(if (chosen) color.copy(alpha = 0.16f) else Color.Transparent)
-            .border(1.dp, if (chosen) color else P.Control, RoundedCornerShape(20.dp))
+            .border(1.dp, if (chosen) color else P.Control, SlothShapes.Round)
             .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically,

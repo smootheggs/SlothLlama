@@ -306,7 +306,7 @@ private fun ItemRow(item: LibraryItem, wikiReadable: Boolean, onToggle: (Boolean
         val readable = item.kind == LibraryKind.DOCUMENT || wikiReadable
         Column(Modifier.weight(1f).clickable(role = Role.Button, enabled = readable, onClick = onRead)) {
             Text(item.name, color = if (item.enabled) P.Text else P.Muted, fontSize = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(item.detail, color = P.Faint, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(item.detail, color = P.Faint, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
         Switch(
             checked = item.enabled,
@@ -446,7 +446,7 @@ private fun MeaningCard(state: MeaningModelState, index: MeaningIndex, onImport:
                 else -> "On · all %,d passages. Word search and meaning search work together.".format(index.total)
             }
         }
-        Text(line, color = P.Muted, fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(top = 4.dp))
+        Text(line, color = P.Muted, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(top = 4.dp))
         if (state is MeaningModelState.Ready && index.running && index.total > 0) {
             androidx.compose.material3.LinearProgressIndicator(
                 progress = { index.done.toFloat() / index.total },

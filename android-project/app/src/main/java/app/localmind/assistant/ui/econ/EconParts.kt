@@ -276,8 +276,8 @@ internal fun CompareTable(c: Compared, onColumn: (Int) -> Unit) {
             "Rows" to { f -> "%,d".format(f.n) }, "R²" to { f -> fmt(f.r2, 4) }, "Errors" to { f -> f.errors.label.substringBefore(" (") }
         ).forEach { (k, get) ->
             Row(Modifier.padding(vertical = 4.dp)) {
-                Text(k, color = P.Muted, fontSize = 12.sp, modifier = Modifier.width(120.dp))
-                c.comparison.fits.forEach { f -> Text(get(f), color = P.Muted, fontSize = 12.sp, fontFamily = Mono, textAlign = TextAlign.End, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.width(104.dp)) }
+                Text(k, color = P.Muted, fontSize = 13.sp, modifier = Modifier.width(120.dp))
+                c.comparison.fits.forEach { f -> Text(get(f), color = P.Muted, fontSize = 13.sp, fontFamily = Mono, textAlign = TextAlign.End, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.width(104.dp)) }
             }
         }
         Small("Standard errors in brackets; * p < 0.05, ** p < 0.01, *** p < 0.001", P.Faint)

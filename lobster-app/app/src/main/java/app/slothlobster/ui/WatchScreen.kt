@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
@@ -95,7 +94,7 @@ fun WatchScreen(
                         }
                         if (open) {
                             Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Text(w.target, color = Sea.Faint, fontSize = 12.sp, maxLines = 2)
+                                Text(w.target, color = Sea.Faint, fontSize = 13.sp, maxLines = 2)
                                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                     EVERY.forEach { (h, label) -> Chip(label, selected = w.everyHours == h, onClick = { onEvery(w.id, h) }) }
                                 }
@@ -120,8 +119,8 @@ fun WatchScreen(
                 Modifier
                     .fillMaxWidth()
                     .heightIn(min = 48.dp)
-                    .clip(RoundedCornerShape(14.dp))
-                    .border(1.dp, Sea.Off, RoundedCornerShape(14.dp))
+                    .clip(SharedLook.CornerField)
+                    .border(1.dp, Sea.Off, SharedLook.CornerField)
                     .clickable(role = Role.Button) { adding = true },
                 contentAlignment = Alignment.Center
             ) {
@@ -145,7 +144,7 @@ private fun WatchFilter(w: Watch, onFilter: (String, String, List<String>) -> Un
     if (!w.isTopic) {
         Text("Watch only this part", color = Sea.Soft, fontSize = 13.sp)
         if (w.headings.isEmpty()) {
-            Text("The page's parts appear here after its first check.", color = Sea.Faint, fontSize = 12.sp)
+            Text("The page's parts appear here after its first check.", color = Sea.Faint, fontSize = 13.sp)
         } else {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Chip("Whole page", selected = w.section.isBlank(), onClick = { onFilter(w.id, "", w.keywords) })
@@ -168,7 +167,7 @@ private fun WatchFilter(w: Watch, onFilter: (String, String, List<String>) -> Un
         TextButton(onClick = { onFilter(w.id, w.section, Watches.split(words)) }) { Text("Save", color = Sea.Coral) }
     }
     if (w.section.isNotBlank() || w.keywords.isNotEmpty()) {
-        Text("Changing these starts a fresh comparison, so the next check sends no alert.", color = Sea.Faint, fontSize = 12.sp)
+        Text("Changing these starts a fresh comparison, so the next check sends no alert.", color = Sea.Faint, fontSize = 13.sp)
     }
 }
 
@@ -204,7 +203,7 @@ private fun ChangeCard(w: Watch) {
             }
             if (w.added.isNotEmpty()) DiffBlock(w.added.take(6), "+", Sea.Text, Sea.Coral, Sea.CoralSoft)
             if (w.removed.isNotEmpty()) DiffBlock(w.removed.take(6), "−", Sea.Faint, Sea.Off, Color.Transparent)
-            Text("Sent to the mailbox. SlothLlama shows it as a catch.", color = Sea.Muted, fontSize = 12.sp)
+            Text("Sent to the mailbox. SlothLlama shows it as a catch.", color = Sea.Muted, fontSize = 13.sp)
         }
     }
 }
@@ -215,7 +214,7 @@ private fun DiffBlock(lines: List<String>, sign: String, text: Color, bar: Color
         Modifier
             .fillMaxWidth()
             .height(IntrinsicSize.Min)
-            .clip(RoundedCornerShape(6.dp))
+            .clip(SharedLook.CornerRow)
             .background(fill)
     ) {
         Box(Modifier.width(3.dp).fillMaxHeight().background(bar))

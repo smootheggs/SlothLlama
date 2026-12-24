@@ -361,7 +361,7 @@ private fun OrderBox(enabled: Boolean, onSend: (OrderKind, String, Boolean, Stri
         FlowRow(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             OrderKind.forOrderBox.forEach { k -> Chip(k.label, k == kind) { kindId = k.id } }
         }
-        Text(kind.hint, color = P.Faint, fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(top = 8.dp))
+        Text(kind.hint, color = P.Faint, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(top = 8.dp))
         // (2.2) Papers go to SlothBooks → Papers, so they take options instead of a place to file.
         if (kind == OrderKind.PAPERS) PaperOrderOptions(text, picks, Modifier.padding(top = 10.dp))
         else FlowRow(
@@ -381,23 +381,23 @@ private fun OrderBox(enabled: Boolean, onSend: (OrderKind, String, Boolean, Stri
             Column(
                 Modifier.fillMaxWidth().padding(top = 12.dp).clip(SlothShapes.Field).background(P.Canvas).padding(14.dp)
             ) {
-                Text(LobsterTips.HOW_IT_WORKS, color = P.Muted, fontSize = 12.sp, lineHeight = 17.sp)
+                Text(LobsterTips.HOW_IT_WORKS, color = P.Muted, fontSize = 13.sp, lineHeight = 18.sp)
                 if (tip.rule.isNotBlank()) {
                     Text(tip.rule, color = P.Text, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(top = 8.dp))
                 }
                 tip.examples.forEach { ex ->
                     Text(
-                        ex, color = P.Lobster, fontSize = 12.sp, lineHeight = 17.sp, fontFamily = SlothFonts.Mono,
+                        ex, color = P.Lobster, fontSize = 13.sp, lineHeight = 18.sp, fontFamily = SlothFonts.Mono,
                         modifier = Modifier.fillMaxWidth().padding(top = 6.dp).clip(SlothShapes.Row)
                             .clickable(role = Role.Button) { text = ex }.padding(6.dp)
                     )
                 }
-                Text("Tap an example to use it.", color = P.Faint, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
+                Text("Tap an example to use it.", color = P.Faint, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp))
             }
         }
         Row(Modifier.fillMaxWidth().padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
             Link(if (tips) "Hide tips" else "How to ask") { tips = !tips }
-            Text("·", color = P.Faint, fontSize = 12.sp)
+            Text("·", color = P.Faint, fontSize = 13.sp)
             Link("Draft it in a chat") { onDraft(LobsterTips.draftPrompt(kind, text)) }
             Spacer(Modifier.weight(1f))
             SendButton(enabled = enabled && text.isNotBlank()) {
@@ -426,7 +426,7 @@ private fun Orders(orders: List<OrderView>, onCancel: (app.localmind.assistant.d
                     color = P.Faint, fontSize = 11.sp
                 )
                 Text(o.sent.order.text, color = P.Text, fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Text(o.state.label, color = if (o.state == OrderState.DONE) P.Muted else P.Lobster, fontSize = 12.sp)
+                Text(o.state.label, color = if (o.state == OrderState.DONE) P.Muted else P.Lobster, fontSize = 13.sp)
             }
             if (o.state == OrderState.WAITING) {
                 TextButton(onClick = { onCancel(o.sent) }) { Text("Take back", color = P.Muted, fontSize = 13.sp) }
@@ -539,7 +539,7 @@ private fun HeroCatch(ci: CaughtItem, onOpen: (CaughtItem) -> Unit, menu: @Compo
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     listOf(look.kind, ago(c.createdAt), c.sources.size.takeIf { it > 0 }?.let { "$it sources" }).filterNotNull().joinToString(" · "),
-                    color = P.Faint, fontSize = 12.sp, modifier = Modifier.weight(1f)
+                    color = P.Faint, fontSize = 13.sp, modifier = Modifier.weight(1f)
                 )
                 menu(ci)
             }
@@ -589,7 +589,7 @@ private fun CatchRow(ci: CaughtItem, onOpen: (CaughtItem) -> Unit, menu: @Compos
                 Text("A file that can't be opened", color = P.Text, fontSize = 15.sp)
                 Text("It may be damaged, or sealed with an older key.", color = P.Muted, fontSize = 13.sp)
             } else {
-                Text("${look.kind} · ${ago(c.createdAt)}", color = P.Faint, fontSize = 12.sp)
+                Text("${look.kind} · ${ago(c.createdAt)}", color = P.Faint, fontSize = 13.sp)
                 Text(look.title, color = P.Text, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (look.detail.isNotBlank()) Text(look.detail, color = P.Muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
@@ -674,7 +674,7 @@ private fun Pairing(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("Folder: $folderName", color = P.Text, fontSize = 14.sp)
-                Text("Encrypted; the Lobster needs the pairing code once.", color = P.Muted, fontSize = 12.sp)
+                Text("Encrypted; the Lobster needs the pairing code once.", color = P.Muted, fontSize = 13.sp)
             }
             TextButton(onClick = { shownCode = !shownCode }) { Text(if (shownCode) "Hide" else "Pairing code", color = P.Accent) }
         }
@@ -684,7 +684,7 @@ private fun Pairing(
                 Text(shown.chunked(4).joinToString(" "), color = P.Text, fontSize = 14.sp, fontFamily = SlothFonts.Mono,
                     modifier = Modifier.padding(vertical = 8.dp))
             }
-            Text("Keep it private: anyone with it could read the mailbox.", color = P.Faint, fontSize = 12.sp)
+            Text("Keep it private: anyone with it could read the mailbox.", color = P.Faint, fontSize = 13.sp)
             Row(Modifier.padding(top = 4.dp)) {
                 Action("Copy") {
                     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
@@ -767,7 +767,7 @@ private fun SendButton(enabled: Boolean, onClick: () -> Unit) {
     Row(
         Modifier
             .heightIn(min = 44.dp)
-            .clip(RoundedCornerShape(22.dp))
+            .clip(SlothShapes.Round)
             .background(if (enabled) P.Inverse else P.Elevated)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(horizontal = 20.dp),
@@ -785,7 +785,7 @@ private fun SoftButton(label: String, icon: androidx.compose.ui.graphics.vector.
     Row(
         Modifier
             .heightIn(min = 44.dp)
-            .clip(RoundedCornerShape(22.dp))
+            .clip(SlothShapes.Round)
             .background(LobsterSoft)
             .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 18.dp),

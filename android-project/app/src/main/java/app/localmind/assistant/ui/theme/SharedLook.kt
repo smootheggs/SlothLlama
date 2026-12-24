@@ -1,7 +1,15 @@
 package app.localmind.assistant.ui.theme
 
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Shapes
+import androidx.compose.material3.Typography
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
 
 /**
  * The look SlothLlama and SlothLobster share (SlothLlama 2.3, SlothLobster 1.22). This file is the
@@ -91,4 +99,65 @@ object SharedLook {
     val CircleButton = 44.dp
     /** (Llama 2.5, Lobster 1.24) The writing box's corners: the chat box, the order boxes, New chat. */
     val WritingBoxCorner = 24.dp
+
+    // --- (Llama 2.19, Lobster 1.31) One type and one set of corners for both apps ---
+
+    /**
+     * The type scale both apps use, set in the Roboto each app bundles (passed in as [sans] and
+     * [mono], since each app's fonts are its own resources). Before, the Lobster bundled no font,
+     * so each phone drew it in its own, with Material's letter spacing: its text read wider.
+     *
+     * - [Display] 28/34 semibold, [Title] 18/24 semibold, [Heading] 16/22 medium,
+     * - [Body] 15/22, [Small] 13/18, [Label] 11/14 medium with 1.0 tracking,
+     * - [Section] 13/18 medium, [Data] 14/20 mono.
+     */
+    class Type(sans: FontFamily, mono: FontFamily) {
+        val Display = TextStyle(fontFamily = sans, fontSize = 28.sp, lineHeight = 34.sp, fontWeight = FontWeight.SemiBold)
+        val Title = TextStyle(fontFamily = sans, fontSize = 18.sp, lineHeight = 24.sp, fontWeight = FontWeight.SemiBold)
+        val Heading = TextStyle(fontFamily = sans, fontSize = 16.sp, lineHeight = 22.sp, fontWeight = FontWeight.Medium)
+        val Body = TextStyle(fontFamily = sans, fontSize = 15.sp, lineHeight = 22.sp)
+        val Small = TextStyle(fontFamily = sans, fontSize = 13.sp, lineHeight = 18.sp)
+        val Label = TextStyle(fontFamily = sans, fontSize = 11.sp, lineHeight = 14.sp, letterSpacing = 1.sp, fontWeight = FontWeight.Medium)
+        val Section = TextStyle(fontFamily = sans, fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.Medium)
+        val Data = TextStyle(fontFamily = mono, fontSize = 14.sp, lineHeight = 20.sp)
+    }
+
+    /**
+     * Material's text roles in the same Roboto, with no letter spacing, so a Text with no style
+     * of its own, a dialog's title or a menu item matches the rest. A Text that sets only its
+     * size takes [Typography.bodyLarge], whose line height is relative: 1.5× its size.
+     */
+    fun typography(sans: FontFamily): Typography {
+        val t = Typography()
+        fun TextStyle.sans() = copy(fontFamily = sans, letterSpacing = 0.sp)
+        return Typography(
+            displayLarge = t.displayLarge.sans(), displayMedium = t.displayMedium.sans(), displaySmall = t.displaySmall.sans(),
+            headlineLarge = t.headlineLarge.sans(), headlineMedium = t.headlineMedium.sans(), headlineSmall = t.headlineSmall.sans(),
+            titleLarge = TextStyle(fontFamily = sans, fontSize = 22.sp, lineHeight = 28.sp, fontWeight = FontWeight.SemiBold),
+            titleMedium = TextStyle(fontFamily = sans, fontSize = 16.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold),
+            titleSmall = t.titleSmall.sans(),
+            bodyLarge = TextStyle(fontFamily = sans, fontSize = 16.sp, lineHeight = 1.5.em),
+            bodyMedium = TextStyle(fontFamily = sans, fontSize = 14.sp, lineHeight = 20.sp),
+            bodySmall = TextStyle(fontFamily = sans, fontSize = 13.sp, lineHeight = 18.sp),
+            labelLarge = TextStyle(fontFamily = sans, fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium),
+            labelMedium = TextStyle(fontFamily = sans, fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.Medium),
+            labelSmall = TextStyle(fontFamily = sans, fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.Medium)
+        )
+    }
+
+    /** Five corners: 4 for bars and tags, 8 for rows, 12 for fields and menus, 16 for cards, round for chips and buttons. */
+    val CornerTag = RoundedCornerShape(4.dp)
+    val CornerRow = RoundedCornerShape(8.dp)
+    val CornerField = RoundedCornerShape(12.dp)
+    val CornerCard = RoundedCornerShape(16.dp)
+    val CornerRound = RoundedCornerShape(percent = 50)
+
+    /** Material's own shape roles, set to the same five so its menus, fields and sheets match. */
+    val MaterialShapes = Shapes(
+        extraSmall = CornerField,
+        small = CornerRow,
+        medium = CornerField,
+        large = CornerCard,
+        extraLarge = RoundedCornerShape(SheetCorner)
+    )
 }

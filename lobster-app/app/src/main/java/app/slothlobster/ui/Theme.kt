@@ -10,6 +10,10 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import app.slothlobster.R
 
 /** Settings → Look. Stored by name in the Lobster's settings. */
 enum class ThemeChoice(val id: String, val label: String) {
@@ -119,6 +123,24 @@ fun seaColors(choice: ThemeChoice): SeaColors = when (choice) {
     ThemeChoice.SYSTEM -> if (isSystemInDarkTheme()) OledSea else WhiteSea
 }
 
+/**
+ * (1.31) Roboto, bundled as SlothLlama's is, so both apps draw the same letters on every phone
+ * (before, each phone used its own font, with Material's letter spacing). SIL Open Font License
+ * (docs/fonts). Numbers that line up keep the system's monospace.
+ */
+object LobsterFonts {
+    val Sans = FontFamily(
+        Font(R.font.roboto_regular, FontWeight.Normal),
+        Font(R.font.roboto_medium, FontWeight.Medium),
+        Font(R.font.roboto_semibold, FontWeight.SemiBold)
+    )
+}
+
+/** (1.31) The type scale SlothLlama uses, from [SharedLook]: Display, Title, Heading, Body, Small, Label, Section, Data. */
+val LobsterType = SharedLook.Type(LobsterFonts.Sans, FontFamily.Monospace)
+
+private val LobsterTypography = SharedLook.typography(LobsterFonts.Sans)
+
 @Composable
 fun LobsterTheme(colors: SeaColors, content: @Composable () -> Unit) {
     val scheme = if (colors.isDark) {
@@ -143,6 +165,6 @@ fun LobsterTheme(colors: SeaColors, content: @Composable () -> Unit) {
         )
     }
     CompositionLocalProvider(LocalSea provides colors) {
-        MaterialTheme(colorScheme = scheme, content = content)
+        MaterialTheme(colorScheme = scheme, typography = LobsterTypography, shapes = SharedLook.MaterialShapes, content = content)
     }
 }

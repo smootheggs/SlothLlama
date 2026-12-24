@@ -36,7 +36,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Archive
@@ -642,11 +641,11 @@ private fun Paper(
         add(PaperEntry("head:$key", "head", key) {
             SectionHead(name) {
                 if (left == 0) {
-                    Text("All read", color = P.Faint, fontSize = 12.sp)
+                    Text("All read", color = P.Faint, fontSize = 13.sp)
                 } else {
-                    Text("$left unread", color = P.Faint, fontSize = 12.sp)
+                    Text("$left unread", color = P.Faint, fontSize = 13.sp)
                     Text(
-                        "Mark read", color = P.Accent, fontSize = 12.sp,
+                        "Mark read", color = P.Accent, fontSize = 13.sp,
                         modifier = Modifier.padding(start = 4.dp).clip(SlothShapes.Row)
                             .clickable(role = Role.Button, onClickLabel = "Mark $name read") { vm.setReadAll(stories, true) }
                             .padding(horizontal = 8.dp, vertical = 10.dp)
@@ -991,7 +990,7 @@ private fun PartsRail(parts: List<PaperPart>, current: String?, onJump: (String)
         parts.forEach { part ->
             val on = part.key == current
             Row(
-                Modifier.fillMaxWidth().heightIn(min = 44.dp).clip(RoundedCornerShape(22.dp))
+                Modifier.fillMaxWidth().heightIn(min = 44.dp).clip(SlothShapes.Round)
                     .background(if (on) P.AccentSoft else Color.Transparent)
                     .clickable(role = Role.Button) { onJump(part.key) }
                     .padding(horizontal = 14.dp),
@@ -1031,7 +1030,7 @@ private fun Notes(notes: List<String>) {
     var shown by remember { mutableStateOf(false) }
     Text(
         if (shown) notes.joinToString("\n") else "${notes.size} thing${if (notes.size == 1) "" else "s"} didn't come through · show",
-        color = P.Faint, fontSize = 12.sp, lineHeight = 17.sp,
+        color = P.Faint, fontSize = 13.sp, lineHeight = 18.sp,
         modifier = Modifier.padding(top = 16.dp).animateContentSize().clip(SlothShapes.Row).clickable(role = Role.Button) { shown = !shown }.padding(vertical = 6.dp)
     )
 }
@@ -1117,7 +1116,7 @@ private fun Corners(
         if (lang?.isChinese == true) {
             Text(
                 (if (readings) "${if (lang == CornerLanguage.MANDARIN) "Pinyin" else "Jyutping"} on" else "Readings off") + " · " + if (traditional) "繁" else "简",
-                color = P.Faint, fontSize = 12.sp
+                color = P.Faint, fontSize = 13.sp
             )
         }
     }
@@ -1134,7 +1133,7 @@ private fun Corners(
             if (st.summary.isNotBlank()) Text(st.summary, color = P.Muted, fontSize = 14.sp, lineHeight = 20.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
             val small = listOf(Editions.smallPrint(st, now), if (st.paras.isNotEmpty()) "read it here ›" else "headline only").filter { it.isNotBlank() }.joinToString(" · ")
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(small, color = P.Faint, fontSize = 12.sp)
+                Text(small, color = P.Faint, fontSize = 13.sp)
                 places[Editions.storyKey(st)]?.let { hit -> PlaceLink(hit.named) { onPlace(hit) } }
             }
         }
@@ -1159,7 +1158,7 @@ private fun Archive(entries: List<EditionEntry>, shownId: String?, onOpen: (Edit
                         Editions.label(en.name) + " · " + Instant.ofEpochMilli(en.made).atZone(ZoneId.systemDefault()).format(day),
                         color = if (en.id == shownId) P.Accent else P.Text, fontSize = 15.sp, fontWeight = FontWeight.Medium
                     )
-                    Text("${en.read} of ${en.stories} read", color = P.Faint, fontSize = 12.sp)
+                    Text("${en.read} of ${en.stories} read", color = P.Faint, fontSize = 13.sp)
                     en.headlines.take(2).forEach { h -> Text(h, color = P.Muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                 }
                 QuietButton("Delete", muted = true) { onDelete(en) }

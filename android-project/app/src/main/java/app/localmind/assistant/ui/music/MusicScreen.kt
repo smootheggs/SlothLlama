@@ -180,13 +180,13 @@ private fun TunerTab(vm: MusicViewModel) {
                     }
                 }
             }
-            Text("Tap a string to hear its note.", color = P.Faint, fontSize = 12.sp)
+            Text("Tap a string to hear its note.", color = P.Faint, fontSize = 13.sp)
         }
     }
     Panel {
         Row(verticalAlignment = Alignment.CenterVertically) {
             SmallLabel("Saxophone", Modifier.weight(1f))
-            Text("shows the note as written for your horn", color = P.Faint, fontSize = 12.sp)
+            Text("shows the note as written for your horn", color = P.Faint, fontSize = 13.sp)
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Horn.entries.forEach { h -> ChoicePill(h.label, horn == h, { vm.setHorn(h); if (h != Horn.CONCERT) vm.setChromatic(true) }) }

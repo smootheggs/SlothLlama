@@ -89,7 +89,7 @@ fun LobsterFetchCard() {
             "The Lobster downloads only from huggingface.co, on Wi-Fi, checks each file against the SHA-256 Hugging Face " +
                 "publishes, and leaves it in the mailbox's models folder. SlothLlama checks it again as it imports. Nothing " +
                 "runs until you load it.",
-            color = P.Muted, fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(vertical = 8.dp)
+            color = P.Muted, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(vertical = 8.dp)
         )
         SlothButton(if (file.isBlank()) "List the files" else "Send the order", primary = true, enabled = repo.isNotBlank()) {
             if (repo.isNotBlank() && vm.send(repo, file, vision)) {
@@ -112,7 +112,7 @@ fun LobsterFetchCard() {
                     progress = { if (p.total > 0) (p.done.toFloat() / p.total).coerceIn(0f, 1f) else 0f },
                     color = P.Accent, trackColor = P.Border, modifier = Modifier.fillMaxWidth().clip(SlothShapes.Tag)
                 )
-                Text("The Lobster is downloading · on Wi-Fi only", color = P.Faint, fontSize = 12.sp)
+                Text("The Lobster is downloading · on Wi-Fi only", color = P.Faint, fontSize = 13.sp)
             }
             HorizontalDivider(color = P.Border)
         }
@@ -121,7 +121,7 @@ fun LobsterFetchCard() {
                 Text(o.sent.order.text.take(120), color = P.Text, fontSize = 14.sp)
                 Text(
                     if (o.state == OrderState.WAITING) "Waiting in the mailbox" else "With the Lobster: it downloads on Wi-Fi, ten minutes at a time",
-                    color = P.Faint, fontSize = 12.sp
+                    color = P.Faint, fontSize = 13.sp
                 )
             }
         }
@@ -134,11 +134,11 @@ fun LobsterFetchCard() {
                     Text(
                         "${ModelLibrary.formatBytes(main.size)} · SHA-256 matches Hugging Face" +
                             (ready.files.firstOrNull { it.role == "vision" }?.let { " · with ${it.name} for photos" } ?: "") + " · ${ready.repo}",
-                        color = P.Faint, fontSize = 12.sp
+                        color = P.Faint, fontSize = 13.sp
                     )
                     if (importing != null) {
                         LinearProgressIndicator(progress = { importing.second }, color = P.Accent, trackColor = P.Border, modifier = Modifier.fillMaxWidth())
-                        Text("Importing and checking… ${(importing.second * 100).toInt()}%", color = P.Muted, fontSize = 12.sp)
+                        Text("Importing and checking… ${(importing.second * 100).toInt()}%", color = P.Muted, fontSize = 13.sp)
                     } else FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         SlothButton("Import", primary = true) { vm.import(mc) }
                         SlothButton("Not now") { vm.dismiss(mc, deleteFiles = false) }
@@ -148,7 +148,7 @@ fun LobsterFetchCard() {
             mc.problem?.let { why ->
                 Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text("The Lobster couldn't fetch it", color = P.Text, fontSize = 14.sp)
-                    Text(why, color = P.Muted, fontSize = 12.sp, lineHeight = 17.sp)
+                    Text(why, color = P.Muted, fontSize = 13.sp, lineHeight = 18.sp)
                     SlothButton("Dismiss") { vm.dismiss(mc) }
                 }
             }
@@ -156,7 +156,7 @@ fun LobsterFetchCard() {
                 Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text("Files in ${listing.repo}: tap one to fill it in", color = P.Text, fontSize = 14.sp)
                     if (listing.files.isEmpty()) {
-                        Text("No single-file .gguf models there. Models split into parts aren't fetched yet.", color = P.Faint, fontSize = 12.sp)
+                        Text("No single-file .gguf models there. Models split into parts aren't fetched yet.", color = P.Faint, fontSize = 13.sp)
                     }
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         listing.files.forEach { f ->

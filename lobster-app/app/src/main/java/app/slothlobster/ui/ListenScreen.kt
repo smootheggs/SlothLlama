@@ -263,7 +263,7 @@ private fun SearchBox(text: String, onChange: (String) -> Unit, onSearch: () -> 
 @Composable
 private fun FavouriteChip(s: Station, playing: Boolean, first: Boolean, last: Boolean, onPlay: () -> Unit, onMove: (Int) -> Unit, onRemove: () -> Unit) {
     var menu by remember { mutableStateOf(false) }
-    val shape = RoundedCornerShape(18.dp)
+    val shape = SharedLook.CornerRound
     Box {
         Row(
             Modifier
@@ -305,7 +305,7 @@ private fun StationRow(modifier: Modifier, s: Station, favourite: Boolean, playi
                     Icon(LobsterIcons.Lock, contentDescription = "HTTPS", tint = Sea.Faint, modifier = Modifier.size(13.dp))
                 }
                 val line = RadioBook.line(s)
-                if (line.isNotEmpty()) Text(line, color = Sea.Muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (line.isNotEmpty()) Text(line, color = Sea.Muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             IconButton(onClick = { onFavourite(!favourite) }) {
                 Icon(
@@ -334,7 +334,7 @@ private fun Badge(name: String, size: Int, on: Boolean) {
         Text(
             RadioBook.initials(name).take(4),
             color = if (on) Sea.Coral else Sea.Soft,
-            fontSize = (size / 4).coerceIn(10, 40).sp,
+            lineHeight = 24.sp, fontSize = (size / 4).coerceIn(10, 40).sp,
             fontWeight = FontWeight.SemiBold,
             maxLines = 1
         )
@@ -374,7 +374,7 @@ private fun NowPlaying(radio: Radio, now: RadioLive.Now, vm: ListenViewModel, on
         Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Badge(station.name, 150, true)
             Spacer(Modifier.height(16.dp))
-            Text(station.name, color = Sea.Text, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(station.name, color = Sea.Text, lineHeight = 24.sp, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Spacer(Modifier.height(4.dp))
             Text(status(now), color = if (now.problem.isNotEmpty() && now.retryIn == 0 && !now.playing) Sea.Danger else Sea.Muted, fontSize = 14.sp, textAlign = TextAlign.Center)
             Spacer(Modifier.height(4.dp))
@@ -382,7 +382,7 @@ private fun NowPlaying(radio: Radio, now: RadioLive.Now, vm: ListenViewModel, on
                 RadioBook.line(station).ifBlank { null },
                 RadioBook.megabytesPerHour(station.bitrate)?.let { "about $it MB an hour" }
             ).joinToString(" · ")
-            if (details.isNotEmpty()) Text("$details · HTTPS", color = Sea.Faint, fontSize = 12.sp, textAlign = TextAlign.Center)
+            if (details.isNotEmpty()) Text("$details · HTTPS", color = Sea.Faint, fontSize = 13.sp, textAlign = TextAlign.Center)
             Spacer(Modifier.height(20.dp))
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(28.dp)) {
                 IconButton(onClick = vm::previous) { Icon(LobsterIcons.Previous, contentDescription = "Previous favourite", tint = Sea.Soft, modifier = Modifier.size(26.dp)) }
@@ -464,7 +464,7 @@ private fun WakeRow(radio: Radio, station: Station?, onOpen: () -> Unit) {
     if (wake.on && !EditionAlarm.exact(context)) {
         Text(
             "Alarms & reminders isn't allowed for the Lobster, so the radio alarm may ring a few minutes late. Allow it in Settings → Diagnostics.",
-            color = Sea.Danger, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)
+            color = Sea.Danger, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)
         )
     }
 }
@@ -489,7 +489,7 @@ private fun WakeDialog(wake: RadioWake, radio: Radio, playing: Station?, onDismi
                 )
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Stepper(String.format(java.util.Locale.ENGLISH, "%02d", hour), "hour", onDown = { hour = (hour + 23) % 24 }, onUp = { hour = (hour + 1) % 24 })
-                    Text(":", color = Sea.Text, fontSize = 22.sp)
+                    Text(":", color = Sea.Text, lineHeight = 24.sp, fontSize = 22.sp)
                     Stepper(String.format(java.util.Locale.ENGLISH, "%02d", minute), "minutes", onDown = { minute = (minute + 55) % 60 }, onUp = { minute = (minute + 5) % 60 })
                 }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -517,12 +517,12 @@ private fun WakeDialog(wake: RadioWake, radio: Radio, playing: Station?, onDismi
 @Composable
 private fun Stepper(value: String, what: String, onDown: () -> Unit, onUp: () -> Unit) {
     Row(
-        Modifier.clip(RoundedCornerShape(12.dp)).background(Sea.Card),
+        Modifier.clip(SharedLook.CornerField).background(Sea.Card),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        IconButton(onClick = onDown) { Text("−", color = Sea.Soft, fontSize = 20.sp, modifier = Modifier.semantics { contentDescription = "Earlier $what" }) }
-        Text(value, color = Sea.Text, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
-        IconButton(onClick = onUp) { Text("+", color = Sea.Soft, fontSize = 20.sp, modifier = Modifier.semantics { contentDescription = "Later $what" }) }
+        IconButton(onClick = onDown) { Text("−", color = Sea.Soft, lineHeight = 24.sp, fontSize = 20.sp, modifier = Modifier.semantics { contentDescription = "Earlier $what" }) }
+        Text(value, color = Sea.Text, lineHeight = 24.sp, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
+        IconButton(onClick = onUp) { Text("+", color = Sea.Soft, lineHeight = 24.sp, fontSize = 20.sp, modifier = Modifier.semantics { contentDescription = "Later $what" }) }
     }
 }
 
@@ -572,7 +572,7 @@ fun MiniPlayer(now: RadioLive.Now, onOpen: () -> Unit, onToggle: () -> Unit, mod
         Badge(station.name, 34, now.playing)
         Column(Modifier.weight(1f)) {
             Text(station.name, color = Sea.Text, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(status(now), color = Sea.Muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(status(now), color = Sea.Muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         val on = now.playing || now.buffering || now.retryIn > 0
         // (1.22) A white circle, as the player's own button is.

@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material3.IconButton
@@ -130,7 +129,7 @@ fun DictionaryScreen(
                         if (query.isNotEmpty()) {
                             Icon(
                                 Icons.Outlined.Close, contentDescription = "Clear", tint = P.Faint,
-                                modifier = Modifier.size(44.dp).clip(RoundedCornerShape(22.dp)).clickable(role = Role.Button) { viewModel.onQueryChange("") }.padding(12.dp)
+                                modifier = Modifier.size(44.dp).clip(SlothShapes.Round).clickable(role = Role.Button) { viewModel.onQueryChange("") }.padding(12.dp)
                             )
                         }
                     }

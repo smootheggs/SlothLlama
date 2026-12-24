@@ -72,14 +72,14 @@ internal fun HomeSettingsSection() {
     Section("Home") {
         Text(
             "Small touches on the Home page. All worked out on this tablet; your name and birthday stay here.",
-            color = P.Muted, fontSize = 12.sp, lineHeight = 17.sp,
+            color = P.Muted, fontSize = 13.sp, lineHeight = 18.sp,
             modifier = Modifier.padding(start = 4.dp, bottom = 8.dp)
         )
         Group("The hello")
         OutlinedTextField(
             value = s.name,
             onValueChange = { v -> vm.update { it.copy(name = v) } },
-            label = { Text("What to call you", fontSize = 12.sp) },
+            label = { Text("What to call you", fontSize = 13.sp) },
             placeholder = { Text("Leave blank for no name", color = P.Faint) },
             singleLine = true,
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
@@ -102,7 +102,7 @@ internal fun HomeSettingsSection() {
         ) {
             Column(Modifier.weight(1f)) {
                 Text("Birthday", color = P.Text, fontSize = 15.sp)
-                Text("For a hello on the day. Day and month only.", color = P.Muted, fontSize = 12.sp)
+                Text("For a hello on the day. Day and month only.", color = P.Muted, fontSize = 13.sp)
             }
             Text(birthdayLabel(s.birthday), color = if (s.birthday.isBlank()) P.Faint else P.Accent, fontSize = 14.sp)
         }
@@ -140,7 +140,7 @@ internal fun HomeSettingsSection() {
         ) { v -> vm.update { it.copy(westernZodiac = v) } }
         Text(
             "Tap the date on Home for the almanac: the hour, the next term and festival, the New Year, the Sun.",
-            color = P.Faint, fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(start = 4.dp, top = 2.dp, bottom = 4.dp)
+            color = P.Faint, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(start = 4.dp, top = 2.dp, bottom = 4.dp)
         )
 
         Divider()
@@ -210,7 +210,7 @@ private fun Divider() = HorizontalDivider(color = P.Border, modifier = Modifier.
 private fun <T> ChoiceRow(title: String, detail: String, options: List<T>, current: T, label: (T) -> String, onChange: (T) -> Unit) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 8.dp)) {
         Text(title, color = P.Text, fontSize = 15.sp)
-        Text(detail, color = P.Muted, fontSize = 12.sp, lineHeight = 17.sp)
+        Text(detail, color = P.Muted, fontSize = 13.sp, lineHeight = 18.sp)
         Spacer(Modifier.height(8.dp))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             options.forEach { option ->
@@ -270,7 +270,7 @@ private fun BirthdayDialog(current: Pair<Int, Int>?, onDone: (Pair<Int, Int>?) -
                 OutlinedTextField(
                     value = dayText,
                     onValueChange = { v -> dayText = v.filter { it.isDigit() }.take(2) },
-                    label = { Text("Day", fontSize = 12.sp) },
+                    label = { Text("Day", fontSize = 13.sp) },
                     singleLine = true,
                     isError = dayText.isNotEmpty() && !valid,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),

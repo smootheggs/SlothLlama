@@ -26,7 +26,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -303,7 +302,7 @@ private fun SearchBox(query: String, language: CoreLanguage, onQuery: (String) -
         if (query.isNotEmpty()) {
             Icon(
                 Icons.Outlined.Close, contentDescription = "Clear", tint = P.Faint,
-                modifier = Modifier.size(44.dp).clip(RoundedCornerShape(22.dp)).clickable(role = Role.Button) { onQuery("") }.padding(12.dp)
+                modifier = Modifier.size(44.dp).clip(SlothShapes.Round).clickable(role = Role.Button) { onQuery("") }.padding(12.dp)
             )
         }
     }
@@ -317,7 +316,7 @@ private fun Gauge(state: CoreUiState) {
     else "${state.knownCount} known" + (if (state.learningCount > 0) " · ${state.learningCount} learning" else "") +
         " · about $percent% of everyday text"
     Column(Modifier.padding(top = 14.dp, bottom = 6.dp)) {
-        Text(line, color = P.Muted, fontSize = 12.sp, style = TextStyle(fontFamily = SlothFonts.Sans, fontFeatureSettings = "tnum"))
+        Text(line, color = P.Muted, fontSize = 13.sp, style = TextStyle(fontFamily = SlothFonts.Sans, fontFeatureSettings = "tnum"))
         if (state.knownCount > 0) {
             Box(Modifier.padding(top = 6.dp).fillMaxWidth().height(3.dp).clip(CircleShape).background(P.Border)) {
                 Box(Modifier.fillMaxWidth(state.coverage.toFloat().coerceIn(0f, 1f)).height(3.dp).clip(CircleShape).background(P.Accent))
@@ -347,7 +346,7 @@ private fun WordRow(
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
-            word.rank.toString(), color = P.Faint, fontSize = 12.sp,
+            word.rank.toString(), color = P.Faint, fontSize = 13.sp,
             style = TextStyle(fontFamily = SlothFonts.Sans, fontFeatureSettings = "tnum"), modifier = Modifier.width(44.dp)
         )
         Column(Modifier.weight(1f)) {

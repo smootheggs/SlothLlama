@@ -134,11 +134,11 @@ private fun YourWords(idea: Idea, vm: DeskViewModel) {
         if (idea.wrongIf.isNotBlank()) Fact("What would prove it wrong", idea.wrongIf)
         Row(Modifier.padding(top = 12.dp)) {
             Column(Modifier.weight(1f)) {
-                Text("How sure", color = P.Faint, fontSize = 12.sp)
+                Text("How sure", color = P.Faint, fontSize = 13.sp)
                 Text("${idea.conviction}%", color = P.Text, fontSize = 18.sp, style = Numbers)
             }
             Column(Modifier.weight(1f)) {
-                Text("Review it on", color = P.Faint, fontSize = 12.sp)
+                Text("Review it on", color = P.Faint, fontSize = 13.sp)
                 Text(idea.reviewOn.ifBlank { "no date" }, color = P.Text, fontSize = 18.sp, style = Numbers)
             }
         }
@@ -146,7 +146,7 @@ private fun YourWords(idea: Idea, vm: DeskViewModel) {
         Text(
             "Written ${day(idea.createdAt)}" + (if (idea.source == "trader") " from the Trader's card" else if (idea.source == "shelf") " from the shelf" else "") +
                 ". Kept as you wrote it, before any test: the review compares what happened with what you expected then.",
-            color = P.Faint, fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(top = 12.dp)
+            color = P.Faint, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(top = 12.dp)
         )
     }
     if (idea.notes.isNotEmpty()) {
@@ -163,7 +163,7 @@ private fun YourWords(idea: Idea, vm: DeskViewModel) {
 
 @Composable
 private fun Fact(label: String, text: String) {
-    Text(label, color = P.Faint, fontSize = 12.sp, modifier = Modifier.padding(top = 12.dp))
+    Text(label, color = P.Faint, fontSize = 13.sp, modifier = Modifier.padding(top = 12.dp))
     Text(text, color = P.Text, fontSize = 15.sp, lineHeight = 21.sp)
 }
 
@@ -178,7 +178,7 @@ private fun TheRule(idea: Idea, item: PathItem?, ui: DeskUi, vm: DeskViewModel, 
         Label("The rule")
         Card(padding = 20.dp) {
             Text(saved.name, color = P.Text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
-            item?.line?.let { Text(it, color = P.Faint, fontSize = 12.sp, modifier = Modifier.padding(top = 2.dp)) }
+            item?.line?.let { Text(it, color = P.Faint, fontSize = 13.sp, modifier = Modifier.padding(top = 2.dp)) }
             saved.rule?.let { r ->
                 Text(RuleWords.rule(r).substringAfter("\n"), color = P.Muted, fontSize = 13.sp, lineHeight = 19.sp, modifier = Modifier.padding(top = 10.dp))
             }
@@ -214,7 +214,7 @@ private fun TheRule(idea: Idea, item: PathItem?, ui: DeskUi, vm: DeskViewModel, 
                 }
             } else {
                 Text("The Trader's draft couldn't be read as a rule:", color = P.Warning, fontSize = 13.sp)
-                draft.problems.take(4).forEach { Text("· $it", color = P.Muted, fontSize = 12.sp, lineHeight = 17.sp) }
+                draft.problems.take(4).forEach { Text("· $it", color = P.Muted, fontSize = 13.sp, lineHeight = 18.sp) }
                 Row(Modifier.padding(top = 10.dp)) { OutlineButton("Ask again") { vm.askForDraft(idea.id) } }
             }
         }
@@ -239,7 +239,7 @@ private fun TheRule(idea: Idea, item: PathItem?, ui: DeskUi, vm: DeskViewModel, 
             }
         }
         Text("A draft only fills in the rule's form. Nothing is tested or traded until you tap Test.",
-            color = P.Faint, fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(top = 10.dp))
+            color = P.Faint, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(top = 10.dp))
     }
 }
 
@@ -254,15 +254,15 @@ private fun ReviewIdeaDialog(idea: Idea, onDismiss: () -> Unit, onSave: (String,
     SmallDialog("Review the idea", onDismiss, canSave = outcome.isNotBlank(), saveLabel = "Save the review",
         onSave = { onSave(outcome, if (outcome == "right") reason else "", what, lesson) }) {
         Text("“${idea.thesis.take(200)}” · ${idea.conviction}% sure", color = P.Muted, fontSize = 13.sp, lineHeight = 18.sp)
-        Text("How it went", color = P.Faint, fontSize = 12.sp)
+        Text("How it went", color = P.Faint, fontSize = 13.sp)
         Choices(listOf("right" to "Right", "wrong" to "Wrong", "mixed" to "Mixed", "no call" to "Never got going"), outcome) { outcome = it }
         if (outcome == "right") {
-            Text("For the reason you gave?", color = P.Faint, fontSize = 12.sp)
+            Text("For the reason you gave?", color = P.Faint, fontSize = 13.sp)
             Choices(listOf("right reason" to "Yes", "partly" to "Partly", "wrong reason" to "No"), reason) { reason = it }
         }
         TextInput("What happened", what, { what = it })
         TextInput("The lesson, in a line", lesson, { lesson = it })
-        Text("It goes into your record with how sure you were; its rule comes off paper.", color = P.Faint, fontSize = 12.sp)
+        Text("It goes into your record with how sure you were; its rule comes off paper.", color = P.Faint, fontSize = 13.sp)
     }
 }
 
@@ -299,9 +299,9 @@ fun NewIdeaScreen(d: IdeaDraft, trading: TradingViewModel, onBack: () -> Unit) {
                     minLines = 3) { trading.editDraft(d.copy(thesis = it)) }
                 Area("Why you think so", d.why, "The reason, as you'd say it to a colleague") { trading.editDraft(d.copy(why = it)) }
                 Area("What would prove it wrong", d.wrongIf, "Optional, and worth it: the review checks against it") { trading.editDraft(d.copy(wrongIf = it)) }
-                Text("How sure", color = P.Faint, fontSize = 12.sp, modifier = Modifier.padding(top = 16.dp, bottom = 6.dp))
+                Text("How sure", color = P.Faint, fontSize = 13.sp, modifier = Modifier.padding(top = 16.dp, bottom = 6.dp))
                 Choices((50..90 step 10).map { it.toString() to "$it%" }, d.conviction.toString()) { trading.editDraft(d.copy(conviction = it.toInt())) }
-                Text("Review it on", color = P.Faint, fontSize = 12.sp, modifier = Modifier.padding(top = 16.dp, bottom = 6.dp))
+                Text("Review it on", color = P.Faint, fontSize = 13.sp, modifier = Modifier.padding(top = 16.dp, bottom = 6.dp))
                 val now = LocalDate.now()
                 val picks = listOf(1L, 3L, 6L).map { m -> now.plusMonths(m).toString() to "In ${if (m == 1L) "a month" else "$m months"}" }
                 Choices(picks, d.reviewOn) { trading.editDraft(d.copy(reviewOn = it)) }
@@ -309,7 +309,7 @@ fun NewIdeaScreen(d: IdeaDraft, trading: TradingViewModel, onBack: () -> Unit) {
                     Text(d.reviewOn, color = P.Text, fontSize = 14.sp, modifier = Modifier.padding(top = 6.dp))
                 }
                 Text("Kept as you wrote it, before any test: the review compares what happened with what you expected then.",
-                    color = P.Faint, fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(top = 16.dp))
+                    color = P.Faint, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(top = 16.dp))
                 Row(Modifier.padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (TradingViewModel.canSave(d)) Button("Save the idea") { trading.saveDraft() }
                     else Text("Write the idea to save it", color = P.Faint, fontSize = 13.sp, modifier = Modifier.padding(vertical = 10.dp))

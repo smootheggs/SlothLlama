@@ -581,7 +581,7 @@ private fun DateBlock(
                 if (list.isEmpty()) Text("Turn on festivals or the zodiac in Settings → Home.", color = P.Muted, fontSize = 13.sp)
                 list.forEach { r ->
                     Column(Modifier.padding(vertical = 6.dp)) {
-                        Text(r.label, color = P.Faint, fontSize = 12.sp)
+                        Text(r.label, color = P.Faint, fontSize = 13.sp)
                         Text(r.text, color = P.Text, fontSize = 14.sp, lineHeight = 19.sp)
                     }
                 }

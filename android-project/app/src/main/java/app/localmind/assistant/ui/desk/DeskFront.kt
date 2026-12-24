@@ -197,7 +197,7 @@ private fun PathRow(item: PathItem, ui: DeskUi, vm: DeskViewModel) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 3.dp)) {
                 StageDot(item.stage)
                 Spacer(Modifier.width(6.dp))
-                Text(item.line, color = P.Faint, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(item.line, color = P.Faint, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
         Spacer(Modifier.width(8.dp))
@@ -249,7 +249,7 @@ private fun Shelf(ui: DeskUi, vm: DeskViewModel) {
         }
     }
     Text("Ready-made rules to start from: copy one and it becomes your idea, with its tries so far.",
-        color = P.Faint, fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(top = 10.dp))
+        color = P.Faint, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(top = 10.dp))
     if (ui.reports.any { r -> DeskStrategies.templates.any { it.key == r.key } }) GateKey(Modifier.padding(top = 6.dp))
 }
 
@@ -291,9 +291,9 @@ internal fun TonightCard(t: Tonight, vm: DeskViewModel, compact: Boolean) {
         val why = if (compact) t.why.take(2) else t.why
         why.forEach { w ->
             Row(Modifier.padding(top = 4.dp)) {
-                Text(when (w.met) { true -> "✓"; false -> "✕"; null -> "○" }, fontSize = 12.sp,
+                Text(when (w.met) { true -> "✓"; false -> "✕"; null -> "○" }, fontSize = 13.sp,
                     color = when (w.met) { true -> P.Success; false -> P.Muted; null -> P.Faint }, modifier = Modifier.width(18.dp))
-                Text(w.text, color = P.Faint, fontSize = 12.sp, lineHeight = 16.sp)
+                Text(w.text, color = P.Faint, fontSize = 13.sp, lineHeight = 18.sp)
             }
         }
         Spacer(Modifier.height(8.dp))
@@ -308,7 +308,7 @@ internal fun TonightCard(t: Tonight, vm: DeskViewModel, compact: Boolean) {
 @Composable
 internal fun Marking(entry: JournalEntry?, onFollowed: (JournalEntry) -> Unit, onDidnt: () -> Unit) {
     if (entry == null) {
-        Text("Tonight's ticket is being written.", color = P.Faint, fontSize = 12.sp)
+        Text("Tonight's ticket is being written.", color = P.Faint, fontSize = 13.sp)
         return
     }
     when (entry.followed) {
@@ -387,7 +387,7 @@ private fun SundayCard(ui: DeskUi, vm: DeskViewModel) {
             }
         }
         if (ui.lastLine.isNotBlank()) {
-            Text("Your line for this week: “${ui.lastLine}”", color = P.Faint, fontSize = 12.sp, lineHeight = 17.sp,
+            Text("Your line for this week: “${ui.lastLine}”", color = P.Faint, fontSize = 13.sp, lineHeight = 18.sp,
                 modifier = Modifier.padding(top = 8.dp))
         }
     }

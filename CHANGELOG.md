@@ -4,6 +4,26 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 2.19.0 and SlothLobster 1.31.0 — 2026-12-24
+
+**One type for both apps**
+
+- **The same letters**: the Lobster's text looked a little different from SlothLlama's, and it
+  was. SlothLlama carries its own Roboto; the Lobster carried no font, so each phone drew it in
+  its own (Samsung's on Samsung phones), with Material's extra letter spacing, so it read wider
+  and a touch larger. The Lobster now bundles Roboto too, and both apps take one type scale
+  (Display, Title, Heading, Body, Small, Label) and Material's text roles from the file they must
+  keep identical, so they can't drift apart again.
+- **Small print 13**: details, sources and times move from 12 to 13 points in both apps (about
+  320 places), with line spacing to match; capitals labels and the rail's labels stay as they
+  were.
+- **Links you can hit**: in the Sloth Express, a story's coverage line (its leanings bar and
+  "23 outlets · 9 countries") is now one 48-point target, and the place link 40, so a thumb aimed
+  at them doesn't open the story by mistake.
+- **Five corners, both apps**: pills, chips and round buttons are truly round (50 in SlothLlama,
+  and the Lobster's buttons, chips and search field); the Lobster's other corners (14, 18, 10, 6)
+  move onto the same five as SlothLlama's (4, 8, 12, 16, round).
+
 ## SlothLlama 2.18.0 — 2026-12-24
 
 **Polish everywhere**

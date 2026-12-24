@@ -192,7 +192,7 @@ private fun Question(g: Gate) {
             Text(g.name, color = P.Text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
             Text(g.detail, color = P.Muted, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(top = 2.dp))
             if (unfolded && g.more.isNotBlank()) {
-                Text(g.more, color = P.Faint, fontSize = 12.sp, lineHeight = 17.sp, style = Numbers, modifier = Modifier.padding(top = 8.dp))
+                Text(g.more, color = P.Faint, fontSize = 13.sp, lineHeight = 18.sp, style = Numbers, modifier = Modifier.padding(top = 8.dp))
             }
         }
     }
@@ -222,31 +222,31 @@ private fun Details(r: StrategyReport) {
         MetricRow("The rule", r.full, P.Text)
         MetricRow("Holding ${r.benchLabel}", r.benchFull, P.Muted)
         Text("${r.entries} entries · ${r.orders} orders · in the market ${DeskText.plainPct(r.exposure, 0)} of days · " +
-            "costs ${DeskText.num(r.costsPaid, 0)} on 100,000", color = P.Faint, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
+            "costs ${DeskText.num(r.costsPaid, 0)} on 100,000", color = P.Faint, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp))
         r.bootstrap?.let { b ->
             SubLabel("Reshuffled history, ${b.sims} runs")
             Text("Sharpe ${DeskText.num(b.sharpe.first)} to ${DeskText.num(b.sharpe.third)}, below zero in ${DeskText.num(b.sharpeBelowZeroPct, 0)}% of runs; " +
                 "worst fall ${DeskText.plainPct(abs(b.maxDrawdown.third))} to ${DeskText.plainPct(abs(b.maxDrawdown.first))}",
-                color = P.Muted, fontSize = 12.sp, lineHeight = 17.sp)
+                color = P.Muted, fontSize = 13.sp, lineHeight = 18.sp)
         }
         if (r.exitReasons.isNotEmpty()) {
             SubLabel("Why positions closed (the years it was built on)")
             r.exitReasons.take(6).forEach { e ->
                 Text("${e.code}: ${e.count} · average ${DeskText.num(e.avgReturnPct)}% · ${DeskText.num(e.wonPct, 0)}% made money",
-                    color = P.Muted, fontSize = 12.sp)
+                    color = P.Muted, fontSize = 13.sp)
             }
         }
         if (r.recent.isNotEmpty()) {
             SubLabel("Recent positions")
             r.recent.take(6).forEach { e ->
                 Text("${e.entry} → ${e.exit ?: "open"} · ${DeskText.num(e.returnPct)}% · ${e.exitReason.substringBefore(":")}",
-                    color = P.Muted, fontSize = 12.sp)
+                    color = P.Muted, fontSize = 13.sp)
             }
         }
     }
     Text(
         "Simulated: daily data, fills at the next open, costs included; options modelled, not quoted. " +
             "Past results don't promise future ones. A practice desk, never connected to a broker.",
-        color = P.Faint, fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(top = 12.dp)
+        color = P.Faint, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(top = 12.dp)
     )
 }

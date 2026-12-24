@@ -124,7 +124,7 @@ internal fun StoryMenu(
     Column(Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(story.title, color = P.Text, fontFamily = SERIF, fontSize = 18.sp, lineHeight = 24.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
         val small = listOf(Editions.smallPrint(story, now), if (clean) "$minutes min read" else "").filter { it.isNotBlank() }.joinToString(" · ")
-        if (small.isNotBlank()) Text(small, color = P.Faint, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (small.isNotBlank()) Text(small, color = P.Faint, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         // (1.95) What brought it into its section.
         if (story.why.isNotBlank()) Text("Why it's in ${section ?: "the paper"}: ${story.why}", color = P.Muted, style = SlothType.Small)
     }
@@ -181,7 +181,7 @@ internal fun StoryMenu(
     if (clean && story.outlet.isNotBlank()) {
         HorizontalDivider(color = P.Border, modifier = Modifier.padding(vertical = 6.dp))
         val tapsClean = Editions.tapsClean(setup, story)
-        Text("A tap on ${story.outlet} opens", color = P.Faint, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp, bottom = 6.dp))
+        Text("A tap on ${story.outlet} opens", color = P.Faint, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp, bottom = 6.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Choice("the page", !tapsClean) { actions.setTap(story, false) }
             Choice("clean text", tapsClean) { actions.setTap(story, true) }
@@ -203,7 +203,7 @@ private fun MenuRow(icon: ImageVector, label: String, detail: String?, enabled: 
         Icon(icon, contentDescription = null, tint = if (enabled) P.Muted else P.Faint, modifier = Modifier.size(20.dp))
         Column(Modifier.weight(1f)) {
             Text(label, color = if (enabled) P.Text else P.Faint, fontSize = 15.sp, fontWeight = FontWeight.Medium)
-            if (!detail.isNullOrBlank()) Text(detail, color = P.Faint, fontSize = 12.sp, lineHeight = 16.sp)
+            if (!detail.isNullOrBlank()) Text(detail, color = P.Faint, fontSize = 13.sp, lineHeight = 18.sp)
         }
     }
 }

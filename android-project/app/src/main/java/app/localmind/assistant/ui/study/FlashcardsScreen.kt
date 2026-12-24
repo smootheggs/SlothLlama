@@ -171,7 +171,7 @@ private fun Tabs(browse: Boolean, due: Int, cards: Int, modifier: Modifier, onBr
 @Composable
 private fun Segment(label: String, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
     Box(
-        modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(22.dp))
+        modifier.heightIn(min = 44.dp).clip(SlothShapes.Round)
             .background(if (selected) P.AccentSoft else Color.Transparent)
             .clickable(role = Role.Tab, onClick = onClick).padding(horizontal = 8.dp),
         contentAlignment = Alignment.Center
@@ -239,7 +239,7 @@ private fun StartPane(state: FlashcardsUiState, vm: FlashcardsViewModel) {
                             AskWith.MEANING -> "See the meaning, recall the word. A word joins once you've recalled it across a day."
                             AskWith.MIXED -> "Both ways, one way per card each day."
                         },
-                        color = P.Faint, fontSize = 12.sp, lineHeight = 17.sp
+                        color = P.Faint, fontSize = 13.sp, lineHeight = 18.sp
                     )
                 }
                 Column {
@@ -268,8 +268,8 @@ private fun Section(label: String, content: @Composable ColumnScope.() -> Unit) 
 @Composable
 private fun Pill(label: String, selected: Boolean, onClick: () -> Unit) {
     Box(
-        Modifier.heightIn(min = 40.dp).clip(RoundedCornerShape(20.dp))
-            .border(1.dp, if (selected) P.Accent else P.BorderStrong, RoundedCornerShape(20.dp))
+        Modifier.heightIn(min = 40.dp).clip(SlothShapes.Round)
+            .border(1.dp, if (selected) P.Accent else P.BorderStrong, SlothShapes.Round)
             .background(if (selected) P.AccentSoft else Color.Transparent)
             .clickable(role = Role.RadioButton, onClick = onClick).padding(horizontal = 14.dp),
         contentAlignment = Alignment.Center
@@ -286,7 +286,7 @@ private fun Toggle(title: String, hint: String, checked: Boolean, onChange: (Boo
     ) {
         Column(Modifier.weight(1f)) {
             Text(title, color = P.Text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
-            Text(hint, color = P.Faint, fontSize = 12.sp, lineHeight = 17.sp)
+            Text(hint, color = P.Faint, fontSize = 13.sp, lineHeight = 18.sp)
         }
         Spacer(Modifier.width(12.dp))
         Switch(
@@ -311,8 +311,8 @@ private fun PrimaryButton(label: String, enabled: Boolean = true, height: Int = 
 @Composable
 private fun QuietButton(label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Box(
-        modifier.fillMaxWidth().heightIn(min = 52.dp).clip(RoundedCornerShape(26.dp))
-            .border(1.dp, P.BorderStrong, RoundedCornerShape(26.dp)).clickable(role = Role.Button, onClick = onClick),
+        modifier.fillMaxWidth().heightIn(min = 52.dp).clip(SlothShapes.Round)
+            .border(1.dp, P.BorderStrong, SlothShapes.Round).clickable(role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
         Text(label, color = P.Accent, fontSize = 15.sp, fontWeight = FontWeight.Medium)
@@ -375,7 +375,7 @@ private fun ReviewPane(r: ReviewView, showReading: Boolean, typed: Boolean, wide
                 Text(label, color = P.Faint, fontSize = 11.sp, letterSpacing = 1.2.sp)
                 CardFace(r, showReading, typed, big = false, modifier = Modifier.weight(1f), vm = vm, speak = speak)
                 if (r.revealed) {
-                    Text("How well did you know it?", color = P.Faint, fontSize = 12.sp, modifier = Modifier.align(Alignment.CenterHorizontally))
+                    Text("How well did you know it?", color = P.Faint, fontSize = 13.sp, modifier = Modifier.align(Alignment.CenterHorizontally))
                     Grades(r, vertical = false, vm = vm)
                 } else {
                     PrimaryButton(if (typed) "Check" else "Show answer", height = 60) { vm.reveal() }
@@ -559,7 +559,7 @@ private fun SummaryPane(s: ReviewSummary, canUndo: Boolean, vm: FlashcardsViewMo
                                 Column(Modifier.weight(1f)) {
                                     if (c.pronunciation.isNotBlank()) Text(c.pronunciation, color = P.Accent, fontSize = 14.sp)
                                     Text(c.meaning, color = P.Muted, fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                    if (Study.isLeech(c)) Text("Keeps slipping: worth rewriting", color = P.Warning, fontSize = 12.sp)
+                                    if (Study.isLeech(c)) Text("Keeps slipping: worth rewriting", color = P.Warning, fontSize = 13.sp)
                                 }
                             }
                             Box(Modifier.fillMaxWidth().height(1.dp).background(P.Border))
@@ -578,7 +578,7 @@ private fun SummaryPane(s: ReviewSummary, canUndo: Boolean, vm: FlashcardsViewMo
 private fun Tile(value: String, label: String, tint: Color, modifier: Modifier) {
     Column(modifier.clip(SlothShapes.Card).background(P.Card).padding(14.dp)) {
         Text(value, color = tint, lineHeight = 24.sp, fontSize = 26.sp, fontWeight = FontWeight.SemiBold)
-        Text(label, color = P.Faint, fontSize = 12.sp)
+        Text(label, color = P.Faint, fontSize = 13.sp)
     }
 }
 
@@ -618,7 +618,7 @@ private fun BrowsePane(cards: List<Flashcard>, now: Long, vm: FlashcardsViewMode
                         Pill("Due now", filter == "due") { filter = "due" }
                         if (leeches > 0) Pill("Keep slipping $leeches", filter == "leech") { filter = "leech" }
                     }
-                    Text("Meanings stay hidden until you tap a card, so browsing never spoils a review.", color = P.Faint, fontSize = 12.sp)
+                    Text("Meanings stay hidden until you tap a card, so browsing never spoils a review.", color = P.Faint, fontSize = 13.sp)
                 }
             }
             if (shown.isEmpty()) item { Text(if (cards.isEmpty()) "No flashcards yet." else "No cards match.", color = P.Muted, fontSize = 14.sp, modifier = Modifier.padding(vertical = 16.dp)) }

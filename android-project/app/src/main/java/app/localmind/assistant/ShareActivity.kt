@@ -188,7 +188,7 @@ class ShareActivity : ComponentActivity() {
             Spacer(Modifier.width(14.dp))
             Column {
                 Text(c.label, color = P.Text, fontSize = 15.sp)
-                Text(c.detail, color = P.Faint, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(c.detail, color = P.Faint, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }

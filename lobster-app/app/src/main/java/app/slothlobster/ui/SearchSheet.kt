@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -112,7 +111,7 @@ private fun SearchField(query: String, onChange: (String) -> Unit, focus: FocusR
         Modifier
             .fillMaxWidth()
             .heightIn(min = 50.dp)
-            .clip(RoundedCornerShape(25.dp))
+            .clip(SharedLook.CornerRound)
             .background(Sea.Raised)
             .padding(start = 16.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -145,7 +144,7 @@ private fun HitRow(hit: Find.Hit, onClick: () -> Unit) {
         Modifier
             .fillMaxWidth()
             .heightIn(min = 52.dp)
-            .clip(RoundedCornerShape(14.dp))
+            .clip(SharedLook.CornerField)
             .clickable(onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -154,7 +153,7 @@ private fun HitRow(hit: Find.Hit, onClick: () -> Unit) {
         Icon(iconFor(hit.kind), contentDescription = null, tint = Sea.Faint, modifier = Modifier.size(18.dp))
         Column(Modifier.weight(1f)) {
             Text(hit.title, color = Sea.Text, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (hit.detail.isNotBlank()) Text(hit.detail, color = Sea.Faint, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (hit.detail.isNotBlank()) Text(hit.detail, color = Sea.Faint, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }

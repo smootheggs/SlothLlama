@@ -202,7 +202,7 @@ fun AssistantMessageBubble(
                     }
                 }
                 if (message.status == MessageStatus.CANCELLED) {
-                    Text("Stopped", color = P.Faint, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
+                    Text("Stopped", color = P.Faint, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp))
                 }
             }
         }
@@ -356,7 +356,7 @@ fun ToolInvocationNotice(message: ChatMessage, modifier: Modifier = Modifier) {
     Text(
         text = "Calculator: ${message.content}",
         color = P.Accent,
-        fontSize = 12.sp,
+        fontSize = 13.sp,
         modifier = modifier
             .padding(vertical = 4.dp)
             .clip(SlothShapes.Row)
@@ -375,7 +375,7 @@ private fun LookedUp(results: List<app.localmind.assistant.domain.attachments.To
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Outlined.Check, contentDescription = null, tint = P.Accent, modifier = Modifier.size(14.dp))
                 Spacer(Modifier.width(8.dp))
-                Text(r.label, color = P.Muted, fontSize = 12.sp, maxLines = 2)
+                Text(r.label, color = P.Muted, fontSize = 13.sp, maxLines = 2)
             }
         }
     }

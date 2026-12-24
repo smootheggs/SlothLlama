@@ -387,7 +387,7 @@ private fun PinCallout(pin: MapPin, vm: AtlasViewModel, modifier: Modifier) {
                     pin.stories.isEmpty() -> pin.country
                     else -> "${pin.country} · today's paper"
                 },
-                color = P.Faint, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                color = P.Faint, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f).padding(start = 8.dp)
             )
             IconButton(onClick = { vm.selectPin(null) }) { Icon(Icons.Outlined.Close, contentDescription = "Close", tint = P.Muted, modifier = Modifier.size(20.dp)) }
@@ -402,16 +402,16 @@ private fun PinCallout(pin: MapPin, vm: AtlasViewModel, modifier: Modifier) {
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text(st.title, color = P.Text, fontSize = 14.sp, lineHeight = 19.sp, fontFamily = SERIF, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                if (st.url.isNotBlank()) Text("Read ›", color = P.Accent, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                if (st.url.isNotBlank()) Text("Read ›", color = P.Accent, fontSize = 13.sp, fontWeight = FontWeight.Medium)
             }
         }
         val more = pin.count - rows.size
-        if (more > 0) Text("and $more more in the list", color = P.Faint, fontSize = 12.sp, modifier = Modifier.padding(bottom = 2.dp))
+        if (more > 0) Text("and $more more in the list", color = P.Faint, fontSize = 13.sp, modifier = Modifier.padding(bottom = 2.dp))
         Box(
             Modifier.heightIn(min = 40.dp).clip(SlothShapes.Row).clickable(role = Role.Button) { vm.pick(pin.a3) },
             contentAlignment = Alignment.CenterStart
         ) {
-            Text("Country card ›", color = P.Muted, fontSize = 12.sp, modifier = Modifier.padding(end = 8.dp))
+            Text("Country card ›", color = P.Muted, fontSize = 13.sp, modifier = Modifier.padding(end = 8.dp))
         }
     }
 }
@@ -439,7 +439,7 @@ private fun PlacePanel(a: Arrival, vm: AtlasViewModel) {
         }
     }
     Box(
-        Modifier.padding(top = 16.dp).height(40.dp).clip(RoundedCornerShape(20.dp)).border(1.dp, P.Border, RoundedCornerShape(20.dp))
+        Modifier.padding(top = 16.dp).height(40.dp).clip(SlothShapes.Round).border(1.dp, P.Border, SlothShapes.Round)
             .clickable(role = Role.Button) { vm.pick(a.hit.a3) }.padding(horizontal = 16.dp),
         contentAlignment = Alignment.Center
     ) {
@@ -472,7 +472,7 @@ internal fun Fact(name: String, value: String, small: String = "") {
             Text(name, color = P.Faint, fontSize = 13.sp, modifier = Modifier.width(104.dp))
             Column(Modifier.weight(1f)) {
                 Text(value, color = P.Text, fontSize = 15.sp, lineHeight = 21.sp)
-                if (small.isNotBlank()) Text(small, color = P.Faint, fontSize = 12.sp, lineHeight = 16.sp)
+                if (small.isNotBlank()) Text(small, color = P.Faint, fontSize = 13.sp, lineHeight = 18.sp)
             }
         }
     }
@@ -491,7 +491,7 @@ private fun FactTile(name: String, value: String, note: String, modifier: Modifi
     Column(modifier.clip(SlothShapes.Card).background(P.Elevated).padding(horizontal = 14.dp, vertical = 12.dp)) {
         Text(name.uppercase(), color = P.Faint, fontSize = 11.sp, letterSpacing = 1.2.sp, fontWeight = FontWeight.Medium)
         Text(value, color = P.Text, fontSize = 16.sp, lineHeight = 21.sp, modifier = Modifier.padding(top = 4.dp))
-        if (note.isNotBlank()) Text(note, color = P.Faint, fontSize = 12.sp, lineHeight = 16.sp, modifier = Modifier.padding(top = 2.dp))
+        if (note.isNotBlank()) Text(note, color = P.Faint, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(top = 2.dp))
     }
 }
 
@@ -603,7 +603,7 @@ private fun WorldPanel(
     Text(if (region == "World") "The world" else region, color = P.Text, fontSize = 28.sp, lineHeight = 32.sp, fontFamily = SERIF)
     Text("Tap a country for its card. Pinch to zoom, drag to move, double-tap to come closer.", color = P.Muted, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(top = 4.dp))
     Row(
-        Modifier.padding(top = 16.dp).fillMaxWidth().height(52.dp).clip(RoundedCornerShape(26.dp)).background(P.Elevated)
+        Modifier.padding(top = 16.dp).fillMaxWidth().height(52.dp).clip(SlothShapes.Round).background(P.Elevated)
             .clickable(role = Role.Button, onClickLabel = "Search the Atlas", onClick = onSearch).padding(horizontal = 18.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -666,15 +666,15 @@ private fun PlaceRow(pin: MapPin, on: Boolean, color: Color, vm: AtlasViewModel)
             Box(Modifier.size(12.dp).border(2.dp, color, RoundedCornerShape(if (pin.book) 2.dp else 6.dp)))
             Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(pin.name, color = P.Text, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                if (!pin.book) Text(pin.country, color = P.Faint, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (!pin.book) Text(pin.country, color = P.Faint, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            Text(pin.count.toString(), color = P.Accent, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+            Text(pin.count.toString(), color = P.Accent, fontSize = 13.sp, fontWeight = FontWeight.Medium)
         }
         val lines = if (pin.book) pin.books else pin.stories.map { it.title }
         lines.take(3).forEach { line ->
             Text(line, color = P.Muted, fontSize = 13.sp, lineHeight = 18.sp, fontFamily = SERIF, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 22.dp))
         }
-        if (lines.size > 3) Text("and ${lines.size - 3} more", color = P.Faint, fontSize = 12.sp, modifier = Modifier.padding(start = 22.dp))
+        if (lines.size > 3) Text("and ${lines.size - 3} more", color = P.Faint, fontSize = 13.sp, modifier = Modifier.padding(start = 22.dp))
     }
 }
 
@@ -687,7 +687,7 @@ private fun AtlasSearch(vm: AtlasViewModel, onBack: () -> Unit, onPick: (String)
     SlothTopBar(title = "Search the Atlas", subtitle = "Countries, capitals, cities, provinces · any language", onBack = onBack)
     Column(Modifier.fillMaxSize().padding(horizontal = 24.dp)) {
         Row(
-            Modifier.fillMaxWidth().height(52.dp).clip(RoundedCornerShape(26.dp)).background(P.Elevated).padding(horizontal = 18.dp),
+            Modifier.fillMaxWidth().height(52.dp).clip(SlothShapes.Round).background(P.Elevated).padding(horizontal = 18.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(Icons.Outlined.Search, contentDescription = null, tint = P.Faint)
@@ -707,7 +707,7 @@ private fun AtlasSearch(vm: AtlasViewModel, onBack: () -> Unit, onPick: (String)
                     Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(SlothShapes.Field).clickable(role = Role.Button) { onPick(hit.a3) }.padding(vertical = 8.dp)
                 ) {
                     Text(hit.title, color = P.Text, fontSize = 16.sp)
-                    if (hit.detail.isNotBlank()) Text(hit.detail, color = P.Faint, fontSize = 12.sp)
+                    if (hit.detail.isNotBlank()) Text(hit.detail, color = P.Faint, fontSize = 13.sp)
                 }
                 HorizontalDivider(color = P.Border)
             }
@@ -764,7 +764,7 @@ private fun QuizQuestion(vm: AtlasViewModel, world: AtlasWorld, quiz: QuizState,
     val paths by vm.paths.collectAsStateWithLifecycle()
     val frame by vm.frame.collectAsStateWithLifecycle()
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("${quiz.at + 1} of ${quiz.questions.size} · ${quiz.right} right", color = P.Faint, fontSize = 12.sp)
+        Text("${quiz.at + 1} of ${quiz.questions.size} · ${quiz.right} right", color = P.Faint, fontSize = 13.sp)
         when (q.kind) {
             "flag" -> Box(Modifier.align(Alignment.CenterHorizontally).padding(vertical = 8.dp)) {
                 Flag(vm, world.byA3[q.a3]?.flag.orEmpty(), 240.dp, "A flag to name")

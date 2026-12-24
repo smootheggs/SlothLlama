@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -131,7 +130,7 @@ private fun ToolRow(label: String, line: String, chosen: Boolean, opens: Boolean
         verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
         Text(if (opens) "$label  ›" else label, color = P.Text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
-        Text(line, color = P.Muted, fontSize = 12.sp)
+        Text(line, color = P.Muted, fontSize = 13.sp)
     }
 }
 
@@ -165,7 +164,7 @@ private fun Answer(label: String, value: String) {
 }
 
 @Composable
-private fun Note(text: String, color: Color = P.Faint) = Text(text, color = color, fontSize = 12.sp)
+private fun Note(text: String, color: Color = P.Faint) = Text(text, color = color, fontSize = 13.sp)
 
 @Composable
 private fun Card(content: @Composable () -> Unit) {
@@ -179,9 +178,9 @@ private fun Choice(options: List<String>, chosen: Int, onPick: (Int) -> Unit) {
         options.forEachIndexed { i, o ->
             val on = i == chosen
             Box(
-                Modifier.weight(1f).heightIn(min = 44.dp).clip(RoundedCornerShape(22.dp))
+                Modifier.weight(1f).heightIn(min = 44.dp).clip(SlothShapes.Round)
                     .background(if (on) P.AccentSoft else Color.Transparent)
-                    .border(1.dp, if (on) P.Accent.copy(alpha = 0.5f) else P.BorderStrong, RoundedCornerShape(22.dp))
+                    .border(1.dp, if (on) P.Accent.copy(alpha = 0.5f) else P.BorderStrong, SlothShapes.Round)
                     .clickable(role = Role.Button) { onPick(i) }.semantics { role = Role.Tab }.padding(horizontal = 8.dp, vertical = 4.dp),
                 contentAlignment = Alignment.Center
             ) { Text(o, color = if (on) P.Accent else P.Text, fontSize = 13.sp, lineHeight = 16.sp, maxLines = 2, textAlign = TextAlign.Center, overflow = TextOverflow.Ellipsis) }
@@ -192,7 +191,7 @@ private fun Choice(options: List<String>, chosen: Int, onPick: (Int) -> Unit) {
 @Composable
 private fun Action(label: String, onClick: () -> Unit) {
     Box(
-        Modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(22.dp)).background(P.Accent).clickable(role = Role.Button, onClick = onClick)
+        Modifier.heightIn(min = 44.dp).clip(SlothShapes.Round).background(P.Accent).clickable(role = Role.Button, onClick = onClick)
             .semantics { role = Role.Button }.padding(horizontal = 18.dp),
         contentAlignment = Alignment.Center
     ) { Text(label, color = P.OnAccent, fontSize = 14.sp, fontWeight = FontWeight.Medium) }
@@ -394,7 +393,7 @@ private fun FinanceForm() {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Field(e.label, values.getValue(e).value, { values.getValue(e).value = it }, Modifier.weight(1f))
             Box(
-                Modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(22.dp)).border(1.dp, P.BorderStrong, RoundedCornerShape(22.dp))
+                Modifier.heightIn(min = 44.dp).clip(SlothShapes.Round).border(1.dp, P.BorderStrong, SlothShapes.Round)
                     .clickable(role = Role.Button) {
                         val get = { t: Tools.Tvm -> Tools.number(values.getValue(t).value) }
                         val result = Tools.tvm(e, get(Tools.Tvm.N), get(Tools.Tvm.RATE), get(Tools.Tvm.PV), get(Tools.Tvm.PMT), get(Tools.Tvm.FV), begin)

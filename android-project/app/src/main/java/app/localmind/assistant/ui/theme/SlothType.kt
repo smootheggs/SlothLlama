@@ -1,15 +1,11 @@
 package app.localmind.assistant.ui.theme
 
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Shapes
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import app.localmind.assistant.R
 
 /**
@@ -51,14 +47,16 @@ object SlothFonts {
  * - [Data] 14 mono: numbers that line up in tables and figures.
  */
 object SlothType {
-    val Display = TextStyle(fontFamily = SlothFonts.Sans, fontSize = 28.sp, lineHeight = 34.sp, fontWeight = FontWeight.SemiBold)
-    val Title = TextStyle(fontFamily = SlothFonts.Sans, fontSize = 18.sp, lineHeight = 24.sp, fontWeight = FontWeight.SemiBold)
-    val Heading = TextStyle(fontFamily = SlothFonts.Sans, fontSize = 16.sp, lineHeight = 22.sp, fontWeight = FontWeight.Medium)
-    val Body = TextStyle(fontFamily = SlothFonts.Sans, fontSize = 15.sp, lineHeight = 22.sp)
-    val Small = TextStyle(fontFamily = SlothFonts.Sans, fontSize = 13.sp, lineHeight = 18.sp)
-    val Label = TextStyle(fontFamily = SlothFonts.Sans, fontSize = 11.sp, lineHeight = 14.sp, letterSpacing = 1.sp, fontWeight = FontWeight.Medium)
-    val Section = TextStyle(fontFamily = SlothFonts.Sans, fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.Medium)
-    val Data = TextStyle(fontFamily = SlothFonts.Mono, fontSize = 14.sp, lineHeight = 20.sp)
+    // (2.19) The scale lives in SharedLook, so SlothLobster sets the same type.
+    private val shared = SharedLook.Type(SlothFonts.Sans, SlothFonts.Mono)
+    val Display = shared.Display
+    val Title = shared.Title
+    val Heading = shared.Heading
+    val Body = shared.Body
+    val Small = shared.Small
+    val Label = shared.Label
+    val Section = shared.Section
+    val Data = shared.Data
 
     /** Formula terms and axis names: Noto Serif italic, at the size of the text around them. */
     val Term = TextStyle(fontFamily = SlothFonts.Serif, fontStyle = FontStyle.Italic)
@@ -69,20 +67,15 @@ object SlothType {
  * for fields, menus and snackbars, [Card] 16 for cards, and round (50%) for chips and buttons.
  */
 object SlothShapes {
-    val Tag = RoundedCornerShape(4.dp)
-    val Row = RoundedCornerShape(8.dp)
-    val Field = RoundedCornerShape(12.dp)
-    val Card = RoundedCornerShape(16.dp)
-    val Round = RoundedCornerShape(percent = 50)
+    // (2.19) The same five as SlothLobster's, from SharedLook.
+    val Tag = SharedLook.CornerTag
+    val Row = SharedLook.CornerRow
+    val Field = SharedLook.CornerField
+    val Card = SharedLook.CornerCard
+    val Round = SharedLook.CornerRound
 
     /** Material's own shape roles, set to the same five so its menus, fields and sheets match. */
-    val material = Shapes(
-        extraSmall = Field,
-        small = Row,
-        medium = Field,
-        large = Card,
-        extraLarge = RoundedCornerShape(28.dp)
-    )
+    val material = SharedLook.MaterialShapes
 }
 
 /**

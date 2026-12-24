@@ -131,7 +131,7 @@ fun KindChip(kind: OrderKind, onPick: (OrderKind) -> Unit) {
         Row(
             Modifier
                 .heightIn(min = 36.dp)
-                .clip(RoundedCornerShape(18.dp))
+                .clip(SharedLook.CornerRound)
                 .background(Sea.Card)
                 .clickable(role = Role.DropdownList, onClickLabel = "Choose the kind of order") { menuOpen = true }
                 .padding(horizontal = 14.dp),
@@ -147,7 +147,7 @@ fun KindChip(kind: OrderKind, onPick: (OrderKind) -> Unit) {
                     text = {
                         Column {
                             Text(k.label, color = Sea.Text, fontSize = 15.sp, lineHeight = 20.sp)
-                            Text(k.hint, color = Sea.Faint, fontSize = 12.sp, lineHeight = 16.sp)
+                            Text(k.hint, color = Sea.Faint, fontSize = 13.sp, lineHeight = 18.sp)
                         }
                     },
                     trailingIcon = if (k == kind) ({ Icon(LobsterIcons.Check, contentDescription = "Chosen", tint = Sea.Coral, modifier = Modifier.size(18.dp)) }) else null,

@@ -251,7 +251,7 @@ fun ModelsScreen(viewModel: ModelsViewModel, onBack: () -> Unit, onBenchmark: ()
             title = { Text("SHA-256 fingerprint", color = P.Text) },
             text = {
                 Column {
-                    Text(model.file.name, color = P.Muted, fontSize = 12.sp)
+                    Text(model.file.name, color = P.Muted, fontSize = 13.sp)
                     Spacer(Modifier.height(10.dp))
                     SelectionContainer {
                         Text(
@@ -264,7 +264,7 @@ fun ModelsScreen(viewModel: ModelsViewModel, onBack: () -> Unit, onBenchmark: ()
                         "To check the file wasn't corrupted or tampered with, open the same file on Hugging Face " +
                             "(Files and versions → the file name) and compare it with the SHA256 shown there. " +
                             "The first and last 8 characters matching is a good quick check.",
-                        color = P.Muted, fontSize = 12.sp, lineHeight = 17.sp
+                        color = P.Muted, fontSize = 13.sp, lineHeight = 18.sp
                     )
                 }
             },
@@ -319,7 +319,7 @@ private fun RuntimeCard(engine: EngineRuntimeState) {
             Spacer(Modifier.width(10.dp))
             Column {
                 Text(title, color = P.Text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                Text(detail, color = P.Muted, fontSize = 12.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                Text(detail, color = P.Muted, fontSize = 13.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
             }
         }
         Spacer(Modifier.height(10.dp))
@@ -363,7 +363,7 @@ private fun GpuCard(
                             "CPU. LiteRT models (.litertlm) try the GPU on their own."
                         else -> name.replace("(TM)", "").replace("QUALCOMM", "", ignoreCase = true).trim()
                     },
-                    color = P.Muted, fontSize = 12.sp
+                    color = P.Muted, fontSize = 13.sp
                 )
             }
             Spacer(Modifier.width(12.dp))
@@ -387,7 +387,7 @@ private fun GpuCard(
                     "so replies start sooner. Q4_0 files are the fastest on this GPU. The very first " +
                     "GPU load takes about a minute while it sets up; after that it's quick. Compare the " +
                     "tokens/s under replies with this on and off.",
-                color = P.Faint, fontSize = 12.sp, lineHeight = 17.sp
+                color = P.Faint, fontSize = 13.sp, lineHeight = 18.sp
             )
         }
         gpu.cpuOnlyModels.sorted().forEach { file ->
@@ -397,7 +397,7 @@ private fun GpuCard(
             Text(
                 if (photos) "SlothLlama closed while $model was reading a photo on the GPU, so its photos use the CPU now."
                 else "SlothLlama closed while $model was starting on the GPU, so it uses the CPU now.",
-                color = P.Warning, fontSize = 12.sp, lineHeight = 17.sp
+                color = P.Warning, fontSize = 13.sp, lineHeight = 18.sp
             )
             TextButton(
                 onClick = { onRetry(file) },
@@ -426,7 +426,7 @@ private fun ImportCard(progress: Float?, folder: String, onImport: () -> Unit, o
             Text(
                 "Pick a .gguf, .task or .litertlm file from Downloads, an SSD or any folder. " +
                     "Files copied over USB to the folder below also appear here.",
-                color = P.Muted, fontSize = 12.sp
+                color = P.Muted, fontSize = 13.sp
             )
             Spacer(Modifier.height(4.dp))
             Text(folder, color = P.Faint, fontSize = 11.sp, fontFamily = SlothFonts.Mono)
@@ -463,13 +463,13 @@ private fun VoiceModelCard(
             Spacer(Modifier.width(8.dp))
             Text(title, color = P.Text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
             if (state is VoiceModelState.Ready) {
-                Text("Ready · ${ModelLibrary.formatBytes(state.sizeBytes)}", color = P.Success, fontSize = 12.sp)
+                Text("Ready · ${ModelLibrary.formatBytes(state.sizeBytes)}", color = P.Success, fontSize = 13.sp)
             }
         }
         Spacer(Modifier.height(6.dp))
         when (state) {
             is VoiceModelState.Missing -> {
-                Text(missingText, color = P.Muted, fontSize = 12.sp, lineHeight = 17.sp)
+                Text(missingText, color = P.Muted, fontSize = 13.sp, lineHeight = 18.sp)
                 Spacer(Modifier.height(10.dp))
                 Button(
                     onClick = onImport,
@@ -494,7 +494,7 @@ private fun VoiceModelCard(
                 )
             }
             is VoiceModelState.Ready -> {
-                Text(readyText, color = P.Muted, fontSize = 12.sp, lineHeight = 17.sp)
+                Text(readyText, color = P.Muted, fontSize = 13.sp, lineHeight = 18.sp)
                 TextButton(onClick = onRemove) { Text(removeLabel, color = P.Muted) }
             }
         }
@@ -580,7 +580,7 @@ private fun ModelCard(
                         hasVision -> "Photos: on"
                         else -> "Photos: add the model's vision file (mmproj)"
                     },
-                    color = if (hasVision) P.Text else P.Muted, fontSize = 12.sp, modifier = Modifier.weight(1f)
+                    color = if (hasVision) P.Text else P.Muted, fontSize = 13.sp, modifier = Modifier.weight(1f)
                 )
                 if (visionProgress == null) {
                     TextButton(onClick = if (hasVision) onRemoveVision else onAddVision) {
@@ -601,7 +601,7 @@ private fun GettingStartedCard() {
             "On Hugging Face, search for a model name plus \"GGUF\" and download a Q4_K_M file " +
                 "(a good balance of quality and size). On a 12 GB tablet, models up to about 7–8B parameters " +
                 "(files under ~5 GB) run comfortably.",
-            color = P.Muted, fontSize = 12.sp
+            color = P.Muted, fontSize = 13.sp
         )
         Spacer(Modifier.height(10.dp))
         Text("Good starting points", color = P.Faint, fontSize = 11.sp, letterSpacing = 1.sp)
@@ -611,7 +611,7 @@ private fun GettingStartedCard() {
             "Llama 3.2 3B Instruct — quick everyday chat",
             "Qwen2.5-7B-Instruct — deeper answers, slower"
         ).forEach {
-            Text("• $it", color = P.Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
+            Text("• $it", color = P.Muted, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp))
         }
     }
 }
@@ -640,7 +640,7 @@ private fun BenchmarkCard(onOpen: () -> Unit) {
                 Text("Benchmark", color = P.Text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                 Text(
                     "How fast this device reads and writes with a model, on the GPU or the CPU, so you know which to use.",
-                    color = P.Muted, fontSize = 12.sp
+                    color = P.Muted, fontSize = 13.sp
                 )
             }
             Spacer(Modifier.width(12.dp))

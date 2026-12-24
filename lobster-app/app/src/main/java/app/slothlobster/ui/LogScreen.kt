@@ -61,7 +61,7 @@ fun LogScreen(saved: Saved, now: Long, modifier: Modifier = Modifier) {
                 "Kept on this device for 30 days. Nothing is sent anywhere else.",
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                 color = Sea.Faint,
-                fontSize = 12.sp,
+                fontSize = 13.sp,
                 textAlign = TextAlign.Center
             )
         }
@@ -75,7 +75,7 @@ private fun LogRow(e: LogEntry) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(e.what, color = if (e.kind == "problem") Sea.Danger else Sea.Text, fontSize = 14.sp, lineHeight = 20.sp)
             if (e.detail.isNotBlank()) {
-                Text(e.detail, color = Sea.Muted, fontSize = 12.sp, lineHeight = 16.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(e.detail, color = Sea.Muted, fontSize = 13.sp, lineHeight = 18.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
         }
     }

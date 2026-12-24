@@ -77,7 +77,7 @@ fun PaperScreen(key: String, ui: DeskUi, vm: DeskViewModel, onBack: () -> Unit) 
                     Action("Stop paper-trading", muted = true) { stopping = true }
                 }
                 Text("The ticket's trade is never sent anywhere: you place it yourself, or not, and mark what you did.",
-                    color = P.Faint, fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(top = 12.dp))
+                    color = P.Faint, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(top = 12.dp))
             }
             val right: @Composable () -> Unit = {
                 Label("Your ${DeskPath.PAPER_DAYS} days")
@@ -134,7 +134,7 @@ private fun Days(t: Tonight) {
         val own = DeskPath.change(r.recentDates, r.recentEquity, start, r.ticket.dataDate)
         if (own != null) {
             Text("The rule's own result over these days: ${DeskText.pct(own)}. What you made depends on your own fills: " +
-                "the Desk doesn't guess them.", color = P.Faint, fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(top = 8.dp))
+                "the Desk doesn't guess them.", color = P.Faint, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(top = 8.dp))
         }
     }
 }

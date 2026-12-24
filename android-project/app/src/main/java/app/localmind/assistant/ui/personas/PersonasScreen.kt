@@ -172,7 +172,7 @@ fun PersonasScreen(
                     Text(
                         "Customize sets a persona's prompt, creativity and reply length. ⋯ on a tile gives it its own model; " +
                             "a tile names its model only when it isn't the usual one.",
-                        color = P.Faint, fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(top = 4.dp)
+                        color = P.Faint, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(top = 4.dp)
                     )
                 }
             }
@@ -310,7 +310,7 @@ private fun ModelStrip(name: String, onModels: () -> Unit) {
         Icon(Icons.Outlined.Memory, contentDescription = null, tint = P.Muted, modifier = Modifier.size(20.dp))
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
-            Text("All personas use", color = P.Faint, fontSize = 12.sp)
+            Text("All personas use", color = P.Faint, fontSize = 13.sp)
             Text(name.ifBlank { "the model chosen on Models" }, color = P.Text, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         TextButton(onClick = onModels) { Text("Change", color = P.Accent) }
@@ -388,7 +388,7 @@ private fun PersonaTile(
                         text = {
                             Column {
                                 Text("Model", color = P.Text)
-                                Text(ownModel ?: "The usual one", color = P.Faint, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(ownModel ?: "The usual one", color = P.Faint, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         },
                         onClick = { menu = false; onModel() }
@@ -411,16 +411,16 @@ private fun PersonaTile(
                 modifier = Modifier.padding(top = 2.dp, end = 12.dp)
             )
         }
-        if (status.isNotBlank()) Text(status, color = P.Faint, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
+        if (status.isNotBlank()) Text(status, color = P.Faint, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp))
         Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             if (persona.speech != null) {
                 Icon(Icons.AutoMirrored.Filled.VolumeUp, contentDescription = null, tint = P.Accent, modifier = Modifier.size(14.dp))
                 Spacer(Modifier.width(6.dp))
-                Text("Voice on", color = P.Accent, fontSize = 12.sp)
+                Text("Voice on", color = P.Accent, fontSize = 13.sp)
             }
             if (ownModel != null) {
-                if (persona.speech != null) Text("  ·  ", color = P.Faint, fontSize = 12.sp)
-                Text("Uses $ownModel", color = P.Muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (persona.speech != null) Text("  ·  ", color = P.Faint, fontSize = 13.sp)
+                Text("Uses $ownModel", color = P.Muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }
@@ -451,7 +451,7 @@ private fun NewPersonaTile(onClick: () -> Unit) {
         Icon(Icons.Default.Add, contentDescription = null, tint = P.Muted, modifier = Modifier.size(26.dp))
         Spacer(Modifier.height(8.dp))
         Text("Your own persona", color = P.Muted, fontSize = 15.sp)
-        Text("A prompt, a voice, a few starters", color = P.Faint, fontSize = 12.sp, modifier = Modifier.padding(top = 2.dp))
+        Text("A prompt, a voice, a few starters", color = P.Faint, fontSize = 13.sp, modifier = Modifier.padding(top = 2.dp))
     }
 }
 
@@ -501,7 +501,7 @@ private fun ModelChoice(title: String, detail: String, chosen: Boolean, onClick:
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Text(title, color = P.Text, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(detail, color = P.Faint, fontSize = 12.sp)
+            Text(detail, color = P.Faint, fontSize = 13.sp)
         }
     }
 }
@@ -534,7 +534,7 @@ private fun PersonaEditor(
                     color = P.Text, lineHeight = 24.sp, fontSize = 20.sp, fontWeight = FontWeight.Bold
                 )
                 if (draft.isCopy) {
-                    Text("Built-in personas stay as they are; you're editing your own copy.", color = P.Muted, fontSize = 12.sp)
+                    Text("Built-in personas stay as they are; you're editing your own copy.", color = P.Muted, fontSize = 13.sp)
                 }
 
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -575,7 +575,7 @@ private fun PersonaEditor(
                 )
 
                 Column {
-                    Text("Read replies aloud", color = P.Muted, fontSize = 12.sp)
+                    Text("Read replies aloud", color = P.Muted, fontSize = 13.sp)
                     Spacer(Modifier.height(6.dp))
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         val options = listOf<SpeechLanguage?>(null) + SpeechLanguage.entries
@@ -634,7 +634,7 @@ private fun SlothField(
     OutlinedTextField(
         value = value,
         onValueChange = onValue,
-        label = { Text(label, fontSize = 12.sp) },
+        label = { Text(label, fontSize = 13.sp) },
         singleLine = singleLine,
         minLines = minLines,
         modifier = modifier.heightIn(min = 56.dp),
@@ -665,8 +665,8 @@ private fun LabeledSlider(
 ) {
     Column {
         Row {
-            Text(label, color = P.Muted, fontSize = 12.sp, modifier = Modifier.weight(1f))
-            Text(valueText, color = P.Text, fontSize = 12.sp, fontFamily = SlothFonts.Mono)
+            Text(label, color = P.Muted, fontSize = 13.sp, modifier = Modifier.weight(1f))
+            Text(valueText, color = P.Text, fontSize = 13.sp, fontFamily = SlothFonts.Mono)
         }
         Slider(
             value = value,

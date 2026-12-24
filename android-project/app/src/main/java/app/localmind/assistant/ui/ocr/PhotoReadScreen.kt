@@ -183,7 +183,7 @@ fun PhotoReadScreen(viewModel: PhotoReadViewModel, onBack: () -> Unit) {
                     ScriptRow(script, viewModel::setScript)
                     Pills(listOf("Words", "All text"), if (allText) 1 else 0) { allText = it == 1 }
                     if (allText) text() else {
-                        Text("Tap a word on the photo. Pinch to zoom.", color = P.Muted, fontSize = 12.sp)
+                        Text("Tap a word on the photo. Pinch to zoom.", color = P.Muted, fontSize = 13.sp)
                         word()
                     }
                     Actions {
@@ -204,7 +204,7 @@ fun PhotoReadScreen(viewModel: PhotoReadViewModel, onBack: () -> Unit) {
                         Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Text("Tap a word on the photo. Pinch to zoom.", color = P.Muted, fontSize = 12.sp)
+                        Text("Tap a word on the photo. Pinch to zoom.", color = P.Muted, fontSize = 13.sp)
                         word()
                         text()
                     }
@@ -317,7 +317,7 @@ internal fun PhotoWithText(
 @Composable
 internal fun ScriptRow(script: OcrScript, onPick: (OcrScript) -> Unit, modifier: Modifier = Modifier) {
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text("Script", color = P.Faint, fontSize = 12.sp)
+        Text("Script", color = P.Faint, fontSize = 13.sp)
         OcrScript.entries.forEach { s -> ChipPill(s.label, s == script) { onPick(s) } }
     }
 }
@@ -403,7 +403,7 @@ internal fun WordCard(
                 }
             }
             Text(entry.definitions.take(3).joinToString("; "), color = P.Text, fontSize = 15.sp, lineHeight = 21.sp)
-            Text("Offline dictionary (CC-CEDICT)", color = P.Faint, fontSize = 12.sp)
+            Text("Offline dictionary (CC-CEDICT)", color = P.Faint, fontSize = 13.sp)
             Actions {
                 if (onNote != null) Pill("Add to note", primary = true, onClick = onNote)
                 Pill("Add a card", primary = onNote == null) { onCard(entry) }
@@ -441,7 +441,7 @@ private fun AllTextCard(lines: List<ReadLine>, script: OcrScript, onAsk: () -> U
             Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
                 Row(verticalAlignment = Alignment.Top) {
                     Text(l.text, color = P.Text, lineHeight = 24.sp, fontSize = 18.sp, modifier = Modifier.weight(1f))
-                    if (l.reading.isNotBlank()) Text(l.reading, color = P.Muted, fontSize = 12.sp, modifier = Modifier.padding(start = 10.dp).widthIn(max = 180.dp))
+                    if (l.reading.isNotBlank()) Text(l.reading, color = P.Muted, fontSize = 13.sp, modifier = Modifier.padding(start = 10.dp).widthIn(max = 180.dp))
                 }
                 if (l.gloss.isNotBlank()) Text(l.gloss, color = P.Muted, fontSize = 13.sp)
             }
@@ -453,6 +453,6 @@ private fun AllTextCard(lines: List<ReadLine>, script: OcrScript, onAsk: () -> U
             Pill("Save to Notes", onClick = onNotes)
             Pill("Copy", onClick = onCopy)
         }
-        if (script == OcrScript.CHINESE) Text("Pinyin and meanings from the offline dictionary; the tutor only explains.", color = P.Faint, fontSize = 12.sp)
+        if (script == OcrScript.CHINESE) Text("Pinyin and meanings from the offline dictionary; the tutor only explains.", color = P.Faint, fontSize = 13.sp)
     }
 }

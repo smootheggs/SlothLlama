@@ -73,15 +73,15 @@ fun PaperOptions(topic: String, picks: PaperPicks, hasKey: Boolean, newest: Bool
                 }
             }
         }
-        Text(Papers.describe(ask, hasKey), color = Sea.Muted, fontSize = 12.sp, lineHeight = 17.sp)
+        Text(Papers.describe(ask, hasKey), color = Sea.Muted, fontSize = 13.sp, lineHeight = 18.sp)
         val wantsOpenAlex = ask.doi != null || (ask.arxivId == null && picks.from != PaperIndex.ARXIV)
         if (!hasKey && wantsOpenAlex) {
             Text(
                 if (picks.from == PaperIndex.BOTH && ask.doi == null) "OpenAlex is skipped until you add your free key: Settings → Papers."
                 else "OpenAlex needs your free key: Settings → Papers.",
                 color = Sea.Coral,
-                fontSize = 12.sp,
-                lineHeight = 17.sp,
+                fontSize = 13.sp,
+                lineHeight = 18.sp,
                 modifier = Modifier.clickable(role = Role.Button, onClickLabel = "Open Settings", onClick = onKey)
             )
         }
@@ -92,7 +92,7 @@ fun PaperOptions(topic: String, picks: PaperPicks, hasKey: Boolean, newest: Bool
 @Composable
 private fun OptionRow(label: String, chips: @Composable () -> Unit) {
     Row(verticalAlignment = Alignment.Top) {
-        Text(label, color = Sea.Faint, fontSize = 12.sp, modifier = Modifier.width(72.dp).padding(top = 10.dp))
+        Text(label, color = Sea.Faint, fontSize = 13.sp, modifier = Modifier.width(72.dp).padding(top = 10.dp))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { chips() }
     }
 }

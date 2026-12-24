@@ -44,7 +44,7 @@ import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
-val PanelShape = RoundedCornerShape(16.dp)
+val PanelShape = SharedLook.CornerCard
 
 /** A dark card with a hairline border, the building block of every screen. */
 @Composable
@@ -85,11 +85,11 @@ fun Pill(text: String, hot: Boolean = false) {
     Text(
         text,
         modifier = Modifier
-            .clip(RoundedCornerShape(10.dp))
+            .clip(SharedLook.CornerRound)
             .background(if (hot) Sea.CoralSoft else Sea.Raised)
             .padding(horizontal = 10.dp, vertical = 4.dp),
         color = if (hot) Sea.Coral else Sea.Muted,
-        fontSize = 12.sp,
+        fontSize = 13.sp,
         maxLines = 1
     )
 }
@@ -167,7 +167,7 @@ fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifi
     Row(
         modifier
             .defaultMinSize(minHeight = 48.dp)
-            .clip(RoundedCornerShape(14.dp))
+            .clip(SharedLook.CornerRound)
             .background(if (enabled) Sea.Inverse else Sea.Off)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(horizontal = 18.dp),
@@ -185,9 +185,9 @@ fun GhostButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier
     Row(
         modifier
             .defaultMinSize(minHeight = 44.dp)
-            .clip(RoundedCornerShape(12.dp))
+            .clip(SharedLook.CornerRound)
             .background(if (danger) Sea.DangerSoft else Color.Transparent)
-            .border(1.dp, if (danger) Sea.DangerLine else Sea.Off, RoundedCornerShape(12.dp))
+            .border(1.dp, if (danger) Sea.DangerLine else Sea.Off, SharedLook.CornerRound)
             .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -201,7 +201,7 @@ fun GhostButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier
 /** A choice chip: coral when picked, dashed-looking and dim when not available. */
 @Composable
 fun Chip(text: String, selected: Boolean, onClick: () -> Unit, enabled: Boolean = true) {
-    val shape = RoundedCornerShape(18.dp)
+    val shape = SharedLook.CornerRound
     Box(
         Modifier
             .defaultMinSize(minHeight = 36.dp)
@@ -235,13 +235,13 @@ fun Chip(text: String, selected: Boolean, onClick: () -> Unit, enabled: Boolean 
 fun StatTile(value: String, label: String, modifier: Modifier = Modifier, accent: Boolean = false) {
     Column(
         modifier
-            .clip(RoundedCornerShape(12.dp))
+            .clip(SharedLook.CornerField)
             .background(Sea.Raised)
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
-        Text(value, color = if (accent) Sea.Coral else Sea.Text, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
-        Text(label, color = Sea.Muted, fontSize = 12.sp, maxLines = 1)
+        Text(value, color = if (accent) Sea.Coral else Sea.Text, lineHeight = 24.sp, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+        Text(label, color = Sea.Muted, fontSize = 13.sp, maxLines = 1)
     }
 }
 
@@ -277,7 +277,7 @@ fun ScreenHeader(
                 title,
                 modifier = Modifier.semantics { heading() },
                 color = Sea.Text,
-                fontSize = 22.sp,
+                lineHeight = 24.sp, fontSize = 22.sp,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
@@ -295,7 +295,7 @@ fun Progress(fraction: Float) {
         Modifier
             .fillMaxWidth()
             .height(6.dp)
-            .clip(RoundedCornerShape(3.dp))
+            .clip(SharedLook.CornerRound)
             .background(Sea.Border)
     ) {
         Box(
@@ -397,7 +397,7 @@ fun Segmented(options: List<String>, selected: Int, label: (Int) -> String = { o
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
+            .clip(SharedLook.CornerRound)
             .background(Sea.Raised)
             .padding(3.dp)
     ) {
@@ -407,7 +407,7 @@ fun Segmented(options: List<String>, selected: Int, label: (Int) -> String = { o
                 Modifier
                     .weight(1f)
                     .heightIn(min = 40.dp)
-                    .clip(RoundedCornerShape(15.dp))
+                    .clip(SharedLook.CornerRound)
                     .background(if (on) Sea.Card else Color.Transparent)
                     .clickable(role = Role.RadioButton, onClickLabel = label(i)) { onPick(i) }
                     .semantics {

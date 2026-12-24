@@ -22,7 +22,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.SnackbarHost
@@ -209,12 +208,12 @@ private fun TestCard(state: BenchUiState, actions: BenchActions) {
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text(m.displayName, color = P.Text, fontSize = 15.sp)
-                    Text(listOfNotNull(m.quantization, formatBytes(m.sizeBytes)).joinToString(" · "), color = P.Muted, fontSize = 12.sp)
+                    Text(listOfNotNull(m.quantization, formatBytes(m.sizeBytes)).joinToString(" · "), color = P.Muted, fontSize = 13.sp)
                 }
             }
         }
         if (state.liteRtCount > 0) {
-            Text("LiteRT models aren't timed here yet; their speed shows under each reply.", color = P.Muted, fontSize = 12.sp)
+            Text("LiteRT models aren't timed here yet; their speed shows under each reply.", color = P.Muted, fontSize = 13.sp)
         }
         Text("Runs on", color = P.Muted, fontSize = 13.sp)
         Segments(
@@ -223,7 +222,7 @@ private fun TestCard(state: BenchUiState, actions: BenchActions) {
             enabled = !state.running && state.hasGpu
         ) { actions.backend(BenchBackend.entries[it]) }
         if (!state.hasGpu && state.gpuName != null) {
-            Text("llama.cpp has no GPU support on this chip, so models run on the CPU.", color = P.Muted, fontSize = 12.sp)
+            Text("llama.cpp has no GPU support on this chip, so models run on the CPU.", color = P.Muted, fontSize = 13.sp)
         }
         Text("CPU threads", color = P.Muted, fontSize = 13.sp)
         Segments(
@@ -245,9 +244,9 @@ private fun Segments(options: List<String>, selected: Int, enabled: Boolean, onP
         options.forEachIndexed { i, label ->
             val on = i == selected
             Box(
-                Modifier.weight(1f).heightIn(min = 44.dp).clip(RoundedCornerShape(22.dp))
+                Modifier.weight(1f).heightIn(min = 44.dp).clip(SlothShapes.Round)
                     .background(if (on) P.AccentSoft else P.Card)
-                    .border(1.dp, if (on) P.Accent else P.BorderStrong, RoundedCornerShape(22.dp))
+                    .border(1.dp, if (on) P.Accent else P.BorderStrong, SlothShapes.Round)
                     .selectable(on, enabled = enabled, role = Role.RadioButton) { onPick(i) },
                 contentAlignment = Alignment.Center
             ) {
@@ -261,7 +260,7 @@ private fun Segments(options: List<String>, selected: Int, enabled: Boolean, onP
 private fun RunButton(state: BenchUiState, actions: BenchActions) {
     val running = state.running
     Box(
-        Modifier.fillMaxWidth().height(56.dp).clip(RoundedCornerShape(28.dp))
+        Modifier.fillMaxWidth().height(56.dp).clip(SlothShapes.Round)
             .background(if (running) P.Elevated else P.Accent)
             .clickable(enabled = running || state.models.isNotEmpty(), role = Role.Button) {
                 if (running) actions.stop() else actions.start()
@@ -336,7 +335,7 @@ private fun Metric(title: String, tps: Double, note: String) {
             Spacer(Modifier.width(6.dp))
             Text("tokens/s", color = P.Muted, fontSize = 14.sp, modifier = Modifier.padding(bottom = 7.dp))
         }
-        Text(note, color = P.Muted, fontSize = 12.sp, lineHeight = 17.sp)
+        Text(note, color = P.Muted, fontSize = 13.sp, lineHeight = 18.sp)
     }
 }
 
@@ -349,7 +348,7 @@ private fun HistoryCard(state: BenchUiState, actions: BenchActions) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 "Reading / writing, tokens a second. Kept on this device only.",
-                color = P.Muted, fontSize = 12.sp, modifier = Modifier.weight(1f)
+                color = P.Muted, fontSize = 13.sp, modifier = Modifier.weight(1f)
             )
             TextButton(onClick = actions.clear, enabled = !state.running) { Text("Clear", color = P.Muted) }
         }
@@ -361,7 +360,7 @@ private fun HistoryRow(r: BenchRun) {
     Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(r.modelName, color = P.Text, fontSize = 14.sp)
-            Text("${Bench.where(r)} · ${dateOf(r.at)}", color = P.Muted, fontSize = 12.sp)
+            Text("${Bench.where(r)} · ${dateOf(r.at)}", color = P.Muted, fontSize = 13.sp)
         }
         Text("${Bench.speed(r.readTps)} / ${Bench.speed(r.writeTps)}", color = P.Text, fontSize = 14.sp)
     }

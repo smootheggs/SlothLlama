@@ -83,7 +83,7 @@ internal fun Card(content: @Composable () -> Unit) {
 internal fun Stat(value: String, label: String, color: Color = P.Text) {
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text(value, color = color, lineHeight = 24.sp, fontSize = 22.sp, fontFamily = SlothFonts.Serif, fontWeight = FontWeight.Medium)
-        Text(label, color = P.Muted, fontSize = 12.sp)
+        Text(label, color = P.Muted, fontSize = 13.sp)
     }
 }
 
@@ -167,7 +167,7 @@ internal fun GamePage(league: League, g: GameRow, data: LeagueData, yours: Sport
 private fun TeamBlock(name: String, side: String, r: app.localmind.assistant.domain.sports.TeamRecord?, modifier: Modifier, end: Boolean = false) {
     Column(modifier, horizontalAlignment = if (end) Alignment.End else Alignment.Start, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(name, color = P.Text, lineHeight = 24.sp, fontSize = 22.sp, fontFamily = SlothFonts.Serif, fontWeight = FontWeight.Medium)
-        Text(side, color = P.Faint, fontSize = 12.sp)
+        Text(side, color = P.Faint, fontSize = 13.sp)
         if (r != null && r.played > 0) {
             Text("${r.won}–${if (r.drawn > 0) "${r.drawn}–" else ""}${r.lost} · form ${r.form}", color = P.Muted, fontSize = 13.sp)
         }
@@ -189,7 +189,7 @@ private fun BookLine(book: Book?, goals: Boolean) {
     val margin = book.margin(goals)
     Text(
         "From ${book.source}" + (margin?.let { " · the book's margin ${f1(it * 100)}%, taken out" } ?: ""),
-        color = P.Faint, fontSize = 12.sp
+        color = P.Faint, fontSize = 13.sp
     )
 }
 
@@ -212,8 +212,8 @@ private fun pointsCards(league: League, g: GameRow, data: LeagueData, notes: Gam
     Card {
         Row(verticalAlignment = Alignment.CenterVertically) {
             SmallLabel("${SportsModels.RUNS / 1000},000 games, played on the tablet", Modifier.weight(1f))
-            Text("● model", color = P.Accent, fontSize = 12.sp)
-            Text("   ● market", color = P.Muted, fontSize = 12.sp)
+            Text("● model", color = P.Accent, fontSize = 13.sp)
+            Text("   ● market", color = P.Muted, fontSize = 13.sp)
         }
         Margins(p, g, book?.homeLine)
         Versus("${g.home} win", p.homeWins, fair?.get(0))
@@ -281,18 +281,18 @@ private fun goalsCards(g: GameRow, data: LeagueData, notes: GameNotes, book: Boo
             Stat(f2(x.home), g.home)
             Stat(f2(x.away), g.away)
         }
-        Text("Each side's scoring and conceding, home and away, against the league's averages (a Poisson model); your factors add or take away goals.", color = P.Faint, fontSize = 12.sp, lineHeight = 16.sp)
+        Text("Each side's scoring and conceding, home and away, against the league's averages (a Poisson model); your factors add or take away goals.", color = P.Faint, fontSize = 13.sp, lineHeight = 18.sp)
     }
     Card {
-        Row { SmallLabel("Every score, in percent", Modifier.weight(1f)); Text("${g.away} →", color = P.Faint, fontSize = 12.sp) }
+        Row { SmallLabel("Every score, in percent", Modifier.weight(1f)); Text("${g.away} →", color = P.Faint, fontSize = 13.sp) }
         ScoreGrid(x)
-        Text("${g.home} ↓ · darker is likelier", color = P.Faint, fontSize = 12.sp)
+        Text("${g.home} ↓ · darker is likelier", color = P.Faint, fontSize = 13.sp)
     }
     Card {
         Row(verticalAlignment = Alignment.CenterVertically) {
             SmallLabel("Against your prices", Modifier.weight(1f))
-            Text("● model", color = P.Accent, fontSize = 12.sp)
-            Text("   ● market", color = P.Muted, fontSize = 12.sp)
+            Text("● model", color = P.Accent, fontSize = 13.sp)
+            Text("   ● market", color = P.Muted, fontSize = 13.sp)
         }
         Versus(g.home, x.homeWin, fair?.get(0))
         Versus("Draw", x.draw, fair?.get(2))
@@ -320,11 +320,11 @@ private fun ScoreGrid(x: Goals) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             Box(Modifier.width(24.dp))
-            (0..5).forEach { a -> Text("$a", color = P.Faint, fontSize = 12.sp, modifier = Modifier.weight(1f)) }
+            (0..5).forEach { a -> Text("$a", color = P.Faint, fontSize = 13.sp, modifier = Modifier.weight(1f)) }
         }
         (0..5).forEach { h ->
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("$h", color = P.Faint, fontSize = 12.sp, modifier = Modifier.width(24.dp))
+                Text("$h", color = P.Faint, fontSize = 13.sp, modifier = Modifier.width(24.dp))
                 (0..5).forEach { a ->
                     val p = x.grid[h][a]
                     val alpha = (0.08 + 0.85 * p / top).toFloat()
@@ -332,7 +332,7 @@ private fun ScoreGrid(x: Goals) {
                         Modifier.weight(1f).height(40.dp).clip(SlothShapes.Row).background(P.Accent.copy(alpha = alpha)),
                         contentAlignment = Alignment.Center
                     ) {
-                        Text(f1(p * 100), color = if (alpha > 0.5f) P.OnAccent else P.Text, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                        Text(f1(p * 100), color = if (alpha > 0.5f) P.OnAccent else P.Text, fontSize = 13.sp, fontWeight = FontWeight.Medium)
                     }
                 }
             }
@@ -377,7 +377,7 @@ private fun NotesDialog(g: GameRow, goals: Boolean, notes: GameNotes, book: Book
             b.homeLine?.let { line = it.toString() }
             b.total?.let { total = it.toString() }
         }, lines = 2, hint = if (goals) "Arsenal 2.05 · Draw 3.50 · Chelsea 3.70" else "Warriors −115 · Lakers −105 · Spread GSW −1.5 · O/U 228.5")
-        Text("Read on the tablet: American (−115), decimal (1.87) or fractional (20/23).", color = P.Faint, fontSize = 12.sp)
+        Text("Read on the tablet: American (−115), decimal (1.87) or fractional (20/23).", color = P.Faint, fontSize = 13.sp)
         FormField(g.home, home, { home = it.take(10) })
         if (goals) FormField("Draw", draw, { draw = it.take(10) })
         FormField(g.away, away, { away = it.take(10) })

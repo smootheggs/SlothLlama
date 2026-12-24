@@ -281,7 +281,7 @@ fun EconScreen(
             text = {
                 Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     if (log.isEmpty()) Small("Nothing yet. Opening data, new columns, models and tests are written here, as Stata's Review window keeps them.")
-                    log.forEach { Text(it, color = P.Text, fontSize = 12.sp, fontFamily = Mono) }
+                    log.forEach { Text(it, color = P.Text, fontSize = 13.sp, fontFamily = Mono) }
                 }
             },
             confirmButton = { TextButton(onClick = { copy(log.joinToString("\n"), "History"); dialog = null }, enabled = log.isNotEmpty()) { Text("Copy", color = P.Accent) } },
@@ -534,7 +534,7 @@ private class Sections(
                     for (r in 0 until shown) Row(Modifier.padding(horizontal = 4.dp)) {
                         d.columns.forEach { c ->
                             val v = c.numbers?.get(r)?.let { if (it.isNaN()) "·" else fmt(it, 6) } ?: c.text!![r].ifEmpty { "·" }
-                            Text(v, color = P.Text, fontSize = 12.sp, fontFamily = Mono, textAlign = TextAlign.End, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.width(cw).padding(horizontal = 6.dp, vertical = 5.dp))
+                            Text(v, color = P.Text, fontSize = 13.sp, fontFamily = Mono, textAlign = TextAlign.End, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.width(cw).padding(horizontal = 6.dp, vertical = 5.dp))
                         }
                     }
                 }
@@ -616,10 +616,10 @@ private class Sections(
                     Row { Box(Modifier.width(96.dp)); names.forEach { Text(it, color = P.Faint, fontSize = 11.sp, style = Serif, textAlign = TextAlign.End, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.width(cw)) } }
                     names.forEachIndexed { i, n ->
                         Row(Modifier.padding(vertical = 3.dp)) {
-                            Text(n, color = P.Text, fontSize = 12.sp, style = Serif, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.width(96.dp))
+                            Text(n, color = P.Text, fontSize = 13.sp, style = Serif, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.width(96.dp))
                             r[i].forEachIndexed { j, v ->
                                 val strong = i != j && kotlin.math.abs(v) >= 0.8
-                                Text(if (i == j) "1" else fmt(v, 2), color = if (strong) P.Accent else P.Muted, fontSize = 12.sp, fontFamily = Mono, textAlign = TextAlign.End, modifier = Modifier.width(cw))
+                                Text(if (i == j) "1" else fmt(v, 2), color = if (strong) P.Accent else P.Muted, fontSize = 13.sp, fontFamily = Mono, textAlign = TextAlign.End, modifier = Modifier.width(cw))
                             }
                         }
                     }

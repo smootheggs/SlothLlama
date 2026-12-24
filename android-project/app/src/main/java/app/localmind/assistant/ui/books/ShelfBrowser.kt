@@ -143,7 +143,7 @@ private fun MadeCover(book: Book, width: Dp) {
         Box(Modifier.width((width.value / 24f).coerceAtLeast(2f).dp).fillMaxHeight().background(Color.White.copy(alpha = 0.06f)))
         if (width < 56.dp) {
             Text(
-                initial(book), color = Color(0xFFF2F2EF).copy(alpha = 0.85f), fontSize = 12.sp, fontFamily = SERIF,
+                initial(book), color = Color(0xFFF2F2EF).copy(alpha = 0.85f), fontSize = 13.sp, fontFamily = SERIF,
                 modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 4.dp).clearAndSetSemantics {}
             )
         } else {
@@ -389,7 +389,7 @@ private fun ShelvesRow(
             Modifier.heightIn(min = 40.dp).clip(SlothShapes.Card).border(1.dp, P.BorderStrong, SlothShapes.Card)
                 .clickable(role = Role.Button, onClick = onNew).padding(horizontal = 12.dp),
             contentAlignment = Alignment.Center
-        ) { Text("+ New shelf", color = P.Muted, fontSize = 12.sp) }
+        ) { Text("+ New shelf", color = P.Muted, fontSize = 13.sp) }
     }
 }
 
@@ -415,7 +415,7 @@ private fun ViewSwitch(view: BookView, onView: (BookView) -> Unit) {
 private fun Header(s: Section) {
     Row(Modifier.fillMaxWidth().background(P.Canvas).padding(top = 14.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(s.title, color = P.Muted, style = app.localmind.assistant.ui.theme.SlothType.Section, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text("${s.count}", color = P.Faint, fontSize = 12.sp, modifier = Modifier.padding(start = 10.dp))
+        Text("${s.count}", color = P.Faint, fontSize = 13.sp, modifier = Modifier.padding(start = 10.dp))
     }
 }
 
@@ -469,7 +469,7 @@ internal fun BookRow(b: Book, picked: Boolean, copies: Int = 0, inStack: Boolean
         }
         if (copies > 0) Badge("${copies + 1} copies")
         if (b.notes.contains("collection", ignoreCase = true) || b.notes.contains("anthology", ignoreCase = true)) Badge("Collection")
-        if (b.upNext != null && b.status != Status.READ) Text("Up next", color = P.Accent, fontSize = 12.sp, modifier = Modifier.padding(end = 10.dp))
+        if (b.upNext != null && b.status != Status.READ) Text("Up next", color = P.Accent, fontSize = 13.sp, modifier = Modifier.padding(end = 10.dp))
         StatusDot(b.status)
     }
 }
@@ -560,7 +560,7 @@ private fun CoverTile(b: Book, cell: Dp, large: Boolean, picked: Boolean, copies
         if (large) {
             Column(Modifier.width(cell).padding(top = 4.dp)) {
                 Text(b.title, color = P.Text, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(b.author, color = P.Muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(b.author, color = P.Muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }

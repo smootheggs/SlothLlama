@@ -72,7 +72,7 @@ fun DevicesSection() {
             state.lastCarried > 0 -> "Carried ${ago(state.lastCarried, now)} · ${state.devices} other ${if (state.devices == 1) "device" else "devices"}"
             else -> "Carries at the next round."
         }
-        Text(line, color = if (asking != null || state.problem != null) Sea.Danger else Sea.Faint, fontSize = 12.sp)
+        Text(line, color = if (asking != null || state.problem != null) Sea.Danger else Sea.Faint, fontSize = 13.sp)
         // What Google Cloud asks for when you make the Android client that allows the Drive folder.
         val print = remember { signingSha1(context) }
         val clipboard = LocalClipboardManager.current

@@ -184,12 +184,12 @@ fun LibraryChip(passages: List<LibraryPassage>, modifier: Modifier = Modifier) {
                 Column(Modifier.padding(top = 10.dp)) {
                     Text(
                         "[${i + 1}] ${p.title}" + (if (p.where.isNotBlank()) " — ${p.where}" else "") + (if (openSource != null) "  ›" else ""),
-                        color = P.Accent, fontSize = 12.sp, fontWeight = FontWeight.Medium,
+                        color = P.Accent, fontSize = 13.sp, fontWeight = FontWeight.Medium,
                         maxLines = 2, overflow = TextOverflow.Ellipsis,
                         modifier = if (openSource != null) Modifier.clickable(role = Role.Button, onClickLabel = "Open ${p.title}") { openSource(p) } else Modifier
                     )
                     Text(
-                        p.text, color = P.Muted, fontSize = 12.sp, lineHeight = 17.sp,
+                        p.text, color = P.Muted, fontSize = 13.sp, lineHeight = 18.sp,
                         maxLines = 8, overflow = TextOverflow.Ellipsis
                     )
                 }
@@ -213,7 +213,7 @@ fun ToolChips(results: List<ToolResult>, modifier: Modifier = Modifier) {
             ) {
                 Icon(toolIcon(r.tool), contentDescription = null, tint = P.Accent, modifier = Modifier.size(15.dp))
                 Spacer(Modifier.width(6.dp))
-                Text(r.label, color = P.Accent, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(r.label, color = P.Accent, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
         }
     }

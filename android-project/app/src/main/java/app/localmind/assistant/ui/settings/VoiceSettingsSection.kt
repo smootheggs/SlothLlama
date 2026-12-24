@@ -109,7 +109,7 @@ private fun EngineRow(title: String, detail: String, selected: Boolean, onClick:
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(title, color = P.Text, fontSize = 15.sp)
-            Text(detail, color = P.Muted, fontSize = 12.sp)
+            Text(detail, color = P.Muted, fontSize = 13.sp)
         }
     }
 }

@@ -389,7 +389,7 @@ private fun BottomBar(tab: Tab?, onTab: (Tab) -> Unit) {
                 Modifier
                     .weight(1f)
                     .heightIn(min = 60.dp)
-                    .clip(RoundedCornerShape(14.dp))
+                    .clip(SharedLook.CornerField)
                     .clickable(role = Role.Tab) { onTab(t) }
                     .semantics { selected = on },
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -491,7 +491,7 @@ private fun GearMenu(settingsOpen: Boolean, onSettings: () -> Unit, gear: GearCh
                 onClick = { menuOpen = false; onSettings() }
             )
             Divider()
-            Text("Look", color = Sea.Faint, fontSize = 12.sp, modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 2.dp))
+            Text("Look", color = Sea.Faint, fontSize = 13.sp, modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 2.dp))
             ThemeChoice.entries.forEach { choice ->
                 DropdownMenuItem(
                     text = { Text(choice.label) },

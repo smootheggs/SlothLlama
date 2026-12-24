@@ -108,7 +108,7 @@ internal fun CountryPage(
             }
             Text(
                 "Borders as held on the ground (Natural Earth). Tap a subdivision for its names.",
-                color = P.Faint, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp)
+                color = P.Faint, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp)
             )
         }
         val facts: @Composable () -> Unit = {
@@ -167,7 +167,7 @@ internal fun CountryPage(
                             ?: s.names.ja?.takeIf { c.a3 == "JPN" }
                         local?.let { Text(it, color = P.Muted, fontSize = 15.sp, modifier = Modifier.padding(start = 12.dp)) }
                         if (s.reading.isNotBlank()) Text(s.reading, color = P.Faint, fontSize = 13.sp, modifier = Modifier.padding(start = 10.dp))
-                        Text(s.type.lowercase(), color = P.Faint, fontSize = 12.sp, modifier = Modifier.padding(start = 12.dp).width(110.dp))
+                        Text(s.type.lowercase(), color = P.Faint, fontSize = 13.sp, modifier = Modifier.padding(start = 12.dp).width(110.dp))
                     }
                     HorizontalDivider(color = P.Border)
                 }
@@ -211,7 +211,7 @@ private fun NamesBlock(c: app.localmind.assistant.domain.atlas.AtlasCountry, rea
     FlowRow(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         rows.forEach { (tag, name) ->
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(tag, color = P.Faint, fontSize = 12.sp, modifier = Modifier.padding(end = 6.dp))
+                Text(tag, color = P.Faint, fontSize = 13.sp, modifier = Modifier.padding(end = 6.dp))
                 Text(name, color = P.Muted, fontSize = 15.sp)
             }
         }

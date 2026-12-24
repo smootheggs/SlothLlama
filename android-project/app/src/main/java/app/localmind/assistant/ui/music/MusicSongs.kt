@@ -91,9 +91,9 @@ private fun SongList(songs: List<Song>, vm: MusicViewModel) {
             ) {
                 Column(Modifier.weight(1f)) {
                     Text(s.title, color = P.Text, fontSize = 16.sp, fontFamily = SlothFonts.Serif, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(chords.take(8).joinToString("  "), color = P.Faint, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(chords.take(8).joinToString("  "), color = P.Faint, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                if (s.capo > 0) Text("capo ${s.capo}", color = P.Muted, fontSize = 12.sp)
+                if (s.capo > 0) Text("capo ${s.capo}", color = P.Muted, fontSize = 13.sp)
             }
         }
     }
@@ -116,7 +116,7 @@ private fun PasteSong(onDismiss: () -> Unit, onSave: (String, String) -> Unit) {
         if (text.isNotBlank()) {
             Text(
                 if (found.isEmpty()) "No chords found: it will keep the words as they are." else "Chords found: " + found.take(12).joinToString(" "),
-                color = P.Faint, fontSize = 12.sp, lineHeight = 16.sp
+                color = P.Faint, fontSize = 13.sp, lineHeight = 18.sp
             )
         }
     }
@@ -162,7 +162,7 @@ private fun SongView(song: Song, vm: MusicViewModel, scroll: ScrollState) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("Key" + (sounding?.let { ": starts on $it" } ?: ""), color = P.Text, fontSize = 15.sp)
-                Text(if (song.shift == 0) "as written" else if (song.shift > 0) "up ${song.shift}" else "down ${-song.shift}", color = P.Faint, fontSize = 12.sp)
+                Text(if (song.shift == 0) "as written" else if (song.shift > 0) "up ${song.shift}" else "down ${-song.shift}", color = P.Faint, fontSize = 13.sp)
             }
             TextButton(onClick = { vm.saveSong(song.copy(shift = (song.shift - 1).coerceIn(-11, 11))) }) { Text("−1", color = P.Accent) }
             TextButton(onClick = { vm.saveSong(song.copy(shift = 0)) }, enabled = song.shift != 0) { Text("Reset", color = P.Muted) }
@@ -171,7 +171,7 @@ private fun SongView(song: Song, vm: MusicViewModel, scroll: ScrollState) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(if (song.capo == 0) "No capo" else "Capo ${song.capo}", color = P.Text, fontSize = 15.sp)
-                if (song.capo > 0 && shapes != null) Text("chords shown as the shapes you play ($shapes shapes)", color = P.Faint, fontSize = 12.sp)
+                if (song.capo > 0 && shapes != null) Text("chords shown as the shapes you play ($shapes shapes)", color = P.Faint, fontSize = 13.sp)
             }
             TextButton(onClick = { vm.saveSong(song.copy(capo = (song.capo - 1).coerceIn(0, 9))) }, enabled = song.capo > 0) { Text("−", color = P.Accent, lineHeight = 24.sp, fontSize = 18.sp) }
             TextButton(onClick = { vm.saveSong(song.copy(capo = (song.capo + 1).coerceIn(0, 9))) }) { Text("+", color = P.Accent, lineHeight = 24.sp, fontSize = 18.sp) }

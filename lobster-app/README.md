@@ -156,6 +156,11 @@ New in 1.3:
   Settings at the rail's foot. On wide screens the Deck, Orders and Listen show two sheets side
   by side. **Compact rail** (Settings → Look) shows the icons without their names. Send, the
   main buttons and the radio's play button are white on OLED black, black on White.
+  (1.31) **One type with SlothLlama**: the Lobster bundles Roboto (SIL Open Font License,
+  `docs/fonts`) and sets SlothLlama's type scale and five corners, both from `SharedLook.kt`, so
+  the two apps' letters, sizes and spacing match on every phone. Before, each phone drew the
+  Lobster in its own font, with Material's letter spacing. Small print is 13 (it was 12); pills,
+  buttons and chips are round.
 - **Search everything** (1.23): the rail's search (on a phone, the Deck's) opens a sheet over the
   page that finds what the Lobster brought back, your orders, watches and stations, every word
   in any order, accents ignored; with nothing typed it shows the latest. A tap opens it where it

@@ -23,7 +23,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -207,12 +206,12 @@ private fun Calibration(s: IdeaStats) {
         val (n, right) = pair
         val share = if (n == 0) 0f else right.toFloat() / n
         Row(Modifier.padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("$band%+", color = P.Muted, fontSize = 12.sp, style = TextStyle(fontFamily = SlothFonts.Sans, fontFeatureSettings = "tnum"), modifier = Modifier.width(48.dp))
+            Text("$band%+", color = P.Muted, fontSize = 13.sp, style = TextStyle(fontFamily = SlothFonts.Sans, fontFeatureSettings = "tnum"), modifier = Modifier.width(48.dp))
             Box(Modifier.weight(1f).height(4.dp).clip(CircleShape).background(P.Border)) {
                 Box(Modifier.fillMaxWidth(share).height(4.dp).clip(CircleShape).background(P.Accent))
             }
             Text(
-                "$right of $n", color = P.Faint, fontSize = 12.sp, style = TextStyle(fontFamily = SlothFonts.Sans, fontFeatureSettings = "tnum"),
+                "$right of $n", color = P.Faint, fontSize = 13.sp, style = TextStyle(fontFamily = SlothFonts.Sans, fontFeatureSettings = "tnum"),
                 modifier = Modifier.width(64.dp).padding(start = 10.dp)
             )
         }
@@ -278,7 +277,7 @@ private fun DraftSheet(d: IdeaDraft, onChange: (IdeaDraft) -> Unit, onSave: () -
             Text(if (d.source == "trader") "The Trader's idea" else "New idea", color = P.Text, lineHeight = 24.sp, fontSize = 20.sp, fontWeight = FontWeight.Medium)
             Text(
                 "Make it yours before saving: once saved, the thesis, levels and conviction are fixed.",
-                color = P.Faint, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp)
+                color = P.Faint, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp)
             )
             Field("Instrument", d.instrument, "Gold spot, XAU/EUR 3m forward, silver vs gold…") { onChange(d.copy(instrument = it)) }
             Row(Modifier.padding(top = 12.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -301,7 +300,7 @@ private fun DraftSheet(d: IdeaDraft, onChange: (IdeaDraft) -> Unit, onSave: () -
                 )
             }
             Field("Horizon", d.horizon, "2–4 weeks, into the Fed, by year end…") { onChange(d.copy(horizon = it)) }
-            Text("Review it in", color = P.Faint, fontSize = 12.sp, modifier = Modifier.padding(top = 14.dp))
+            Text("Review it in", color = P.Faint, fontSize = 13.sp, modifier = Modifier.padding(top = 14.dp))
             ReviewChips(d.reviewOn) { onChange(d.copy(reviewOn = it)) }
             Field("Size", d.size, "Optional: 1,000 oz, 2 lots, half a usual clip…") { onChange(d.copy(size = it)) }
             Field("Thesis", d.thesis, "Why: the channel, the catalyst, what's not priced in", lines = 3) { onChange(d.copy(thesis = it)) }
@@ -321,7 +320,7 @@ private fun DraftSheet(d: IdeaDraft, onChange: (IdeaDraft) -> Unit, onSave: () -
                 QuietButton("Cancel", onClick = onDismiss)
             }
             if (!TradingViewModel.canSave(d)) {
-                Text("It needs an instrument, a thesis and what would prove it wrong.", color = P.Faint, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
+                Text("It needs an instrument, a thesis and what would prove it wrong.", color = P.Faint, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp))
             }
         }
     }
@@ -364,7 +363,7 @@ private fun IdeaSheet(
             Text(
                 "${idea.direction.replaceFirstChar { it.uppercase() }} · ${idea.conviction}% sure · ${dayOf(idea.createdAt)}" +
                     (if (idea.source == "trader") " · from the Trader" else ""),
-                color = P.Faint, fontSize = 12.sp, modifier = Modifier.padding(top = 2.dp)
+                color = P.Faint, fontSize = 13.sp, modifier = Modifier.padding(top = 2.dp)
             )
             val levels = listOfNotNull(
                 idea.entry?.let { "Entry ${Idea.fmt(it)}" }, idea.stop?.let { "Stop ${Idea.fmt(it)}" },
@@ -394,7 +393,7 @@ private fun IdeaSheet(
                         note = ""
                     }
                 }
-                Text("Review on", color = P.Faint, fontSize = 12.sp, modifier = Modifier.padding(top = 14.dp))
+                Text("Review on", color = P.Faint, fontSize = 13.sp, modifier = Modifier.padding(top = 14.dp))
                 ReviewChips(idea.reviewOn, onReviewOn)
             } else {
                 SectionLabel("Review")
@@ -433,14 +432,14 @@ private fun ReviewForm(idea: Idea, onSave: (String, String, String, String, Stri
     var what by rememberSaveable(idea.id) { mutableStateOf("") }
     var lesson by rememberSaveable(idea.id) { mutableStateOf("") }
     SectionLabel("Review")
-    Text("How did it go?", color = P.Faint, fontSize = 12.sp)
+    Text("How did it go?", color = P.Faint, fontSize = 13.sp)
     Row(Modifier.padding(top = 6.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         listOf("right", "wrong", "mixed", "no call").forEach { o ->
             Pill(o.replaceFirstChar { it.uppercase() }, selected = outcome == o, quiet = true, small = true) { outcome = o }
         }
     }
     if (outcome == "right" || outcome == "mixed") {
-        Text("For the reason you gave?", color = P.Faint, fontSize = 12.sp, modifier = Modifier.padding(top = 12.dp))
+        Text("For the reason you gave?", color = P.Faint, fontSize = 13.sp, modifier = Modifier.padding(top = 12.dp))
         Row(Modifier.padding(top = 6.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             listOf("right reason", "partly", "wrong reason").forEach { r ->
                 Pill(r.replaceFirstChar { it.uppercase() }, selected = reason == r, quiet = true, small = true) { reason = r }
@@ -460,7 +459,7 @@ private fun ReviewForm(idea: Idea, onSave: (String, String, String, String, Stri
 @Composable
 private fun Detail(label: String, text: String) {
     if (text.isBlank()) return
-    Text(label, color = P.Faint, fontSize = 12.sp, modifier = Modifier.padding(top = 12.dp))
+    Text(label, color = P.Faint, fontSize = 13.sp, modifier = Modifier.padding(top = 12.dp))
     Text(text, color = P.Text, fontSize = 15.sp, lineHeight = 21.sp)
 }
 
@@ -479,7 +478,7 @@ internal fun SectionLabel(label: String) {
 @Composable
 internal fun Field(label: String, value: String, hint: String, number: Boolean = false, lines: Int = 1, onChange: (String) -> Unit) {
     Column(Modifier.padding(top = 12.dp)) {
-        Text(label, color = P.Faint, fontSize = 12.sp)
+        Text(label, color = P.Faint, fontSize = 13.sp)
         // One line: a fixed height, so fields side by side line up whatever their hint.
         val box = if (lines == 1) Modifier.height(48.dp) else Modifier.heightIn(min = 48.dp)
         BasicTextField(
@@ -539,7 +538,7 @@ internal fun FilledButton(label: String, enabled: Boolean = true, onClick: () ->
     Box(
         Modifier
             .heightIn(min = 44.dp)
-            .clip(RoundedCornerShape(22.dp))
+            .clip(SlothShapes.Round)
             .background(if (enabled) P.Accent else P.Border)
             .clickable(role = Role.Button, enabled = enabled, onClick = onClick)
             .padding(horizontal = 18.dp),
@@ -552,7 +551,7 @@ internal fun FilledButton(label: String, enabled: Boolean = true, onClick: () ->
 @Composable
 internal fun QuietButton(label: String, muted: Boolean = false, onClick: () -> Unit) {
     Box(
-        Modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(22.dp)).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 12.dp),
+        Modifier.heightIn(min = 44.dp).clip(SlothShapes.Round).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 12.dp),
         contentAlignment = Alignment.Center
     ) {
         Text(label, color = if (muted) P.Faint else P.Accent, fontSize = 14.sp)

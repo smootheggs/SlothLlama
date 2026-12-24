@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -121,12 +120,12 @@ fun OrdersScreen(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text("Dig deeper", color = Sea.Soft, fontSize = 14.sp, lineHeight = 20.sp)
-                            Text("About 9 sources instead of 5", color = Sea.Faint, fontSize = 12.sp, lineHeight = 16.sp)
+                            Text("About 9 sources instead of 5", color = Sea.Faint, fontSize = 13.sp, lineHeight = 18.sp)
                         }
                         CoralSwitch(deep, { deep = it }, "Dig deeper")
                     }
                 }
-                Text(hint(kind), color = Sea.Muted, fontSize = 12.sp, lineHeight = 16.sp, modifier = Modifier.padding(end = 6.dp))
+                Text(hint(kind), color = Sea.Muted, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(end = 6.dp))
                 WritingRow(text, { text = it }, kind, { kindId = it.id }, ready) {
                     val repeats = every != 0 && (kind == OrderKind.RESEARCH || kind == OrderKind.BRIEF || kind == OrderKind.PAPERS)
                     val words = if (kind == OrderKind.PAPERS) picks.order(text.trim(), newest = repeats) else text
@@ -182,7 +181,7 @@ fun OrdersScreen(
             Box(
                 Modifier
                     .padding(horizontal = 10.dp)
-                    .clip(RoundedCornerShape(14.dp))
+                    .clip(SharedLook.CornerField)
                     .background(if (wide && selectedJob == job.id) Sea.Raised else Color.Transparent)
             ) {
                 ListRow(jobTitle(job), orderLine(job, now), onClick = { onOpenJob(job.id) }, divider = false, titleLines = 2) {

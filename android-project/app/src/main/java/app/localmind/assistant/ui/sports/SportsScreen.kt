@@ -119,7 +119,7 @@ fun SportsScreen(viewModel: SportsViewModel, onBack: () -> Unit) {
                     }
                     Text(
                         "Results from ESPN's scoreboard and Jolpica-F1, through the Lobster. Ratings, tables and chances are worked out on the tablet. Paper only: nothing is ever bet.",
-                        color = P.Faint, fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(horizontal = 4.dp, vertical = 10.dp)
+                        color = P.Faint, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(horizontal = 4.dp, vertical = 10.dp)
                     )
                 }
             }
@@ -178,7 +178,7 @@ private fun Setup(yours: SportsYours, vm: SportsViewModel) {
         Button(onClick = { vm.askLobster(daily = true) }, colors = ButtonDefaults.buttonColors(containerColor = P.Lobster, contentColor = P.OnAccent)) {
             Text(if (yours.backfillSent) "Ask the Lobster again" else "Ask the Lobster for results")
         }
-        Text("Needs SlothLobster 1.9. It reads public scoreboards only, and never bets or posts.", color = P.Faint, fontSize = 12.sp)
+        Text("Needs SlothLobster 1.9. It reads public scoreboards only, and never bets or posts.", color = P.Faint, fontSize = 13.sp)
     }
 }
 
@@ -210,7 +210,7 @@ private fun GameRowView(league: League, g: GameRow, data: LeagueData, yours: Spo
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text(whenOf(g), color = P.Faint, fontSize = 12.sp, modifier = Modifier.width(118.dp))
+        Text(whenOf(g), color = P.Faint, fontSize = 13.sp, modifier = Modifier.width(118.dp))
         // American leagues list the away side first ("Lakers at Warriors"); football the home side.
         val title = if (league.kind == Kind.GOALS) "${g.home} v ${g.away}" else "${g.away} at ${g.home}"
         Text(title, color = P.Text, fontSize = 15.sp, fontFamily = SlothFonts.Serif, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
@@ -262,7 +262,7 @@ private fun Races(league: League, data: LeagueData, vm: SportsViewModel) {
                 Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(SlothShapes.Field).clickable(role = Role.Button) { vm.open(Opened(league, r.round.toString())) }.padding(vertical = 8.dp, horizontal = 4.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Text("R${r.round}", color = P.Faint, fontSize = 12.sp, modifier = Modifier.width(36.dp))
+                Text("R${r.round}", color = P.Faint, fontSize = 13.sp, modifier = Modifier.width(36.dp))
                 Text(r.name, color = P.Text, fontSize = 15.sp, fontFamily = SlothFonts.Serif, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(r.results.firstOrNull { it.pos == 1 }?.driver ?: r.date, color = if (r.results.isEmpty()) P.Faint else P.Muted, fontSize = 13.sp)
             }

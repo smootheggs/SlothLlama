@@ -228,7 +228,7 @@ fun SettingsScreen(
                 Section("Chinese") {
                     Text(
                         "How the Mandarin and Cantonese tutors write. Applies from their next reply.",
-                        color = P.Muted, fontSize = 12.sp, lineHeight = 17.sp,
+                        color = P.Muted, fontSize = 13.sp, lineHeight = 18.sp,
                         modifier = Modifier.padding(start = 4.dp, bottom = 4.dp)
                     )
                     ChineseScript.entries.forEach { script ->
@@ -346,14 +346,14 @@ fun SettingsScreen(
                     Text(
                         "How llama.cpp runs GGUF models. A change applies from the next message; the context " +
                             "and 8-bit memory reload the model.",
-                        color = P.Muted, fontSize = 12.sp, lineHeight = 17.sp,
+                        color = P.Muted, fontSize = 13.sp, lineHeight = 18.sp,
                         modifier = Modifier.padding(start = 4.dp, bottom = 4.dp)
                     )
                     Text("Context", color = P.Text, fontSize = 14.sp, modifier = Modifier.padding(start = 4.dp, top = 4.dp))
                     Text(
                         "How much of a chat the model keeps in view, in tokens (about ¾ of a word each). Longer uses " +
                             "more memory; a model's own limit still applies.",
-                        color = P.Muted, fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(start = 4.dp)
+                        color = P.Muted, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(start = 4.dp)
                     )
                     Row(Modifier.padding(start = 4.dp, top = 6.dp, bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         AssistantSettingsStore.CONTEXT_CHOICES.forEach { tokens ->
@@ -458,7 +458,7 @@ fun SettingsScreen(
                         "Cloud backup is off, so your chats live only on this tablet. A backup file keeps " +
                             "chats, custom personas, flashcards and settings safe (models aren't included). " +
                             "Keep it somewhere other than this tablet.",
-                        color = P.Muted, fontSize = 12.sp, lineHeight = 17.sp,
+                        color = P.Muted, fontSize = 13.sp, lineHeight = 18.sp,
                         modifier = Modifier.padding(start = 4.dp, bottom = 4.dp)
                     )
                     LinkRow("Export backup", busy ?: "Save everything to one file, optionally with a password") {
@@ -626,7 +626,7 @@ fun SettingsScreen(
             title = { Text("Dictionary sources", color = P.Text) },
             text = {
                 Text(
-                    text, color = P.Muted, fontSize = 12.sp, lineHeight = 17.sp,
+                    text, color = P.Muted, fontSize = 13.sp, lineHeight = 18.sp,
                     modifier = Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())
                 )
             },
@@ -708,7 +708,7 @@ private fun SettingRow(title: String, detail: String, selected: Boolean, onClick
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(title, color = P.Text, fontSize = 15.sp)
-            Text(detail, color = P.Muted, fontSize = 12.sp)
+            Text(detail, color = P.Muted, fontSize = 13.sp)
         }
     }
 }
@@ -752,7 +752,7 @@ private fun StatusRow(ok: Boolean, title: String, detail: String) {
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(title, color = P.Text, fontSize = 15.sp)
-            Text(detail, color = P.Muted, fontSize = 12.sp, lineHeight = 17.sp)
+            Text(detail, color = P.Muted, fontSize = 13.sp, lineHeight = 18.sp)
         }
     }
 }
@@ -793,7 +793,7 @@ internal fun ToggleRow(title: String, detail: String, checked: Boolean, onChecke
     ) {
         Column(Modifier.weight(1f)) {
             Text(title, color = P.Text, fontSize = 15.sp)
-            Text(detail, color = P.Muted, fontSize = 12.sp, lineHeight = 17.sp)
+            Text(detail, color = P.Muted, fontSize = 13.sp, lineHeight = 18.sp)
         }
         Spacer(Modifier.width(12.dp))
         Switch(
@@ -821,7 +821,7 @@ private fun LinkRow(title: String, detail: String, onClick: () -> Unit) {
     ) {
         Column(Modifier.weight(1f)) {
             Text(title, color = P.Text, fontSize = 15.sp)
-            Text(detail, color = P.Muted, fontSize = 12.sp)
+            Text(detail, color = P.Muted, fontSize = 13.sp)
         }
         Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = P.Faint)
     }

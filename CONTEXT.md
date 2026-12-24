@@ -16,7 +16,9 @@ Details live elsewhere: `android-project/README.md` (what each part does), `docs
     with **favourites**, a **sleep** timer and **Wake me with the radio** (the radio alarm). It
     plays in the Lobster only; nothing goes through the mailbox. Avoid: "streaming app", "player app".
 - **The shared look** (Llama 2.3, Lobster 1.22): one design for both apps, after Claude's.
-  **SharedLook** is the file of greys and sizes, the same in both (`scripts/check-shared-look.sh`);
+  **SharedLook** is the file of greys and sizes, the same in both (`scripts/check-shared-look.sh`),
+  and (Llama 2.19, Lobster 1.31) of the type scale and the five corners too: each app bundles
+  Roboto and passes it in;
   the **sheet** is the rounded panel a page sits in beside the rail; the **pill** marks the place
   you're on; **compact rail** is the rail without names. Moss is the Llama's one colour, coral the
   Lobster's; the main action is white ("inverse"). (Llama 2.4, Lobster 1.23) The **search sheet**

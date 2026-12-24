@@ -49,7 +49,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ViewList
@@ -384,7 +383,7 @@ private fun Shelf(viewModel: ReaderViewModel, selectedKey: String?, onOpen: (Rea
                 ) {
                     Text(r.title, color = P.Text, fontSize = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     if (r.detail.isNotBlank()) {
-                        Text(r.detail, color = P.Faint, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(r.detail, color = P.Faint, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     r.progress?.let { p -> ProgressLine(p, Modifier.padding(top = 6.dp)) }
                 }
@@ -588,7 +587,7 @@ private fun ReadingPage(
                         matches.isEmpty() -> "none"
                         else -> "${hit + 1} of ${matches.size}"
                     },
-                    color = P.Faint, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 8.dp)
+                    color = P.Faint, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 8.dp)
                 )
                 IconButton(onClick = { jump(hit - 1) }, enabled = matches.isNotEmpty()) {
                     Icon(Icons.Outlined.ExpandLess, contentDescription = "Previous", tint = P.Muted)
@@ -616,7 +615,7 @@ private fun ReadingPage(
                 item(key = "title") {
                     Column {
                         Text(doc.title, color = P.Text, fontSize = (24 * scale).sp, lineHeight = (31 * scale).sp, fontWeight = FontWeight.SemiBold)
-                        Text("${doc.meta} · about ${readingMinutes(Editions.withoutAsides(doc.text))} min", color = P.Faint, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
+                        Text("${doc.meta} · about ${readingMinutes(Editions.withoutAsides(doc.text))} min", color = P.Faint, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp))
                         if (express) {
                             ExpressActions(doc, onShelf, onOpenPage, onSave = viewModel::keepClean)
                             doc.picture?.let { StoryPicture(viewModel, it) }
@@ -624,7 +623,7 @@ private fun ReadingPage(
                         wikiTop?.invoke()
                         if (places.isNotEmpty()) {
                             Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Text("Places", color = P.Faint, fontSize = 12.sp, modifier = Modifier.padding(end = 4.dp))
+                                Text("Places", color = P.Faint, fontSize = 13.sp, modifier = Modifier.padding(end = 4.dp))
                                 places.forEach { hit ->
                                     Text(
                                         hit.named + " ›", color = P.Accent, fontSize = 13.sp,
@@ -740,7 +739,7 @@ private fun ReadingPage(
                 )
                 Action("Clear", muted = true) { viewModel.clearPicks() }
                 if (lobsterOn) Action("Fetch picked") { viewModel.fetchPicked() }
-                else Text("Turn on the Lobster to fetch", color = P.Faint, fontSize = 12.sp)
+                else Text("Turn on the Lobster to fetch", color = P.Faint, fontSize = 13.sp)
             }
         } else if (phone) {
             val main = buildList<Pair<String, () -> Unit>> {
@@ -983,7 +982,7 @@ private fun Menu(title: String, hint: String, options: List<Pair<String, () -> U
                             .padding(horizontal = 8.dp, vertical = 12.dp)
                     )
                 }
-                Text(hint, color = P.Faint, fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(top = 8.dp, start = 8.dp))
+                Text(hint, color = P.Faint, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(top = 8.dp, start = 8.dp))
             }
         },
         confirmButton = {},
@@ -1078,7 +1077,7 @@ private fun PageMenu(
     Box {
         Text(
             "Aa", color = P.Muted, lineHeight = 24.sp, fontSize = 17.sp, fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.size(48.dp).clip(RoundedCornerShape(24.dp))
+            modifier = Modifier.size(48.dp).clip(SlothShapes.Round)
                 .clickable(role = Role.Button, onClickLabel = "Page and text size") { menuOpen = true }
                 .wrapContentSize(Alignment.Center)
                 .semantics { contentDescription = "Page and text size" }

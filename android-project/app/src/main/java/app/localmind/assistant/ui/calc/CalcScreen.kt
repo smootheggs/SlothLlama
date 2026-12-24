@@ -288,8 +288,8 @@ private fun Pill(text: String, spoken: String, onClick: () -> Unit) {
         Modifier
             .padding(end = 8.dp)
             .heightIn(min = 40.dp)
-            .clip(RoundedCornerShape(20.dp))
-            .border(1.dp, P.BorderStrong, RoundedCornerShape(20.dp))
+            .clip(SlothShapes.Round)
+            .border(1.dp, P.BorderStrong, SlothShapes.Round)
             .clickable(role = Role.Button, onClick = onClick)
             .semantics { contentDescription = spoken; role = Role.Button }
             .padding(horizontal = 14.dp),
@@ -338,11 +338,11 @@ private fun Display(
             else -> Unit
         }
         preview?.hints?.firstOrNull()?.takeIf { !showingAnswer && error == null }?.let {
-            Text(it, color = P.Faint, fontSize = 12.sp, textAlign = TextAlign.End)
+            Text(it, color = P.Faint, fontSize = 13.sp, textAlign = TextAlign.End)
         }
         if (showingAnswer) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (!last!!.exact) Text("to 10 digits", color = P.Faint, fontSize = 12.sp)
+                if (!last!!.exact) Text("to 10 digits", color = P.Faint, fontSize = 13.sp)
                 if (last.text != last.decimal) SmallAction(if (asDecimal) "As a fraction" else "As a decimal", onToggleDecimal)
                 SmallAction("Copy") { clipboard.setText(AnnotatedString(if (asDecimal) last.decimal else last.text)) }
             }
@@ -353,7 +353,7 @@ private fun Display(
 @Composable
 private fun SmallAction(label: String, onClick: () -> Unit) {
     Box(
-        Modifier.heightIn(min = 40.dp).clip(RoundedCornerShape(20.dp)).border(1.dp, P.BorderStrong, RoundedCornerShape(20.dp))
+        Modifier.heightIn(min = 40.dp).clip(SlothShapes.Round).border(1.dp, P.BorderStrong, SlothShapes.Round)
             .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 14.dp),
         contentAlignment = Alignment.Center
     ) {

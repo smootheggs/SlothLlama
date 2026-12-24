@@ -24,6 +24,9 @@ The rules the Home, Personas, Lobster, SlothDesk and SlothBooks pages follow. Ke
 - (2.18) Anything that acts on a tap says so to TalkBack: a clickable carries a role (a button,
   unless it's a switch or a choice), and an icon-only control has a label.
 - (2.18) Corners come from SlothShapes (4, 8, 12, 16, round); the ratchet counts any other.
+  (2.19) A pill, chip or round button is SlothShapes.Round, not a radius of half its height.
+- (2.19) Both apps set the same type and corners, from SharedLook: Roboto bundled in each, no
+  letter spacing but on capitals labels, small print 13. Rail and tab-bar labels stay 12.
 - (2.18) Line height follows the size: a Text that sets only its size gets 1.5× it (the theme's
   default is relative), so small print isn't spaced like body text. Large type sets its own.
 

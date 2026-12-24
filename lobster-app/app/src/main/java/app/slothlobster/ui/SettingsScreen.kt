@@ -153,7 +153,7 @@ fun SettingsScreen(
                     "On one tablet, both apps use one folder (for example Documents/SlothMailbox). " +
                         "On a phone, sync that folder to the tablet with Syncthing.",
                     color = Sea.Faint,
-                    fontSize = 12.sp
+                    fontSize = 13.sp
                 )
             }
 
@@ -182,7 +182,7 @@ fun SettingsScreen(
                 Text(
                     "Free engines, no account. They're tried in this order; one that keeps failing goes last, and the Log says so.",
                     color = Sea.Faint,
-                    fontSize = 12.sp
+                    fontSize = 13.sp
                 )
             }
 
@@ -296,7 +296,7 @@ fun SettingsScreen(
                     "Rates (FRED) and gold's volatility index (Cboe) need no key. The key is sent only to Tiingo, in a " +
                         "header, and is never written to the Log or the mailbox.",
                     color = Sea.Faint,
-                    fontSize = 12.sp
+                    fontSize = 13.sp
                 )
             }
 
@@ -314,7 +314,7 @@ fun SettingsScreen(
                     "arXiv needs no key. The key is sent only to OpenAlex, in a header, and is never written to the Log " +
                         "or the mailbox. PDFs come only from the links OpenAlex or arXiv give, and each must really be a PDF.",
                     color = Sea.Faint,
-                    fontSize = 12.sp
+                    fontSize = 13.sp
                 )
             }
 
@@ -332,7 +332,7 @@ fun SettingsScreen(
                     "Only stations that stream over HTTPS are offered. Streams go through the Lobster's own connection " +
                         "(public sites only, never unencrypted), and logos aren't fetched.",
                     color = Sea.Faint,
-                    fontSize = 12.sp
+                    fontSize = 13.sp
                 )
             }
 
@@ -383,7 +383,7 @@ fun SettingsScreen(
                 "SlothLobster ${BuildConfig.VERSION_NAME}. No account, no tracking. Every page it opens is in the Log, " +
                     "and pages are only ever read as text: nothing in them is followed as an instruction.",
                 color = Sea.Faint,
-                fontSize = 12.sp
+                fontSize = 13.sp
             )
         }
     }
@@ -563,7 +563,7 @@ private fun DiagnosticsDialog(report: String, onCopy: () -> Unit, onClear: () ->
                 Text(
                     "Stays on this device unless you copy it. It can include links from the Log, so read it before you share it.",
                     color = Sea.Muted,
-                    fontSize = 12.sp
+                    fontSize = 13.sp
                 )
                 Text(report, color = Sea.Text, fontSize = 11.sp, lineHeight = 15.sp, fontFamily = FontFamily.Monospace)
             }

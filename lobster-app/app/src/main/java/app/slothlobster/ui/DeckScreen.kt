@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -216,7 +215,7 @@ private fun OrderBox(onSend: (OrderKind, String) -> Unit, paperKey: Boolean, onS
             val (_, searches) = Plans.searches(text, emptyList())
             Text(
                 "Will read Wikipedia, then search: " + searches.joinToString(" · ") { "“${it.take(60)}”" },
-                color = Sea.Muted, fontSize = 12.sp, lineHeight = 16.sp, maxLines = 3, overflow = TextOverflow.Ellipsis
+                color = Sea.Muted, fontSize = 13.sp, lineHeight = 18.sp, maxLines = 3, overflow = TextOverflow.Ellipsis
             )
         }
         if (kind == OrderKind.PAPERS) PaperOptions(text, picks, paperKey, newest = false, onKey = onSettings)
@@ -288,7 +287,7 @@ private data class DeckTile(
 
 @Composable
 private fun TileView(t: DeckTile, modifier: Modifier) {
-    val shape = RoundedCornerShape(16.dp)
+    val shape = SharedLook.CornerCard
     Column(
         modifier
             .heightIn(min = 104.dp)
@@ -311,10 +310,10 @@ private fun TileView(t: DeckTile, modifier: Modifier) {
                 Tone.QUIET -> Sea.Soft
                 Tone.PROBLEM -> Sea.Danger
             },
-            fontSize = 20.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis
+            lineHeight = 24.sp, fontSize = 20.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis
         )
         Text(t.title, color = Sea.Text, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(t.detail, color = if (t.tone == Tone.PROBLEM) Sea.Danger else Sea.Faint, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(t.detail, color = if (t.tone == Tone.PROBLEM) Sea.Danger else Sea.Faint, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 

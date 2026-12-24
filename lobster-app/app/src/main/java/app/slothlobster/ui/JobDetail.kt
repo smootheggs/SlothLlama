@@ -174,7 +174,7 @@ private fun SourceRow(s: SourceState, divider: Boolean) {
             }
             Column(Modifier.weight(1f)) {
                 Text(s.title, color = if (s.state == "failed") Sea.Faint else Sea.Text, fontSize = 14.sp, maxLines = 2)
-                Text(s.where, color = Sea.Muted, fontSize = 12.sp, maxLines = 1)
+                Text(s.where, color = Sea.Muted, fontSize = 13.sp, maxLines = 1)
             }
         }
         if (divider) Divider()

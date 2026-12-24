@@ -50,7 +50,7 @@ fun ExportPasswordDialog(onConfirm: (String?) -> Unit, onDismiss: () -> Unit) {
                 Spacer(Modifier.height(10.dp))
                 PasswordField("Password (optional, 6+ characters)", password) { password = it }
                 if (password.isNotEmpty()) PasswordField("Repeat password", repeat) { repeat = it }
-                if (mismatch) Text("The passwords don't match.", color = P.Danger, fontSize = 12.sp)
+                if (mismatch) Text("The passwords don't match.", color = P.Danger, fontSize = 13.sp)
             }
         },
         confirmButton = {
@@ -75,7 +75,7 @@ fun RestorePasswordDialog(wrongBefore: Boolean, onConfirm: (String) -> Unit, onD
                 Text("This backup is password-protected.", color = P.Muted, fontSize = 13.sp)
                 Spacer(Modifier.height(10.dp))
                 PasswordField("Password", password) { password = it }
-                if (wrongBefore) Text("That password didn't work. Try again.", color = P.Danger, fontSize = 12.sp)
+                if (wrongBefore) Text("That password didn't work. Try again.", color = P.Danger, fontSize = 13.sp)
             }
         },
         confirmButton = {
@@ -130,7 +130,7 @@ fun AutoBackupPasswordDialog(changing: Boolean, onConfirm: (String) -> Unit, onD
                 Spacer(Modifier.height(10.dp))
                 PasswordField("Password ($min+ characters)", password) { password = it }
                 PasswordField("Repeat password", repeat) { repeat = it }
-                if (mismatch) Text("The passwords don't match.", color = P.Danger, fontSize = 12.sp)
+                if (mismatch) Text("The passwords don't match.", color = P.Danger, fontSize = 13.sp)
             }
         },
         confirmButton = {
@@ -176,7 +176,7 @@ fun DiagnosticsDialog(report: String?, onCopy: () -> Unit, onClear: () -> Unit, 
                 Text(
                     "Stays on this tablet unless you copy it. Crash notes can include bits of what was on " +
                         "screen, so read before you share.",
-                    color = P.Muted, fontSize = 12.sp, lineHeight = 17.sp
+                    color = P.Muted, fontSize = 13.sp, lineHeight = 18.sp
                 )
                 Spacer(Modifier.height(10.dp))
                 Text(report ?: "Gathering…", color = P.Text, fontSize = 11.sp, lineHeight = 15.sp, fontFamily = SlothFonts.Mono)

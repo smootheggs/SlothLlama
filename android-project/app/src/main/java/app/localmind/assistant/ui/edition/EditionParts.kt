@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bookmark
@@ -91,7 +92,7 @@ internal fun SectionHead(name: String, note: String? = null, modifier: Modifier 
         Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(name.uppercase(), color = P.Muted, fontSize = 12.sp, letterSpacing = 1.6.sp, fontWeight = FontWeight.Medium)
             Spacer(Modifier.weight(1f))
-            if (note != null) Text(note, color = P.Faint, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (note != null) Text(note, color = P.Faint, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             right()
         }
     }
@@ -158,22 +159,24 @@ internal fun StoryRow(
                 val small = Editions.smallPrint(story, now, outlets = coverage == null)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (read) Icon(Icons.Outlined.Check, contentDescription = "Read", tint = P.Faint, modifier = Modifier.size(14.dp).padding(end = 4.dp))
-                    if (small.isNotBlank()) Text(small, color = P.Faint, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                    if (small.isNotBlank()) Text(small, color = P.Faint, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                     // Clean text is what a tap opens (1.45); a story that opens its page says so.
-                    if (!tapsClean && story.url.isNotBlank()) Text("  ·  page", color = P.Faint, fontSize = 12.sp, maxLines = 1)
+                    if (!tapsClean && story.url.isNotBlank()) Text("  ·  page", color = P.Faint, fontSize = 13.sp, maxLines = 1)
                     if (place != null) PlaceLink(place, onPlace)
                 }
                 if (coverage != null) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    // (2.19) The whole line, bar and words, is one 48 dp target, so a thumb aimed at
+                    // the outlets doesn't open the story instead.
+                    Row(
+                        Modifier.heightIn(min = 48.dp).clip(SlothShapes.Row)
+                            .clickable(role = Role.Button, onClickLabel = "See every outlet's article", onClick = onCoverage)
+                            .padding(end = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
                         if (spectrum != null && spectrum.rated >= 3) {
                             SpectrumBar(spectrum, height = 6.dp, withUnrated = false, modifier = Modifier.width(72.dp).padding(end = 8.dp))
                         }
-                        Text(
-                            "$coverage  ›", color = P.Accent, style = SlothType.Small,
-                            modifier = Modifier.clip(SlothShapes.Row)
-                                .clickable(role = Role.Button, onClickLabel = "See every outlet's article", onClick = onCoverage)
-                                .padding(vertical = 6.dp)
-                        )
+                        Text("$coverage  ›", color = P.Accent, style = SlothType.Small)
                     }
                 }
             }
@@ -209,9 +212,10 @@ internal fun StoryRow(
 @Composable
 internal fun PlaceLink(name: String, onClick: () -> Unit) {
     Text(
-        "  ·  $name ›", color = P.Accent, fontSize = 12.sp, maxLines = 1,
+        "  ·  $name ›", color = P.Accent, fontSize = 13.sp, maxLines = 1,
+        // (2.19) 40 dp tall, centred, so it's a target a finger finds without a 48 dp gap in the small print.
         modifier = Modifier.clip(SlothShapes.Row).clickable(onClickLabel = "Show $name in the Atlas", role = Role.Button, onClick = onClick)
-            .padding(vertical = 4.dp)
+            .heightIn(min = 40.dp).wrapContentHeight(Alignment.CenterVertically)
     )
 }
 
@@ -221,7 +225,7 @@ internal fun MarketStrip(tiles: List<MarketTile>) {
     if (tiles.isEmpty()) {
         Text(
             "Prices show here once SlothDesk has them (SlothDesk → daily prices from the Lobster).",
-            color = P.Faint, fontSize = 12.sp, modifier = Modifier.padding(vertical = 6.dp)
+            color = P.Faint, fontSize = 13.sp, modifier = Modifier.padding(vertical = 6.dp)
         )
         return
     }
@@ -245,12 +249,12 @@ private fun MarketTileView(t: MarketTile, modifier: Modifier) {
         modifier.clip(SlothShapes.Card).background(P.Card).padding(horizontal = 12.dp, vertical = 8.dp)
             .semantics(mergeDescendants = true) {}
     ) {
-        Text(t.name, color = P.Faint, fontSize = 12.sp, maxLines = 1)
+        Text(t.name, color = P.Faint, fontSize = 13.sp, maxLines = 1)
         Row(verticalAlignment = Alignment.Bottom) {
             Text(t.value, color = P.Text, fontSize = 15.sp, maxLines = 1)
             Spacer(Modifier.width(6.dp))
             val arrow = when (t.up) { true -> "▲ "; false -> "▼ "; null -> "" }
-            Text(arrow + t.change, color = P.Muted, fontSize = 12.sp, maxLines = 1)
+            Text(arrow + t.change, color = P.Muted, fontSize = 13.sp, maxLines = 1)
         }
         Text("${t.asOf} · ${t.label}", color = P.Faint, fontSize = 11.sp, maxLines = 1)
     }

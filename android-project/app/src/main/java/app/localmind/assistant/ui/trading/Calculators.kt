@@ -73,7 +73,7 @@ internal fun Calculators(inputs: CalcInputs, facts: DeskFacts?, wide: Boolean, o
         ) {
             Column {
                 Text("Econometrics  ›", color = P.Accent, fontSize = 14.sp)
-                Text("Regressions on these prices: returns on rates, betas, robust errors", color = P.Muted, fontSize = 12.sp)
+                Text("Regressions on these prices: returns on rates, betas, robust errors", color = P.Muted, fontSize = 13.sp)
             }
         }
     }
@@ -99,7 +99,7 @@ private fun Results(sheet: Sheet?, onAsk: (String, String) -> Unit, first: Boole
         return
     }
     sheet.results.forEach { (k, v) -> ResultRow(k, v) }
-    if (sheet.note.isNotBlank()) Text(sheet.note, color = P.Faint, fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(top = 10.dp))
+    if (sheet.note.isNotBlank()) Text(sheet.note, color = P.Faint, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(top = 10.dp))
     Row(Modifier.padding(top = 10.dp)) { QuietButton("Ask") { onAsk(sheet.title, sheet.text()) } }
 }
 
@@ -121,7 +121,7 @@ private fun TwoFields(content1: @Composable () -> Unit, content2: @Composable ()
 
 @Composable
 private fun About(text: String) {
-    Text(text, color = P.Faint, fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(top = 12.dp))
+    Text(text, color = P.Faint, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(top = 12.dp))
 }
 
 private fun money(v: Double) = "%,.2f".format(Locale.US, v)

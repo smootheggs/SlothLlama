@@ -81,7 +81,7 @@ internal fun ChordsTab(vm: MusicViewModel) {
                     Text(Music.spell(chord.root, chord.quality.intervals.sorted(), flats = Music.flatKey(chord)).joinToString("  "), color = P.Text, fontSize = 16.sp)
                     Text(
                         "Shapes are worked out from the notes" + if (tuning != Music.STANDARD) ", in ${tuning.name}" else "",
-                        color = P.Faint, fontSize = 12.sp
+                        color = P.Faint, fontSize = 13.sp
                     )
                 }
             }
@@ -99,7 +99,7 @@ internal fun ChordsTab(vm: MusicViewModel) {
                     }
                 }
             }
-            Text("Tap a shape to hear it.", color = P.Faint, fontSize = 12.sp)
+            Text("Tap a shape to hear it.", color = P.Faint, fontSize = 13.sp)
         }
     }
     NameThisChord(vm, tuning)
@@ -203,7 +203,7 @@ private fun NameThisChord(vm: MusicViewModel, tuning: Tuning) {
                 OutlinedButton(onClick = { vm.playShape(Voicing(frets), tuning) }, enabled = frets.any { it >= 0 }) { Text("Hear it", color = P.Text) }
             }
         }
-        Text("Tap a fret to press it, tap again to lift it; tap above the nut for open or muted.", color = P.Faint, fontSize = 12.sp)
+        Text("Tap a fret to press it, tap again to lift it; tap above the nut for open or muted.", color = P.Faint, fontSize = 13.sp)
     }
 }
 
@@ -246,7 +246,7 @@ internal fun ScalesTab(vm: MusicViewModel) {
             positions.forEachIndexed { i, r -> ChoicePill("From fret ${r.first}", position == i + 1, { position = i + 1 }) }
         }
         Fretboard(root, scaleIndex, tuning, window)
-        Text("R is the root. Pick a position to see five frets of it; the rest go faint.", color = P.Faint, fontSize = 12.sp)
+        Text("R is the root. Pick a position to see five frets of it; the rest go faint.", color = P.Faint, fontSize = 13.sp)
     }
 }
 

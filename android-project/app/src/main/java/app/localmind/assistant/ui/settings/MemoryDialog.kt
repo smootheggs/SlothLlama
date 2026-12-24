@@ -56,7 +56,7 @@ fun MemoryDialog(
                 Text(
                     "Only what you add is kept, in your words, on this tablet. Tap one to edit it. In a chat, " +
                         "\"remember that …\" adds one and \"forget that …\" removes one.",
-                    color = P.Muted, fontSize = 12.sp, lineHeight = 17.sp
+                    color = P.Muted, fontSize = 13.sp, lineHeight = 18.sp
                 )
                 Spacer(Modifier.height(8.dp))
                 Column(Modifier.heightIn(max = 300.dp).verticalScroll(rememberScrollState())) {

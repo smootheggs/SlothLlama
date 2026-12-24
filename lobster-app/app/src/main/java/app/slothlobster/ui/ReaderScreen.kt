@@ -169,7 +169,7 @@ private fun Block(b: Md) {
             b.text,
             modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = if (b.level <= 2) 18.dp else 12.dp, bottom = 6.dp),
             color = Sea.Text,
-            fontSize = when (b.level) { 1 -> 21.sp; 2 -> 18.sp; else -> 16.sp },
+            lineHeight = 24.sp, fontSize = when (b.level) { 1 -> 21.sp; 2 -> 18.sp; else -> 16.sp },
             fontWeight = FontWeight.SemiBold
         )
         is Md.Bullet -> Row(Modifier.padding(start = 20.dp, end = 16.dp, bottom = 6.dp)) {

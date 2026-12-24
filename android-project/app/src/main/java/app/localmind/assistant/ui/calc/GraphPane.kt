@@ -22,7 +22,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -388,7 +387,7 @@ private fun areaFor(plots: List<Plot>, picked: Picked, w: Window): AreaPick? {
 @Composable
 private fun RoundButton(text: String, spoken: String, onClick: () -> Unit) {
     Box(
-        Modifier.size(44.dp).clip(RoundedCornerShape(22.dp)).background(P.Elevated).border(1.dp, P.BorderStrong, RoundedCornerShape(22.dp))
+        Modifier.size(44.dp).clip(SlothShapes.Round).background(P.Elevated).border(1.dp, P.BorderStrong, SlothShapes.Round)
             .clickable(role = Role.Button, onClick = onClick).semantics { contentDescription = spoken; role = Role.Button },
         contentAlignment = Alignment.Center
     ) {
@@ -403,9 +402,9 @@ private fun Readout(plots: List<Plot>, pois: List<Poi>, picked: Picked?, tool: G
             GraphTool.entries.forEach { t ->
                 val on = t == tool
                 Box(
-                    Modifier.weight(1f).heightIn(min = 44.dp).clip(RoundedCornerShape(22.dp))
+                    Modifier.weight(1f).heightIn(min = 44.dp).clip(SlothShapes.Round)
                         .background(if (on) P.Accent else Color.Transparent)
-                        .border(1.dp, if (on) P.Accent else P.BorderStrong, RoundedCornerShape(22.dp))
+                        .border(1.dp, if (on) P.Accent else P.BorderStrong, SlothShapes.Round)
                         .clickable(role = Role.Button) { onTool(t) }.semantics { role = Role.Tab },
                     contentAlignment = Alignment.Center
                 ) { Text(t.label, color = if (on) P.OnAccent else P.Text, fontSize = 13.sp, fontWeight = if (on) FontWeight.Medium else FontWeight.Normal, maxLines = 1, overflow = TextOverflow.Ellipsis) }
@@ -422,10 +421,10 @@ private fun Readout(plots: List<Plot>, pois: List<Poi>, picked: Picked?, tool: G
                     val poi = picked?.poi
                     if (poi != null) {
                         val who = if (poi.kind == Poi.Kind.CROSSING) "${plots.getOrNull(poi.a)?.name} and ${plots.getOrNull(poi.b ?: -1)?.name} meet" else "${plots.getOrNull(poi.a)?.name} ${poi.kind.label}"
-                        Text(who, color = P.Muted, fontSize = 12.sp)
+                        Text(who, color = P.Muted, fontSize = 13.sp)
                         Text("(${MathEngine.format(poi.x)}, ${MathEngine.format(poi.y)})", color = P.Text, lineHeight = 24.sp, fontSize = 17.sp, fontFamily = SlothFonts.Mono)
                     } else if (picked != null && p?.curve != null) {
-                        Text("On ${p.name}", color = P.Muted, fontSize = 12.sp)
+                        Text("On ${p.name}", color = P.Muted, fontSize = 13.sp)
                         Text("(${MathEngine.format(picked.x)}, ${MathEngine.format(p.curve(picked.x))})", color = P.Text, lineHeight = 24.sp, fontSize = 17.sp, fontFamily = SlothFonts.Mono)
                     } else {
                         val meets = pois.count { it.kind == Poi.Kind.CROSSING }
@@ -442,7 +441,7 @@ private fun Readout(plots: List<Plot>, pois: List<Poi>, picked: Picked?, tool: G
                         s == null -> Text("Tap a curve to see how steep it is there, with the tangent drawn.", color = P.Muted, fontSize = 13.sp)
                         s.isNaN() -> Text("${p!!.name} has no single slope at x = ${MathEngine.format(picked!!.x, 5)}: a corner or a gap.", color = P.Muted, fontSize = 13.sp)
                         else -> {
-                            Text("Slope of ${p!!.name} at x = ${MathEngine.format(picked!!.x, 5)}", color = P.Muted, fontSize = 12.sp)
+                            Text("Slope of ${p!!.name} at x = ${MathEngine.format(picked!!.x, 5)}", color = P.Muted, fontSize = 13.sp)
                             Text(MathEngine.format(s), color = P.Text, lineHeight = 24.sp, fontSize = 17.sp, fontFamily = SlothFonts.Mono)
                         }
                     }
@@ -455,10 +454,10 @@ private fun Readout(plots: List<Plot>, pois: List<Poi>, picked: Picked?, tool: G
                     } else {
                         // (1.60) Which curves, and exact forms where they show: the tutor misread an
                         // area between two curves as the area under each.
-                        Text("Area ${found.between()}", color = P.Muted, fontSize = 12.sp)
-                        Text("from x = ${Graph.withForm(found.from, 5)} to ${Graph.withForm(found.to, 5)}", color = P.Muted, fontSize = 12.sp)
+                        Text("Area ${found.between()}", color = P.Muted, fontSize = 13.sp)
+                        Text("from x = ${Graph.withForm(found.from, 5)} to ${Graph.withForm(found.to, 5)}", color = P.Muted, fontSize = 13.sp)
                         Text("≈ " + MathEngine.format(found.value), color = P.Text, lineHeight = 24.sp, fontSize = 17.sp, fontFamily = SlothFonts.Mono)
-                        Graph.closedForm(found.value)?.let { Text("looks like $it", color = P.Muted, fontSize = 12.sp) }
+                        Graph.closedForm(found.value)?.let { Text("looks like $it", color = P.Muted, fontSize = 13.sp) }
                     }
                 }
                 GraphTool.TABLE -> Table(plots, view)
@@ -469,8 +468,8 @@ private fun Readout(plots: List<Plot>, pois: List<Poi>, picked: Picked?, tool: G
         val ask = if (onAsk != null && picked != null) tutorPrompt(plots, picked, tool, view) else null
         if (ask != null) {
             Box(
-                Modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(22.dp))
-                    .border(1.dp, P.Accent, RoundedCornerShape(22.dp))
+                Modifier.heightIn(min = 44.dp).clip(SlothShapes.Round)
+                    .border(1.dp, P.Accent, SlothShapes.Round)
                     .clickable(role = Role.Button) { onAsk?.invoke(ask) }
                     .padding(horizontal = 18.dp),
                 contentAlignment = Alignment.Center
@@ -523,8 +522,8 @@ private fun Table(plots: List<Plot>, view: GraphView) {
     }
     val xs = Graph.tableXs(Graph.window(view, 0.75))
     Row(Modifier.fillMaxWidth()) {
-        Text("x", color = P.Muted, fontSize = 12.sp, fontStyle = FontStyle.Italic, fontFamily = SlothFonts.Serif, modifier = Modifier.weight(1f))
-        shown.take(3).forEach { Text(it.name, color = P.Muted, fontSize = 12.sp, fontStyle = FontStyle.Italic, fontFamily = SlothFonts.Serif, modifier = Modifier.weight(1f)) }
+        Text("x", color = P.Muted, fontSize = 13.sp, fontStyle = FontStyle.Italic, fontFamily = SlothFonts.Serif, modifier = Modifier.weight(1f))
+        shown.take(3).forEach { Text(it.name, color = P.Muted, fontSize = 13.sp, fontStyle = FontStyle.Italic, fontFamily = SlothFonts.Serif, modifier = Modifier.weight(1f)) }
     }
     xs.forEach { x ->
         Row(Modifier.fillMaxWidth()) {
@@ -552,7 +551,7 @@ private fun Curves(functions: List<GraphFn>, plots: List<Plot>, sliders: List<Gr
             ) { Text("+ Add a curve", color = P.Muted, fontSize = 14.sp) }
         }
         sliders.forEach { SliderRow(it, vm) }
-        Text("Write y = 2x + 1, f(x) = sin x, or just x² − 1. Another letter (a, b, k) gets a slider. g(x) = f(x) + 1 uses f.", color = P.Faint, fontSize = 12.sp)
+        Text("Write y = 2x + 1, f(x) = sin x, or just x² − 1. Another letter (a, b, k) gets a slider. g(x) = f(x) + 1 uses f.", color = P.Faint, fontSize = 13.sp)
     }
 }
 
@@ -564,7 +563,7 @@ private fun CurveRow(fn: GraphFn, plot: Plot?, color: Color, index: Int, vm: Gra
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Box(
-                Modifier.size(44.dp).clip(RoundedCornerShape(22.dp)).clickable(role = Role.Button) { vm.toggle(fn.id) }
+                Modifier.size(44.dp).clip(SlothShapes.Round).clickable(role = Role.Button) { vm.toggle(fn.id) }
                     .semantics { contentDescription = if (fn.shown) "Hide $name" else "Show $name"; role = Role.Switch },
                 contentAlignment = Alignment.Center
             ) {
@@ -589,13 +588,13 @@ private fun CurveRow(fn: GraphFn, plot: Plot?, color: Color, index: Int, vm: Gra
                 )
             )
             Box(
-                Modifier.size(44.dp).clip(RoundedCornerShape(22.dp)).clickable(role = Role.Button) { vm.remove(fn.id) }
+                Modifier.size(44.dp).clip(SlothShapes.Round).clickable(role = Role.Button) { vm.remove(fn.id) }
                     .semantics { contentDescription = "Remove $name"; role = Role.Button },
                 contentAlignment = Alignment.Center
             ) { Text("✕", color = P.Faint, fontSize = 16.sp) }
         }
         val error = plot?.error?.takeIf { fn.text.isNotBlank() }
-        if (error != null) Text(error, color = P.Warning, fontSize = 12.sp, modifier = Modifier.padding(start = 50.dp))
+        if (error != null) Text(error, color = P.Warning, fontSize = 13.sp, modifier = Modifier.padding(start = 50.dp))
     }
 }
 
@@ -636,7 +635,7 @@ private fun SliderRow(s: GraphSlider, vm: GraphViewModel) {
             colors = SliderDefaults.colors(thumbColor = P.Lobster, activeTrackColor = P.Lobster, inactiveTrackColor = P.Border)
         )
         Box(
-            Modifier.size(44.dp).clip(RoundedCornerShape(22.dp)).clickable(role = Role.Button) { playing = !playing }
+            Modifier.size(44.dp).clip(SlothShapes.Round).clickable(role = Role.Button) { playing = !playing }
                 .semantics { contentDescription = if (playing) "Stop ${s.name}" else "Play ${s.name}: sweep it from end to end"; role = Role.Button },
             contentAlignment = Alignment.Center
         ) { Text(if (playing) "❚❚" else "▶", color = P.Text, fontSize = 14.sp) }
