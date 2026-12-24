@@ -32,3 +32,29 @@
     public static int d(...);
     public static int v(...);
 }
+
+# --- (2.17) For R8 (the trial build first) ---------------------------------------------------
+# Optimise and shrink, but keep names: a crash's stack trace in Diagnostics stays readable, and
+# nothing that finds a class or field by name can be broken by renaming.
+-dontobfuscate
+
+# Offline voice (sherpa-onnx): its native code reads the Kotlin config classes' fields by name.
+-keep class com.k2fsa.sherpa.onnx.** { *; }
+
+# Offline Wikipedia (libkiwix / libzim): native code holds handles in fields found by name.
+-keep class org.kiwix.** { *; }
+
+# MediaPipe's models are protobuf-lite messages, read through reflection on their fields.
+-keep class * extends com.google.protobuf.GeneratedMessageLite { *; }
+-dontwarn com.google.protobuf.**
+
+# PDF text (pdfbox-android): Bouncy Castle is left out on purpose, and JPEG 2000 is optional.
+-dontwarn org.bouncycastle.**
+-dontwarn com.gemalto.jp2.**
+-keep class com.tom_roush.pdfbox.** { *; }
+-keep class com.tom_roush.fontbox.** { *; }
+
+# Annotations some libraries reference only at compile time.
+-dontwarn org.jspecify.annotations.**
+-dontwarn javax.annotation.**
+-dontwarn org.slf4j.**

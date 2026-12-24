@@ -163,6 +163,41 @@ jobs:
           path: ${{ runner.temp }}/out/SlothLlama.apk
           if-no-files-found: error
 
+      # (2.17) The trial build: the release with R8 on and the newer Compose, installed beside the
+      # app as "SlothLlama Trial". Tried on the tablet before the release takes either; a failure
+      # here is flagged but never holds back the APK above.
+      - name: Build the trial APK (R8 and the newer Compose, beside the app)
+        id: trial
+        continue-on-error: true
+        working-directory: android-project
+        env:
+          SLOTH_KEYSTORE_B64: ${{ secrets.SLOTH_KEYSTORE_B64 }}
+          SLOTH_KEYSTORE_PASSWORD: ${{ secrets.SLOTH_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -n "$SLOTH_KEYSTORE_B64" ] && [ -n "$SLOTH_KEYSTORE_PASSWORD" ]; then
+            echo "$SLOTH_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.p12"
+            export SLOTH_KEYSTORE="$RUNNER_TEMP/release.p12"
+          fi
+          status=0
+          gradle :app:assembleTrial --stacktrace || status=$?
+          rm -f "$RUNNER_TEMP/release.p12"
+          [ "$status" -eq 0 ] || { echo "### ⚠️ The trial build failed (the APK above is unaffected)" >> "$GITHUB_STEP_SUMMARY"; exit "$status"; }
+          APK=app/build/outputs/apk/trial/app-trial.apk
+          PERMS=$("$ANDROID_HOME"/build-tools/35.0.0/aapt2 dump permissions "$APK")
+          if echo "$PERMS" | grep -E -q "android.permission.(INTERNET|ACCESS_NETWORK_STATE|ACCESS_WIFI_STATE|CHANGE_NETWORK_STATE)'"; then
+            echo "::error::The trial APK asks for network access."; exit 1
+          fi
+          cp "$APK" "$RUNNER_TEMP/out/SlothLlama-trial.apk"
+          echo "### ✅ Trial build ready: SlothLlama Trial (R8, newer Compose), in the slothllama-trial-apk artifact" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the trial APK
+        if: steps.trial.outcome == 'success'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: slothllama-trial-apk
+          path: ${{ runner.temp }}/out/SlothLlama-trial.apk
+          if-no-files-found: error
+
   # Unit tests for the parts that run without a tablet: the offline tools' pattern matching, the
   # message blocks, library search words and the Lobster mailbox encryption. Runs beside the
   # build; a failure is flagged here but doesn't hold back the APK.

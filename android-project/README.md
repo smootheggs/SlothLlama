@@ -134,6 +134,11 @@ the pictures to `app/build/outputs/roborazzi/`.
    (2.15) `app/src/main/baseline-prof.txt` is SlothLlama's baseline profile: the code for startup,
    Home, the Express, the reader and chats, compiled at install (ProfileInstaller writes it on the
    first launch of a sideloaded install), so an update isn't slow until the tablet idles.
+   (2.17) **The trial build** (`gradle :app:assembleTrial`, and CI's `slothllama-trial-apk`
+   artifact): the release with R8's optimiser on (names kept, so stack traces read) and the newer
+   Compose, installed beside the app as **SlothLlama Trial** with its own data. Install it from
+   the artifact, try the Express, a chat, voice, a PDF and Wikipedia; once it holds up, the release
+   switches R8 and the newer Compose on. A failed trial build never holds back the APK.
    The first build compiles llama.cpp and takes several minutes; later builds are quick.
    The app needs Android 13+ (minSdk 33).
 

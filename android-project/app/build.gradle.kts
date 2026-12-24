@@ -16,8 +16,8 @@ android {
         applicationId = "app.localmind.assistant"
         minSdk = 33 // required by the llama.cpp module
         targetSdk = 35
-        versionCode = 157
-        versionName = "2.16.0"
+        versionCode = 158
+        versionName = "2.17.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -65,8 +65,9 @@ android {
         release {
             // Not debuggable: adb can't attach or read the app's private files (run-as).
             isDebuggable = false
-            // R8 is off until the keep rules for Hilt, Room, MediaPipe and JNI are verified on a
-            // device; shrinking adds little for a sideloaded personal app.
+            // R8 is off here until the trial build below (R8 on, the same keep rules) has held up
+            // on the tablet: its optimiser makes Compose noticeably faster, but a missing keep rule
+            // would stop the app at launch, and only a device can show that.
             isMinifyEnabled = false
             isShrinkResources = false
             proguardFiles(
@@ -74,6 +75,21 @@ android {
                 "proguard-rules.pro"
             )
             if (releaseKeystore != null) signingConfig = signingConfigs.getByName("release")
+        }
+        // (2.17) The trial build: the release with R8's optimiser switched on, installed beside the
+        // app under its own name and id (its data is its own), and built with the newer Compose
+        // (dependencies below). It's tried on the tablet first; the release takes R8 and the newer
+        // Compose only once the trial build has held up. Names aren't obfuscated (proguard-rules.pro),
+        // so a crash's stack trace in Diagnostics still reads.
+        create("trial") {
+            initWith(getByName("release"))
+            isMinifyEnabled = true
+            isShrinkResources = false
+            applicationIdSuffix = ".trial"
+            versionNameSuffix = "-trial"
+            manifestPlaceholders["appLabel"] = "SlothLlama Trial"
+            matchingFallbacks += listOf("release")
+            signingConfig = if (releaseKeystore != null) signingConfigs.getByName("release") else signingConfigs.getByName("debug")
         }
         debug {
             isMinifyEnabled = false
@@ -135,6 +151,9 @@ dependencies {
     // (2.15) The baseline profile (src/main/baseline-prof.txt) installed on a sideloaded install.
     implementation(libs.androidx.profileinstaller)
     implementation(platform(libs.androidx.compose.bom))
+    // (2.17) The trial build tries the newer Compose (1.9: lists as smooth as Views) before the
+    // release does; the higher BOM wins for that build only.
+    "trialImplementation"(platform(libs.compose.bom.next))
     implementation(libs.androidx.ui)
     implementation(libs.androidx.ui.graphics)
     implementation(libs.androidx.ui.tooling.preview)

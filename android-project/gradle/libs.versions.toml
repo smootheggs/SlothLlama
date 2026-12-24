@@ -6,6 +6,8 @@ coreKtx = "1.15.0"
 lifecycleRuntimeKtx = "2.8.7"
 activityCompose = "1.9.3"
 composeBom = "2024.10.01"
+# (2.17) The newer Compose, for the trial build only until it has held up on the tablet.
+composeBomNext = "2025.08.00"
 # (2.15) Installs the app's baseline profile on a sideloaded install, so the code it names runs
 # compiled from the first launch after an update instead of interpreted until the tablet idles.
 profileinstaller = "1.4.1"
@@ -48,6 +50,7 @@ androidx-lifecycle-runtime-compose = { group = "androidx.lifecycle", name = "lif
 androidx-lifecycle-process = { group = "androidx.lifecycle", name = "lifecycle-process", version.ref = "lifecycleRuntimeKtx" }
 androidx-activity-compose = { group = "androidx.activity", name = "activity-compose", version.ref = "activityCompose" }
 androidx-compose-bom = { group = "androidx.compose", name = "compose-bom", version.ref = "composeBom" }
+compose-bom-next = { group = "androidx.compose", name = "compose-bom", version.ref = "composeBomNext" }
 androidx-ui = { group = "androidx.compose.ui", name = "ui" }
 androidx-ui-graphics = { group = "androidx.compose.ui", name = "ui-graphics" }
 androidx-ui-tooling = { group = "androidx.compose.ui", name = "ui-tooling" }

@@ -4,6 +4,18 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 2.17.0 — 2026-12-24
+
+**The trial build: R8 and the newer Compose, tried first**
+
+- **SlothLlama Trial**: CI now also builds a second app beside the real one: the release with
+  R8's optimiser switched on and the newer Compose (1.9, whose lists scroll as smoothly as
+  Android's own), under its own name and with its own data. It's in the run's
+  `slothllama-trial-apk` artifact, signed like the release. Try it on the tablet; once it holds
+  up, the release takes both. A trial build that fails is flagged and never holds back the APK.
+- **Keep rules** for what R8 could break: offline voice, offline Wikipedia, MediaPipe's models and
+  PDF text; names are never obfuscated, so a crash's trace in Diagnostics still reads.
+
 ## SlothLlama 2.16.0 — 2026-12-24
 
 **A lighter app: what you don't use, gone**
