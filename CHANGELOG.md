@@ -31,6 +31,9 @@ newest five releases of each app).
 - If the check itself is ever wrong, the workflow can be run by hand from the Actions tab with
   "Release even if the screen check fails" ticked.
 - Nothing changes in the apps you use: the way the check opens a page exists only in debug builds.
+- The Lobster starts its background scheduler on demand when nothing has started it yet (on the
+  tablet Android still starts it first, as before); the check runs without Android's start-up
+  step, and it failed every test until this.
 
 ## SlothLlama 2.26.2 and SlothLobster 1.32.1 — 2026-12-25
 

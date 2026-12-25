@@ -305,6 +305,8 @@ the real Lobster on the JVM (Robolectric) with no data, opens each tab, Settings
 everything, sideways and upright, and types into a labelled field in both themes. A crash fails
 the job and the release waits for it (the APK artifact is still built); the pages are kept as
 pictures in the lobster-screen-check artifact. Pages open through a debug-only intent
-(`MainActivity.ACTION_SCREEN_CHECK`, behind `BuildConfig.DEBUG`). To release anyway, run the
+(`MainActivity.ACTION_SCREEN_CHECK`, behind `BuildConfig.DEBUG`). `LobsterApp` is a WorkManager
+`Configuration.Provider`, so WorkManager starts on demand where Android's start-up provider
+hasn't run (Robolectric doesn't run it). To release anyway, run the
 workflow by hand with "Release even if the screen check fails" ticked. Locally:
 `gradle :app:testDebugUnitTest -PscreenCheck --tests 'app.slothlobster.ScreenCheck*'`.
