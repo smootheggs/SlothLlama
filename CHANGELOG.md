@@ -4,6 +4,25 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 2.24.0 — 2026-12-24
+
+**A calmer composer**
+
+- **One button, not three**: the mic, the hands-free headset and Send crowded the right of the
+  message box. Now there's one button that changes with the moment: the mic when the box is
+  empty (tap to dictate, hold to talk hands-free), Send once you've written something, Stop while
+  a reply comes. It's bigger, too: 44 points, a thumb's width.
+- **+ holds the rest**: photo, document, search my library, Talk (hands-free), your prompts and
+  the reply length. What's switched on shows as a small chip in the row, so it isn't forgotten;
+  tap it to switch it off.
+- **Your prompts**: type / and pick one: /summarize, /simply, /proofread, /reply, /steps,
+  /proscons and /translate to start. It's sent in place of its name, with anything you write
+  after it below. Add your own, change or delete them.
+- **Reply length for each chat**: Short, Normal or Detailed.
+- **How full the chat is**: a thin bar under the chat's title shows how much of the model's
+  memory the chat uses ("2.3K of 6K"), amber as it fills and red when a new chat would answer
+  better.
+
 ## SlothLlama 2.23.0 — 2026-12-24
 
 **Trace sheets**

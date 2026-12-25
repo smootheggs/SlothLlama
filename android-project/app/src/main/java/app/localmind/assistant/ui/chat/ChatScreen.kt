@@ -106,6 +106,10 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import app.localmind.assistant.ui.chat.components.LocalPhotoFile
 import app.localmind.assistant.ui.theme.SlothPalette as P
+import app.localmind.assistant.domain.chat.ContextMeter
+import app.localmind.assistant.ui.chat.components.PromptsSheet
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxWidth
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -173,6 +177,10 @@ fun ChatScreen(
     val libraryOn by viewModel.libraryOn.collectAsStateWithLifecycle()
     val lookingUp by viewModel.lookingUp.collectAsStateWithLifecycle()
     val toolPreview by viewModel.toolPreview.collectAsStateWithLifecycle()
+    // (2.24) Saved prompts and this chat's reply length.
+    val prompts by viewModel.prompts.collectAsStateWithLifecycle()
+    val replyLength by viewModel.replyLength.collectAsStateWithLifecycle()
+    var promptsOpen by remember { mutableStateOf(false) }
     // The system photo picker needs no permission and only shares the photo chosen.
     val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         uri?.let(viewModel::attachPhoto)
@@ -299,11 +307,16 @@ fun ChatScreen(
                                 }
                             },
                             title = {
-                                Text(
-                                    if (inBubble) persona.name else uiState.activeConversation?.title ?: "New chat",
-                                    color = P.Text, style = SlothType.Title.copy(fontWeight = FontWeight.Medium),
-                                    maxLines = 1, overflow = TextOverflow.Ellipsis
-                                )
+                                Column {
+                                    Text(
+                                        if (inBubble) persona.name else uiState.activeConversation?.title ?: "New chat",
+                                        color = P.Text, style = SlothType.Title.copy(fontWeight = FontWeight.Medium),
+                                        maxLines = 1, overflow = TextOverflow.Ellipsis
+                                    )
+                                    // (2.24) How full the model's memory of this chat is.
+                                    val used = uiState.messages.lastOrNull { it.role == MessageRole.ASSISTANT && it.promptTokens > 0 }?.promptTokens ?: 0
+                                    if (used > 0 && uiState.contextSize > 0) ContextMeterLine(ContextMeter(used, uiState.contextSize))
+                                }
                             },
                             actions = {
                                 ModelChip(uiState, compact = !wide, onClick = onOpenModels)
@@ -393,7 +406,11 @@ fun ChatScreen(
                         libraryOn = libraryOn,
                         lookingUp = lookingUp,
                         onToggleLibrary = viewModel::toggleLibrary,
-                        toolPreview = toolPreview
+                        toolPreview = toolPreview,
+                        prompts = prompts,
+                        onManagePrompts = { promptsOpen = true },
+                        replyLength = replyLength,
+                        onReplyLength = viewModel::setReplyLength
                     )
                 },
                 snackbarHost = { SnackbarHost(snackbarHostState) },
@@ -514,6 +531,43 @@ fun ChatScreen(
             onConfirm = viewModel::confirmClearAll,
             onDismiss = viewModel::dismissClearAllDialog
         )
+    }
+    if (promptsOpen) {
+        PromptsSheet(
+            prompts = prompts,
+            onSave = viewModel::savePrompt,
+            onDelete = viewModel::deletePrompt,
+            onReset = viewModel::resetPrompts,
+            onUse = { p -> promptsOpen = false; viewModel.onInputTextChanged("/${p.name} ") },
+            onDismiss = { promptsOpen = false }
+        )
+    }
+}
+
+/**
+ * (2.24) How full the model's context is: a thin bar and "2.3K of 6K", amber as it fills and red
+ * when nearly full, when older messages start to be left out and a new chat answers better.
+ */
+@Composable
+private fun ContextMeterLine(meter: ContextMeter) {
+    val colour = when (meter.level) {
+        ContextMeter.Level.ROOMY -> P.Accent
+        ContextMeter.Level.FILLING -> P.Warning
+        ContextMeter.Level.FULL -> P.Danger
+    }
+    val words = when (meter.level) {
+        ContextMeter.Level.FULL -> "${meter.label} · nearly full: a new chat will answer better"
+        else -> meter.label
+    }
+    Row(
+        Modifier.semantics(mergeDescendants = true) { contentDescription = "Context: $words" },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Box(Modifier.width(48.dp).height(4.dp).clip(SlothShapes.Round).background(P.Border)) {
+            Box(Modifier.fillMaxWidth(meter.fraction).fillMaxHeight().clip(SlothShapes.Round).background(colour))
+        }
+        Text(words, color = if (meter.level == ContextMeter.Level.ROOMY) P.Faint else colour, style = SlothType.Label, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 

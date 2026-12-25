@@ -58,7 +58,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -68,8 +67,21 @@ import app.localmind.assistant.domain.persona.Persona
 import app.localmind.assistant.ui.chat.HandsFreeState
 import app.localmind.assistant.ui.chat.PendingAttachments
 import app.localmind.assistant.ui.chat.VoiceInputState
-import app.localmind.assistant.ui.theme.SlothFonts
 import app.localmind.assistant.ui.theme.SlothPalette as P
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material.icons.automirrored.outlined.ShortText
+import androidx.compose.material.icons.outlined.TravelExplore
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import app.localmind.assistant.domain.chat.ReplyLength
+import app.localmind.assistant.domain.chat.SavedPrompt
+import app.localmind.assistant.domain.chat.SlashPrompts
+import app.localmind.assistant.ui.theme.SlothType
 
 /** Reading/typing column width on tablets; phones simply use the full width. */
 val ChatColumnMaxWidth = 760.dp
@@ -113,6 +125,14 @@ fun ChatInputBar(
     onToggleLibrary: () -> Unit = {},
     /** What the offline tools would do with the text in the box: (tool, a few words). */
     toolPreview: List<Pair<String, String>> = emptyList(),
+    /** (2.24) Your saved prompts, and the sheet to edit them. */
+    prompts: List<SavedPrompt> = emptyList(),
+    onManagePrompts: () -> Unit = {},
+    /** (2.24) This chat's reply length. */
+    replyLength: ReplyLength = ReplyLength.NORMAL,
+    onReplyLength: (ReplyLength) -> Unit = {},
+    /** (2.25) Ask the Lobster to look up what's in the box; null when the Lobster isn't set up. */
+    onLookItUp: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -169,7 +189,7 @@ fun ChatInputBar(
                 ) {
                     Text(
                         "Editing your message",
-                        color = P.Accent, fontSize = 13.sp, fontWeight = FontWeight.Medium,
+                        color = P.Accent, style = SlothType.Small.copy(fontWeight = FontWeight.Medium),
                         modifier = Modifier.weight(1f)
                     )
                     IconButton(onClick = onCancelEdit, modifier = Modifier.size(24.dp)) {
@@ -183,15 +203,27 @@ fun ChatInputBar(
             } else if (voiceState != VoiceInputState.IDLE) {
                 VoiceBar(voiceState, voiceLevel, onFinishVoice, onCancelVoice)
             } else {
+                // (2.24) Typing "/" lists your saved prompts; a tap puts the name in the box.
+                val suggestions = SlashPrompts.suggestions(inputText, prompts)
+                if (suggestions.isNotEmpty()) {
+                    PromptSuggestions(suggestions, onPick = { p -> onInputTextChanged("/${p.name} ") }, onManage = onManagePrompts)
+                }
                 if (!attachments.isEmpty || attachments.busy) {
                     PendingAttachmentRow(attachments, onRemovePhoto, onRemoveDocument)
+                }
+                // (2.24) What a "/name" at the start will send in its place.
+                SlashPrompts.leading(inputText, prompts)?.let { p ->
+                    Text(
+                        "↳ ${p.text}", color = P.Faint, style = SlothType.Small, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(bottom = 4.dp)
+                    )
                 }
                 if (toolPreview.isNotEmpty() && inputText.isNotBlank()) {
                     toolPreview.forEach { (tool, text) ->
                         Row(Modifier.padding(bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                             Icon(toolIcon(tool), contentDescription = null, tint = P.Faint, modifier = Modifier.size(14.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text(text, color = P.Faint, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(text, color = P.Faint, style = SlothType.Small, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
                 }
@@ -199,27 +231,29 @@ fun ChatInputBar(
                     Row(Modifier.padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                         CircularProgressIndicator(Modifier.size(12.dp), color = P.Accent, strokeWidth = 1.5.dp)
                         Spacer(Modifier.width(8.dp))
-                        Text("Looking in your library…", color = P.Accent, fontSize = 13.sp)
+                        Text("Looking in your library…", color = P.Accent, style = SlothType.Small)
                     }
+                }
+                val placeholder = when {
+                    editingMessage != null -> "Edit your message"
+                    activePersona.speech == null -> "Ask anything, or / for your prompts"
+                    else -> "Message ${activePersona.name}"
                 }
                 BasicTextField(
                     value = inputText,
                     onValueChange = onInputTextChanged,
-                    textStyle = TextStyle(fontFamily = SlothFonts.Sans, color = P.Text, fontSize = 16.sp, lineHeight = 24.sp),
+                    textStyle = SlothType.Body.copy(color = P.Text),
                     cursorBrush = SolidColor(P.Accent),
                     maxLines = 8,
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(end = 8.dp)
-                        .heightIn(min = 24.dp),
+                        .heightIn(min = 24.dp)
+                        .semantics { contentDescription = placeholder },
                     decorationBox = { inner ->
                         Box {
                             if (inputText.isEmpty()) {
-                                Text(
-                                    if (editingMessage != null) "Edit your message" else "Message ${activePersona.name}",
-                                    color = P.Faint, fontSize = 16.sp, lineHeight = 24.sp,
-                                    maxLines = 1, overflow = TextOverflow.Ellipsis
-                                )
+                                Text(placeholder, color = P.Faint, style = SlothType.Body, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                             inner()
                         }
@@ -228,64 +262,52 @@ fun ChatInputBar(
 
                 Spacer(Modifier.size(8.dp))
 
+                // (2.24) One row: + for everything else, the persona, what's switched on, then one
+                // button that's the mic, Send or Stop as the moment needs.
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    AttachButton(
+                    PlusMenu(
                         enabled = !isGenerating && !attachments.busy,
                         onPhoto = onAttachPhoto,
-                        onDocument = onAttachDocument
+                        onDocument = onAttachDocument,
+                        hasLibrary = hasLibrary,
+                        libraryOn = libraryOn,
+                        onToggleLibrary = onToggleLibrary,
+                        canTalk = editingMessage == null,
+                        onTalk = startHandsFree,
+                        onPrompts = onManagePrompts,
+                        onLookItUp = onLookItUp,
+                        replyLength = replyLength,
+                        onReplyLength = onReplyLength
                     )
-                    if (hasLibrary) {
-                        IconButton(
-                            onClick = onToggleLibrary,
-                            enabled = !isGenerating,
-                            modifier = Modifier
-                                .size(36.dp)
-                                .clip(CircleShape)
-                                .background(if (libraryOn) P.AccentSoft else androidx.compose.ui.graphics.Color.Transparent)
-                        ) {
-                            Icon(
-                                Icons.Outlined.LocalLibrary,
-                                contentDescription = if (libraryOn) "Stop searching my library" else "Search my library with each message",
-                                tint = if (libraryOn) P.Accent else P.Muted,
-                                modifier = Modifier.size(19.dp)
-                            )
-                        }
-                    }
-                    Spacer(Modifier.width(4.dp))
                     PersonaChip(
                         active = activePersona,
                         personas = personas,
                         enabled = !isGenerating && editingMessage == null,
-                        onSelect = onSelectPersona
+                        onSelect = onSelectPersona,
+                        modifier = Modifier.weight(1f, fill = false)
                     )
-                    Spacer(Modifier.weight(1f))
-                    if (isGenerating) {
-                        RoundAction(
+                    Row(
+                        Modifier.weight(1f).horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        if (libraryOn) OnChip("Library", "Stop searching my library", onToggleLibrary)
+                        if (replyLength != ReplyLength.NORMAL) OnChip(replyLength.label, "Back to normal-length replies") { onReplyLength(ReplyLength.NORMAL) }
+                    }
+                    Spacer(Modifier.width(4.dp))
+                    when {
+                        isGenerating -> RoundAction(
                             onClick = onStopGeneration,
                             filled = true,
                             contentDescription = "Stop generating"
-                        ) { tint -> Icon(Icons.Default.Stop, null, tint = tint, modifier = Modifier.size(18.dp)) }
-                    } else {
-                        if (editingMessage == null) {
-                            RoundAction(
-                                onClick = startHandsFree,
-                                filled = false,
-                                contentDescription = "Hands-free conversation"
-                            ) { _ -> Icon(Icons.Outlined.HeadsetMic, null, tint = P.Muted, modifier = Modifier.size(19.dp)) }
-                            Spacer(Modifier.width(8.dp))
-                            RoundAction(
-                                onClick = startVoice,
-                                filled = false,
-                                contentDescription = "Speak"
-                            ) { _ -> Icon(Icons.Outlined.Mic, null, tint = P.Muted, modifier = Modifier.size(19.dp)) }
-                            Spacer(Modifier.width(8.dp))
-                        }
-                        RoundAction(
+                        ) { tint -> Icon(Icons.Default.Stop, null, tint = tint, modifier = Modifier.size(20.dp)) }
+                        canSubmit || editingMessage != null || inputText.isNotBlank() || !attachments.isEmpty -> RoundAction(
                             onClick = submit,
                             filled = canSubmit,
                             enabled = canSubmit,
-                            contentDescription = "Send"
-                        ) { tint -> Icon(Icons.Default.ArrowUpward, null, tint = tint, modifier = Modifier.size(18.dp)) }
+                            contentDescription = if (editingMessage != null) "Send the edited message" else "Send"
+                        ) { tint -> Icon(Icons.Default.ArrowUpward, null, tint = tint, modifier = Modifier.size(20.dp)) }
+                        else -> MicAction(onSpeak = startVoice, onTalk = startHandsFree)
                     }
                 }
             }
@@ -294,32 +316,133 @@ fun ChatInputBar(
     }
 }
 
-/** "+": attach a photo (for models with a vision file) or a document (PDF or text). */
+/** (2.24) A saved prompt to pick while typing "/", and the way to your list. */
 @Composable
-private fun AttachButton(enabled: Boolean, onPhoto: () -> Unit, onDocument: () -> Unit) {
-    var menuShown by remember { mutableStateOf(false) }
-    Box {
-        IconButton(onClick = { menuShown = true }, enabled = enabled, modifier = Modifier.size(36.dp)) {
-            Icon(Icons.Outlined.Add, contentDescription = "Attach a photo or document", tint = if (enabled) P.Muted else P.Faint)
+private fun PromptSuggestions(list: List<SavedPrompt>, onPick: (SavedPrompt) -> Unit, onManage: () -> Unit) {
+    Column(
+        Modifier.fillMaxWidth().padding(end = 8.dp, bottom = 8.dp).clip(SlothShapes.Card).background(P.Card)
+            .border(1.dp, P.Border, SlothShapes.Card)
+    ) {
+        list.forEachIndexed { i, p ->
+            if (i > 0) HorizontalDivider(color = P.Border)
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 44.dp).clickable(role = Role.Button) { onPick(p) }.padding(horizontal = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text("/${p.name}", color = if (i == 0) P.Accent else P.Text, style = SlothType.Body.copy(fontWeight = FontWeight.Medium))
+                Text(p.hint.ifBlank { p.text }, color = P.Muted, style = SlothType.Small, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            }
         }
-        DropdownMenu(expanded = menuShown, onDismissRequest = { menuShown = false }) {
-            DropdownMenuItem(
-                text = { Text("Photo", color = P.Text) },
-                leadingIcon = { Icon(Icons.Outlined.PhotoLibrary, contentDescription = null, tint = P.Muted) },
-                onClick = { menuShown = false; onPhoto() }
-            )
-            DropdownMenuItem(
-                text = {
-                    Column {
-                        Text("Document", color = P.Text)
-                        Text("PDF, EPUB, HTML or text", color = P.Faint, fontSize = 13.sp)
-                    }
-                },
-                leadingIcon = { Icon(Icons.Outlined.Description, contentDescription = null, tint = P.Muted) },
-                onClick = { menuShown = false; onDocument() }
-            )
+        HorizontalDivider(color = P.Border)
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 44.dp).clickable(role = Role.Button, onClick = onManage).padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) { Text("Edit your prompts", color = P.Accent, style = SlothType.Small) }
+    }
+}
+
+/** (2.24) Something switched on for this chat, shown so it isn't forgotten; a tap switches it off. */
+@Composable
+private fun OnChip(text: String, spoken: String, onClick: () -> Unit) {
+    Row(
+        Modifier.heightIn(min = 44.dp).clip(SlothShapes.Round).clickable(role = Role.Button, onClickLabel = spoken, onClick = onClick),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Row(
+            Modifier.clip(SlothShapes.Round).background(P.AccentSoft).border(1.dp, P.Accent, SlothShapes.Round).padding(horizontal = 10.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("$text ×", color = P.Accent, style = SlothType.Label, maxLines = 1)
         }
     }
+}
+
+/**
+ * (2.24) The mic, when there's nothing to send: a tap dictates into the box, holding it starts a
+ * hands-free conversation (also under +).
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun MicAction(onSpeak: () -> Unit, onTalk: () -> Unit) {
+    Box(
+        Modifier
+            .size(44.dp)
+            .clip(CircleShape)
+            .border(1.dp, P.Control, CircleShape)
+            .combinedClickable(
+                role = Role.Button,
+                onClickLabel = "Speak",
+                onLongClickLabel = "Talk hands-free",
+                onClick = onSpeak,
+                onLongClick = onTalk
+            )
+            .semantics { contentDescription = "Speak. Hold for a hands-free conversation" },
+        contentAlignment = Alignment.Center
+    ) { Icon(Icons.Outlined.Mic, contentDescription = null, tint = P.Text, modifier = Modifier.size(20.dp)) }
+}
+
+/**
+ * (2.24) "+": what used to crowd the row. Attach a photo (for models with a vision file) or a
+ * document, search your library with each message, talk hands-free, your saved prompts, (2.25)
+ * ask the Lobster to look it up, and this chat's reply length.
+ */
+@Composable
+private fun PlusMenu(
+    enabled: Boolean,
+    onPhoto: () -> Unit,
+    onDocument: () -> Unit,
+    hasLibrary: Boolean,
+    libraryOn: Boolean,
+    onToggleLibrary: () -> Unit,
+    canTalk: Boolean,
+    onTalk: () -> Unit,
+    onPrompts: () -> Unit,
+    onLookItUp: (() -> Unit)?,
+    replyLength: ReplyLength,
+    onReplyLength: (ReplyLength) -> Unit
+) {
+    var menuShown by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { menuShown = true }, enabled = enabled) {
+            Icon(Icons.Outlined.Add, contentDescription = "More: attach, library, talk, prompts, length", tint = if (enabled) P.Muted else P.Faint)
+        }
+        DropdownMenu(expanded = menuShown, onDismissRequest = { menuShown = false }, modifier = Modifier.background(P.Elevated)) {
+            PlusItem(Icons.Outlined.PhotoLibrary, "Photo") { menuShown = false; onPhoto() }
+            PlusItem(Icons.Outlined.Description, "Document", "PDF, EPUB, HTML or text") { menuShown = false; onDocument() }
+            if (hasLibrary) {
+                PlusItem(
+                    Icons.Outlined.LocalLibrary, "Search my library", if (libraryOn) "On: each message looks in it" else "Off",
+                    checked = libraryOn
+                ) { menuShown = false; onToggleLibrary() }
+            }
+            if (canTalk) PlusItem(Icons.Outlined.HeadsetMic, "Talk", "A hands-free conversation (or hold the mic)") { menuShown = false; onTalk() }
+            PlusItem(Icons.AutoMirrored.Outlined.ShortText, "Your prompts", "Type / in the box to use one") { menuShown = false; onPrompts() }
+            if (onLookItUp != null) {
+                PlusItem(Icons.Outlined.TravelExplore, "Look it up online", "The Lobster searches; the answer comes back here") { menuShown = false; onLookItUp() }
+            }
+            HorizontalDivider(color = P.Border)
+            Text("Reply length", color = P.Faint, style = SlothType.Label, modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 2.dp))
+            ReplyLength.entries.forEach { l ->
+                PlusItem(null, l.label, checked = l == replyLength) { menuShown = false; onReplyLength(l) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PlusItem(icon: ImageVector?, text: String, detail: String? = null, checked: Boolean = false, onClick: () -> Unit) {
+    DropdownMenuItem(
+        text = {
+            Column {
+                Text(text, color = P.Text, style = SlothType.Body)
+                if (detail != null) Text(detail, color = P.Faint, style = SlothType.Small)
+            }
+        },
+        leadingIcon = icon?.let { { Icon(it, contentDescription = null, tint = P.Muted) } },
+        trailingIcon = if (checked) ({ Icon(Icons.Default.Check, contentDescription = "On", tint = P.Accent) }) else null,
+        onClick = onClick
+    )
 }
 
 /** Hands-free conversation in progress: what it's doing, and a way out. */
@@ -349,9 +472,9 @@ private fun HandsFreeBar(state: HandsFreeState, level: Float, onStop: () -> Unit
                     HandsFreeState.SPEAKING -> "Speaking…"
                     HandsFreeState.OFF -> ""
                 },
-                color = P.Text, fontSize = 15.sp
+                color = P.Text, style = SlothType.Body
             )
-            Text("Hands-free · pause to send", color = P.Faint, fontSize = 13.sp)
+            Text("Hands-free · pause to send", color = P.Faint, style = SlothType.Small)
         }
         RoundAction(onClick = onStop, filled = true, contentDescription = "Stop hands-free") { tint ->
             Icon(Icons.Default.Stop, null, tint = tint, modifier = Modifier.size(18.dp))
@@ -377,8 +500,8 @@ private fun VoiceBar(state: VoiceInputState, level: Float, onFinish: () -> Unit,
             }
             Spacer(Modifier.width(8.dp))
             Column(Modifier.weight(1f)) {
-                Text("Listening…", color = P.Text, fontSize = 15.sp)
-                Text("Tap ✓ when you're done", color = P.Faint, fontSize = 13.sp)
+                Text("Listening…", color = P.Text, style = SlothType.Body)
+                Text("Tap ✓ when you're done", color = P.Faint, style = SlothType.Small)
             }
             IconButton(onClick = onCancel) {
                 Icon(Icons.Default.Close, contentDescription = "Discard recording", tint = P.Muted)
@@ -389,7 +512,7 @@ private fun VoiceBar(state: VoiceInputState, level: Float, onFinish: () -> Unit,
         } else {
             CircularProgressIndicator(color = P.Accent, strokeWidth = 2.dp, modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(12.dp))
-            Text("Turning speech into text…", color = P.Muted, fontSize = 15.sp, modifier = Modifier.weight(1f))
+            Text("Turning speech into text…", color = P.Muted, style = SlothType.Body, modifier = Modifier.weight(1f))
             IconButton(onClick = onCancel) {
                 Icon(Icons.Default.Close, contentDescription = "Cancel", tint = P.Muted)
             }
@@ -407,7 +530,8 @@ private fun RoundAction(
 ) {
     Box(
         Modifier
-            .size(36.dp)
+            // (2.24) 44 points, the size of a thumb, now that it stands alone.
+            .size(44.dp)
             .clip(CircleShape)
             // (2.3) Send and Stop in white on OLED black (black on White), as in SlothLobster.
             .background(if (filled) P.Inverse else P.Border)
@@ -423,10 +547,11 @@ private fun PersonaChip(
     active: Persona,
     personas: List<Persona>,
     enabled: Boolean,
-    onSelect: (Persona) -> Unit
+    onSelect: (Persona) -> Unit,
+    modifier: Modifier = Modifier
 ) {
     var menuOpen by remember { mutableStateOf(false) }
-    Box {
+    Box(modifier) {
         Row(
             Modifier
                 .clip(SlothShapes.Field)
@@ -434,10 +559,10 @@ private fun PersonaChip(
                 .padding(horizontal = 8.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(active.badge, color = P.Accent, fontSize = 14.sp)
+            Text(active.badge, color = P.Accent, style = SlothType.Body)
             Spacer(Modifier.width(6.dp))
             Text(
-                active.name, color = P.Muted, fontSize = 13.sp, fontWeight = FontWeight.Medium,
+                active.name, color = P.Muted, style = SlothType.Small.copy(fontWeight = FontWeight.Medium),
                 maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 220.dp)
             )
             Icon(Icons.Default.KeyboardArrowDown, contentDescription = "Choose persona", tint = P.Faint, modifier = Modifier.size(18.dp))
@@ -450,10 +575,10 @@ private fun PersonaChip(
                             Text(
                                 "${persona.badge}  ${persona.name}",
                                 color = if (persona.id == active.id) P.Accent else P.Text,
-                                fontSize = 14.sp, fontWeight = FontWeight.Medium
+                                style = SlothType.Body.copy(fontWeight = FontWeight.Medium)
                             )
                             if (persona.tagline.isNotBlank()) {
-                                Text(persona.tagline, color = P.Muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(persona.tagline, color = P.Muted, style = SlothType.Small, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         }
                     },

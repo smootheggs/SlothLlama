@@ -57,6 +57,8 @@ class ChatViewModel @Inject constructor(
     private val notes: NotesStore,
     private val replyTools: app.localmind.assistant.data.tools.ReplyToolExecutor,
     private val bubbles: ChatBubbles,
+    private val promptStore: app.localmind.assistant.data.chat.SavedPromptStore,
+    private val lengths: app.localmind.assistant.data.chat.ReplyLengthStore,
     savedStateHandle: SavedStateHandle
 ) : ViewModel() {
 
@@ -347,6 +349,30 @@ class ChatViewModel @Inject constructor(
         _inputText.value = text
     }
 
+    // (2.24) Saved prompts and reply length.
+
+    /** Your saved prompts, typed as "/name". */
+    val prompts: StateFlow<List<app.localmind.assistant.domain.chat.SavedPrompt>> = promptStore.prompts
+
+    fun savePrompt(prompt: app.localmind.assistant.domain.chat.SavedPrompt, replacing: String?): Boolean = promptStore.save(prompt, replacing)
+
+    fun deletePrompt(name: String) = promptStore.delete(name)
+
+    fun resetPrompts() = promptStore.reset()
+
+    /** The chat on screen's reply length (a new chat's, before it's sent). */
+    val replyLength: StateFlow<app.localmind.assistant.domain.chat.ReplyLength> =
+        combine(effectiveConversationId, lengths.changed) { id, _ -> lengths.get(id) }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), lengths.get(null))
+
+    fun setReplyLength(length: app.localmind.assistant.domain.chat.ReplyLength) {
+        val id = _activeConversationId.value.takeIf { it != DRAFT_ID } ?: uiState.value.activeConversationId
+        lengths.set(id, length)
+    }
+
+    /** What's sent for [typed]: a "/name" at the start becomes its prompt. */
+    private fun expanded(typed: String): String = app.localmind.assistant.domain.chat.SlashPrompts.expand(typed, promptStore.prompts.value)
+
     fun setDrawerOpen(isOpen: Boolean) {
         _isDrawerOpen.value = isOpen
     }
@@ -371,6 +397,8 @@ class ChatViewModel @Inject constructor(
         _isDrawerOpen.value = false
         _inputText.value = ""
         _editingMessage.value = null
+        // (2.24) A new chat starts at Normal length.
+        lengths.set(null, app.localmind.assistant.domain.chat.ReplyLength.NORMAL)
     }
 
     /**
@@ -423,7 +451,7 @@ class ChatViewModel @Inject constructor(
         if (_isGenerating.value || _lookingUp.value || preparing) return
         val pending = _attachments.value
         if (pending.busy) return
-        val typed = _inputText.value.trim()
+        val typed = expanded(_inputText.value.trim())
         if (typed.isEmpty() && pending.isEmpty) return
         val text = typed.ifEmpty {
             if (pending.photo != null) DEFAULT_PHOTO_PROMPT else DEFAULT_DOCUMENT_PROMPT
@@ -484,6 +512,8 @@ class ChatViewModel @Inject constructor(
             if (convId == null) {
                 val newConv = repository.createConversation("New Conversation", _selectedPersonaId.value, DEFAULT_MODEL_ID)
                 convId = newConv.id
+                // (2.24) The length chosen before the chat existed comes with it.
+                lengths.moveDraftTo(newConv.id)
                 _activeConversationId.value = convId
                 // (1.78) A tutor's bubble opens this chat from now on.
                 bubbleTutorId?.let { bubbles.remember(it, newConv.id) }
@@ -563,7 +593,7 @@ class ChatViewModel @Inject constructor(
     fun submitEditedMessage() {
         val message = _editingMessage.value ?: return
         val pending = _attachments.value
-        val typed = _inputText.value.trim()
+        val typed = expanded(_inputText.value.trim())
         if ((typed.isEmpty() && pending.isEmpty) || _isGenerating.value || _lookingUp.value || preparing || pending.busy) return
         _attachments.value = PendingAttachments()
 

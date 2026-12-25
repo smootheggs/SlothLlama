@@ -49,7 +49,9 @@ class ChatRepositoryImpl @Inject constructor(
     /** (1.76) A floated chat's bubble goes when the chat is deleted or archived. */
     private val bubbles: app.localmind.assistant.data.bubble.ChatBubbles,
     /** (1.91) A tutor's corrections go into the mistake log. */
-    private val mistakes: app.localmind.assistant.data.tutor.MistakeLog
+    private val mistakes: app.localmind.assistant.data.tutor.MistakeLog,
+    /** (2.24) Each chat's reply length. */
+    private val replyLengths: app.localmind.assistant.data.chat.ReplyLengthStore
 ) : ChatRepository {
 
     override val engineState: StateFlow<EngineRuntimeState>
@@ -211,13 +213,18 @@ class ChatRepositoryImpl @Inject constructor(
 
         val persona = personaRepository.byId(conversation.personaId)
         val replyTools = assistantSettings.replyTools.value && toolRunner.enabledFor(persona)
+        // (2.24) Short, Normal or Detailed, chosen for this chat.
+        val length = replyLengths.get(conversation.id)
         val request = GenerationRequest(
             conversationId = conversation.id,
             // The persona's own model if it has one, otherwise the default model.
             modelId = personaModels.fileFor(persona.id) ?: conversation.modelId,
             // Chinese tutors get their character / romanization rules from Settings → Chinese.
             // Tutors get the learner's level, a reply format for it, and (Chinese) the character rules.
-            personaSystemInstruction = TutorRules.systemInstructionFor(persona, chineseStyle.style.value, tutorLevels.levels.value),
+            personaSystemInstruction = listOfNotNull(
+                TutorRules.systemInstructionFor(persona, chineseStyle.style.value, tutorLevels.levels.value),
+                app.localmind.assistant.domain.chat.ReplyLengthRules.instruction(length)
+            ).joinToString("\n\n"),
             conversationSummary = conversation.rollingSummary,
             recentMessages = existingMessages,
             retrievedPassages = emptyList(),
@@ -225,7 +232,8 @@ class ChatRepositoryImpl @Inject constructor(
             userMemories = runCatching { memory.forPrompt(content.trim()) }.getOrDefault(emptyList()),
             userPrompt = content.trim(),
             temperature = persona.temperature,
-            maxOutputTokens = persona.maxOutputTokens,
+            // The engine keeps it within a third of the loaded context.
+            maxOutputTokens = app.localmind.assistant.domain.chat.ReplyLengthRules.maxTokens(length, persona.maxOutputTokens, 0),
             allowThinking = assistantSettings.thinking.value,
             speechLanguage = persona.speech,
             // The Trader's and the Librarian's cards keep their lines (1.63), and (1.65) the

@@ -467,8 +467,19 @@ the pictures to `app/build/outputs/roborazzi/`.
   sentence, tap Listen, then Say it. It stops listening when you pause, then colours each
   character green (heard) or red (missed) with a score. Homophones the recogniser picks still
   count, and simplified / traditional don't matter. Needs the voice model.
-- **Hands-free conversation.** The headset button in the composer: talk, pause, and the reply is
+- **Hands-free conversation.** **+ → Talk**, or hold the mic (2.24): talk, pause, and the reply is
   read aloud, then it listens again. Stop with ■, or it pauses after two silent turns.
+- **The composer** (2.24). One button on the right, changing with the moment: the mic (tap to
+  dictate, hold to talk hands-free) when the box is empty, Send once there's something to send,
+  Stop while a reply comes. **+** holds the rest: Photo, Document, Search my library, Talk, Your
+  prompts and the chat's reply length. What's on (the library, a length other than Normal) shows
+  as a chip in the row; a tap switches it off. **Your prompts**: type / and pick one; it's sent in
+  place of its name with anything written after it below (`SlashPrompts`, the usual seven to
+  start, edit them in the sheet; app preferences `prompts`, in backups). **Reply length** per chat
+  (Short, Normal, Detailed): an instruction added to the persona's and the reply's token limit
+  (`ReplyLengthRules`; `reply_length`, a new chat starts at Normal). **Context meter** under the
+  chat's title: how much of the model's context the chat fills, amber from 75 % and red from 90 %
+  (`ContextMeter`). Tested in ComposerUnitTests.
 - **Photos.** Models that can see (Qwen3.5, Gemma 3/4, Qwen2.5-VL, MiniCPM-V…) ship a separate
   vision file with "mmproj" in its name on the same Hugging Face page. Download it, then
   **Models → the model's card → Photos → Add**. In a chat, **+ → Photo** (the system photo
