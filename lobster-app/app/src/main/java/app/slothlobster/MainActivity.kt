@@ -75,7 +75,7 @@ class MainActivity : ComponentActivity() {
         // (1.33) The screen check, in debug builds only (BuildConfig.DEBUG is a constant, so a
         // release build has no such branch). Only a known page's name is taken.
         if (BuildConfig.DEBUG && intent?.action == ACTION_SCREEN_CHECK) {
-            intent.getStringExtra(EXTRA_SCREEN)?.takeIf { it in screenCheckTargets() }?.let(vm::openScreen)
+            intent?.getStringExtra(EXTRA_SCREEN)?.takeIf { it in screenCheckTargets() }?.let(vm::openScreen)
         }
     }
 
