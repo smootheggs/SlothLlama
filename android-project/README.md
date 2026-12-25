@@ -736,6 +736,11 @@ the pictures to `app/build/outputs/roborazzi/`.
   Tap a word on the picture for its entry and **Add to note**; **Keep as a note** saves the lines
   as a quote with "A photo" as its source. The picture button opens the Photo Picker (recent
   screenshots first). The tabs now stack their icon over the name so five fit a phone.
+  (2.20) **Choose the tabs** (the button at the end of the row, `BubbleTabsSheet`): up to five,
+  in your order, hidden ones listed to add back; Chat always stays. SlothLlama's bubble opens on
+  Note, or your first tab if Note is hidden; a tutor's on Chat. Look up's tone link still opens
+  Tones when it's hidden, shown at the end of the row while you're there. Kept in app
+  preferences (`bubble_tabs`, in backups); rules in `BubbleTabRules`, tested in BubbleUnitTests.
   (1.85) **Export as Markdown** (Notes ⋯): the notebook you're looking at, or all notes, to a file
   you pick (`CreateDocument`), a heading per notebook, the quote as a block quote, lists as tasks.
   Nothing else is written or sent. On a book's SlothBooks page, **Your notes** shows the notes

@@ -19,10 +19,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.activity.viewModels
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.localmind.assistant.data.bubble.BubbleTabsStore
 import app.localmind.assistant.data.bubble.ChatBubbles
 import app.localmind.assistant.data.persona.ChineseStyleStore
 import app.localmind.assistant.domain.bubble.BubbleRules
 import app.localmind.assistant.domain.bubble.BubbleTab
+import app.localmind.assistant.domain.bubble.BubbleTabRules
 import app.localmind.assistant.domain.bubble.BubbleTarget
 import app.localmind.assistant.domain.persona.BuiltInPersonas
 import app.localmind.assistant.ui.chat.BUBBLE_CONVERSATION
@@ -30,6 +32,7 @@ import app.localmind.assistant.ui.chat.BUBBLE_TUTOR
 import app.localmind.assistant.ui.chat.ChatViewModel
 import app.localmind.assistant.ui.chat.ChatScreen
 import app.localmind.assistant.ui.chat.components.BubbleTabs
+import app.localmind.assistant.ui.chat.components.BubbleTabsSheet
 import app.localmind.assistant.ui.chat.components.LocalChineseScale
 import app.localmind.assistant.ui.dictionary.DictionaryViewModel
 import app.localmind.assistant.ui.dictionary.LookUpPane
@@ -53,12 +56,14 @@ import javax.inject.Inject
  * (1.82) Every bubble has tabs: Chat and Note. SlothLlama's own bubble opens on Note.
  * (1.84) And Look up and Tones, shown in place; a word goes into the note in one tap.
  * (1.87) And Photo: the camera inside the bubble, so the app behind stays put.
+ * (2.20) Which tabs show, and their order, is yours: the button at the end of the row.
  */
 @AndroidEntryPoint
 class BubbleActivity : ComponentActivity() {
 
     @Inject lateinit var appearance: AppearanceStore
     @Inject lateinit var chineseStyleStore: ChineseStyleStore
+    @Inject lateinit var tabsStore: BubbleTabsStore
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -110,14 +115,16 @@ class BubbleActivity : ComponentActivity() {
                 else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
                 onDispose { }
             }
-            var tab by rememberSaveable { mutableStateOf(BubbleRules.startTab(target)) }
+            val shownTabs by tabsStore.tabs.collectAsStateWithLifecycle()
+            var tab by rememberSaveable { mutableStateOf(BubbleRules.startTab(target, tabsStore.tabs.value)) }
+            var choosing by rememberSaveable { mutableStateOf(false) }
             // (1.84) The syllable on the Tones tab, and the tone it was opened for.
             var syllable by rememberSaveable { mutableStateOf("ma") }
             var tone by rememberSaveable { mutableStateOf<Int?>(null) }
             SlothTheme(resolveColors(mode)) {
                 CompositionLocalProvider(LocalChineseScale provides chineseStyle.charScale) {
                     Column(Modifier.fillMaxSize().background(SlothPalette.Canvas)) {
-                        BubbleTabs(tab) { tab = it }
+                        BubbleTabs(BubbleTabRules.row(shownTabs, tab), tab, onPick = { tab = it }, onChoose = { choosing = true })
                         Box(Modifier.weight(1f).fillMaxWidth()) {
                             when (tab) {
                                 BubbleTab.CHAT -> ChatScreen(
@@ -149,6 +156,14 @@ class BubbleActivity : ComponentActivity() {
                                 )
                             }
                         }
+                    }
+                    if (choosing) {
+                        BubbleTabsSheet(
+                            shown = shownTabs,
+                            onChange = tabsStore::set,
+                            onReset = tabsStore::reset,
+                            onDismiss = { choosing = false }
+                        )
                     }
                 }
             }

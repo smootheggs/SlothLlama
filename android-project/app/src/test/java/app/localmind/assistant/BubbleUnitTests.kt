@@ -4,6 +4,7 @@ import app.localmind.assistant.domain.bubble.BubbleChoice
 import app.localmind.assistant.domain.bubble.BubbleOutcome
 import app.localmind.assistant.domain.bubble.BubbleRules
 import app.localmind.assistant.domain.bubble.BubbleTab
+import app.localmind.assistant.domain.bubble.BubbleTabRules
 import app.localmind.assistant.domain.bubble.BubbleTarget
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -78,5 +79,59 @@ class BubbleUnitTests {
         assertTrue(BubbleRules.isBubbleShortcut(BubbleRules.TOOLKIT_ID))
         assertFalse(BubbleRules.isBubbleShortcut("mandarin"))
         assertFalse(BubbleRules.isBubbleShortcut("flashcards"))
+    }
+
+    // (2.20) Choosing the bubble's tabs.
+
+    @Test
+    fun theUsualTabsComeBackWhenNothingIsStored() {
+        assertEquals(BubbleTabRules.DEFAULT, BubbleTabRules.decode(null))
+        assertEquals(BubbleTabRules.DEFAULT, BubbleTabRules.decode(""))
+        assertEquals(BubbleTabRules.DEFAULT, BubbleTabRules.decode("NOPE,ALSO_NOPE"))
+    }
+
+    @Test
+    fun storedTabsReadBackInTheirOrder() {
+        val tabs = listOf(BubbleTab.NOTE, BubbleTab.CHAT, BubbleTab.PHOTO)
+        assertEquals(tabs, BubbleTabRules.decode(BubbleTabRules.encode(tabs)))
+    }
+
+    @Test
+    fun chatAlwaysStaysAndThereAreNeverMoreThanFive() {
+        assertEquals(listOf(BubbleTab.CHAT, BubbleTab.NOTE), BubbleTabRules.clean(listOf(BubbleTab.NOTE, BubbleTab.NOTE)))
+        assertEquals(BubbleTabRules.MAX, BubbleTabRules.clean(BubbleTab.entries + BubbleTab.entries).size)
+        val shown = BubbleTabRules.DEFAULT
+        assertEquals(shown, BubbleTabRules.hide(shown, BubbleTab.CHAT))
+        assertFalse(BubbleTab.TONES in BubbleTabRules.hide(shown, BubbleTab.TONES))
+    }
+
+    @Test
+    fun aTabCanBeAddedOnlyWhileThereIsRoom() {
+        val four = BubbleTabRules.hide(BubbleTabRules.DEFAULT, BubbleTab.TONES)
+        assertEquals(listOf(BubbleTab.TONES), BubbleTabRules.hidden(four))
+        assertEquals(four + BubbleTab.TONES, BubbleTabRules.show(four, BubbleTab.TONES))
+        assertEquals(BubbleTabRules.DEFAULT, BubbleTabRules.show(BubbleTabRules.DEFAULT, BubbleTab.TONES))
+    }
+
+    @Test
+    fun movingStopsAtTheEnds() {
+        val shown = listOf(BubbleTab.CHAT, BubbleTab.NOTE, BubbleTab.PHOTO)
+        assertEquals(listOf(BubbleTab.NOTE, BubbleTab.CHAT, BubbleTab.PHOTO), BubbleTabRules.move(shown, BubbleTab.NOTE, -1))
+        assertEquals(shown, BubbleTabRules.move(shown, BubbleTab.CHAT, -1))
+        assertEquals(shown, BubbleTabRules.move(shown, BubbleTab.PHOTO, 1))
+    }
+
+    @Test
+    fun slothLlamasBubbleOpensOnNoteOrYourFirstTab() {
+        val noNote = listOf(BubbleTab.PHOTO, BubbleTab.CHAT)
+        assertEquals(BubbleTab.PHOTO, BubbleRules.startTab(BubbleTarget.Toolkit, noNote))
+        assertEquals(BubbleTab.CHAT, BubbleRules.startTab(BubbleTarget.Tutor("persona-trader"), noNote))
+    }
+
+    @Test
+    fun aHiddenTabYouOpenedShowsAtTheEndOfTheRow() {
+        val shown = BubbleTabRules.hide(BubbleTabRules.DEFAULT, BubbleTab.TONES)
+        assertEquals(shown + BubbleTab.TONES, BubbleTabRules.row(shown, BubbleTab.TONES))
+        assertEquals(shown, BubbleTabRules.row(shown, BubbleTab.NOTE))
     }
 }

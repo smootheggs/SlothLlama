@@ -4,6 +4,18 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 2.20.0 — 2026-12-24
+
+**Your bubble, your tabs**
+
+- **Choose the tabs**: the new button at the end of a bubble's tab row opens the choice. Show up
+  to five, move each one earlier or later, hide the ones you don't use and bring them back.
+  Chat always stays, because a tutor's bubble is its chat. Kept on the tablet and in backups.
+- **Where a bubble opens**: SlothLlama's own bubble still opens on Note, or on your first tab if
+  you've hidden Note; a tutor's opens on Chat.
+- **Tones is never lost**: a word's reading in Look up still opens Tones when you've hidden it;
+  the tab shows at the end of the row while you're on it.
+
 ## SlothLlama 2.19.0 and SlothLobster 1.31.0 — 2026-12-24
 
 **One type for both apps**

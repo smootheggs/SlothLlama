@@ -320,7 +320,7 @@ class BackupManager @Inject constructor(
         private const val TAG_BITS = 128
         private const val PBKDF2_ROUNDS = 310_000
         private const val CIPHER = "AES/GCM/NoPadding"
-        /** Settings worth carrying over (appearance, Chinese, assistant, persona models). */
-        private val SETTINGS_FILES = listOf("appearance", "chinese_style", "assistant", "persona_models", "tutor_levels", "notes", "memory", "home", "core_words", "highlights")
+        /** Settings worth carrying over (appearance, Chinese, assistant, persona models; (2.20) the bubble's tabs). */
+        private val SETTINGS_FILES = listOf("appearance", "chinese_style", "assistant", "persona_models", "tutor_levels", "notes", "memory", "home", "core_words", "highlights", "bubble_tabs")
     }
 }

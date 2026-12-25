@@ -25,9 +25,63 @@ sealed interface BubbleTarget {
     data object Toolkit : BubbleTarget
 }
 
-/** (1.82) The tabs along the top of every bubble. */
-/** (1.82) A bubble's tabs, in order. (1.87) Photo: take or pick a picture and read its words. */
+/**
+ * (1.82) A bubble's tabs. (1.87) Photo: take or pick a picture and read its words. (2.20) Which of
+ * them show, and in what order, is yours to choose ([BubbleTabRules]).
+ */
 enum class BubbleTab(val label: String) { CHAT("Chat"), NOTE("Note"), LOOK_UP("Look up"), TONES("Tones"), PHOTO("Photo") }
+
+/**
+ * (2.20) The tabs a bubble shows: up to [MAX], in your order. Chat always stays (a tutor's bubble
+ * is its chat); the rest can be hidden and brought back.
+ */
+object BubbleTabRules {
+    const val MAX = 5
+    val DEFAULT: List<BubbleTab> = listOf(BubbleTab.CHAT, BubbleTab.NOTE, BubbleTab.LOOK_UP, BubbleTab.TONES, BubbleTab.PHOTO)
+
+    /** No repeats, Chat kept (first, if it was missing), at most [MAX]. */
+    fun clean(tabs: List<BubbleTab>): List<BubbleTab> {
+        val distinct = tabs.distinct()
+        val withChat = if (BubbleTab.CHAT in distinct) distinct else listOf(BubbleTab.CHAT) + distinct
+        return withChat.take(MAX)
+    }
+
+    /** The stored form: names joined by commas. */
+    fun encode(tabs: List<BubbleTab>): String = clean(tabs).joinToString(",") { it.name }
+
+    /** Reads [encode]'s form; unknown names are skipped, and nothing usable gives [DEFAULT]. */
+    fun decode(text: String?): List<BubbleTab> {
+        if (text.isNullOrBlank()) return DEFAULT
+        val byName = BubbleTab.entries.associateBy { it.name }
+        val tabs = text.split(',').mapNotNull { byName[it.trim()] }
+        return if (tabs.isEmpty()) DEFAULT else clean(tabs)
+    }
+
+    /** The tabs you could add: those not shown, in their usual order. */
+    fun hidden(shown: List<BubbleTab>): List<BubbleTab> = BubbleTab.entries.filter { it !in shown }
+
+    fun canHide(tab: BubbleTab): Boolean = tab != BubbleTab.CHAT
+
+    /** [tab] moved one place earlier ([by] = -1) or later (+1); the ends stay put. */
+    fun move(shown: List<BubbleTab>, tab: BubbleTab, by: Int): List<BubbleTab> {
+        val i = shown.indexOf(tab)
+        val j = i + by
+        if (i < 0 || j !in shown.indices) return shown
+        return shown.toMutableList().apply { add(j, removeAt(i)) }
+    }
+
+    fun hide(shown: List<BubbleTab>, tab: BubbleTab): List<BubbleTab> = if (canHide(tab)) shown - tab else shown
+
+    /** [tab] added at the end, unless [MAX] are already shown. */
+    fun show(shown: List<BubbleTab>, tab: BubbleTab): List<BubbleTab> =
+        if (tab in shown || shown.size >= MAX) shown else shown + tab
+
+    /**
+     * The row to draw: [shown], plus [current] at the end while you're on a tab you've hidden
+     * (Look up's tone link still opens Tones), so you can see where you are and step back.
+     */
+    fun row(shown: List<BubbleTab>, current: BubbleTab): List<BubbleTab> = if (current in shown) shown else shown + current
+}
 
 /** (1.76) The plain rules behind chat bubbles, kept apart from Android so they can be tested. */
 object BubbleRules {
@@ -42,8 +96,15 @@ object BubbleRules {
     private val ID_FORM = Regex("^[A-Za-z0-9_-]{1,64}$")
     val TOOLKIT_SEGMENTS = listOf("sloth", "notes")
 
-    /** The tab a bubble opens on: a quick note in SlothLlama's own, the chat in a tutor's. */
-    fun startTab(target: BubbleTarget): BubbleTab = if (target == BubbleTarget.Toolkit) BubbleTab.NOTE else BubbleTab.CHAT
+    /**
+     * The tab a bubble opens on: a quick note in SlothLlama's own, the chat in a tutor's. (2.20)
+     * If you've hidden Note, SlothLlama's opens on your first tab.
+     */
+    fun startTab(target: BubbleTarget, shown: List<BubbleTab> = BubbleTabRules.DEFAULT): BubbleTab = when {
+        target != BubbleTarget.Toolkit -> BubbleTab.CHAT
+        BubbleTab.NOTE in shown -> BubbleTab.NOTE
+        else -> shown.firstOrNull() ?: BubbleTab.CHAT
+    }
 
     fun shortcutIdFor(conversationId: String) = SHORTCUT_PREFIX + conversationId
 

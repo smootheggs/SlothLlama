@@ -4,6 +4,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -18,13 +19,17 @@ import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
@@ -38,13 +43,14 @@ import app.localmind.assistant.ui.theme.SlothPalette as P
 
 /**
  * (1.82) The tabs along the top of a bubble: the chosen one in moss, underlined. (1.87) The icon
- * sits above its name, so five tabs fit a phone's bubble.
+ * sits above its name, so five tabs fit a phone's bubble. (2.20) The row is [tabs], your choice
+ * and order; [onChoose] adds the button at the end that opens the choice.
  */
 @Composable
-fun BubbleTabs(chosen: BubbleTab, onPick: (BubbleTab) -> Unit) {
+fun BubbleTabs(tabs: List<BubbleTab>, chosen: BubbleTab, onPick: (BubbleTab) -> Unit, onChoose: (() -> Unit)? = null) {
     Column(Modifier.fillMaxWidth()) {
-        Row(Modifier.fillMaxWidth()) {
-            BubbleTab.entries.forEach { t ->
+        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
+            tabs.forEach { t ->
                 val on = t == chosen
                 Column(
                     Modifier.weight(1f).heightIn(min = 48.dp).clickable(role = Role.Button) { onPick(t) }
@@ -64,6 +70,12 @@ fun BubbleTabs(chosen: BubbleTab, onPick: (BubbleTab) -> Unit) {
                         )
                     }
                     Box(Modifier.width(40.dp).height(3.dp).background(if (on) P.Accent else P.Canvas, SlothShapes.Tag))
+                }
+            }
+            if (onChoose != null) {
+                VerticalDivider(color = P.Border, modifier = Modifier.fillMaxHeight())
+                IconButton(onClick = onChoose, modifier = Modifier.width(48.dp).fillMaxHeight()) {
+                    Icon(Icons.Outlined.Tune, contentDescription = "Choose the bubble's tabs", tint = P.Faint, modifier = Modifier.size(20.dp))
                 }
             }
         }
