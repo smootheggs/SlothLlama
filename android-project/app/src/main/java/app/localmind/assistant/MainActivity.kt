@@ -52,6 +52,7 @@ import app.localmind.assistant.ui.chat.components.LocalChineseScale
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -605,6 +606,8 @@ private fun SlothRoot(
 
     // Every page stays clear of the navigation bar and a tablet's taskbar (they draw over the app
     // edge to edge); padding here also covers pages, snackbars and buttons that don't pad themselves.
+    var crashReportOpen by remember { mutableStateOf(false) }
+    if (crashReportOpen) app.localmind.assistant.ui.settings.CrashReportDialog(onDismiss = { crashReportOpen = false })
     Box(Modifier.fillMaxSize().background(P.Canvas).navigationBarsPadding()) {
         Row(Modifier.fillMaxSize()) {
             if (railed && navShown) {
@@ -624,6 +627,8 @@ private fun SlothRoot(
                         add(RailMenuItem("Compact rail", { onCompactRailChange(!compactRail) }, checked = compactRail))
                         add(RailMenuItem("Models", { navigate(Destination.MODELS) }, section = "Behind Settings"))
                         add(RailMenuItem("Personas", { navigate(Destination.PERSONAS) }))
+                        // (2.26.1) Outside Settings, so a crash there can still be read and copied.
+                        add(RailMenuItem("Crash report", { crashReportOpen = true }))
                     },
                     onNewChat = {
                         chatViewModel.createNewConversation()

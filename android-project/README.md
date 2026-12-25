@@ -879,7 +879,9 @@ the pictures to `app/build/outputs/roborazzi/`.
   **Back up every week** saves an encrypted backup into a folder you choose (an SD card or USB
   stick is safest) and keeps the newest four; its password is locked by the Android Keystore.
 - **Diagnostics.** Settings → About → Diagnostics: version, device, memory and any recent crash,
-  noted on the tablet only, to copy into a bug report.
+  noted on the tablet only, to copy into a bug report. (2.26.1) Also **Crash report** in the
+  gear's menu on the rail, which needs nothing from Settings (`CrashReportDialog`), so a crash on
+  the Settings page itself can still be read and copied.
 - **Updates with Obtainium.** Each signed build is published as a GitHub release
   (`slothllama-v…`), so Obtainium can install updates. See [docs/UPDATES.md](docs/UPDATES.md).
 - **Small things.** Continue for cut-off replies, chat search, one-tap follow-ups (Correct me,

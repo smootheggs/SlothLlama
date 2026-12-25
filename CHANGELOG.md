@@ -4,6 +4,16 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 2.26.1 — 2026-12-25
+
+**The crash report outside Settings**
+
+- **Crash report in the gear's menu**: the report of recent crashes lived only in Settings →
+  Diagnostics, so when Settings itself crashed there was no way to read it. Now the gear at the
+  foot of the rail has **Crash report** too. It opens straight from the app's own crash notes,
+  without building anything Settings needs, so it works even when Settings doesn't. Copy it as
+  before.
+
 ## SlothLlama 2.26.0 and SlothLobster 1.32.0 — 2026-12-25
 
 **Send stays put**
