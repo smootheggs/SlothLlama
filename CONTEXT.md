@@ -31,7 +31,9 @@ Details live elsewhere: `android-project/README.md` (what each part does), `docs
   2.28) in-reply tools: lookups read and run (now calendar and flashcards too); anything that does
   something (timer, alarm, web question, saves) is an *offer* shown whole and run only on a tap,
   re-checked from the offer's stored fields; (Llama 2.29) a new built-in persona needs a pool in
-  `StarterPools` (its own starters come first; a test checks every built-in has one); (Llama 2.26.2, Lobster 1.32.1) Material's bodyLarge and bodySmall
+  `StarterPools` (its own starters come first; a test checks every built-in has one); (Llama
+  2.30) the chats list is beside the chat only from 1,000 dp, foldable with the panel button;
+  narrower, it's the slide-over drawer; (Llama 2.26.2, Lobster 1.32.1) Material's bodyLarge and bodySmall
   line heights both in em, since a text field's label blends them and em can't mix with sp;
   the **sheet** is the rounded panel a page sits in beside the rail; the **pill** marks the place
   you're on; **compact rail** is the rail without names. Moss is the Llama's one colour, coral the

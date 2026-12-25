@@ -4,6 +4,18 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 2.30.0 — 2026-12-25
+
+**Fold the chats list away**
+
+- **A panel button** at the top left of the chat, as in desktop chat apps: tap it and the chats
+  list folds away to the left, giving the chat the whole window; tap again to bring it back. The
+  app remembers which you chose.
+- **Narrow windows get the chat first**: the list only sits beside the chat when the window has
+  room for both (about 1,000 dp, such as the Y700 or the Ultra on its side). In a narrower window,
+  like SlothLlama on half of the Tab S11 Ultra, the list slides over from ☰ instead of squeezing
+  the chat.
+
 ## SlothLlama 2.29.0 — 2026-12-25
 
 **Try asking changes**

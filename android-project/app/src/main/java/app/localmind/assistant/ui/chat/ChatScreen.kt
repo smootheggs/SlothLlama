@@ -111,6 +111,13 @@ import app.localmind.assistant.ui.chat.components.PromptsSheet
 import app.localmind.assistant.ui.chat.components.LookUpCard
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.material.icons.outlined.ViewSidebar
+import androidx.compose.ui.graphics.graphicsLayer
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -144,6 +151,11 @@ fun ChatScreen(
     val inBubble = onOpenInApp != null
     // Landscape on a tablet: the chat list stays open on the left instead of sliding over.
     val wide = !inBubble && windowRoom().wide
+    // (2.30) The chats list sits beside the chat only where both fit (the rail, a 340 dp list and a
+    // chat of 560 dp or more); a narrower window, like half the Ultra, slides it over instead. There
+    // the panel button at the top left hides or shows it, and the choice is kept.
+    val beside = wide && LocalConfiguration.current.screenWidthDp >= CHATS_BESIDE_FROM_DP
+    val chatsShown by viewModel.chatsShown.collectAsStateWithLifecycle()
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     // (2.29) A new chat's Try asking, made fresh each time.
     val starters by viewModel.starters.collectAsStateWithLifecycle()
@@ -234,15 +246,15 @@ fun ChatScreen(
     }
 
     // The slide-over drawer only exists in portrait; in landscape the list is always showing.
-    LaunchedEffect(uiState.isDrawerOpen, wide) {
+    LaunchedEffect(uiState.isDrawerOpen, beside) {
         when {
-            wide -> if (uiState.isDrawerOpen) viewModel.setDrawerOpen(false)
+            beside -> if (uiState.isDrawerOpen) viewModel.setDrawerOpen(false)
             uiState.isDrawerOpen && drawerState.isClosed -> drawerState.open()
             !uiState.isDrawerOpen && drawerState.isOpen -> drawerState.close()
         }
     }
     LaunchedEffect(drawerState.isOpen) {
-        if (!wide && drawerState.isOpen != uiState.isDrawerOpen) viewModel.setDrawerOpen(drawerState.isOpen)
+        if (!beside && drawerState.isOpen != uiState.isDrawerOpen) viewModel.setDrawerOpen(drawerState.isOpen)
     }
     LaunchedEffect(uiState.errorMessage) {
         uiState.errorMessage?.let {
@@ -252,7 +264,7 @@ fun ChatScreen(
     }
 
     fun closeDrawerThen(action: () -> Unit) {
-        if (!wide) scope.launch { drawerState.close() }
+        if (!beside) scope.launch { drawerState.close() }
         action()
     }
 
@@ -310,7 +322,18 @@ fun ChatScreen(
                             // A bubble has no status bar to clear.
                             windowInsets = if (inBubble) WindowInsets(0, 0, 0, 0) else TopAppBarDefaults.windowInsets,
                             navigationIcon = {
-                                if (!wide && !inBubble) {
+                                if (beside) {
+                                    // (2.30) The panel button, as in desktop chat apps: hide or show the list.
+                                    IconButton(onClick = viewModel::toggleChats) {
+                                        Icon(
+                                            Icons.Outlined.ViewSidebar,
+                                            contentDescription = if (chatsShown) "Hide chats" else "Show chats",
+                                            tint = if (chatsShown) P.Muted else P.Text,
+                                            // The icon's panel is on the right; ours is on the left.
+                                            modifier = Modifier.graphicsLayer(scaleX = -1f)
+                                        )
+                                    }
+                                } else if (!inBubble) {
                                     IconButton(onClick = { scope.launch { drawerState.open() } }) {
                                         Icon(Icons.Default.Menu, contentDescription = "Chats", tint = P.Text)
                                     }
@@ -476,16 +499,25 @@ fun ChatScreen(
 
     if (inBubble) {
         chatContent()
-    } else if (wide) {
+    } else if (beside) {
         Row(Modifier.fillMaxSize().background(P.Canvas)) {
             // (1.75) The list as a page of its own beside the chat, on the canvas like the rail.
-            Box(
-                Modifier
-                    .width(340.dp)
-                    .fillMaxHeight()
-                    .statusBarsPadding()
-            ) { drawerContent() }
-            VerticalDivider(color = P.Border)
+            // (2.30) It folds away to the left with the panel button, and the chat takes the room.
+            AnimatedVisibility(
+                visible = chatsShown,
+                enter = expandHorizontally(expandFrom = Alignment.Start) + fadeIn(),
+                exit = shrinkHorizontally(shrinkTowards = Alignment.Start) + fadeOut()
+            ) {
+                Row(Modifier.fillMaxHeight()) {
+                    Box(
+                        Modifier
+                            .width(340.dp)
+                            .fillMaxHeight()
+                            .statusBarsPadding()
+                    ) { drawerContent() }
+                    VerticalDivider(color = P.Border)
+                }
+            }
             Box(Modifier.weight(1f).fillMaxHeight()) { chatContent() }
         }
     } else {
@@ -692,3 +724,6 @@ private fun ChatMenu(
         }
     }
 }
+
+/** (2.30) The narrowest window that keeps the chats list beside the chat (rail + list + 560 dp of chat). */
+private const val CHATS_BESIDE_FROM_DP = 1000

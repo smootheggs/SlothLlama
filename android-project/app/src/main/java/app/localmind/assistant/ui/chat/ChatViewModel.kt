@@ -62,6 +62,7 @@ class ChatViewModel @Inject constructor(
     private val mailbox: app.localmind.assistant.data.lobster.LobsterMailbox,
     private val lookUpStore: app.localmind.assistant.data.chat.LookUpStore,
     private val starterSource: app.localmind.assistant.data.chat.StarterSource,
+    private val chatsPane: app.localmind.assistant.data.chat.ChatsPaneStore,
     savedStateHandle: SavedStateHandle
 ) : ViewModel() {
 
@@ -364,6 +365,10 @@ class ChatViewModel @Inject constructor(
         .filter { (_, _, empty) -> empty }
         .mapLatest { (persona, _, _) -> runCatching { starterSource.forNewChat(persona) }.getOrDefault(emptyList()) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    /** (2.30) Whether the chats list shows beside the chat on a wide screen (the panel button). */
+    val chatsShown: StateFlow<Boolean> get() = chatsPane.shown
+    fun toggleChats() = chatsPane.set(!chatsPane.shown.value)
 
     /** (2.29) Others: another set of ideas. */
     fun otherStarters() {

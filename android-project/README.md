@@ -20,7 +20,11 @@ start). Learn and Know each have a page with everything in them; Know's includes
 pinned, with Edit beside what it changes. Pages sit in a clipped area beside the rail and leave
 the mark to it (`LocalRailShown`); only the app's frame pads for the navigation bar. A layout's size is read in its own scope, never from a box nested inside it (1.74.1). (1.75) The chat list holds only chats (New chat, search, conversations
 by day); the top bar holds the chat's title, the model chip and ⋯; an empty chat shows the persona
-and things to try. (2.29) The things to try change: each built-in assistant has a pool of a dozen
+and things to try. (2.30) The list sits beside the chat only in a window of 1,000 dp or more
+(the rail, the 340 dp list and at least 560 dp of chat), where a **panel button** at the top left
+of the chat folds it away to the left and brings it back; the choice is kept (`ChatsPaneStore`).
+In a narrower window (half the Tab S11 Ultra, the Y700 upright) it slides over from ☰ instead,
+so the chat always has the room. (2.29) The things to try change: each built-in assistant has a pool of a dozen
 or more (`StarterPools`, its old four first), and each new chat shows a fresh mix that leaves out
 the last one and leans on the time of day; **Others** shows another set. With Settings → Assistant
 → Suggest from my cards, calendar and notes (on, under Look things up while answering), up to two

@@ -148,3 +148,24 @@ class LookUpStore @Inject constructor(@ApplicationContext context: Context) {
         private const val MAX = 100
     }
 }
+
+/**
+ * (2.30) Whether the chats list is showing beside the chat on a wide screen. Hidden, the chat
+ * takes the whole window; the panel button at the top left brings the list back. Kept between
+ * visits, like a desktop app's sidebar.
+ */
+@Singleton
+class ChatsPaneStore @Inject constructor(@ApplicationContext context: Context) {
+    private val prefs = context.getSharedPreferences("chats_pane", Context.MODE_PRIVATE)
+    private val _shown = MutableStateFlow(prefs.getBoolean(KEY, true))
+    val shown: StateFlow<Boolean> = _shown.asStateFlow()
+
+    fun set(shown: Boolean) {
+        prefs.edit().putBoolean(KEY, shown).apply()
+        _shown.value = shown
+    }
+
+    private companion object {
+        const val KEY = "shown"
+    }
+}
