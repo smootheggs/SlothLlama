@@ -118,6 +118,10 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.material.icons.outlined.ViewSidebar
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.shape.RoundedCornerShape
+import app.localmind.assistant.ui.common.LocalRailShown
+import app.localmind.assistant.ui.theme.SharedLook
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -324,7 +328,7 @@ fun ChatScreen(
                             navigationIcon = {
                                 if (beside) {
                                     // (2.30) The panel button, as in desktop chat apps: hide or show the list.
-                                    IconButton(onClick = viewModel::toggleChats) {
+                                    IconButton(onClick = viewModel::toggleChats, modifier = Modifier.roundButton()) {
                                         Icon(
                                             Icons.Outlined.ViewSidebar,
                                             contentDescription = if (chatsShown) "Hide chats" else "Show chats",
@@ -500,7 +504,11 @@ fun ChatScreen(
     if (inBubble) {
         chatContent()
     } else if (beside) {
-        Row(Modifier.fillMaxSize().background(P.Canvas)) {
+        // (2.31) Beside the rail the page's sheet splits in two, the list and the chat each a
+        // rounded panel with the canvas between, as the sheet sits on the canvas.
+        val panels = LocalRailShown.current
+        val panel = if (panels) Modifier.clip(RoundedCornerShape(SharedLook.SheetCorner)).background(P.Canvas) else Modifier
+        Row(Modifier.fillMaxSize().background(if (panels) P.Frame else P.Canvas)) {
             // (1.75) The list as a page of its own beside the chat, on the canvas like the rail.
             // (2.30) It folds away to the left with the panel button, and the chat takes the room.
             AnimatedVisibility(
@@ -513,12 +521,13 @@ fun ChatScreen(
                         Modifier
                             .width(340.dp)
                             .fillMaxHeight()
+                            .then(panel)
                             .statusBarsPadding()
                     ) { drawerContent() }
-                    VerticalDivider(color = P.Border)
+                    if (panels) Spacer(Modifier.width(SharedLook.SheetGap)) else VerticalDivider(color = P.Border)
                 }
             }
-            Box(Modifier.weight(1f).fillMaxHeight()) { chatContent() }
+            Box(Modifier.weight(1f).fillMaxHeight().then(panel)) { chatContent() }
         }
     } else {
         ModalNavigationDrawer(
@@ -688,7 +697,7 @@ private fun ChatMenu(
 ) {
     var open by remember { mutableStateOf(false) }
     Box {
-        IconButton(onClick = { open = true }) {
+        IconButton(onClick = { open = true }, modifier = Modifier.roundButton()) {
             Icon(Icons.Outlined.MoreHoriz, contentDescription = "More for this chat", tint = P.Text)
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }, modifier = Modifier.background(P.Elevated)) {
@@ -727,3 +736,11 @@ private fun ChatMenu(
 
 /** (2.30) The narrowest window that keeps the chats list beside the chat (rail + list + 560 dp of chat). */
 private const val CHATS_BESIDE_FROM_DP = 1000
+
+/**
+ * (2.31) A top-bar button as a soft round bubble, as the rail's buttons are: 44 dp with the
+ * raised grey behind it, a little in from the bar's edge.
+ */
+@Composable
+private fun Modifier.roundButton(): Modifier =
+    padding(horizontal = 6.dp).size(44.dp).clip(CircleShape).background(P.Elevated)

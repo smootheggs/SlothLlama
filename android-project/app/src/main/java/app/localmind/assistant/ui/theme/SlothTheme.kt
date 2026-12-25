@@ -59,10 +59,15 @@ data class SlothColors(
     val lobster: Color,
     /** (2.3) Send, Stop and New chat: the text colour as a fill, white on OLED black. */
     val inverse: Color = text,
-    val onInverse: Color = canvas
+    val onInverse: Color = canvas,
+    /**
+     * (2.31) The canvas around the sheet, kept inside it so a page can split its sheet into
+     * panels with the canvas showing between them (the chat beside its list). Unset: [canvas].
+     */
+    val frame: Color = Color.Unspecified
 ) {
     /** (2.3) The colours inside the sheet: the sheet is the page's background. */
-    fun inSheet(): SlothColors = copy(canvas = sheet)
+    fun inSheet(): SlothColors = copy(canvas = sheet, frame = canvas)
 }
 
 /**

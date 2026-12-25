@@ -31,6 +31,9 @@ object SlothPalette {
     val Lobster: Color @Composable @ReadOnlyComposable get() = LocalSlothColors.current.lobster
     /** (2.3) The sheet a page sits in beside the rail. */
     val Sheet: Color @Composable @ReadOnlyComposable get() = LocalSlothColors.current.sheet
+    /** (2.31) The canvas around the sheet (inside it, the canvas is the sheet's colour). */
+    val Frame: Color @Composable @ReadOnlyComposable get() =
+        LocalSlothColors.current.let { if (it.frame == Color.Unspecified) it.canvas else it.frame }
     /** (2.3) Send, Stop, New chat: white on OLED black, black on White. */
     val Inverse: Color @Composable @ReadOnlyComposable get() = LocalSlothColors.current.inverse
     val OnInverse: Color @Composable @ReadOnlyComposable get() = LocalSlothColors.current.onInverse

@@ -4,6 +4,15 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 2.31.0 — 2026-12-25
+
+**The chat page in two bubbles**
+
+- Beside the rail, the chats list and the chat are now each a rounded panel of their own, with
+  the black (or white) canvas showing between them, the way every page already sits in a rounded
+  sheet beside the rail. The line between them is gone.
+- The panel button and ⋯ at the top of the chat are round buttons, like the rail's.
+
 ## SlothLlama 2.30.0 — 2026-12-25
 
 **Fold the chats list away**

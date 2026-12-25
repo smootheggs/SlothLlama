@@ -24,7 +24,10 @@ and things to try. (2.30) The list sits beside the chat only in a window of 1,00
 (the rail, the 340 dp list and at least 560 dp of chat), where a **panel button** at the top left
 of the chat folds it away to the left and brings it back; the choice is kept (`ChatsPaneStore`).
 In a narrower window (half the Tab S11 Ultra, the Y700 upright) it slides over from ☰ instead,
-so the chat always has the room. (2.29) The things to try change: each built-in assistant has a pool of a dozen
+so the chat always has the room. (2.31) Beside the rail, the page's sheet splits into two rounded
+panels, the list and the chat, with the canvas between them (`SlothColors.frame`, the canvas kept
+inside the sheet as `P.Frame`), and the panel button and ⋯ are round 44 dp bubbles like the rail's.
+(2.29) The things to try change: each built-in assistant has a pool of a dozen
 or more (`StarterPools`, its old four first), and each new chat shows a fresh mix that leaves out
 the last one and leans on the time of day; **Others** shows another set. With Settings → Assistant
 → Suggest from my cards, calendar and notes (on, under Look things up while answering), up to two
