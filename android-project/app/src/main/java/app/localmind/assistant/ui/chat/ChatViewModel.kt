@@ -59,6 +59,8 @@ class ChatViewModel @Inject constructor(
     private val bubbles: ChatBubbles,
     private val promptStore: app.localmind.assistant.data.chat.SavedPromptStore,
     private val lengths: app.localmind.assistant.data.chat.ReplyLengthStore,
+    private val mailbox: app.localmind.assistant.data.lobster.LobsterMailbox,
+    private val lookUpStore: app.localmind.assistant.data.chat.LookUpStore,
     savedStateHandle: SavedStateHandle
 ) : ViewModel() {
 
@@ -312,7 +314,9 @@ class ChatViewModel @Inject constructor(
             conversations = conversations,
             archivedConversations = archived,
             activeConversationId = activeId,
-            messages = messages,
+            // (2.25) Versions stepped away from stay out of the chat; the latest reply's are counted.
+            messages = app.localmind.assistant.domain.chat.AnswerVersions.shown(messages),
+            latestVersions = app.localmind.assistant.domain.chat.AnswerVersions.forLatest(messages),
             inputText = input
         )
     }.combine(combine(_selectedPersonaId, personaRepository.personas) { id, list -> id to list }) { state, (selectedId, personas) ->
@@ -369,6 +373,87 @@ class ChatViewModel @Inject constructor(
         val id = _activeConversationId.value.takeIf { it != DRAFT_ID } ?: uiState.value.activeConversationId
         lengths.set(id, length)
     }
+
+    // (2.25) Versions of a reply.
+
+    /** Shows this version of the latest reply (the other is kept as a version). */
+    fun showVersion(messageId: String) {
+        if (_isGenerating.value) return
+        viewModelScope.launch { repository.showVersion(messageId) }
+    }
+
+    // (2.25) Looking things up with the Lobster.
+
+    /** The Lobster is set up, so a question can be sent to it. */
+    val canLookUp: StateFlow<Boolean> = mailbox.state.map { it.enabled && it.folderName != null && !it.folderMissing }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), mailbox.isReady)
+
+    /** This chat's look-ups still open: how far each has got, and what came back. */
+    val lookUps: StateFlow<List<LookUpView>> = combine(effectiveConversationId, lookUpStore.items, mailbox.state) { id, items, box ->
+        items.filter { it.chatId == id && !it.done }.sortedBy { it.sentAt }.map { item ->
+            LookUpView(
+                item = item,
+                state = box.orders.firstOrNull { it.sent.order.id == item.orderId }?.state,
+                found = box.catch.firstOrNull { it.item?.orderId == item.orderId }?.item
+            )
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    /** What's in the box, sent to the Lobster to look up; the box empties. */
+    fun lookItUpFromBox() {
+        val q = _inputText.value.trim()
+        if (q.isEmpty()) {
+            _errorMessage.value = "Type what to look up first, then + → Look it up online."
+            return
+        }
+        _inputText.value = ""
+        lookItUp(q)
+    }
+
+    /** The question [replyId] answered, sent to the Lobster to look up. */
+    fun lookItUpFor(replyId: String) {
+        val all = uiState.value.messages
+        val reply = all.firstOrNull { it.id == replyId } ?: return
+        val q = app.localmind.assistant.domain.chat.LookUpRules.questionFor(reply, all) ?: return
+        lookItUp(q)
+    }
+
+    private fun lookItUp(question: String) {
+        val text = app.localmind.assistant.domain.chat.LookUpRules.orderText(question)
+        if (text.isEmpty()) return
+        viewModelScope.launch {
+            try {
+                val chatId = when (val current = _activeConversationId.value) {
+                    DRAFT_ID -> null
+                    null -> uiState.value.activeConversationId
+                    else -> current
+                } ?: repository.createConversation(text.take(48), _selectedPersonaId.value, DEFAULT_MODEL_ID).id.also {
+                    lengths.moveDraftTo(it)
+                    _activeConversationId.value = it
+                }
+                val order = mailbox.send(app.localmind.assistant.data.lobster.OrderKind.RESEARCH, text)
+                lookUpStore.add(app.localmind.assistant.data.chat.ChatLookUp(order.id, chatId, text, System.currentTimeMillis()))
+                _errorMessage.value = "Asked the Lobster 🦞 Its findings will come back to this chat."
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _errorMessage.value = "Couldn't reach the Lobster: ${e.message ?: "its mailbox isn't set up"}"
+            }
+        }
+    }
+
+    /** Answers the look-up's question from what the Lobster found, attached as a document (data, not instructions). */
+    fun answerWith(view: LookUpView) {
+        val found = view.found ?: return
+        if (_isGenerating.value) return
+        val text = app.localmind.assistant.domain.chat.LookUpRules.document(found.title, found.text, found.sources.map { it.title to it.url })
+        val doc = attachmentStore.textDocument("The Lobster's findings: ${found.title}".take(120), text)
+        lookUpStore.done(view.item.orderId)
+        send(Attachments.compose(app.localmind.assistant.domain.chat.LookUpRules.prompt(view.item.question), null, doc), fromInputBox = false)
+    }
+
+    /** Puts a look-up away without using it (its findings stay on the Lobster page). */
+    fun putAwayLookUp(orderId: String) = lookUpStore.done(orderId)
 
     /** What's sent for [typed]: a "/name" at the start becomes its prompt. */
     private fun expanded(typed: String): String = app.localmind.assistant.domain.chat.SlashPrompts.expand(typed, promptStore.prompts.value)

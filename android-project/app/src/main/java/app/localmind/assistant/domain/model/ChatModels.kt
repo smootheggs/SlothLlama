@@ -22,7 +22,12 @@ enum class MessageStatus {
     STREAMING,
     COMPLETE,
     FAILED,
-    CANCELLED;
+    CANCELLED,
+    /**
+     * (2.25) An earlier version of a reply, kept after Try again: hidden from the chat and from the
+     * model, until you step back to it (then it's COMPLETE and the other becomes the version kept).
+     */
+    ALTERNATE;
 
     companion object {
         fun fromString(status: String): MessageStatus = when (status.uppercase()) {
@@ -31,6 +36,7 @@ enum class MessageStatus {
             "COMPLETE" -> COMPLETE
             "FAILED" -> FAILED
             "CANCELLED" -> CANCELLED
+            "ALTERNATE" -> ALTERNATE
             else -> COMPLETE
         }
     }

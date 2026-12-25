@@ -15,6 +15,11 @@ Details live elsewhere: `android-project/README.md` (what each part does), `docs
   - **Listen** (Lobster 1.21): the Lobster's live radio tab (Radio Browser stations, HTTPS only),
     with **favourites**, a **sleep** timer and **Wake me with the radio** (the radio alarm). It
     plays in the Lobster only; nothing goes through the mailbox. Avoid: "streaming app", "player app".
+- **Look it up** (Llama 2.25): from a chat, a question sent to the Lobster as a research order;
+  its **findings** come back to that chat (a card above the composer) and **Answer with these**
+  asks the model with them attached as a document. Avoid: "web search" (the Llama never searches).
+- **Versions** (Llama 2.25): the answers Try again made to the same question, ‹ 2 / 3 › under the
+  latest reply. Avoid: "regenerations", "branches".
 - **The shared look** (Llama 2.3, Lobster 1.22): one design for both apps, after Claude's.
   **SharedLook** is the file of greys and sizes, the same in both (`scripts/check-shared-look.sh`),
   and (Llama 2.19, Lobster 1.31) of the type scale and the five corners too: each app bundles

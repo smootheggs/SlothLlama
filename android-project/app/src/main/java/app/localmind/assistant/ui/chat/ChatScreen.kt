@@ -108,6 +108,7 @@ import app.localmind.assistant.ui.chat.components.LocalPhotoFile
 import app.localmind.assistant.ui.theme.SlothPalette as P
 import app.localmind.assistant.domain.chat.ContextMeter
 import app.localmind.assistant.ui.chat.components.PromptsSheet
+import app.localmind.assistant.ui.chat.components.LookUpCard
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxWidth
 
@@ -181,6 +182,10 @@ fun ChatScreen(
     val prompts by viewModel.prompts.collectAsStateWithLifecycle()
     val replyLength by viewModel.replyLength.collectAsStateWithLifecycle()
     var promptsOpen by remember { mutableStateOf(false) }
+    // (2.25) The Lobster, for looking things up, and this chat's look-ups.
+    val canLookUp by viewModel.canLookUp.collectAsStateWithLifecycle()
+    val lookUps by viewModel.lookUps.collectAsStateWithLifecycle()
+    val lookUpAllowed = canLookUp && persona.speech == null && !inBubble
     // The system photo picker needs no permission and only shares the photo chosen.
     val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         uri?.let(viewModel::attachPhoto)
@@ -281,7 +286,10 @@ fun ChatScreen(
                 onSaveRule = if (persona.id == BuiltInPersonas.TRADER.id) onSaveRule else null,
                 onSaveGist = if (persona.id == BuiltInPersonas.LIBRARIAN.id) onSaveGist else null,
                 onKeepOnDesk = if (persona.id == deskPersonaId) onKeepOnDesk else null,
-                onProposal = viewModel::decideProposal
+                onProposal = viewModel::decideProposal,
+                versions = uiState.latestVersions,
+                onShowVersion = viewModel::showVersion,
+                onLookItUp = if (lookUpAllowed) viewModel::lookItUpFor else null
             ),
             LocalWordTapAction provides wordTap,
             LocalPhotoFile provides viewModel::photoFile
@@ -344,6 +352,16 @@ fun ChatScreen(
                     }
                 },
                 bottomBar = {
+                  Column {
+                    // (2.25) Questions sent to the Lobster from this chat, and their findings once back.
+                    lookUps.forEach { view ->
+                        LookUpCard(
+                            view,
+                            busy = uiState.isGenerating,
+                            onAnswer = { viewModel.answerWith(view) },
+                            onPutAway = { viewModel.putAwayLookUp(view.item.orderId) }
+                        )
+                    }
                     ChatInputBar(
                         inputText = uiState.inputText,
                         onInputTextChanged = viewModel::onInputTextChanged,
@@ -410,8 +428,10 @@ fun ChatScreen(
                         prompts = prompts,
                         onManagePrompts = { promptsOpen = true },
                         replyLength = replyLength,
-                        onReplyLength = viewModel::setReplyLength
+                        onReplyLength = viewModel::setReplyLength,
+                        onLookItUp = if (lookUpAllowed) viewModel::lookItUpFromBox else null
                     )
+                  }
                 },
                 snackbarHost = { SnackbarHost(snackbarHostState) },
                 modifier = modifier

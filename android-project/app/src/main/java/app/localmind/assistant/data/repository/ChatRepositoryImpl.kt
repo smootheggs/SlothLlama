@@ -28,6 +28,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.FlowCollector
+import app.localmind.assistant.domain.chat.AnswerVersions
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
@@ -183,6 +185,18 @@ class ChatRepositoryImpl @Inject constructor(
         dao.insertMessage(userEntity)
         emit(userEntity.toDomain())
 
+        reply(conversation, userEntity)
+    }.flowOn(Dispatchers.IO)
+
+    /**
+     * (2.25) Writes a reply to [userEntity] (already in the chat): a new message, streamed. Used by
+     * Send and by Try again, which keeps the earlier reply as a version.
+     */
+    private suspend fun FlowCollector<ChatMessage>.reply(conversation: ConversationEntity, userEntity: MessageEntity) {
+        val now = System.currentTimeMillis()
+        val content = userEntity.content
+        val userMsgId = userEntity.id
+
         // 3. Create Assistant Message placeholder with PENDING
         val assistantMsgId = UUID.randomUUID().toString()
         val assistantPlaceholder = MessageEntity(
@@ -223,7 +237,9 @@ class ChatRepositoryImpl @Inject constructor(
             // Tutors get the learner's level, a reply format for it, and (Chinese) the character rules.
             personaSystemInstruction = listOfNotNull(
                 TutorRules.systemInstructionFor(persona, chineseStyle.style.value, tutorLevels.levels.value),
-                app.localmind.assistant.domain.chat.ReplyLengthRules.instruction(length)
+                app.localmind.assistant.domain.chat.ReplyLengthRules.instruction(length),
+                // (2.25) Every persona knows what day it is.
+                app.localmind.assistant.domain.chat.AssistantContext.dateLine(java.time.LocalDate.now(), java.time.ZoneId.systemDefault())
             ).joinToString("\n\n"),
             conversationSummary = conversation.rollingSummary,
             recentMessages = existingMessages,
@@ -408,19 +424,45 @@ class ChatRepositoryImpl @Inject constructor(
         } finally {
             ChatBusy.end()
         }
-    }.flowOn(Dispatchers.IO)
+    }
 
+    /**
+     * (2.25) Try again: the last question is asked again and its answer written anew. A finished
+     * earlier answer is kept as a version ([MessageStatus.ALTERNATE], hidden from the chat and the
+     * model) so you can step back to it; up to [AnswerVersions.MAX] are kept. Anything else after
+     * the question (a failed or empty reply) goes.
+     */
     override fun regenerateLastResponse(conversationId: String): Flow<ChatMessage> = flow {
         val messages = dao.getMessagesForConversation(conversationId)
         val lastUser = messages.lastOrNull { it.role == MessageRole.USER.name } ?: return@flow
-
-        // Remove the last question and its answer, then ask again: sendMessage re-adds the question,
-        // so keeping the old copy would show the model the same question twice.
-        dao.deleteMessagesFromTimestamp(conversationId, lastUser.createdAt)
-        sendMessage(conversationId, lastUser.content).collect {
-            emit(it)
+        val conversation = dao.getConversationById(conversationId) ?: return@flow
+        val kept = mutableListOf<MessageEntity>()
+        messages.filter { it.createdAt > lastUser.createdAt }.forEach { m ->
+            val version = m.role == MessageRole.ASSISTANT.name && m.parentMessageId == lastUser.id && m.content.isNotBlank() &&
+                m.status in VERSION_STATUSES
+            if (version) {
+                kept += m
+                if (m.status != MessageStatus.ALTERNATE.name) dao.updateMessageStatus(m.id, MessageStatus.ALTERNATE.name)
+            } else {
+                dao.deleteMessage(m.id)
+            }
         }
+        // With the new one, no more than MAX: the oldest go.
+        kept.sortedBy { it.createdAt }.dropLast(AnswerVersions.MAX - 1).forEach { dao.deleteMessage(it.id) }
+        reply(conversation, lastUser)
     }.flowOn(Dispatchers.IO)
+
+    /** (2.25) Shows [messageId]'s version of its reply; the one shown before becomes a version. */
+    override suspend fun showVersion(messageId: String) = withContext(Dispatchers.IO) {
+        val target = dao.getMessageById(messageId) ?: return@withContext
+        val parent = target.parentMessageId ?: return@withContext
+        dao.getMessagesForConversation(target.conversationId)
+            .filter { it.role == MessageRole.ASSISTANT.name && it.parentMessageId == parent && it.status in VERSION_STATUSES }
+            .forEach { m ->
+                val wanted = if (m.id == messageId) MessageStatus.COMPLETE.name else MessageStatus.ALTERNATE.name
+                if (m.status != wanted) dao.updateMessageStatus(m.id, wanted)
+            }
+    }
 
     override fun editAndResend(
         conversationId: String,
@@ -473,3 +515,6 @@ class ChatRepositoryImpl @Inject constructor(
 }
 
 const val DEFAULT_MODEL_ID = "gemma-2-2b-it-litert-int4"
+
+/** (2.25) The statuses a reply kept as a version may have. */
+private val VERSION_STATUSES = setOf(MessageStatus.COMPLETE.name, MessageStatus.CANCELLED.name, MessageStatus.ALTERNATE.name)

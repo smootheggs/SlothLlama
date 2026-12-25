@@ -31,6 +31,8 @@ interface ChatRepository {
     fun sendMessage(conversationId: String, content: String): Flow<ChatMessage>
     suspend fun stopGeneration()
     fun regenerateLastResponse(conversationId: String): Flow<ChatMessage>
+    /** (2.25) Shows this version of a reply, keeping the other as a version. */
+    suspend fun showVersion(messageId: String)
     fun editAndResend(conversationId: String, messageId: String, newContent: String): Flow<ChatMessage>
     suspend fun deleteMessage(messageId: String)
 }

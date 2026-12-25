@@ -4,6 +4,22 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 2.25.0 — 2026-12-24
+
+**A smarter assistant**
+
+- **A proper brief**: the general assistant had one line of instructions. Now it has a short,
+  full brief: lead with the answer, use plain words and your language, make a sensible reading
+  of an unclear question rather than stalling, say plainly what it can't know offline, never
+  invent facts or sources, and leave the sums to the app's calculator.
+- **It knows what day it is**: every persona is told today's date and your time zone, so "next
+  Friday" and "how many days until…" make sense.
+- **Versions**: Try again keeps the answer you had. Step between them with ‹ 2 / 3 › under the
+  latest reply; the one showing is the one the conversation carries on from.
+- **Look it up**: under a reply, or + → Look it up online, the question goes to the Lobster.
+  A card above the box shows how far it's got; when its findings come back, **Answer with
+  these** has the assistant answer from them, citing its sources as [1], [2].
+
 ## SlothLlama 2.24.0 — 2026-12-24
 
 **A calmer composer**

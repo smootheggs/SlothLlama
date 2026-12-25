@@ -105,3 +105,46 @@ class ReplyLengthStore @Inject constructor(@ApplicationContext context: Context)
         private const val MAX_KEPT = 300
     }
 }
+
+/** (2.25) A look-up asked of the Lobster from a chat, so its findings can come back to that chat. */
+@kotlinx.serialization.Serializable
+data class ChatLookUp(
+    val orderId: String,
+    val chatId: String,
+    val question: String,
+    val sentAt: Long,
+    /** Answered with its findings, or put away. */
+    val done: Boolean = false
+)
+
+/**
+ * (2.25) Which chat each look-up came from: one JSON list in app preferences (`look_ups`), the
+ * newest 100. Not backed up: the orders and catches it points to stay on this device.
+ */
+@Singleton
+class LookUpStore @Inject constructor(@ApplicationContext context: Context) {
+    private val prefs = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+    private val json = Json { ignoreUnknownKeys = true }
+    private val serializer = ListSerializer(ChatLookUp.serializer())
+
+    private val _items = MutableStateFlow(
+        runCatching { json.decodeFromString(serializer, prefs.getString(KEY, null) ?: "[]") }.getOrDefault(emptyList())
+    )
+    val items: StateFlow<List<ChatLookUp>> = _items.asStateFlow()
+
+    private fun write(list: List<ChatLookUp>) {
+        val kept = list.sortedByDescending { it.sentAt }.take(MAX)
+        _items.value = kept
+        prefs.edit().putString(KEY, json.encodeToString(serializer, kept)).apply()
+    }
+
+    fun add(item: ChatLookUp) = write(_items.value.filter { it.orderId != item.orderId } + item)
+
+    fun done(orderId: String) = write(_items.value.map { if (it.orderId == orderId) it.copy(done = true) else it })
+
+    companion object {
+        const val FILE = "look_ups"
+        private const val KEY = "list"
+        private const val MAX = 100
+    }
+}

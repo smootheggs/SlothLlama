@@ -56,9 +56,18 @@ data class ChatUiState(
     /** The loaded model has a vision file (null while no model is loaded). */
     val canSeePhotos: Boolean? = null,
     /** The active conversation's persona, or the one new chats will use. */
-    val activePersona: Persona = BuiltInPersonas.default
+    val activePersona: Persona = BuiltInPersonas.default,
+    /** (2.25) The latest reply's id and its versions, when Try again has made more than one. */
+    val latestVersions: Pair<String, app.localmind.assistant.domain.chat.Versions>? = null
 ) {
     val activeConversation: Conversation?
         get() = conversations.find { it.id == activeConversationId }
             ?: archivedConversations.find { it.id == activeConversationId }
 }
+
+/** (2.25) A look-up from this chat: how far the order has got, and the Lobster's findings once they're back. */
+data class LookUpView(
+    val item: app.localmind.assistant.data.chat.ChatLookUp,
+    val state: app.localmind.assistant.data.lobster.OrderState?,
+    val found: app.localmind.assistant.data.lobster.LobsterCatch?
+)

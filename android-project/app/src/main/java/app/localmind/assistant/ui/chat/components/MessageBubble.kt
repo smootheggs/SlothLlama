@@ -73,6 +73,13 @@ import app.localmind.assistant.domain.calc.PlainMaths
 import app.localmind.assistant.ui.theme.SlothPalette as P
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import androidx.compose.material.icons.outlined.ChevronLeft
+import androidx.compose.material.icons.outlined.ChevronRight
+import androidx.compose.material.icons.outlined.TravelExplore
+import androidx.compose.material3.IconButton
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import app.localmind.assistant.ui.theme.SlothType
 
 @Composable
 fun MessageBubble(
@@ -209,7 +216,12 @@ fun AssistantMessageBubble(
 
         val finished = message.status == MessageStatus.COMPLETE || message.status == MessageStatus.CANCELLED
         if (finished && replyText.isNotBlank()) {
-            Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+            val chat = LocalChatActions.current
+            Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
+                // (2.25) ‹ 2 / 3 ›: the versions Try again made of the latest reply.
+                val versions = chat.versions?.takeIf { isLatest && it.first == message.id }?.second
+                val step = chat.onShowVersion
+                if (versions != null && step != null) VersionSwitcher(versions, step)
                 ActionIcon(Icons.Outlined.ContentCopy, "Copy") {
                     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                     clipboard.setPrimaryClip(ClipData.newPlainText("Response", replyText))
@@ -244,10 +256,28 @@ fun AssistantMessageBubble(
                     context.startActivity(Intent.createChooser(send, "Share response"))
                 }
                 if (isLatest) {
-                    ActionIcon(Icons.Outlined.Refresh, "Regenerate", onClick = onRegenerate)
+                    ActionIcon(Icons.Outlined.Refresh, "Try again (the answer you have is kept)", onClick = onRegenerate)
+                }
+                // (2.25) The question this answered, sent to the Lobster to look up with sources.
+                chat.onLookItUp?.let { look ->
+                    ActionIcon(Icons.Outlined.TravelExplore, "Look it up online with the Lobster") { look(message.id) }
                 }
             }
             if (message.status == MessageStatus.COMPLETE) ReplyFooter(message, isLatest)
+        }
+    }
+}
+
+/** (2.25) ‹ 2 / 3 ›: step to the previous or next version of the latest reply. */
+@Composable
+private fun VersionSwitcher(v: app.localmind.assistant.domain.chat.Versions, onShow: (String) -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        IconButton(onClick = { v.previous?.let(onShow) }, enabled = v.previous != null) {
+            Icon(Icons.Outlined.ChevronLeft, contentDescription = "Previous version", tint = if (v.previous != null) P.Muted else P.Border)
+        }
+        Text(v.label, color = P.Muted, style = SlothType.Small, modifier = Modifier.semantics { contentDescription = "Version ${v.index + 1} of ${v.count}" })
+        IconButton(onClick = { v.next?.let(onShow) }, enabled = v.next != null) {
+            Icon(Icons.Outlined.ChevronRight, contentDescription = "Next version", tint = if (v.next != null) P.Muted else P.Border)
         }
     }
 }

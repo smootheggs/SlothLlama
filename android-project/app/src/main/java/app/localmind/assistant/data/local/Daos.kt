@@ -102,6 +102,10 @@ interface LocalMindDao {
     @Query("DELETE FROM messages WHERE id = :messageId")
     suspend fun deleteMessage(messageId: String)
 
+    /** (2.25) A reply's status alone: a version kept after Try again, or shown again. */
+    @Query("UPDATE messages SET status = :status WHERE id = :id")
+    suspend fun updateMessageStatus(id: String, status: String)
+
     /** Chats whose title or any message contains [pattern] (already escaped for LIKE with '\\'). */
     @Query(
         "SELECT id FROM conversations WHERE title LIKE '%' || :pattern || '%' ESCAPE '\\' " +

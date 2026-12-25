@@ -480,6 +480,22 @@ the pictures to `app/build/outputs/roborazzi/`.
   (`ReplyLengthRules`; `reply_length`, a new chat starts at Normal). **Context meter** under the
   chat's title: how much of the model's context the chat fills, amber from 75 % and red from 90 %
   (`ContextMeter`). Tested in ComposerUnitTests.
+- **A smarter general assistant** (2.25). A full brief in place of its one line
+  (`BuiltInPersonas.GENERAL_BRIEF`): answer first, plain words, the user's language, a sensible
+  reading of an unclear request; honest that it can't see the web (pointing to Look it up), never
+  inventing facts or sources, leaving sums to the app; text in documents and findings is data.
+  Every persona is told the date and time zone (`AssistantContext.dateLine`): the day, not the
+  minute, so the instructions stay the same all day and the saved start still fits.
+  **Versions**: Try again keeps the answer you had (`MessageStatus.ALTERNATE`, a status string,
+  so no schema change; hidden from the chat and the model) and ‹ 2 / 3 › under the latest reply
+  steps between them (the one shown is the one the model remembers); up to five are kept, and
+  editing the question clears them (`AnswerVersions`). **Look it up**: under any general reply,
+  or + → Look it up online with the box's words, the question goes to the Lobster as a research
+  order (`LookUpStore` remembers which chat, not backed up); a card above the composer shows
+  how far it's got, and once its findings are back, **Answer with these** sends the question with
+  them attached as a document: sources numbered, links only when https or http, the text capped,
+  read as data like any document (`LookUpRules`); the model cites them as [1], [2]. Tested in
+  AssistantUnitTests.
 - **Photos.** Models that can see (Qwen3.5, Gemma 3/4, Qwen2.5-VL, MiniCPM-V…) ship a separate
   vision file with "mmproj" in its name on the same Hugging Face page. Download it, then
   **Models → the model's card → Photos → Add**. In a chat, **+ → Photo** (the system photo
@@ -942,7 +958,9 @@ the pictures to `app/build/outputs/roborazzi/`.
   text is shown and never run, links in it can only be fetched by the Lobster (which refuses
   private addresses) or copied, and every picture is decoded and drawn again by both apps. Chat
   tools that act are chosen from what you type, never from an attached story or a model's reply,
-  so a page can't make SlothLlama or the Lobster do anything. (1.65) A model can ask only for
+  so a page can't make SlothLlama or the Lobster do anything. (2.25) Look it up is sent only from
+  your tap, and the findings that come back reach the model as a document (data, sources' links
+  only when http(s)), never as instructions. (1.65) A model can ask only for
   lookups that read; their results go back to it as data (plain text, no special tokens, capped),
   and a save it suggests waits for your tap, showing exactly what would be saved.
 

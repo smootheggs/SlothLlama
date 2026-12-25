@@ -22,7 +22,12 @@ data class ChatActions(
     /** Keep this reply as the desk's notes on today's edition (the desk persona the edition asked). */
     val onKeepOnDesk: ((String) -> Unit)? = null,
     /** (1.65) Save it / Not now on something a reply offered: (message id, proposal id, save). */
-    val onProposal: ((String, String, Boolean) -> Unit)? = null
+    val onProposal: ((String, String, Boolean) -> Unit)? = null,
+    /** (2.25) The latest reply's id and its versions after Try again, and stepping between them. */
+    val versions: Pair<String, app.localmind.assistant.domain.chat.Versions>? = null,
+    val onShowVersion: ((String) -> Unit)? = null,
+    /** (2.25) Ask the Lobster to look up the question a reply answered (by the reply's id); null when it isn't set up. */
+    val onLookItUp: ((String) -> Unit)? = null
 )
 
 val LocalChatActions = compositionLocalOf { ChatActions() }
