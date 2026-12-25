@@ -4,6 +4,24 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 2.29.0 — 2026-12-25
+
+**Try asking changes**
+
+- **Fresh ideas for each new chat**: every built-in assistant now has a dozen or more things to
+  try instead of four, and a new chat shows a different mix each time, leaving out the last ones
+  and leaning on the time of day (plan your day in the morning, wind down in the evening).
+  **Others** shows another set.
+- **One or two from your own things**, each with a small line saying where: cards that are due
+  ("Quiz me on my 12 flashcards that are due"), what's left on today's calendar (tomorrow's in
+  the evening, only with Read my calendar on) and a note you wrote in the last few days. Tutors
+  get their own language's cards. Read on the tablet, shown only on your screen; switch it off in
+  Settings → Assistant → Suggest from my cards, calendar and notes.
+- The general assistant's ideas now show what it can do here: your library, Wikipedia, timers,
+  sums and conversions, alongside writing and explaining.
+- Asked for your flashcards with nothing to look for, the model now gets the cards that are due
+  (up to eight), so a quiz on them works.
+
 ## SlothLlama 2.28.0 — 2026-12-25
 
 **The assistant reaches further while it answers**

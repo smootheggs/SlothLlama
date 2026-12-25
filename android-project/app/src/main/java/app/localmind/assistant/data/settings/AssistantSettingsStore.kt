@@ -76,6 +76,15 @@ class AssistantSettingsStore @Inject constructor(@ApplicationContext context: Co
         _replyTools.value = on
     }
 
+    private val _personalStarters = MutableStateFlow(prefs.getBoolean(KEY_PERSONAL_STARTERS, true))
+    /** (2.29) A new chat's Try asking may include ideas from your cards, calendar and notes. */
+    val personalStarters: StateFlow<Boolean> = _personalStarters.asStateFlow()
+
+    fun setPersonalStarters(on: Boolean) {
+        prefs.edit().putBoolean(KEY_PERSONAL_STARTERS, on).apply()
+        _personalStarters.value = on
+    }
+
     private val _calendarOn = MutableStateFlow(prefs.getBoolean(KEY_CALENDAR, false))
     /** The assistant may read the tablet's calendar (Android's permission is asked as well). */
     val calendarOn: StateFlow<Boolean> = _calendarOn.asStateFlow()
@@ -143,6 +152,7 @@ class AssistantSettingsStore @Inject constructor(@ApplicationContext context: Co
         private const val KEY_SAVED_STARTS = "saved_starts"
         private const val KEY_SHAPE_CARDS = "shape_cards"
         private const val KEY_REPLY_TOOLS = "reply_tools"
+        private const val KEY_PERSONAL_STARTERS = "personal_starters"
         private const val KEY_TOOLS = "tools_on"
         private const val KEY_TOOLS_TUTORS = "tools_for_tutors"
         private const val KEY_CALENDAR = "calendar_on"

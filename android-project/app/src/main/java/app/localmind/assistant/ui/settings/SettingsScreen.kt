@@ -117,6 +117,7 @@ fun SettingsScreen(
     val toolsForTutors by vm.toolsForTutors.collectAsStateWithLifecycle()
     val calendarOn by vm.calendarOn.collectAsStateWithLifecycle()
     val replyTools by vm.replyTools.collectAsStateWithLifecycle()
+    val personalStarters by vm.personalStarters.collectAsStateWithLifecycle()
     val contextTokens by vm.contextTokens.collectAsStateWithLifecycle()
     val cache8Bit by vm.cache8Bit.collectAsStateWithLifecycle()
     val modelTemplate by vm.modelTemplate.collectAsStateWithLifecycle()
@@ -309,9 +310,9 @@ fun SettingsScreen(
                     if (toolsOn) {
                         ToggleRow(
                             title = "Look things up while answering",
-                            detail = "GGUF models may use the dictionary, sums, conversions, the date, your library and " +
-                                "your notes as they answer, each shown as a line above the reply. A card, note or memory " +
-                                "they suggest waits under the reply for your tap.",
+                            detail = "GGUF models may use the dictionary, sums, conversions, the date, your library, " +
+                                "notes, flashcards and calendar as they answer, each shown as a line above the reply. A " +
+                                "card, note, timer, alarm or web question they suggest waits under the reply for your tap.",
                             checked = replyTools,
                             onCheckedChange = vm::setReplyTools
                         )
@@ -330,6 +331,14 @@ fun SettingsScreen(
                                 if (on && !granted) calendarPermission.launch(Manifest.permission.READ_CALENDAR)
                                 else vm.setCalendarOn(on)
                             }
+                        )
+                        // (2.29) A new chat's Try asking.
+                        if (replyTools) ToggleRow(
+                            title = "Suggest from my cards, calendar and notes",
+                            detail = "A new chat's Try asking may start one or two ideas from what's on this tablet, such " +
+                                "as cards that are due. Off: general ideas only.",
+                            checked = personalStarters,
+                            onCheckedChange = vm::setPersonalStarters
                         )
                     }
                     HorizontalDivider(color = P.Border)

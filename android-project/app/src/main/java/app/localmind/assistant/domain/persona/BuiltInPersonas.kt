@@ -397,11 +397,12 @@ object BuiltInPersonas {
         temperature = 0.4f,
         maxOutputTokens = 1024,
         speech = null,
+        // (2.29) What it can do here; the start page mixes these with more (StarterPools).
         starterPrompts = listOf(
-            "Explain quantum computing in simple terms",
-            "Write a Python function to parse JSON with error handling",
-            "Draft a polite email asking for project feedback",
-            "Summarize the pros and cons of electric cars"
+            "What does my library say about a topic I choose?",
+            "Look up a place in my offline Wikipedia and tell me three things",
+            "Draft a polite email asking for feedback on my work",
+            "Write a Python function to parse JSON with error handling"
         )
     )
 

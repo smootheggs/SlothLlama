@@ -77,6 +77,8 @@ class SettingsViewModel @Inject constructor(
     fun setToolsOn(on: Boolean) = assistant.setToolsOn(on)
     val replyTools: StateFlow<Boolean> = assistant.replyTools
     fun setReplyTools(on: Boolean) = assistant.setReplyTools(on)
+    val personalStarters: StateFlow<Boolean> = assistant.personalStarters
+    fun setPersonalStarters(on: Boolean) = assistant.setPersonalStarters(on)
     fun setToolsForTutors(on: Boolean) = assistant.setToolsForTutors(on)
     fun setCalendarOn(on: Boolean) = assistant.setCalendarOn(on)
 

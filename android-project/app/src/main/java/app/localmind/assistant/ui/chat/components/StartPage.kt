@@ -29,6 +29,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -49,13 +52,15 @@ import app.localmind.assistant.ui.theme.SlothPalette as P
  * (1.75) An empty chat: who you're talking to (the persona's badge, name and line) and a few
  * things to try, as cards, two across when there's room. The date, the hello and the ways in
  * (Continue, Flashcards) are Home's now, so this page is short enough to sit above the message
- * box even on a tablet held sideways.
+ * box even on a tablet held sideways. (2.29) The ideas change with each new chat, and one or two
+ * may come from your own things, with a small line saying where; Others shows another set.
  */
 @Composable
 fun StartPage(
     persona: Persona,
-    suggestions: List<String>,
+    suggestions: List<app.localmind.assistant.domain.chat.Starter>,
     onSuggestion: (String) -> Unit,
+    onOthers: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     BoxWithConstraints(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -88,10 +93,29 @@ fun StartPage(
             }
             if (shown.isNotEmpty()) {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Try asking", color = P.Muted, style = SlothType.Section, modifier = Modifier.semantics { heading() })
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text("Try asking", color = P.Muted, style = SlothType.Section, modifier = Modifier.weight(1f).semantics { heading() })
+                        if (onOthers != null) {
+                            Row(
+                                Modifier
+                                    .heightIn(min = 44.dp)
+                                    .clip(SlothShapes.Field)
+                                    .clickable(role = Role.Button, onClickLabel = "Show other ideas", onClick = onOthers)
+                                    .padding(horizontal = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    Icons.Outlined.Refresh, contentDescription = null,
+                                    tint = P.Muted, modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Text("Others", color = P.Muted, style = SlothType.Small)
+                            }
+                        }
+                    }
                     shown.chunked(perRow).forEach { row ->
                         Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            row.forEach { prompt -> Starter(prompt, Modifier.weight(1f).fillMaxHeight()) { onSuggestion(prompt) } }
+                            row.forEach { s -> Starter(s.text, s.from, Modifier.weight(1f).fillMaxHeight()) { onSuggestion(s.text) } }
                             repeat(perRow - row.size) { Spacer(Modifier.weight(1f)) }
                         }
                     }
@@ -101,9 +125,9 @@ fun StartPage(
     }
 }
 
-/** A thing to try: the prompt in a card; a tap sends it. */
+/** A thing to try: the prompt in a card; a tap sends it. (2.29) [from] says where a personal one came from. */
 @Composable
-private fun Starter(prompt: String, modifier: Modifier, onClick: () -> Unit) {
+private fun Starter(prompt: String, from: String?, modifier: Modifier, onClick: () -> Unit) {
     Box(
         modifier
             .heightIn(min = 64.dp)
@@ -113,7 +137,10 @@ private fun Starter(prompt: String, modifier: Modifier, onClick: () -> Unit) {
             .padding(horizontal = 16.dp, vertical = 12.dp),
         contentAlignment = Alignment.CenterStart
     ) {
-        Text(prompt, color = P.Text, style = SlothType.Body, maxLines = 3, overflow = TextOverflow.Ellipsis)
+        Column {
+            if (from != null) Text(from, color = P.Faint, style = SlothType.Small, maxLines = 1)
+            Text(prompt, color = P.Text, style = SlothType.Body, maxLines = 3, overflow = TextOverflow.Ellipsis)
+        }
     }
 }
 

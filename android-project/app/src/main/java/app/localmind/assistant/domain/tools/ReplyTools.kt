@@ -180,7 +180,7 @@ tws ::= " "?
         append("dictionary {\"word\"} (Chinese words only: Pinyin and meanings); calculate {\"expression\"}; ")
         append("convert {\"amount\", \"from\", \"to\"} (units); date {} (today's date and time); ")
         append("library {\"query\"} (the user's own books and documents); notes {\"query\"} (the user's notes); ")
-        append("flashcards {\"query\"} (the user's flashcards: how many are due, and any that match; query may be empty). ")
+        append("flashcards {\"query\"} (the user's flashcards: with an empty query, how many are due and the due cards; otherwise the cards that match). ")
         if (calendar) append("calendar {\"from\", \"days\"} (the user's calendar: from is today, tomorrow or YYYY-MM-DD; days 1 to $MAX_CALENDAR_DAYS). ")
         if (wiki) {
             // (2.0) Search[entity] and Lookup[keyword] in one call, as small models manage best.

@@ -145,6 +145,8 @@ fun ChatScreen(
     // Landscape on a tablet: the chat list stays open on the left instead of sliding over.
     val wide = !inBubble && windowRoom().wide
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    // (2.29) A new chat's Try asking, made fresh each time.
+    val starters by viewModel.starters.collectAsStateWithLifecycle()
     val voiceState by viewModel.voiceState.collectAsStateWithLifecycle()
     val voiceLevel by viewModel.voiceLevel.collectAsStateWithLifecycle()
     val chineseStyle by viewModel.chineseStyle.collectAsStateWithLifecycle()
@@ -455,11 +457,15 @@ fun ChatScreen(
                         emptyContent = {
                             StartPage(
                                 persona = persona,
-                                suggestions = persona.starterPrompts.ifEmpty { DefaultStarterPrompts },
+                                // (2.29) A fresh mix for each new chat; the old fixed list until it's ready.
+                                suggestions = starters.ifEmpty {
+                                    persona.starterPrompts.ifEmpty { DefaultStarterPrompts }.map { app.localmind.assistant.domain.chat.Starter(it) }
+                                },
                                 onSuggestion = { prompt ->
                                     viewModel.onInputTextChanged(prompt)
                                     viewModel.sendMessage()
-                                }
+                                },
+                                onOthers = viewModel::otherStarters
                             )
                         }
                     )

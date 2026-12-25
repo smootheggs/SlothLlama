@@ -61,6 +61,7 @@ class ChatViewModel @Inject constructor(
     private val lengths: app.localmind.assistant.data.chat.ReplyLengthStore,
     private val mailbox: app.localmind.assistant.data.lobster.LobsterMailbox,
     private val lookUpStore: app.localmind.assistant.data.chat.LookUpStore,
+    private val starterSource: app.localmind.assistant.data.chat.StarterSource,
     savedStateHandle: SavedStateHandle
 ) : ViewModel() {
 
@@ -348,6 +349,26 @@ class ChatViewModel @Inject constructor(
         started = SharingStarted.WhileSubscribed(5000),
         initialValue = ChatUiState()
     )
+
+    private val _startersAgain = MutableStateFlow(0)
+
+    /**
+     * (2.29) A new chat's Try asking: made afresh whenever an empty chat comes up (another persona,
+     * another new chat) or Others is tapped. See [app.localmind.assistant.data.chat.StarterSource].
+     */
+    val starters: StateFlow<List<app.localmind.assistant.domain.chat.Starter>> = combine(
+        uiState.map { Triple(it.activePersona, it.activeConversationId ?: DRAFT_ID, it.messages.isEmpty()) }
+            .distinctUntilChanged { a, b -> a.first.id == b.first.id && a.second == b.second && a.third == b.third },
+        _startersAgain
+    ) { key, _ -> key }
+        .filter { (_, _, empty) -> empty }
+        .mapLatest { (persona, _, _) -> runCatching { starterSource.forNewChat(persona) }.getOrDefault(emptyList()) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    /** (2.29) Others: another set of ideas. */
+    fun otherStarters() {
+        _startersAgain.update { it + 1 }
+    }
 
     fun onInputTextChanged(text: String) {
         _inputText.value = text

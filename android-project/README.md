@@ -20,7 +20,14 @@ start). Learn and Know each have a page with everything in them; Know's includes
 pinned, with Edit beside what it changes. Pages sit in a clipped area beside the rail and leave
 the mark to it (`LocalRailShown`); only the app's frame pads for the navigation bar. A layout's size is read in its own scope, never from a box nested inside it (1.74.1). (1.75) The chat list holds only chats (New chat, search, conversations
 by day); the top bar holds the chat's title, the model chip and ⋯; an empty chat shows the persona
-and things to try. (1.76) ⋯ → Float as a bubble puts a chat in an Android bubble over any app: the
+and things to try. (2.29) The things to try change: each built-in assistant has a pool of a dozen
+or more (`StarterPools`, its old four first), and each new chat shows a fresh mix that leaves out
+the last one and leans on the time of day; **Others** shows another set. With Settings → Assistant
+→ Suggest from my cards, calendar and notes (on, under Look things up while answering), up to two
+start from what's on the tablet, labelled: cards due ("Quiz me on my 12 flashcards that are
+due"), what's left on today's calendar (tomorrow's in the evening; only with Read my calendar on)
+and a note from the last three days, quoted by its first few words (`StarterSource`, `Starters`).
+Only counts and those few words reach the page; only the last ideas shown are kept. (1.76) ⋯ → Float as a bubble puts a chat in an Android bubble over any app: the
 same chat screen in bubble mode (`ChatScreen(onOpenInApp = …)` in `BubbleActivity`), with the
 model resting until you send. (1.85.2) The bubble opens the app with `ChatBubbles.openApp`, from the application
 rather than the bubble's task (Android 16 cancelled that start), falling back to a PendingIntent;
