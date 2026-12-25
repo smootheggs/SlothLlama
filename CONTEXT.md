@@ -27,7 +27,10 @@ Details live elsewhere: `android-project/README.md` (what each part does), `docs
   17-point `Type.Writing` as well. In the writing box, **Send** always holds the bottom-right
   corner (grey until ready, Stop while replying); the mic is a quiet icon beside it. Avoid: a
   button that turns into Send; (Llama 2.27, Lobster 1.33) a new page must be reachable by the
-  screen check: add it to `Destination` (Llama) or the Lobster's `screenCheckTargets()`; (Llama 2.26.2, Lobster 1.32.1) Material's bodyLarge and bodySmall
+  screen check: add it to `Destination` (Llama) or the Lobster's `screenCheckTargets()`; (Llama
+  2.28) in-reply tools: lookups read and run (now calendar and flashcards too); anything that does
+  something (timer, alarm, web question, saves) is an *offer* shown whole and run only on a tap,
+  re-checked from the offer's stored fields; (Llama 2.26.2, Lobster 1.32.1) Material's bodyLarge and bodySmall
   line heights both in em, since a text field's label blends them and em can't mix with sp;
   the **sheet** is the rounded panel a page sits in beside the rail; the **pill** marks the place
   you're on; **compact rail** is the rail without names. Moss is the Llama's one colour, coral the

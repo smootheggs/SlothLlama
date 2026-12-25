@@ -45,6 +45,8 @@ object ToolNames {
     const val MEMORY = "memory"
     /** (1.59) "Check my working": each line of someone's maths checked against the one before. */
     const val WORKING = "working"
+    /** (2.28) The model read your flashcards while it answered. */
+    const val FLASHCARDS = "flashcards"
 }
 
 /**

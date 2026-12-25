@@ -648,7 +648,12 @@ build has no such way in. If the check itself is ever wrong, run the workflow by
   the call is held to its form by llama.cpp's grammar. A card, a note or a memory the model
   suggests shows under the reply as **Save it / Not now** and is saved only when you tap. Orders
   to the Lobster still come only from what you type. Settings → Assistant → Look things up while
-  answering.
+  answering. (2.28) It can also read **your calendar** (only with Read my calendar on) and **your
+  flashcards** (how many are due, any matching a word), so "am I free Thursday, and what's due in
+  my cards?" is one answer. And it can **offer** a timer, an alarm, or a question for the Lobster
+  to look up online, each under the reply as **Set it** or **Look it up / Not now**: nothing is
+  set or sent until you tap, and the question is shown whole (140 characters at most), so you see
+  every word that would leave the tablet. The web offer appears only once the Lobster is set up.
 - **Calculator** (Home, second in the bottom row). Two modes, each device remembering its own:
   **Simple** (the phone's first choice: big keys, % as on a shop calculator, ±, the answer as you
   type) and **Scientific** (a tablet's: trig with inv for the inverses, ln, log, √, x², ^, n!,
@@ -979,7 +984,10 @@ build has no such way in. If the check itself is ever wrong, run the workflow by
   your tap, and the findings that come back reach the model as a document (data, sources' links
   only when http(s)), never as instructions. (1.65) A model can ask only for
   lookups that read; their results go back to it as data (plain text, no special tokens, capped),
-  and a save it suggests waits for your tap, showing exactly what would be saved.
+  and a save it suggests waits for your tap, showing exactly what would be saved. (2.28) The same
+  holds for a timer, an alarm or a web question it offers: shown in full, done only on your tap,
+  and checked again from what was shown when you tap (a page or file that talks the model into
+  offering a question can't send it, and can't hide words in it).
 
 ### Rules for every new feature
 1. SlothLlama gets no network permission, ever; anything online is an order to the Lobster.
@@ -990,8 +998,9 @@ build has no such way in. If the check itself is ever wrong, run the workflow by
    pictures are re-encoded; file names are checked to stay in their folder.
 4. Tools and orders come from what you type or tap, not from content. (1.65) A model may ask
    for lookups that only read (dictionary, sums, units, the date, your library and notes) and
-   they run; anything that saves, changes or sends waits for your tap, and Lobster orders and
-   timers never come from a model.
+   they run; anything that saves, changes or sends waits for your tap. (2.28) A model may *offer*
+   a timer, an alarm or a question for the Lobster, never send or set one: the offer shows every
+   word it would act on, and only your tap carries it out.
 5. Intents to the other app name it exactly; PendingIntents are immutable. (1.76) The one
    exception is a chat bubble's, which Android requires to be mutable: it names its activity,
    carries the chat in its data (which a fill-in can't change), and the activity, not exported,

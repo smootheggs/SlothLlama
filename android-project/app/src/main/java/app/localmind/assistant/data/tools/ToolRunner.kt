@@ -1,9 +1,6 @@
 package app.localmind.assistant.data.tools
 
-import android.content.ActivityNotFoundException
 import android.content.Context
-import android.content.Intent
-import android.provider.AlarmClock
 import android.util.Log
 import app.localmind.assistant.data.dictionary.ChineseDictionary
 import app.localmind.assistant.data.library.LibraryStore
@@ -38,6 +35,7 @@ class ToolRunner @Inject constructor(
     private val settings: AssistantSettingsStore,
     private val notes: NotesStore,
     private val calendar: CalendarReader,
+    private val clock: ClockApp,
     private val dictionary: ChineseDictionary,
     private val library: LibraryStore,
     private val mailbox: LobsterMailbox,
@@ -179,40 +177,9 @@ class ToolRunner @Inject constructor(
         )
     }
 
-    private fun timer(t: ToolRequest.Timer): ToolResult {
-        val length = duration(t.seconds)
-        val intent = Intent(AlarmClock.ACTION_SET_TIMER)
-            .putExtra(AlarmClock.EXTRA_LENGTH, t.seconds)
-            .putExtra(AlarmClock.EXTRA_SKIP_UI, true)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        t.message?.let { intent.putExtra(AlarmClock.EXTRA_MESSAGE, it) }
-        val what = "Timer for $length" + (t.message?.let { " ($it)" } ?: "")
-        return if (start(intent)) ToolResult(ToolNames.TIMER, "$what set", "$what: started in the tablet's clock app.")
-        else ToolResult(ToolNames.TIMER, "No clock app for timers", "The user asked for a timer ($length), but no clock app on the tablet accepts timers. Say so.")
-    }
+    private fun timer(t: ToolRequest.Timer): ToolResult = clock.timer(t.seconds, t.message)
 
-    private fun alarm(a: ToolRequest.Alarm): ToolResult {
-        val time = "%02d:%02d".format(a.hour, a.minute)
-        val intent = Intent(AlarmClock.ACTION_SET_ALARM)
-            .putExtra(AlarmClock.EXTRA_HOUR, a.hour)
-            .putExtra(AlarmClock.EXTRA_MINUTES, a.minute)
-            .putExtra(AlarmClock.EXTRA_SKIP_UI, true)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        a.message?.let { intent.putExtra(AlarmClock.EXTRA_MESSAGE, it) }
-        val what = "Alarm at $time" + (a.message?.let { " ($it)" } ?: "")
-        return if (start(intent)) ToolResult(ToolNames.ALARM, "$what set", "$what: set in the tablet's clock app (next $time).")
-        else ToolResult(ToolNames.ALARM, "No clock app for alarms", "The user asked for an alarm at $time, but no clock app on the tablet accepts alarms. Say so.")
-    }
-
-    private fun start(intent: Intent): Boolean = try {
-        context.startActivity(intent)
-        true
-    } catch (e: ActivityNotFoundException) {
-        false
-    } catch (e: SecurityException) {
-        Log.w(TAG, "Clock app refused", e)
-        false
-    }
+    private fun alarm(a: ToolRequest.Alarm): ToolResult = clock.alarm(a.hour, a.minute, a.message)
 
     private fun listNotes(): ToolResult {
         val all = notes.notes.value
@@ -273,16 +240,6 @@ class ToolRunner @Inject constructor(
         else ToolResult(ToolNames.DICTIONARY, "Dictionary: ${words.joinToString(", ")}", "From CC-CEDICT:\n" + lines.joinToString("\n") { "• $it" })
     }
 
-    private fun duration(seconds: Int): String {
-        val h = seconds / 3600
-        val m = seconds % 3600 / 60
-        val s = seconds % 60
-        return listOfNotNull(
-            if (h > 0) "$h h" else null,
-            if (m > 0) "$m min" else null,
-            if (s > 0) "$s s" else null
-        ).joinToString(" ")
-    }
 
     private companion object {
         const val TAG = "ToolRunner"

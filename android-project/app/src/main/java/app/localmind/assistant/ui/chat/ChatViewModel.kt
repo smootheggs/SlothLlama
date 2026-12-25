@@ -98,7 +98,7 @@ class ChatViewModel @Inject constructor(
      */
     fun decideProposal(messageId: String, proposalId: String, save: Boolean) {
         viewModelScope.launch {
-            val said = runCatching { replyTools.decide(messageId, proposalId, save) }.getOrElse { "That couldn't be saved." }
+            val said = runCatching { replyTools.decide(messageId, proposalId, save) }.getOrElse { "That didn't go through." }
             if (save) _errorMessage.value = said
         }
     }

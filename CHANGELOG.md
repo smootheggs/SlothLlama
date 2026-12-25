@@ -4,6 +4,21 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 2.28.0 — 2026-12-25
+
+**The assistant reaches further while it answers**
+
+- **Your calendar and your flashcards** join what the model can look up mid-answer (beside the
+  dictionary, sums, units, the date, your library, notes and Wikipedia). "Am I free on
+  Thursday?" reads your calendar, when Settings → Assistant → Read my calendar is on; "how many
+  cards are due, and do I have 拿铁?" reads your flashcards. Each shows as a line above the reply.
+- **It can offer to do things**: a timer, an alarm, or a question for the SlothLobster to look up
+  online. Each appears under the reply with **Set it** or **Look it up** and **Not now**, and
+  nothing happens until you tap. The question for the Lobster is shown whole (at most 140
+  characters), so you see every word before it leaves the tablet, and its findings come back to
+  the chat as Look it up's do. The web offer only appears once the Lobster is set up.
+- Timers and alarms you type ("timer 10 minutes") still go straight to the clock app, as before.
+
 ## SlothLlama 2.27.0 and SlothLobster 1.33.0 — 2026-12-25
 
 **Every page opened before a release**

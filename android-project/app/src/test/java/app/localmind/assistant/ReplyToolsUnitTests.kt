@@ -96,12 +96,14 @@ class ReplyToolsUnitTests {
         assertNull(CardShapes.forPersona("persona-general-assistant", tools = false))
         // Every tool is named in the grammar, and nothing else.
         val names = Regex("\\\\\"([a-z]+)\\\\\"").findAll(plain.grammar.lines().first { it.startsWith("tname") }).map { it.groupValues[1] }.toList()
-        assertEquals(ReplyTools.LOOKUPS + ReplyTools.SAVES, names)
+        // (2.28) Offers to do something are written the same way as saves.
+        assertEquals(ReplyTools.LOOKUPS + ReplyTools.OFFERS, names)
     }
 
     @Test
     fun `the instructions name every lookup, and saves only when allowed`() {
-        val with = ReplyTools.instructions(saves = true, wiki = true)
+        // (2.28) The calendar only when it may be read.
+        val with = ReplyTools.instructions(saves = true, wiki = true, calendar = true)
         ReplyTools.LOOKUPS.forEach { assertTrue(it, with.contains("$it {")) }
         // (2.0) Wikipedia is offered only when a file is on.
         assertFalse(ReplyTools.instructions(saves = true).contains("wikipedia {"))

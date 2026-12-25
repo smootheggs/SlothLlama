@@ -326,7 +326,11 @@ class LlamaCppInferenceEngine @Inject constructor(
         val effective = request.copy(
             // (1.65) The model is told how to look things up; the saves it may only offer.
             personaSystemInstruction = if (request.replyTools) request.personaSystemInstruction.trimEnd() + "\n\n" +
-                app.localmind.assistant.domain.tools.ReplyTools.instructions(saves = true, wiki = replyTools.hasWikipedia()) else request.personaSystemInstruction,
+                app.localmind.assistant.domain.tools.ReplyTools.instructions(
+                    saves = true, wiki = replyTools.hasWikipedia(),
+                    // (2.28) The calendar only when it may be read; the web only when the Lobster is set up.
+                    calendar = replyTools.canReadCalendar(), web = replyTools.canAskLobster()
+                ) else request.personaSystemInstruction,
             totalContextBudgetTokens = loadedContext - if (photo != null) PHOTO_TOKENS else 0,
             maxOutputTokens = if (thinks) minOf(request.maxOutputTokens + THINKING_TOKENS, loadedContext / 2)
             else minOf(request.maxOutputTokens, loadedContext / 3)

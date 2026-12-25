@@ -413,7 +413,8 @@ private fun LookedUp(results: List<app.localmind.assistant.domain.attachments.To
 
 /**
  * (1.65) Something the model offered to save: what exactly would be saved, Save it and Not now.
- * Nothing is saved until you tap; afterwards the card says what was decided.
+ * Nothing is saved until you tap; afterwards the card says what was decided. (2.28) Timers and
+ * alarms say Set it; a question for the Lobster says Look it up and shows the whole question.
  */
 @Composable
 private fun Suggestion(p: app.localmind.assistant.domain.tools.Proposal, enabled: Boolean, onDecide: (Boolean) -> Unit) {
@@ -428,14 +429,15 @@ private fun Suggestion(p: app.localmind.assistant.domain.tools.Proposal, enabled
             .padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
+        val (doIt, done, notDone) = app.localmind.assistant.domain.tools.ReplyTools.offerWords(p.kind)
         Text("Suggested", color = P.Muted, style = app.localmind.assistant.ui.theme.SlothType.Section)
         Text(p.label, color = P.Text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
         when (p.state) {
-            app.localmind.assistant.domain.tools.Proposal.SAVED -> Text("Saved", color = P.Accent, fontSize = 13.sp)
-            app.localmind.assistant.domain.tools.Proposal.DISMISSED -> Text("Not saved", color = P.Faint, fontSize = 13.sp)
+            app.localmind.assistant.domain.tools.Proposal.SAVED -> Text(done, color = P.Accent, fontSize = 13.sp)
+            app.localmind.assistant.domain.tools.Proposal.DISMISSED -> Text(notDone, color = P.Faint, fontSize = 13.sp)
             else -> if (enabled) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    "Save it", color = P.OnAccent, fontSize = 14.sp, fontWeight = FontWeight.Medium,
+                    doIt, color = P.OnAccent, fontSize = 14.sp, fontWeight = FontWeight.Medium,
                     modifier = Modifier.clip(SlothShapes.Card).background(P.Accent).clickable(role = Role.Button) { onDecide(true) }
                         .padding(horizontal = 14.dp, vertical = 8.dp)
                 )

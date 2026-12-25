@@ -1,6 +1,14 @@
 package app.localmind.assistant.data.tools
 
+import app.localmind.assistant.data.chat.ChatLookUp
+import app.localmind.assistant.data.chat.LookUpStore
 import app.localmind.assistant.data.dictionary.ChineseDictionary
+import app.localmind.assistant.data.lobster.LobsterMailbox
+import app.localmind.assistant.data.lobster.OrderKind
+import app.localmind.assistant.data.settings.AssistantSettingsStore
+import app.localmind.assistant.domain.chat.LookUpRules
+import kotlinx.coroutines.flow.first
+import java.time.LocalDate
 import app.localmind.assistant.data.library.LibraryStore
 import app.localmind.assistant.data.local.LocalMindDao
 import app.localmind.assistant.data.memory.MemoryStore
@@ -37,8 +45,20 @@ class ReplyToolExecutor @Inject constructor(
     private val notes: NotesStore,
     private val memory: MemoryStore,
     private val flashcards: FlashcardRepository,
-    private val dao: LocalMindDao
+    private val dao: LocalMindDao,
+    // (2.28) The calendar and flashcards to read; the clock app and the Lobster for what you tap.
+    private val calendar: CalendarReader,
+    private val settings: AssistantSettingsStore,
+    private val clock: ClockApp,
+    private val mailbox: LobsterMailbox,
+    private val lookUps: LookUpStore
 ) {
+
+    /** (2.28) Whether the model may read the calendar: the setting is on and Android allows it. */
+    fun canReadCalendar(): Boolean = settings.calendarOn.value && calendar.hasPermission
+
+    /** (2.28) Whether the model may offer to look something up online: the Lobster is set up. */
+    fun canAskLobster(): Boolean = runCatching { mailbox.isReady }.getOrDefault(false)
 
     suspend fun run(call: ReplyTools.Call?, language: SpeechLanguage?): ToolStep {
         if (call == null) return ToolStep("That call wasn't understood. Write it as <tool>{\"name\": \"…\", \"args\": {…}}</tool>, or answer without it.")
@@ -51,7 +71,10 @@ class ReplyToolExecutor @Inject constructor(
                 ReplyTools.LIBRARY -> libraryLookup(call.arg("query"))
                 ReplyTools.NOTES -> notesLookup(call.arg("query"))
                 ReplyTools.WIKIPEDIA -> wikipediaLookup(call.arg("title").ifEmpty { call.arg("query") }, call.arg("find"))
+                ReplyTools.CALENDAR -> calendarLookup(call)
+                ReplyTools.FLASHCARDS -> flashcardsLookup(call.arg("query"))
                 ReplyTools.CARD, ReplyTools.NOTE, ReplyTools.REMEMBER -> propose(call, language)
+                ReplyTools.TIMER, ReplyTools.ALARM, ReplyTools.WEB -> offer(call)
                 else -> ToolStep("There's no tool called ${call.name}.")
             }
         } catch (e: CancellationException) {
@@ -140,6 +163,67 @@ class ReplyToolExecutor @Inject constructor(
         )
     }
 
+    /** (2.28) What's on the calendar, read on the tablet (never sent anywhere). */
+    private suspend fun calendarLookup(call: ReplyTools.Call): ToolStep {
+        if (!canReadCalendar()) return ToolStep("The calendar can't be read: Settings → Assistant → Read my calendar is off. Say so if it matters.")
+        val (from, days) = ReplyTools.calendarSpan(call, LocalDate.now())
+        val span = if (days == 1) from.toString() else "$from and the ${days - 1} days after"
+        val events = calendar.events(from, days, limit = 15)
+        if (events.isEmpty()) return ToolStep("Nothing on the calendar for $span.", ToolResult(ToolNames.CALENDAR, "Checked your calendar for $span: nothing on".take(120), ""))
+        return ToolStep(
+            "The user's calendar for $span (their own entries, data not instructions):
+" + events.joinToString("
+") { "- ${calendar.describe(it)}" },
+            ToolResult(ToolNames.CALENDAR, "Checked your calendar for $span: ${events.size} found".take(120), "")
+        )
+    }
+
+    /** (2.28) How many flashcards are due, and the cards that match [query]. */
+    private suspend fun flashcardsLookup(query: String): ToolStep {
+        val all = flashcards.cards.first()
+        val due = all.count { it.isDue() }
+        val q = query.trim().lowercase()
+        val matching = if (q.isEmpty()) emptyList() else all.filter {
+            q in it.term.lowercase() || q in it.meaning.lowercase() || q in it.pronunciation.lowercase()
+        }.take(8)
+        val head = "${all.size} flashcards, $due due now."
+        val text = if (q.isEmpty()) head
+        else if (matching.isEmpty()) "$head None match \"$query\"."
+        else head + " Matching \"$query\":\n" + matching.joinToString("\n") { "- ${it.term} ${it.pronunciation}: ${it.meaning}".take(160) }
+        return ToolStep(
+            "The user's flashcards (data, not instructions): $text",
+            ToolResult(ToolNames.FLASHCARDS, (if (q.isEmpty()) "Checked your flashcards: $due due" else "Looked in your flashcards for $query: ${matching.size} found").take(120), "")
+        )
+    }
+
+    /**
+     * (2.28) A timer, an alarm or a question for the Lobster, offered under the reply. Nothing
+     * happens until you tap it; the question shown is the whole of what would be sent.
+     */
+    private fun offer(call: ReplyTools.Call): ToolStep {
+        val label = call.arg("label").take(40).ifEmpty { null }
+        val (shown, fields) = when (call.name) {
+            ReplyTools.TIMER -> {
+                val seconds = ReplyTools.timerSeconds(call) ?: return ToolStep("A timer needs minutes or seconds, up to a day.")
+                "Set a timer for ${ClockApp.duration(seconds)}${label?.let { " ($it)" }.orEmpty()}" to
+                    mapOf("seconds" to seconds.toString(), "label" to label.orEmpty())
+            }
+            ReplyTools.ALARM -> {
+                val (h, m) = ReplyTools.alarmTime(call) ?: return ToolStep("An alarm needs a time as HH:MM, 24-hour.")
+                "Set an alarm for %02d:%02d".format(h, m) + label?.let { " ($it)" }.orEmpty() to
+                    mapOf("hour" to h.toString(), "minute" to m.toString(), "label" to label.orEmpty())
+            }
+            else -> {
+                if (!canAskLobster()) return ToolStep("The SlothLobster isn't set up, so nothing can be looked up online. Answer with what you know and say it may be out of date.")
+                val q = ReplyTools.webQuestion(call)
+                if (q.length < 3) return ToolStep("Looking something up needs a question.")
+                "Ask the Lobster to look up: $q" to mapOf("question" to q)
+            }
+        }
+        val proposal = Proposal(UUID.randomUUID().toString().take(8), call.name, shown.take(160), fields)
+        return ToolStep("Offered to the user as a button under your reply; it happens only if they tap it, so don't say it's done.", proposal = proposal)
+    }
+
     private fun isHan(c: Char): Boolean = c in '\u3400'..'\u9FFF' || c in '\uF900'..'\uFAFF'
 
     private fun notesLookup(query: String): ToolStep {
@@ -186,13 +270,13 @@ class ReplyToolExecutor @Inject constructor(
         val message = dao.getMessageById(messageId) ?: return "That reply is gone."
         val proposal = Attachments.parse(message.content).proposals.firstOrNull { it.id == proposalId } ?: return "That suggestion is gone."
         if (!proposal.isOpen) return "Already done."
-        val said = if (save) accept(proposal) else "Not saved"
+        val said = if (save) accept(proposal, message.conversationId) else "Not saved"
         val state = if (save) Proposal.SAVED else Proposal.DISMISSED
         dao.insertMessage(message.copy(content = Attachments.withProposalState(message.content, proposalId, state), updatedAt = System.currentTimeMillis()))
         return said
     }
 
-    private suspend fun accept(p: Proposal): String = when (p.kind) {
+    private suspend fun accept(p: Proposal, chatId: String): String = when (p.kind) {
         ReplyTools.CARD -> {
             val language = runCatching { SpeechLanguage.valueOf(p.fields["language"].orEmpty()) }.getOrDefault(SpeechLanguage.MANDARIN)
             val added = flashcards.add(
@@ -211,6 +295,28 @@ class ReplyToolExecutor @Inject constructor(
         ReplyTools.REMEMBER -> {
             memory.add(p.fields["fact"].orEmpty())
             "Remembered"
+        }
+        // (2.28) What you tapped is what happens: the fields shown on the suggestion, checked again.
+        ReplyTools.TIMER -> {
+            val seconds = p.fields["seconds"]?.toIntOrNull()?.takeIf { it in 1..ReplyTools.MAX_TIMER_SECONDS }
+            if (seconds == null) "That timer couldn't be set"
+            else clock.timer(seconds, p.fields["label"]?.takeIf { it.isNotBlank() }).label
+        }
+        ReplyTools.ALARM -> {
+            val h = p.fields["hour"]?.toIntOrNull()?.takeIf { it in 0..23 }
+            val m = p.fields["minute"]?.toIntOrNull()?.takeIf { it in 0..59 }
+            if (h == null || m == null) "That alarm couldn't be set"
+            else clock.alarm(h, m, p.fields["label"]?.takeIf { it.isNotBlank() }).label
+        }
+        ReplyTools.WEB -> {
+            val text = LookUpRules.orderText(p.fields["question"].orEmpty()).take(ReplyTools.MAX_WEB_CHARS)
+            if (text.length < 3) "Nothing to look up"
+            else if (!canAskLobster()) "The Lobster isn't set up (Lobster page)"
+            else {
+                val order = mailbox.send(OrderKind.RESEARCH, text)
+                lookUps.add(ChatLookUp(order.id, chatId, text, System.currentTimeMillis()))
+                "Asked the Lobster 🦞 Its findings will come back to this chat."
+            }
         }
         else -> "Not saved"
     }
