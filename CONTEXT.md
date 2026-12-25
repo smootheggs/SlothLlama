@@ -100,7 +100,10 @@ Wed"), **Continue** and **New chat**, **Favourites**, then three pillars and a q
     land in Papers with their cards filled in. "Papers" here are research papers; "the paper" on
     its own is still the Sloth Express.
 - **Later**: the read-it-later shelf, read in the **Reader**.
-- **Notes**: plain notes.
+- **Notes**: plain notes. (Llama 2.21) A **handwritten note** is one written on the **notepad**
+  (pen or finger, pages, paper, tools); the bubble's **Write** tab is a **draft** page until it's
+  saved to Notes. Say "write by hand", "handwritten"; avoid "sketchbook", "canvas" (the code's
+  `InkSurface` is the page on screen).
 - **The Sloth Express** ("the edition", "the paper"): a newspaper the Lobster makes at set times
   from the user's feeds. Motto: "Slowly digesting a rapidly changing world". Its parts:
   - **Plan**: the edition's settings, sent to the Lobster as an order.

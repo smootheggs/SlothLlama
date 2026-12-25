@@ -67,7 +67,9 @@ data class BackupContents(
     /** Flashcard review: settings and each card's meaning→word schedule (study/study.json); the cards are in [flashcards]. */
     val study: String? = null,
     /** (1.80) Notes (notes/notes.json). Older backups carry them in [settings] instead. */
-    val notes: String? = null
+    val notes: String? = null,
+    /** (2.21) Handwritten notes' pages (files/ink), each file's bytes in Base64. */
+    val ink: String? = null
 )
 
 /** Names of the models and Library files, which are too large to go into a backup. */
@@ -117,7 +119,8 @@ class BackupManager @Inject constructor(
     private val songs: app.localmind.assistant.data.music.SongBook,
     private val study: app.localmind.assistant.data.study.StudyBook,
     private val sports: app.localmind.assistant.data.sports.SportsStore,
-    private val highlights: app.localmind.assistant.data.reading.HighlightStore
+    private val highlights: app.localmind.assistant.data.reading.HighlightStore,
+    private val ink: app.localmind.assistant.data.ink.InkStore
 ) {
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
@@ -140,7 +143,8 @@ class BackupManager @Inject constructor(
             songs = runCatching { songs.backupText() }.getOrNull(),
             study = runCatching { study.backupText() }.getOrNull(),
             sports = runCatching { sports.backupText() }.getOrNull(),
-            notes = runCatching { notes.backupText() }.getOrNull()
+            notes = runCatching { notes.backupText() }.getOrNull(),
+            ink = runCatching { ink.backupText() }.getOrNull()
         )
         val payload = gzip(json.encodeToString(BackupContents.serializer(), contents).toByteArray())
         val bytes = if (password.isNullOrEmpty()) header(encrypted = false) + payload else seal(payload, password)
@@ -183,6 +187,7 @@ class BackupManager @Inject constructor(
         writeSettings(contents.settings)
         notes.reload()
         contents.notes?.let { runCatching { notes.mergeBackup(it) } }
+        contents.ink?.let { runCatching { ink.mergeBackup(it) } }
         home.reload()
         highlights.reload()
         contents.desk?.let { runCatching { desk.mergeBackup(it) } }
@@ -320,7 +325,7 @@ class BackupManager @Inject constructor(
         private const val TAG_BITS = 128
         private const val PBKDF2_ROUNDS = 310_000
         private const val CIPHER = "AES/GCM/NoPadding"
-        /** Settings worth carrying over (appearance, Chinese, assistant, persona models; (2.20) the bubble's tabs). */
-        private val SETTINGS_FILES = listOf("appearance", "chinese_style", "assistant", "persona_models", "tutor_levels", "notes", "memory", "home", "core_words", "highlights", "bubble_tabs")
+        /** Settings worth carrying over (appearance, Chinese, assistant, persona models; (2.20) the bubble's tabs; (2.21) the notepad's pen). */
+        private val SETTINGS_FILES = listOf("appearance", "chinese_style", "assistant", "persona_models", "tutor_levels", "notes", "memory", "home", "core_words", "highlights", "bubble_tabs", "notepad")
     }
 }

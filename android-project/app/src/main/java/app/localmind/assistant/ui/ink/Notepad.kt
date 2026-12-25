@@ -1,0 +1,742 @@
+package app.localmind.assistant.ui.ink
+
+import android.content.ActivityNotFoundException
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.Redo
+import androidx.compose.material.icons.automirrored.outlined.Undo
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.ChevronLeft
+import androidx.compose.material.icons.outlined.ChevronRight
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.CloseFullscreen
+import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.Image
+import androidx.compose.material.icons.outlined.LayersClear
+import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.OpenInFull
+import androidx.compose.material.icons.outlined.TextFields
+import androidx.compose.material.icons.outlined.TouchApp
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.VerticalDivider
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.localmind.assistant.domain.ink.InkColour
+import app.localmind.assistant.domain.ink.InkDoc
+import app.localmind.assistant.domain.ink.InkRules
+import app.localmind.assistant.domain.ink.InkSize
+import app.localmind.assistant.domain.ink.InkStroke
+import app.localmind.assistant.domain.ink.InkTool
+import app.localmind.assistant.domain.ink.Paper
+import app.localmind.assistant.domain.ink.ShapeKind
+import app.localmind.assistant.ui.common.SectionLabel
+import app.localmind.assistant.ui.common.SlothButton
+import app.localmind.assistant.ui.common.SlothChip
+import app.localmind.assistant.ui.common.SlothLink
+import app.localmind.assistant.ui.common.room
+import app.localmind.assistant.ui.theme.SlothShapes
+import app.localmind.assistant.ui.theme.SlothType
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import app.localmind.assistant.ui.theme.SlothPalette as P
+
+/**
+ * (2.21) A handwritten note, full page: the tools down the left and the pages down the right when
+ * the screen is wide (a tablet on its side), the tools along the top and the pages along the
+ * bottom otherwise. [onFull] lets a wide screen give the page all its width.
+ */
+@Composable
+fun NotepadScreen(
+    vm: NotepadViewModel,
+    inkId: String,
+    title: String,
+    onClose: () -> Unit,
+    closeIsBack: Boolean,
+    modifier: Modifier = Modifier,
+    create: Boolean = false,
+    full: Boolean = false,
+    onFull: ((Boolean) -> Unit)? = null,
+    onUseText: ((String) -> Unit)? = null,
+    onInked: () -> Unit = {},
+    extraMenu: @Composable ColumnScope.(dismiss: () -> Unit) -> Unit = {}
+) {
+    LaunchedEffect(inkId) { vm.open(inkId, create) }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { vm.flush() }
+    DisposableEffect(vm) { onDispose { vm.flush() } }
+    val ui by vm.ui.collectAsStateWithLifecycle()
+    val inked = ui.doc?.let { it.id == inkId && !it.isBlank } == true
+    LaunchedEffect(inked) { if (inked) onInked() }
+    val snackbar = remember { SnackbarHostState() }
+    LaunchedEffect(ui.message) {
+        ui.message?.let {
+            snackbar.showSnackbar(it)
+            vm.clearMessage()
+        }
+    }
+    var paperOpen by rememberSaveable { mutableStateOf(false) }
+    var confirmRemove by rememberSaveable { mutableStateOf(false) }
+    val savePicture = rememberSavePicture(vm)
+
+    BoxWithConstraints(modifier.fillMaxSize().background(P.Canvas)) {
+        val wide = room().wide
+        Column(Modifier.fillMaxSize()) {
+            NotepadBar(
+                ui = ui, title = title, closeIsBack = closeIsBack, onClose = { vm.flush(); onClose() },
+                wide = wide, full = full, onFull = onFull, vm = vm,
+                onPaper = { paperOpen = true }, onSavePicture = savePicture, onRemovePage = { confirmRemove = true },
+                extraMenu = extraMenu
+            )
+            HorizontalDivider(color = P.Border)
+            when {
+                ui.loading || (ui.doc == null && !ui.missing) -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(color = P.Accent)
+                }
+                ui.missing -> MissingPages(Modifier.fillMaxSize())
+                wide -> Row(Modifier.fillMaxSize()) {
+                    ToolRail(ui, vm, Modifier.fillMaxHeight())
+                    VerticalDivider(color = P.Border)
+                    Box(Modifier.weight(1f).fillMaxHeight()) {
+                        InkCanvas(ui, vm, Modifier.fillMaxSize())
+                        SelectionBar(ui, vm, Modifier.align(Alignment.TopCenter).padding(top = 12.dp))
+                        SizeBar(ui, vm, Modifier.align(Alignment.BottomEnd).padding(16.dp))
+                    }
+                    VerticalDivider(color = P.Border)
+                    PageStrip(ui, vm, Modifier.width(140.dp).fillMaxHeight())
+                }
+                else -> Column(Modifier.fillMaxSize()) {
+                    ToolRow(ui, vm, onPaper = { paperOpen = true })
+                    HorizontalDivider(color = P.Border)
+                    Box(Modifier.weight(1f).fillMaxWidth()) {
+                        InkCanvas(ui, vm, Modifier.fillMaxSize())
+                        SelectionBar(ui, vm, Modifier.align(Alignment.TopCenter).padding(top = 8.dp))
+                    }
+                    HorizontalDivider(color = P.Border)
+                    PageRow(ui, vm)
+                }
+            }
+        }
+        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
+    }
+    if (paperOpen) PaperSheet(ui, vm, onDismiss = { paperOpen = false })
+    ReadSheet(ui, vm, onUseText)
+    if (confirmRemove) {
+        AlertDialog(
+            onDismissRequest = { confirmRemove = false },
+            containerColor = P.Elevated,
+            title = { Text("Remove this page?", color = P.Text, style = SlothType.Heading) },
+            text = { Text("Its writing goes too, and can't be brought back with Undo.", color = P.Muted, style = SlothType.Body) },
+            confirmButton = { TextButton(onClick = { confirmRemove = false; vm.removePage() }) { Text("Remove", color = P.Danger) } },
+            dismissButton = { TextButton(onClick = { confirmRemove = false }) { Text("Keep", color = P.Muted) } }
+        )
+    }
+}
+
+/**
+ * (2.21) The bubble's Write tab: a quick page to jot or sketch on, kept as a draft until **Save to
+ * Notes** makes it a handwritten note (and a fresh page takes its place). **Open full page** saves
+ * it and opens it on the Notes page.
+ */
+@Composable
+fun WritePane(
+    vm: NotepadViewModel,
+    onOpen: (String) -> Unit,
+    onUseText: (String) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    LaunchedEffect(Unit) { vm.openDraft() }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { vm.flush() }
+    DisposableEffect(vm) { onDispose { vm.flush() } }
+    val ui by vm.ui.collectAsStateWithLifecycle()
+    val snackbar = remember { SnackbarHostState() }
+    LaunchedEffect(ui.message) {
+        ui.message?.let {
+            snackbar.showSnackbar(it)
+            vm.clearMessage()
+        }
+    }
+    var paperOpen by rememberSaveable { mutableStateOf(false) }
+    Box(modifier.background(P.Canvas)) {
+        Column(Modifier.fillMaxSize()) {
+            ToolRow(ui, vm, onPaper = { paperOpen = true }, compact = true)
+            HorizontalDivider(color = P.Border)
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                if (ui.doc != null) InkCanvas(ui, vm, Modifier.fillMaxSize())
+                SelectionBar(ui, vm, Modifier.align(Alignment.TopCenter).padding(top = 8.dp))
+            }
+            HorizontalDivider(color = P.Border)
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(horizontal = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                UndoRedo(ui, vm)
+                SlothLink("Open full page") { vm.saveDraftAsNote { id -> id?.let(onOpen) } }
+                Spacer(Modifier.weight(1f))
+                SlothButton("Save to Notes", primary = true) { vm.saveDraftAsNote { } }
+            }
+        }
+        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = 64.dp))
+    }
+    if (paperOpen) PaperSheet(ui, vm, onDismiss = { paperOpen = false })
+    ReadSheet(ui, vm, onUseText)
+}
+
+// The page.
+
+@Composable
+private fun InkCanvas(ui: NotepadUi, vm: NotepadViewModel, modifier: Modifier) {
+    val page = ui.current ?: return
+    val desk = P.Canvas.toArgb()
+    val accent = P.Accent.toArgb()
+    val listener = remember(vm) {
+        object : InkSurface.Listener {
+            override fun onStroke(stroke: InkStroke) {
+                vm.addStroke(stroke)
+            }
+
+            override fun onErase(indices: Set<Int>) {
+                vm.erase(indices)
+            }
+
+            override fun onSelect(indices: Set<Int>) {
+                vm.select(indices)
+            }
+
+            override fun onMove(indices: Set<Int>, dx: Float, dy: Float) {
+                vm.moveSelection(indices, dx, dy)
+            }
+
+            override fun onPenSeen() {
+                vm.penSeen()
+            }
+        }
+    }
+    AndroidView(
+        factory = { context -> InkSurface(context).also { it.listener = listener } },
+        modifier = modifier.semantics { contentDescription = "Page ${ui.page + 1}: write or draw here" },
+        update = { surface ->
+            surface.tool = ui.tool
+            surface.colour = ui.colour
+            surface.size = ui.size
+            surface.shape = ui.shape
+            surface.fingerDraws = ui.fingerDraws
+            surface.show(page, ui.paperArgb, ui.selection, desk, accent, ui.penSeen)
+        }
+    )
+}
+
+@Composable
+private fun MissingPages(modifier: Modifier) {
+    Column(modifier.padding(32.dp), verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically), horizontalAlignment = Alignment.CenterHorizontally) {
+        Text("The pages aren't on this device", color = P.Text, style = SlothType.Heading)
+        Text(
+            "This note was written by hand on another device. Its pages travel in backups, not with Devices in step.",
+            color = P.Muted, style = SlothType.Body
+        )
+    }
+}
+
+// The bar.
+
+@Composable
+private fun NotepadBar(
+    ui: NotepadUi,
+    title: String,
+    closeIsBack: Boolean,
+    onClose: () -> Unit,
+    wide: Boolean,
+    full: Boolean,
+    onFull: ((Boolean) -> Unit)?,
+    vm: NotepadViewModel,
+    onPaper: () -> Unit,
+    onSavePicture: () -> Unit,
+    onRemovePage: () -> Unit,
+    extraMenu: @Composable ColumnScope.(dismiss: () -> Unit) -> Unit
+) {
+    var menu by remember { mutableStateOf(false) }
+    Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        IconButton(onClick = onClose) {
+            if (closeIsBack) Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back to notes", tint = P.Text)
+            else Icon(Icons.Outlined.Close, contentDescription = "Close the note", tint = P.Text)
+        }
+        Column(Modifier.weight(1f)) {
+            Text(title, color = P.Text, style = SlothType.Body, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.semantics { heading() })
+            ui.doc?.let { d ->
+                Text(
+                    "${paperName(d)} · page ${ui.page + 1} of ${d.pages.size}",
+                    color = P.Faint, style = SlothType.Small, maxLines = 1
+                )
+            }
+        }
+        UndoRedo(ui, vm)
+        if (wide) {
+            SlothChip("Paper", onClick = onPaper)
+            Spacer(Modifier.width(4.dp))
+        }
+        if (wide && onFull != null) {
+            IconButton(onClick = { onFull(!full) }) {
+                Icon(
+                    if (full) Icons.Outlined.CloseFullscreen else Icons.Outlined.OpenInFull,
+                    contentDescription = if (full) "Show the notes list" else "Give the page the whole screen", tint = P.Muted
+                )
+            }
+        }
+        Box {
+            IconButton(onClick = { menu = true }) { Icon(Icons.Outlined.MoreVert, contentDescription = "More", tint = P.Muted) }
+            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, modifier = Modifier.background(P.Elevated)) {
+                MenuRow(Icons.Outlined.TextFields, "Read my writing") { menu = false; vm.readWriting() }
+                MenuRow(Icons.Outlined.Image, "Save page as a picture") { menu = false; onSavePicture() }
+                if (!wide) MenuRow(Icons.Outlined.Description, "Paper") { menu = false; onPaper() }
+                MenuRow(Icons.Outlined.LayersClear, "Clear this page") { menu = false; vm.clearPage() }
+                if ((ui.doc?.pages?.size ?: 1) > 1) MenuRow(Icons.Outlined.Delete, "Remove this page") { menu = false; onRemovePage() }
+                extraMenu { menu = false }
+            }
+        }
+    }
+}
+
+@Composable
+fun MenuRow(icon: ImageVector, text: String, onClick: () -> Unit) {
+    DropdownMenuItem(
+        text = { Text(text, color = P.Text) },
+        leadingIcon = { Icon(icon, contentDescription = null, tint = P.Muted) },
+        onClick = onClick
+    )
+}
+
+@Composable
+private fun UndoRedo(ui: NotepadUi, vm: NotepadViewModel) {
+    IconButton(onClick = { vm.undo() }, enabled = ui.canUndo) {
+        Icon(Icons.AutoMirrored.Outlined.Undo, contentDescription = "Undo", tint = if (ui.canUndo) P.Text else P.Border)
+    }
+    IconButton(onClick = { vm.redo() }, enabled = ui.canRedo) {
+        Icon(Icons.AutoMirrored.Outlined.Redo, contentDescription = "Redo", tint = if (ui.canRedo) P.Text else P.Border)
+    }
+}
+
+private fun paperName(d: InkDoc): String = d.paper.label
+
+@Composable
+private fun rememberSavePicture(vm: NotepadViewModel): () -> Unit {
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("image/png")) { uri ->
+        uri?.let(vm::savePicture)
+    }
+    return {
+        try {
+            launcher.launch(vm.pictureName())
+        } catch (e: ActivityNotFoundException) {
+            // No file picker on the device: nothing to do.
+        }
+    }
+}
+
+// The tools.
+
+/** The tools down the side of a wide page: each tool, then the colours, then the shapes when drawing shapes. */
+@Composable
+private fun ToolRail(ui: NotepadUi, vm: NotepadViewModel, modifier: Modifier) {
+    Column(
+        modifier.width(76.dp).verticalScroll(rememberScrollState()).padding(vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        InkTool.shown.forEach { t -> ToolButton(t, ui.tool == t, labelled = true) { vm.setTool(t) } }
+        if (ui.tool == InkTool.SHAPES) {
+            HorizontalDivider(color = P.Border, modifier = Modifier.width(40.dp).padding(vertical = 4.dp))
+            ShapeKind.entries.forEach { k -> ShapeButton(k, ui.shape == k) { vm.setShape(k) } }
+        }
+        if (ui.tool.inks || ui.tool == InkTool.SHAPES) {
+            HorizontalDivider(color = P.Border, modifier = Modifier.width(40.dp).padding(vertical = 4.dp))
+            InkColour.entries.forEach { c -> Swatch(c, ui, vm) }
+        }
+    }
+}
+
+/** The tools along the top: a row that scrolls, then the colour and width, and Paper. */
+@Composable
+private fun ToolRow(ui: NotepadUi, vm: NotepadViewModel, onPaper: () -> Unit, compact: Boolean = false) {
+    var options by rememberSaveable { mutableStateOf(false) }
+    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
+            val tools = if (compact) listOf(InkTool.PEN, InkTool.PENCIL, InkTool.BRUSH, InkTool.HIGHLIGHTER, InkTool.ERASER, InkTool.SELECT, InkTool.SHAPES) else InkTool.shown
+            tools.forEach { t -> ToolButton(t, ui.tool == t, labelled = false) { vm.setTool(t) } }
+        }
+        Box(
+            Modifier.heightIn(min = 44.dp).clip(SlothShapes.Round).border(1.dp, P.Control, SlothShapes.Round)
+                .clickable(role = Role.Button) { options = true }
+                .semantics { contentDescription = "Colour, width and finger drawing" }
+                .padding(horizontal = 10.dp, vertical = 8.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Box(Modifier.size(20.dp).clip(CircleShape).background(Color(InkRules.inkArgb(ui.colour, InkRules.isDark(ui.paperArgb)))).border(1.dp, P.Border, CircleShape))
+                Text(ui.size.label, color = P.Muted, style = SlothType.Small)
+            }
+        }
+        IconButton(onClick = onPaper) { Icon(Icons.Outlined.Description, contentDescription = "Paper", tint = P.Muted) }
+    }
+    if (options) OptionsSheet(ui, vm, onDismiss = { options = false })
+}
+
+@Composable
+private fun ToolButton(tool: InkTool, on: Boolean, labelled: Boolean, onClick: () -> Unit) {
+    val side: Dp = if (labelled) 56.dp else 44.dp
+    Column(
+        Modifier.size(side).clip(SlothShapes.Field)
+            .background(if (on) P.AccentSoft else Color.Transparent)
+            .border(1.dp, if (on) P.Accent else Color.Transparent, SlothShapes.Field)
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics { selected = on; contentDescription = tool.label },
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Icon(InkIcons.of(tool), contentDescription = null, tint = if (on) P.Accent else P.Muted, modifier = Modifier.size(22.dp))
+        if (labelled) Text(tool.label, color = if (on) P.Accent else P.Muted, style = SlothType.Label, maxLines = 1)
+    }
+}
+
+@Composable
+private fun ShapeButton(shape: ShapeKind, on: Boolean, onClick: () -> Unit) {
+    Box(
+        Modifier.size(44.dp).clip(SlothShapes.Field).background(if (on) P.AccentSoft else Color.Transparent)
+            .clickable(role = Role.Button, onClick = onClick).semantics { selected = on; contentDescription = shape.label },
+        contentAlignment = Alignment.Center
+    ) { Icon(InkIcons.of(shape), contentDescription = null, tint = if (on) P.Accent else P.Muted, modifier = Modifier.size(20.dp)) }
+}
+
+@Composable
+private fun Swatch(c: InkColour, ui: NotepadUi, vm: NotepadViewModel, dot: Dp = 32.dp) {
+    val on = ui.colour == c
+    val argb = InkRules.inkArgb(c, InkRules.isDark(ui.paperArgb))
+    Box(
+        Modifier.size(44.dp).clip(CircleShape).clickable(role = Role.Button) { vm.setColour(c) }
+            .semantics { selected = on; contentDescription = "${c.label} ink" },
+        contentAlignment = Alignment.Center
+    ) {
+        Box(
+            Modifier.size(dot).clip(CircleShape).border(if (on) 3.dp else 1.dp, if (on) P.Accent else P.Border, CircleShape)
+                .padding(if (on) 5.dp else 0.dp).clip(CircleShape).background(Color(argb))
+        )
+    }
+}
+
+/** The width and whether a finger draws, over the corner of a wide page. */
+@Composable
+private fun SizeBar(ui: NotepadUi, vm: NotepadViewModel, modifier: Modifier) {
+    Row(
+        modifier.clip(SlothShapes.Round).background(P.Elevated).border(1.dp, P.Border, SlothShapes.Round).padding(horizontal = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        if (ui.tool.inks || ui.tool == InkTool.SHAPES) {
+            Text("Size", color = P.Muted, style = SlothType.Small, modifier = Modifier.padding(start = 6.dp, end = 2.dp))
+            InkSize.entries.forEach { s -> SizeDot(s, ui.size == s) { vm.setSize(s) } }
+            VerticalDivider(color = P.Border, modifier = Modifier.height(20.dp).padding(horizontal = 4.dp))
+        }
+        Row(
+            Modifier.heightIn(min = 44.dp).clip(SlothShapes.Round).clickable(role = Role.Button) { vm.setFingerDraws(!ui.fingerDraws) }
+                .padding(horizontal = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Icon(Icons.Outlined.TouchApp, contentDescription = null, tint = if (ui.fingerDraws) P.Accent else P.Muted, modifier = Modifier.size(18.dp))
+            Text(if (ui.fingerDraws) "Finger draws" else "Finger moves", color = if (ui.fingerDraws) P.Accent else P.Muted, style = SlothType.Small)
+        }
+    }
+}
+
+@Composable
+private fun SizeDot(s: InkSize, on: Boolean, onClick: () -> Unit) {
+    val dot = when (s) {
+        InkSize.FINE -> 4.dp
+        InkSize.MEDIUM -> 8.dp
+        InkSize.BOLD -> 13.dp
+    }
+    Box(
+        Modifier.size(44.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onClick)
+            .semantics { selected = on; contentDescription = s.label },
+        contentAlignment = Alignment.Center
+    ) {
+        Box(
+            Modifier.size(32.dp).clip(CircleShape).background(if (on) P.AccentSoft else Color.Transparent)
+                .border(1.dp, if (on) P.Accent else Color.Transparent, CircleShape),
+            contentAlignment = Alignment.Center
+        ) { Box(Modifier.size(dot).clip(CircleShape).background(if (on) P.Accent else P.Muted)) }
+    }
+}
+
+/** Duplicate and Delete for what the lasso holds. */
+@Composable
+private fun SelectionBar(ui: NotepadUi, vm: NotepadViewModel, modifier: Modifier) {
+    if (ui.tool != InkTool.SELECT || ui.selection.isEmpty()) return
+    Row(
+        modifier.clip(SlothShapes.Round).background(P.Elevated).border(1.dp, P.Border, SlothShapes.Round).padding(horizontal = 6.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            "${ui.selection.size} selected · drag to move",
+            color = P.Muted, style = SlothType.Small, modifier = Modifier.padding(horizontal = 8.dp)
+        )
+        IconButton(onClick = vm::duplicateSelection) { Icon(Icons.Outlined.ContentCopy, contentDescription = "Duplicate", tint = P.Text) }
+        IconButton(onClick = vm::deleteSelection) { Icon(Icons.Outlined.Delete, contentDescription = "Delete", tint = P.Text) }
+        IconButton(onClick = { vm.select(emptySet()) }) { Icon(Icons.Outlined.Close, contentDescription = "Done", tint = P.Muted) }
+    }
+}
+
+// Pages.
+
+@Composable
+private fun PageStrip(ui: NotepadUi, vm: NotepadViewModel, modifier: Modifier) {
+    val doc = ui.doc ?: return
+    Column(modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        SectionLabel("Pages")
+        LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            itemsIndexed(doc.pages, key = { _, p -> p.id }) { i, p ->
+                PageThumb(doc, i, i == ui.page) { vm.goToPage(i) }
+            }
+        }
+        SlothButton("+ Page", modifier = Modifier.fillMaxWidth()) { vm.addPage() }
+    }
+}
+
+@Composable
+private fun PageThumb(doc: InkDoc, index: Int, on: Boolean, onClick: () -> Unit) {
+    val page = doc.pages[index]
+    // Drawn again when this page's strokes change (a new list), its lines or the paper.
+    val picture by produceState<ImageBitmap?>(null, page.id, System.identityHashCode(page.strokes), page.template, doc.paper, doc.paperArgb) {
+        value = withContext(Dispatchers.Default) { runCatching { InkPainter.picture(doc, index, THUMB_WIDTH)?.asImageBitmap() }.getOrNull() }
+    }
+    Box(
+        Modifier.fillMaxWidth().aspectRatio(InkRules.PAGE_W / InkRules.PAGE_H).clip(SlothShapes.Row)
+            .background(Color(InkRules.paperArgb(doc)))
+            .border(if (on) 2.dp else 1.dp, if (on) P.Accent else P.Border, SlothShapes.Row)
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics { selected = on; contentDescription = "Page ${index + 1}" }
+    ) {
+        picture?.let { Image(it, contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize()) }
+        Text(
+            "${index + 1}", color = P.Faint, style = SlothType.Label,
+            modifier = Modifier.align(Alignment.BottomEnd).padding(6.dp)
+        )
+    }
+}
+
+@Composable
+private fun PageRow(ui: NotepadUi, vm: NotepadViewModel) {
+    val doc = ui.doc ?: return
+    Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        IconButton(onClick = { vm.goToPage(ui.page - 1) }, enabled = ui.page > 0) {
+            Icon(Icons.Outlined.ChevronLeft, contentDescription = "Previous page", tint = if (ui.page > 0) P.Text else P.Border)
+        }
+        Text("Page ${ui.page + 1} of ${doc.pages.size}", color = P.Muted, style = SlothType.Small)
+        IconButton(onClick = { vm.goToPage(ui.page + 1) }, enabled = ui.page < doc.pages.lastIndex) {
+            Icon(Icons.Outlined.ChevronRight, contentDescription = "Next page", tint = if (ui.page < doc.pages.lastIndex) P.Text else P.Border)
+        }
+        Spacer(Modifier.weight(1f))
+        SizeBar(ui, vm, Modifier)
+        Spacer(Modifier.width(6.dp))
+        IconButton(onClick = vm::addPage) { Icon(Icons.Outlined.Add, contentDescription = "Add a page", tint = P.Accent) }
+    }
+}
+
+// Sheets.
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun OptionsSheet(ui: NotepadUi, vm: NotepadViewModel, onDismiss: () -> Unit) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = P.Card) {
+        Column(
+            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 20.dp).navigationBarsPadding(),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Text(ui.tool.label, color = P.Text, style = SlothType.Title, modifier = Modifier.semantics { heading() })
+            if (ui.tool == InkTool.SHAPES) {
+                SectionLabel("Shape")
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ShapeKind.entries.forEach { k -> SlothChip(k.label, on = ui.shape == k) { vm.setShape(k) } }
+                }
+            }
+            if (ui.tool.inks || ui.tool == InkTool.SHAPES) {
+                SectionLabel("Colour")
+                Row(Modifier.horizontalScroll(rememberScrollState())) { InkColour.entries.forEach { c -> Swatch(c, ui, vm, dot = 36.dp) } }
+                SectionLabel("Width")
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    InkSize.entries.forEach { s -> SlothChip(s.label, on = ui.size == s) { vm.setSize(s) } }
+                }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Finger draws", color = P.Text, style = SlothType.Body)
+                    Text(
+                        if (ui.fingerDraws) "One finger writes; two move and zoom." else "A pen writes; your finger moves and zooms the page.",
+                        color = P.Muted, style = SlothType.Small
+                    )
+                }
+                Switch(
+                    checked = ui.fingerDraws, onCheckedChange = vm::setFingerDraws,
+                    colors = SwitchDefaults.colors(checkedTrackColor = P.Accent, checkedThumbColor = P.OnAccent)
+                )
+            }
+            SlothLink("Read my writing") { onDismiss(); vm.readWriting() }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun PaperSheet(ui: NotepadUi, vm: NotepadViewModel, onDismiss: () -> Unit) {
+    val doc = ui.doc ?: return
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = P.Card) {
+        Column(
+            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 20.dp).navigationBarsPadding(),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Text("Paper", color = P.Text, style = SlothType.Title, modifier = Modifier.semantics { heading() })
+            Text("For this note. Ink flips to suit: black writing turns white on dark paper.", color = P.Muted, style = SlothType.Small)
+            Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                Paper.entries.filter { it != Paper.MORE }.forEach { p ->
+                    PaperDot(Color(p.argb), p.label, doc.paper == p) { vm.setPaper(p) }
+                }
+            }
+            SectionLabel("More colours")
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                InkRules.MORE_PAPERS.forEachIndexed { i, argb ->
+                    PaperDot(Color(argb), "Colour ${i + 1}", doc.paper == Paper.MORE && (doc.paperArgb or OPAQUE) == argb) { vm.setPaper(Paper.MORE, argb) }
+                }
+            }
+            PaperExtras(ui, vm)
+        }
+    }
+}
+
+/** What else the paper sheet offers: from 2.22, the printed lines. */
+@Suppress("UNUSED_PARAMETER")
+@Composable
+private fun ColumnScope.PaperExtras(ui: NotepadUi, vm: NotepadViewModel) = Unit
+
+@Composable
+private fun PaperDot(colour: Color, label: String, on: Boolean, onClick: () -> Unit) {
+    Column(
+        Modifier.clip(SlothShapes.Row).clickable(role = Role.Button, onClick = onClick).semantics { selected = on; role = Role.Button }.padding(4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Box(Modifier.size(40.dp).clip(CircleShape).background(colour).border(if (on) 3.dp else 1.dp, if (on) P.Accent else P.BorderStrong, CircleShape))
+        Text(label, color = if (on) P.Accent else P.Muted, style = SlothType.Label, maxLines = 1)
+    }
+}
+
+/** What the reader found on the page, to copy or use as the note's words. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ReadSheet(ui: NotepadUi, vm: NotepadViewModel, onUseText: ((String) -> Unit)?) {
+    if (!ui.reading && ui.readText == null) return
+    val clipboard = LocalClipboardManager.current
+    ModalBottomSheet(onDismissRequest = vm::closeReading, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = P.Card) {
+        Column(
+            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 20.dp).navigationBarsPadding(),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Text("Your writing", color = P.Text, style = SlothType.Title, modifier = Modifier.semantics { heading() })
+            val text = ui.readText
+            when {
+                ui.reading -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    CircularProgressIndicator(color = P.Accent, modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                    Text("Reading the page on the device…", color = P.Muted, style = SlothType.Body)
+                }
+                text.isNullOrBlank() -> Text(
+                    "No words found. Neat print reads best; drawings and joined-up writing may not read at all.",
+                    color = P.Muted, style = SlothType.Body
+                )
+                else -> {
+                    SelectionContainer { Text(text, color = P.Text, style = SlothType.Body) }
+                    Text("Read on the device. Check it: handwriting reads less surely than print.", color = P.Faint, style = SlothType.Small)
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        SlothButton("Copy") { clipboard.setText(AnnotatedString(text)) }
+                        if (onUseText != null) SlothButton("Use as typed words", primary = true) { onUseText(text); vm.closeReading() }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private const val THUMB_WIDTH = 240
+private const val OPAQUE = 0xFF000000.toInt()

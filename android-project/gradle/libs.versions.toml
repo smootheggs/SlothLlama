@@ -32,6 +32,8 @@ camerax = "1.4.2"
 # (1.89) The pairing QR code, drawn and read on the device (ZXing core: plain Java, no network).
 zxing = "3.5.3"
 libkiwix = "2.7.0"
+# (2.21) The handwriting notepad: Jetpack Ink's low-latency drawing, brushes and stroke shapes.
+ink = "1.0.0"
 documentfile = "1.0.1"
 listenableFuture = "1.0"
 junit = "4.13.2"
@@ -41,6 +43,10 @@ turbine = "1.2.0"
 
 [libraries]
 androidx-profileinstaller = { group = "androidx.profileinstaller", name = "profileinstaller", version.ref = "profileinstaller" }
+androidx-ink-authoring = { group = "androidx.ink", name = "ink-authoring", version.ref = "ink" }
+androidx-ink-brush = { group = "androidx.ink", name = "ink-brush", version.ref = "ink" }
+androidx-ink-rendering = { group = "androidx.ink", name = "ink-rendering", version.ref = "ink" }
+androidx-ink-strokes = { group = "androidx.ink", name = "ink-strokes", version.ref = "ink" }
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
 # The Sloth Lobster mailbox: a folder you pick, read and written through the system's file picker
 androidx-documentfile = { group = "androidx.documentfile", name = "documentfile", version.ref = "documentfile" }

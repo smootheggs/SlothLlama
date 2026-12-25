@@ -36,6 +36,8 @@ import app.localmind.assistant.ui.chat.components.BubbleTabsSheet
 import app.localmind.assistant.ui.chat.components.LocalChineseScale
 import app.localmind.assistant.ui.dictionary.DictionaryViewModel
 import app.localmind.assistant.ui.dictionary.LookUpPane
+import app.localmind.assistant.ui.ink.NotepadViewModel
+import app.localmind.assistant.ui.ink.WritePane
 import app.localmind.assistant.ui.notes.QuickNotePane
 import app.localmind.assistant.ui.notes.QuickNoteViewModel
 import app.localmind.assistant.ui.ocr.PhotoPane
@@ -57,6 +59,7 @@ import javax.inject.Inject
  * (1.84) And Look up and Tones, shown in place; a word goes into the note in one tap.
  * (1.87) And Photo: the camera inside the bubble, so the app behind stays put.
  * (2.20) Which tabs show, and their order, is yours: the button at the end of the row.
+ * (2.21) And Write: a page for the pen or a finger, saved to Notes as a handwritten note.
  */
 @AndroidEntryPoint
 class BubbleActivity : ComponentActivity() {
@@ -92,6 +95,7 @@ class BubbleActivity : ComponentActivity() {
         val notes: QuickNoteViewModel by viewModels()
         val dictionary: DictionaryViewModel by viewModels()
         val photo: PhotoReadViewModel by viewModels()
+        val write: NotepadViewModel by viewModels()
         // Open in SlothLlama: the chat on screen, or a new chat with the tutor if none's started.
         val openInApp: () -> Unit = {
             val open = chat.uiState.value.activeConversationId
@@ -141,6 +145,12 @@ class BubbleActivity : ComponentActivity() {
                                     dictionary,
                                     onAddToNote = { line -> notes.appendText(line); tab = BubbleTab.NOTE },
                                     onTones = { s, t -> syllable = s; tone = t; tab = BubbleTab.TONES },
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                                BubbleTab.WRITE -> WritePane(
+                                    write,
+                                    onOpen = { noteId -> openNotes(noteId) },
+                                    onUseText = { text -> notes.appendText(text); tab = BubbleTab.NOTE },
                                     modifier = Modifier.fillMaxSize()
                                 )
                                 BubbleTab.TONES -> TonesPane(

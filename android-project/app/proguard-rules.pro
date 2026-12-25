@@ -58,3 +58,7 @@
 -dontwarn org.jspecify.annotations.**
 -dontwarn javax.annotation.**
 -dontwarn org.slf4j.**
+
+# (2.21) Jetpack Ink reaches its native code by name. Its own consumer rules keep that; this is a
+# backstop for the trial build's R8.
+-keepclasseswithmembernames class androidx.ink.** { native <methods>; }

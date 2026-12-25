@@ -11,6 +11,7 @@ import app.localmind.assistant.data.ask.LaunchRequest
 import app.localmind.assistant.data.attachments.AttachmentStore
 import app.localmind.assistant.data.bubble.BadgeColors
 import app.localmind.assistant.data.bubble.ChatBubbles
+import app.localmind.assistant.data.ink.InkStore
 import app.localmind.assistant.data.tools.NotesStore
 import app.localmind.assistant.data.voice.AudioFileDecoder
 import app.localmind.assistant.data.voice.VoiceTranscriber
@@ -22,6 +23,10 @@ import app.localmind.assistant.domain.notes.Notebook
 import app.localmind.assistant.domain.notes.NoteSource
 import app.localmind.assistant.domain.notes.SourceKind
 import app.localmind.assistant.domain.voice.SpeechSegments
+import app.localmind.assistant.ui.ink.InkPainter
+import android.util.LruCache
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import kotlinx.coroutines.CancellationException
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -58,9 +63,13 @@ class NotesViewModel @Inject constructor(
     private val bubbles: ChatBubbles,
     private val audio: AudioFileDecoder,
     private val transcriber: VoiceTranscriber,
+    private val ink: InkStore,
     private val saved: SavedStateHandle
 ) : ViewModel() {
     val notes: StateFlow<List<Note>> = store.notes
+
+    /** (2.21) Bumped when handwriting is saved, so the list's pictures are drawn again. */
+    val inkChanged: StateFlow<Long> = ink.changed
 
     private val _notebook = MutableStateFlow(saved.get<String>(NOTEBOOK) ?: NoteRules.ALL)
     val notebook: StateFlow<String> = _notebook.asStateFlow()
@@ -131,6 +140,36 @@ class NotesViewModel @Inject constructor(
         saved[OPEN] = _editing.value?.id
     }
 
+    /**
+     * (2.21) A new handwritten note in the editor. It isn't kept until something is written on it
+     * ([keepHandwritten]), so a page opened and left blank leaves nothing behind.
+     */
+    fun newHandwritten() {
+        close()
+        val now = System.currentTimeMillis()
+        _editing.value = Note(UUID.randomUUID().toString(), "", now, now, ink = UUID.randomUUID().toString())
+        saved[OPEN] = _editing.value?.id
+    }
+
+    /** (2.21) The open handwritten note has writing on it now: keep it. */
+    fun keepHandwritten() {
+        val n = _editing.value?.takeIf { it.handwritten } ?: return
+        if (store.get(n.id) != null) return
+        store.save(n)
+    }
+
+    /** (2.21) A small picture of a handwritten note's first page, for the list; null if its pages aren't here. */
+    suspend fun inkPicture(inkId: String): ImageBitmap? {
+        val doc = ink.load(inkId) ?: return null
+        val key = "$inkId@${doc.updatedAt}"
+        pictures.get(key)?.let { return it }
+        val picture = withContext(Dispatchers.Default) { runCatching { InkPainter.picture(doc, 0, LIST_PICTURE_WIDTH)?.asImageBitmap() }.getOrNull() }
+        picture?.let { pictures.put(key, it) }
+        return picture
+    }
+
+    private val pictures = LruCache<String, ImageBitmap>(24)
+
     /** Changes the open note; it's saved shortly after the last change. */
     fun edit(change: (Note) -> Note) {
         val n = _editing.value ?: return
@@ -150,6 +189,8 @@ class NotesViewModel @Inject constructor(
         val stored = store.get(n.id)
         when {
             n.isEmpty -> if (stored != null) store.remove(n.id)
+            // (2.21) A handwritten note nothing has been written on yet isn't kept.
+            n.handwritten && stored == null -> Unit
             stored == null || stored.copy(updatedAt = 0) != NoteRules.clean(n).copy(updatedAt = 0) -> {
                 store.save(n)
                 // The editor keeps what you typed (a trailing space, an empty list item); only the time moves.
@@ -181,7 +222,14 @@ class NotesViewModel @Inject constructor(
     }
 
     fun clearDeleted() {
+        // (2.21) Past Undo, a deleted handwritten note's pages go too.
+        _deleted.value?.takeIf { it.handwritten }?.let { gone -> if (store.notes.value.none { it.ink == gone.ink }) ink.delete(gone.ink) }
         _deleted.value = null
+    }
+
+    init {
+        // (2.21) Pages no note names any more (a note deleted as the app closed) go after a day.
+        viewModelScope.launch { ink.sweep(store.notes.value.mapNotNullTo(HashSet()) { it.ink.ifBlank { null } }) }
     }
 
     /** A new chat with the note attached (as a document, so it's reference, not your message). */
@@ -299,6 +347,7 @@ class NotesViewModel @Inject constructor(
 
     companion object {
         const val SAVE_AFTER_MS = 600L
+        private const val LIST_PICTURE_WIDTH = 480
         private const val NOTEBOOK = "notebook"
         private const val OPEN = "open_note"
         const val FLASHCARDS = "Suggest flashcards from the attached note: the words and ideas in it worth remembering."

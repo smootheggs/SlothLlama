@@ -37,6 +37,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.localmind.assistant.domain.bubble.BubbleTab
+import app.localmind.assistant.ui.ink.InkIcons
 import app.localmind.assistant.ui.theme.SlothShapes
 import app.localmind.assistant.ui.theme.SlothType
 import app.localmind.assistant.ui.theme.SlothPalette as P
@@ -87,6 +88,7 @@ private fun iconOf(t: BubbleTab): ImageVector = when (t) {
     BubbleTab.CHAT -> Icons.Outlined.ChatBubbleOutline
     BubbleTab.NOTE -> Icons.Outlined.EditNote
     BubbleTab.LOOK_UP -> Icons.Outlined.Search
+    BubbleTab.WRITE -> InkIcons.Pen
     BubbleTab.TONES -> Icons.Outlined.GridView
     BubbleTab.PHOTO -> Icons.Outlined.PhotoCamera
 }

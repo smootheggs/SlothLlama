@@ -27,9 +27,10 @@ sealed interface BubbleTarget {
 
 /**
  * (1.82) A bubble's tabs. (1.87) Photo: take or pick a picture and read its words. (2.20) Which of
- * them show, and in what order, is yours to choose ([BubbleTabRules]).
+ * them show, and in what order, is yours to choose ([BubbleTabRules]). (2.21) Write: a page to
+ * write or draw on with a pen or a finger.
  */
-enum class BubbleTab(val label: String) { CHAT("Chat"), NOTE("Note"), LOOK_UP("Look up"), TONES("Tones"), PHOTO("Photo") }
+enum class BubbleTab(val label: String) { CHAT("Chat"), NOTE("Note"), LOOK_UP("Look up"), WRITE("Write"), TONES("Tones"), PHOTO("Photo") }
 
 /**
  * (2.20) The tabs a bubble shows: up to [MAX], in your order. Chat always stays (a tutor's bubble
@@ -37,7 +38,8 @@ enum class BubbleTab(val label: String) { CHAT("Chat"), NOTE("Note"), LOOK_UP("L
  */
 object BubbleTabRules {
     const val MAX = 5
-    val DEFAULT: List<BubbleTab> = listOf(BubbleTab.CHAT, BubbleTab.NOTE, BubbleTab.LOOK_UP, BubbleTab.TONES, BubbleTab.PHOTO)
+    /** (2.21) Write takes Tones' place; Tones can be brought back. */
+    val DEFAULT: List<BubbleTab> = listOf(BubbleTab.CHAT, BubbleTab.NOTE, BubbleTab.LOOK_UP, BubbleTab.WRITE, BubbleTab.PHOTO)
 
     /** No repeats, Chat kept (first, if it was missing), at most [MAX]. */
     fun clean(tabs: List<BubbleTab>): List<BubbleTab> {

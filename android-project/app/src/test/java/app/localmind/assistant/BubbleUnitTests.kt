@@ -69,7 +69,7 @@ class BubbleUnitTests {
         assertEquals(BubbleTab.CHAT, BubbleRules.startTab(BubbleTarget.Tutor("persona-trader")))
         assertEquals(BubbleTab.CHAT, BubbleRules.startTab(BubbleTarget.Chat("abc")))
         // (1.87) Photo is the fifth tab, after the four a bubble already had.
-        assertEquals(listOf("Chat", "Note", "Look up", "Tones", "Photo"), BubbleTab.entries.map { it.label })
+        assertEquals(listOf("Chat", "Note", "Look up", "Write", "Tones", "Photo"), BubbleTab.entries.map { it.label })
     }
 
     @Test
@@ -102,13 +102,13 @@ class BubbleUnitTests {
         assertEquals(BubbleTabRules.MAX, BubbleTabRules.clean(BubbleTab.entries + BubbleTab.entries).size)
         val shown = BubbleTabRules.DEFAULT
         assertEquals(shown, BubbleTabRules.hide(shown, BubbleTab.CHAT))
-        assertFalse(BubbleTab.TONES in BubbleTabRules.hide(shown, BubbleTab.TONES))
+        assertFalse(BubbleTab.PHOTO in BubbleTabRules.hide(shown, BubbleTab.PHOTO))
     }
 
     @Test
     fun aTabCanBeAddedOnlyWhileThereIsRoom() {
-        val four = BubbleTabRules.hide(BubbleTabRules.DEFAULT, BubbleTab.TONES)
-        assertEquals(listOf(BubbleTab.TONES), BubbleTabRules.hidden(four))
+        val four = BubbleTabRules.hide(BubbleTabRules.DEFAULT, BubbleTab.PHOTO)
+        assertEquals(listOf(BubbleTab.TONES, BubbleTab.PHOTO), BubbleTabRules.hidden(four))
         assertEquals(four + BubbleTab.TONES, BubbleTabRules.show(four, BubbleTab.TONES))
         assertEquals(BubbleTabRules.DEFAULT, BubbleTabRules.show(BubbleTabRules.DEFAULT, BubbleTab.TONES))
     }
@@ -130,8 +130,15 @@ class BubbleUnitTests {
 
     @Test
     fun aHiddenTabYouOpenedShowsAtTheEndOfTheRow() {
-        val shown = BubbleTabRules.hide(BubbleTabRules.DEFAULT, BubbleTab.TONES)
+        val shown = BubbleTabRules.DEFAULT
         assertEquals(shown + BubbleTab.TONES, BubbleTabRules.row(shown, BubbleTab.TONES))
         assertEquals(shown, BubbleTabRules.row(shown, BubbleTab.NOTE))
+    }
+
+    @Test
+    fun writeTakesTonesPlaceByDefault() {
+        assertTrue(BubbleTab.WRITE in BubbleTabRules.DEFAULT)
+        assertFalse(BubbleTab.TONES in BubbleTabRules.DEFAULT)
+        assertEquals(listOf(BubbleTab.TONES), BubbleTabRules.hidden(BubbleTabRules.DEFAULT))
     }
 }

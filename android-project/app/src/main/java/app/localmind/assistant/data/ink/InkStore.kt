@@ -1,0 +1,155 @@
+package app.localmind.assistant.data.ink
+
+import android.content.Context
+import android.util.AtomicFile
+import android.util.Log
+import app.localmind.assistant.domain.ink.InkCodec
+import app.localmind.assistant.domain.ink.InkDoc
+import app.localmind.assistant.domain.ink.InkRules
+import app.localmind.assistant.domain.ink.Paper
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.json.Json
+import java.io.File
+import java.util.Base64
+import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.Executors
+import javax.inject.Inject
+import javax.inject.Singleton
+
+/**
+ * (2.21) Handwritten pages: one file per note in files/ink (`<id>.ink`, [InkCodec]), written
+ * whole and atomically on a background thread, so a crash mid-write leaves the last good copy.
+ * The doc last saved is kept in memory too, so a page reads back at once. In backups since 2.21;
+ * not carried by Devices in step (a note written by hand shows its pages only where they were
+ * written, until a backup is restored there).
+ */
+@Singleton
+class InkStore @Inject constructor(@ApplicationContext context: Context) {
+    private val dir = File(context.filesDir, "ink").apply { mkdirs() }
+    private val docs = ConcurrentHashMap<String, InkDoc>()
+    private val writer = Executors.newSingleThreadExecutor { r -> Thread(r, "ink-writer").apply { isDaemon = true } }
+    private val json = Json { ignoreUnknownKeys = true }
+
+    /** Bumped after every save, so thumbnails know to draw again. */
+    private val _changed = MutableStateFlow(0L)
+    val changed: StateFlow<Long> = _changed.asStateFlow()
+
+    private fun file(id: String): File? = InkRules.validId(id)?.let { File(dir, "$it.ink") }
+
+    /** A new, blank doc (not saved until something is drawn, or [save] is called). */
+    fun blank(id: String = UUID.randomUUID().toString(), paper: Paper = Paper.WHITE): InkDoc {
+        val now = System.currentTimeMillis()
+        return InkDoc(id, listOf(InkRules.newPage(newPageId())), paper, createdAt = now, updatedAt = now)
+    }
+
+    fun newPageId(): String = UUID.randomUUID().toString().take(12)
+
+    fun exists(id: String): Boolean = docs.containsKey(id) || file(id)?.exists() == true
+
+    /** The doc, or null if there's no file for it here (or it's damaged). */
+    suspend fun load(id: String): InkDoc? = withContext(Dispatchers.IO) { loadNow(id) }
+
+    private fun loadNow(id: String): InkDoc? {
+        docs[id]?.let { return it }
+        val f = file(id) ?: return null
+        if (!f.exists() || f.length() > InkCodec.MAX_BYTES) return null
+        val doc = runCatching { AtomicFile(f).readFully() }.getOrNull()?.let(InkCodec::decode)?.takeIf { it.id == id }
+        if (doc == null) {
+            Log.w(TAG, "A handwritten note's file couldn't be read")
+            return null
+        }
+        docs[id] = doc
+        return doc
+    }
+
+    /** Keeps [doc]: in memory now, on disk a moment later. */
+    fun save(doc: InkDoc) {
+        val f = file(doc.id) ?: return
+        docs[doc.id] = doc
+        _changed.value = _changed.value + 1
+        writer.execute { write(f, doc) }
+    }
+
+    private fun write(f: File, doc: InkDoc) {
+        val af = AtomicFile(f)
+        val out = runCatching { af.startWrite() }.getOrNull() ?: return
+        try {
+            out.write(InkCodec.encode(doc))
+            af.finishWrite(out)
+        } catch (e: Exception) {
+            af.failWrite(out)
+            Log.w(TAG, "A handwritten note couldn't be written", e)
+        }
+    }
+
+    /** True when the doc has no strokes, or isn't here at all. */
+    suspend fun isBlank(id: String): Boolean = load(id)?.isBlank ?: true
+
+    fun delete(id: String) {
+        val f = file(id) ?: return
+        docs.remove(id)
+        _changed.value = _changed.value + 1
+        writer.execute { AtomicFile(f).delete() }
+    }
+
+    /** The bubble's draft kept under a new id, ready to be a note's; the draft is cleared. */
+    suspend fun keepDraft(): InkDoc? = withContext(Dispatchers.IO) {
+        val draft = loadNow(InkRules.DRAFT_ID)?.takeIf { !it.isBlank } ?: return@withContext null
+        val kept = draft.copy(id = UUID.randomUUID().toString(), updatedAt = System.currentTimeMillis())
+        save(kept)
+        delete(InkRules.DRAFT_ID)
+        kept
+    }
+
+    /**
+     * Removes files no note names (left by a note deleted while the app was closing), once they're
+     * a day old. The draft always stays.
+     */
+    suspend fun sweep(named: Set<String>) = withContext(Dispatchers.IO) {
+        val dayAgo = System.currentTimeMillis() - DAY_MS
+        dir.listFiles()?.forEach { f ->
+            val id = f.name.removeSuffix(".ink")
+            if (!f.name.endsWith(".ink") || id == InkRules.DRAFT_ID || id in named || docs.containsKey(id)) return@forEach
+            if (f.lastModified() < dayAgo) f.delete()
+        }
+    }
+
+    @Serializable
+    private data class Saved(val id: String, val data: String)
+
+    /** Every doc for a backup: its file's bytes in Base64. */
+    suspend fun backupText(): String = withContext(Dispatchers.IO) {
+        val ids = (dir.listFiles()?.mapNotNull { f -> f.name.takeIf { it.endsWith(".ink") }?.removeSuffix(".ink") }.orEmpty() + docs.keys).distinct()
+        val saved = ids.mapNotNull { id -> loadNow(id)?.let { Saved(id, Base64.getEncoder().encodeToString(InkCodec.encode(it))) } }
+        json.encodeToString(ListSerializer(Saved.serializer()), saved)
+    }
+
+    /**
+     * Adds a backup's docs: each is read back in full first, and must carry the id it's filed
+     * under; the copy changed last wins. Nothing here is deleted.
+     */
+    suspend fun mergeBackup(text: String) = withContext(Dispatchers.IO) {
+        val saved = runCatching { json.decodeFromString(ListSerializer(Saved.serializer()), text) }.getOrNull() ?: return@withContext
+        for (s in saved) {
+            val id = InkRules.validId(s.id) ?: continue
+            if (s.data.length > InkCodec.MAX_BYTES * 4 / 3 + 4) continue
+            val bytes = runCatching { Base64.getDecoder().decode(s.data) }.getOrNull() ?: continue
+            val doc = InkCodec.decode(bytes)?.takeIf { it.id == id } ?: continue
+            val here = loadNow(id)
+            if (here == null || doc.updatedAt > here.updatedAt) save(doc)
+        }
+    }
+
+    companion object {
+        private const val TAG = "InkStore"
+        private const val DAY_MS = 24 * 60 * 60 * 1000L
+    }
+}

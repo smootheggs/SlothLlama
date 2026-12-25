@@ -121,6 +121,16 @@ import app.localmind.assistant.ui.common.room
 import app.localmind.assistant.ui.theme.SlothShapes
 import app.localmind.assistant.ui.theme.SlothType
 import app.localmind.assistant.ui.theme.SlothPalette as P
+import androidx.compose.foundation.Image
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.compose.ui.graphics.ImageBitmap
+import app.localmind.assistant.ui.ink.InkIcons
+import app.localmind.assistant.ui.ink.MenuRow
+import app.localmind.assistant.ui.ink.NotepadScreen
+import app.localmind.assistant.ui.ink.NotepadViewModel
 
 /**
  * (1.81) Notes: notebooks (one per book, then Web, Chats, Photos and Loose), filters and search
@@ -173,12 +183,18 @@ fun NotesScreen(viewModel: NotesViewModel, onBack: () -> Unit, onRead: (String) 
     // Leaving the app saves the open note at once, not a moment later.
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { viewModel.flush() }
 
+    // (2.21) A handwritten note can take the whole width of a wide screen.
+    var inkFull by rememberSaveable { mutableStateOf(false) }
+
     BoxWithConstraints(Modifier.fillMaxSize().background(P.Canvas)) {
         val wide = room().wide
         val open = editing
         val leave: () -> Unit = { viewModel.close(); onBack() }
         val read: (String) -> Unit = { id -> viewModel.flush(); onRead(id) }
         when {
+            wide && open != null && open.handwritten && inkFull -> key(open.id) {
+                HandwrittenNote(open, wide = true, viewModel = viewModel, full = true, onFull = { inkFull = it })
+            }
             wide -> Row(Modifier.fillMaxSize()) {
                 Column(Modifier.width(LIST_PANE).fillMaxHeight()) {
                     NotesBar(viewModel, onBack = leave, onFloat = floatNotes, onExport = export, onWriteDown = writeDown)
@@ -188,7 +204,10 @@ fun NotesScreen(viewModel: NotesViewModel, onBack: () -> Unit, onRead: (String) 
                 VerticalDivider(color = P.Border)
                 Box(Modifier.weight(1f).fillMaxHeight()) {
                     if (open != null) {
-                        key(open.id) { NoteEditor(open, wide = true, viewModel = viewModel, onRead = read) }
+                        key(open.id) {
+                            if (open.handwritten) HandwrittenNote(open, wide = true, viewModel = viewModel, full = false, onFull = { inkFull = it })
+                            else NoteEditor(open, wide = true, viewModel = viewModel, onRead = read)
+                        }
                     } else {
                         NothingOpen(Modifier.align(Alignment.Center))
                     }
@@ -196,7 +215,10 @@ fun NotesScreen(viewModel: NotesViewModel, onBack: () -> Unit, onRead: (String) 
             }
             open != null -> {
                 BackHandler { viewModel.close() }
-                key(open.id) { NoteEditor(open, wide = false, viewModel = viewModel, onRead = read) }
+                key(open.id) {
+                    if (open.handwritten) HandwrittenNote(open, wide = false, viewModel = viewModel, full = false, onFull = null)
+                    else NoteEditor(open, wide = false, viewModel = viewModel, onRead = read)
+                }
             }
             else -> Column(Modifier.fillMaxSize()) {
                 NotesBar(viewModel, onBack = leave, onFloat = floatNotes, onExport = export, onWriteDown = writeDown)
@@ -221,6 +243,10 @@ private fun NotesBar(viewModel: NotesViewModel, onBack: () -> Unit, onFloat: () 
         actions = {
             IconButton(onClick = onFloat) {
                 Icon(Icons.Outlined.PictureInPictureAlt, contentDescription = "Notes in a bubble, over any app", tint = P.Muted)
+            }
+            // (2.21) A page to write or draw on.
+            IconButton(onClick = viewModel::newHandwritten) {
+                Icon(InkIcons.Pen, contentDescription = "Write by hand", tint = P.Muted)
             }
             SlothButton("New note", primary = true) { viewModel.new() }
             Box {
@@ -265,6 +291,7 @@ private fun NoteList(viewModel: NotesViewModel, selectedId: String?) {
     val notebook by viewModel.notebook.collectAsStateWithLifecycle()
     val filter by viewModel.filter.collectAsStateWithLifecycle()
     val query by viewModel.query.collectAsStateWithLifecycle()
+    val inkChanged by viewModel.inkChanged.collectAsStateWithLifecycle()
 
     Column(Modifier.fillMaxSize()) {
         SearchField(query, viewModel::search, Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp))
@@ -303,7 +330,13 @@ private fun NoteList(viewModel: NotesViewModel, selectedId: String?) {
             verticalArrangement = Arrangement.spacedBy(10.dp),
             modifier = Modifier.fillMaxSize()
         ) {
-            items(shown, key = { it.id }) { n -> NoteCard(n, isSelected = n.id == selectedId) { viewModel.open(n.id) } }
+            items(shown, key = { it.id }) { n ->
+                NoteCard(
+                    n, isSelected = n.id == selectedId,
+                    picture = viewModel::inkPicture,
+                    pictureKey = inkChanged
+                ) { viewModel.open(n.id) }
+            }
         }
     }
 }
@@ -339,8 +372,18 @@ private fun SearchField(query: String, onChange: (String) -> Unit, modifier: Mod
     }
 }
 
+/**
+ * A note in a list. (2.21) A handwritten one shows its first page, drawn by [picture] from its id (redrawn
+ * when [pictureKey] changes); without it, or when the pages aren't on this device, it says so.
+ */
 @Composable
-internal fun NoteCard(n: Note, isSelected: Boolean, onClick: () -> Unit) {
+internal fun NoteCard(
+    n: Note,
+    isSelected: Boolean,
+    picture: (suspend (String) -> ImageBitmap?)? = null,
+    pictureKey: Long = 0L,
+    onClick: () -> Unit
+) {
     Column(
         Modifier.fillMaxWidth().clip(SlothShapes.Card).background(if (isSelected) P.AccentSoft else P.Card)
             .border(1.dp, if (isSelected) P.Accent else P.Border, SlothShapes.Card)
@@ -349,6 +392,7 @@ internal fun NoteCard(n: Note, isSelected: Boolean, onClick: () -> Unit) {
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
+        if (n.handwritten) HandwritingPreview(n, picture, pictureKey)
         if (n.quote.isNotBlank()) QuoteText(n.quote, maxLines = 2)
         if (n.text.isNotBlank()) {
             Text(n.text, color = P.Text, style = SlothType.Body, maxLines = 3, overflow = TextOverflow.Ellipsis)
@@ -380,6 +424,51 @@ internal fun QuoteText(quote: String, maxLines: Int = Int.MAX_VALUE) {
             maxLines = maxLines, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 10.dp)
         )
     }
+}
+
+/** (2.21) The top of a handwritten note's first page, in a card. */
+@Composable
+private fun HandwritingPreview(n: Note, picture: (suspend (String) -> ImageBitmap?)?, pictureKey: Long) {
+    val drawn by produceState<ImageBitmap?>(null, n.ink, pictureKey) { value = picture?.invoke(n.ink) }
+    val shown = drawn
+    if (shown != null) {
+        Image(
+            shown, contentDescription = "Handwritten note",
+            contentScale = ContentScale.Crop, alignment = Alignment.TopCenter,
+            modifier = Modifier.fillMaxWidth().height(120.dp).clip(SlothShapes.Row).border(1.dp, P.Border, SlothShapes.Row)
+        )
+    } else {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Icon(InkIcons.Pen, contentDescription = null, tint = P.Muted, modifier = Modifier.size(16.dp))
+            Text("Handwritten note", color = P.Muted, style = SlothType.Body)
+        }
+    }
+}
+
+/** (2.21) A handwritten note open: the notepad, with Pin and Delete in its menu. */
+@Composable
+private fun HandwrittenNote(note: Note, wide: Boolean, viewModel: NotesViewModel, full: Boolean, onFull: ((Boolean) -> Unit)?) {
+    val notepad: NotepadViewModel = hiltViewModel()
+    val stored by viewModel.notes.collectAsStateWithLifecycle()
+    val saved = stored.any { it.id == note.id }
+    NotepadScreen(
+        vm = notepad,
+        inkId = note.ink,
+        title = note.source?.label?.takeIf { it.isNotBlank() } ?: "Handwritten note",
+        onClose = { viewModel.close() },
+        closeIsBack = !wide,
+        create = !saved,
+        full = full,
+        onFull = onFull,
+        onUseText = { text -> viewModel.edit { it.copy(text = listOf(it.text.trim(), text.trim()).filter(String::isNotEmpty).joinToString("\n\n")) } },
+        onInked = viewModel::keepHandwritten,
+        extraMenu = { dismiss ->
+            if (saved) {
+                MenuRow(Icons.Outlined.PushPin, if (note.pinned) "Unpin" else "Pin to the top") { dismiss(); viewModel.togglePin() }
+                MenuRow(Icons.Outlined.DeleteOutline, "Delete the note") { dismiss(); viewModel.delete() }
+            }
+        }
+    )
 }
 
 @Composable

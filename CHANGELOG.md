@@ -4,6 +4,34 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 2.21.0 — 2026-12-24
+
+**Write by hand**
+
+- **A notepad**: write or draw with the pen or a finger, on white, cream, grey or black paper (or
+  eight more colours). Ink that would vanish flips to suit, so black writing turns white on dark
+  paper. Eight tools: Pen and Brush (both follow the pen's pressure, Brush broad), Pencil,
+  Marker, Highlight, an eraser that lifts whole strokes, Select (draw round strokes to move,
+  copy or delete them) and Shapes (line, arrow, box, oval). Six ink colours, three widths, Undo
+  and Redo, and as many pages as you need (up to 100).
+- **Pen and palm**: the stroke under the pen is drawn with Jetpack Ink, Google's library for
+  writing with the least delay the screen allows. A palm resting while the pen writes is
+  ignored; the pen's eraser end, or its side button held, erases. Until a pen is first used, a
+  finger writes (the S25+); after that a finger moves the page and two fingers zoom, and "Finger
+  draws" switches it back.
+- **In Notes**: the pen button beside New note starts a handwritten note, kept once something is
+  written on it. In the list it shows the top of its first page, and the new **By hand** filter
+  finds them. On a tablet on its side the tools run down the left and the pages down the right,
+  and the page can take the whole screen. Pin and delete as any note.
+- **In the bubble**: **Write** takes Tones' place among the bubble's tabs (Tones is one tap away
+  under the tabs button). Jot or sketch, then **Save to Notes**, or **Open full page**.
+- **Read my writing**: the page is read on the device with the photo reader, to copy or keep as
+  the note's typed words. Neat print reads best.
+- **Save page as a picture**: a PNG, to wherever you pick.
+- **Kept safe**: handwriting is saved in the app's own format, read back with every size checked,
+  and comes and goes with backups. It doesn't travel with Devices in step yet; a note written by
+  hand on another device says so.
+
 ## SlothLlama 2.20.0 — 2026-12-24
 
 **Your bubble, your tabs**

@@ -1,5 +1,6 @@
 package app.localmind.assistant.domain.notes
 
+import app.localmind.assistant.domain.ink.InkRules
 import kotlinx.serialization.Serializable
 import java.text.Normalizer
 
@@ -37,6 +38,7 @@ data class CheckItem(val text: String, val done: Boolean = false)
 /**
  * A note: your words ([text]), and optionally words from somewhere else ([quote]) with where they
  * came from ([source]), a checklist and a pin. Older notes had text only; they read the same.
+ * (2.21) Or your handwriting: [ink] names its file (files/ink/<id>.ink), kept beside the notes.
  */
 @Serializable
 data class Note(
@@ -47,11 +49,16 @@ data class Note(
     val quote: String = "",
     val source: NoteSource? = null,
     val pinned: Boolean = false,
-    val checklist: List<CheckItem> = emptyList()
+    val checklist: List<CheckItem> = emptyList(),
+    /** (2.21) The handwritten pages' id, or "" for a typed note. */
+    val ink: String = ""
 ) {
-    /** Nothing written: no words, no quote, no list, no link. */
+    /** Nothing written: no words, no quote, no list, no link, no handwriting. */
     val isEmpty: Boolean
-        get() = text.isBlank() && quote.isBlank() && checklist.none { it.text.isNotBlank() } && source?.url.isNullOrBlank()
+        get() = text.isBlank() && quote.isBlank() && checklist.none { it.text.isNotBlank() } && source?.url.isNullOrBlank() && ink.isBlank()
+
+    /** (2.21) A note written by hand. */
+    val handwritten: Boolean get() = ink.isNotBlank()
 
     /** The whole note as plain text: for search, chats, sharing and the reader. */
     val plain: String get() = NoteRules.plain(this)
@@ -66,7 +73,7 @@ data class NoteDraft(val text: String = "", val quote: String = "") {
 /** A group of notes on the Notes page: one per book (by title), then the web, chats, photos and the rest. */
 data class Notebook(val key: String, val label: String, val count: Int)
 
-enum class NoteFilter(val label: String) { ALL("All"), PINNED("Pinned"), QUOTES("Quotes"), LISTS("Lists") }
+enum class NoteFilter(val label: String) { ALL("All"), PINNED("Pinned"), QUOTES("Quotes"), LISTS("Lists"), HANDWRITTEN("By hand") }
 
 /** The rules for notes, kept apart from storage so they can be tested. */
 object NoteRules {
@@ -77,6 +84,8 @@ object NoteRules {
     const val MAX_TITLE = 200
     const val MAX_PAGE = 40
     const val MAX_URL = 2_000
+    /** (2.21) What a handwritten note with no typed words reads as, in search, chats and exports. */
+    const val HANDWRITTEN_LINE = "(Handwritten note)"
 
     const val ALL = "all"
     private const val WEB = "web"
@@ -90,7 +99,10 @@ object NoteRules {
         quote = n.quote.trim().removeSurrounding("“", "”").removeSurrounding("\"").trim().take(MAX_QUOTE),
         source = n.source?.let(::cleanSource),
         checklist = n.checklist.map { it.copy(text = it.text.replace('\n', ' ').trim().take(MAX_ITEM)) }
-            .filter { it.text.isNotEmpty() }.take(MAX_ITEMS)
+            .filter { it.text.isNotEmpty() }.take(MAX_ITEMS),
+        // (2.21) The id names a file, so anything that isn't a plain id (a path, from a backup or
+        // another device) is dropped rather than followed.
+        ink = InkRules.validId(n.ink).orEmpty()
     )
 
     fun cleanSource(s: NoteSource): NoteSource? {
@@ -124,6 +136,7 @@ object NoteRules {
     private const val PHOTO_PREFIX = "From a photo:"
 
     fun plain(n: Note, withSource: Boolean = true): String = buildList {
+        if (n.handwritten && n.text.isBlank() && n.quote.isBlank()) add(HANDWRITTEN_LINE)
         if (n.quote.isNotBlank()) add("“${n.quote.trim()}”")
         if (n.text.isNotBlank()) add(n.text.trim())
         if (n.checklist.isNotEmpty()) add(n.checklist.joinToString("\n") { (if (it.done) "[x] " else "[ ] ") + it.text })
@@ -169,6 +182,7 @@ object NoteRules {
                     NoteFilter.PINNED -> it.pinned
                     NoteFilter.QUOTES -> it.quote.isNotBlank()
                     NoteFilter.LISTS -> it.checklist.isNotEmpty()
+                    NoteFilter.HANDWRITTEN -> it.handwritten
                 }
             }
             .filter { n -> words.isEmpty() || fold(n.plain).let { t -> words.all { it in t } } }
@@ -235,6 +249,7 @@ object NoteRules {
                     date(n.createdAt),
                     if (n.pinned) "pinned" else null
                 ).joinToString(" · ")
+                if (n.handwritten) out += "_${HANDWRITTEN_LINE.trim('(', ')')}: save its pages as pictures from the note._"
                 if (n.quote.isNotBlank()) out += n.quote.trim().lines().joinToString("\n") { "> $it".trimEnd() }
                 if (n.text.isNotBlank()) out += n.text.trim()
                 if (n.checklist.isNotEmpty()) out += n.checklist.joinToString("\n") { (if (it.done) "- [x] " else "- [ ] ") + it.text }

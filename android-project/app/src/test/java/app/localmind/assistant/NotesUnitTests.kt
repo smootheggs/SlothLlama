@@ -212,4 +212,21 @@ chiefly, not only
     fun aBooksNotebookIsFoundByItsTitle() {
         assertEquals(NoteRules.notebookOf(note("1", "x", source = smith)), NoteRules.notebookForBook("the wealth of nations"))
     }
+
+    // (2.21) Handwritten notes.
+
+    @Test
+    fun aHandwrittenNoteIsntEmptyAndReadsAsHandwriting() {
+        val n = Note("h1", "", 1, ink = "ink-1")
+        assertFalse(n.isEmpty)
+        assertTrue(n.handwritten)
+        assertEquals(NoteRules.HANDWRITTEN_LINE, n.plain)
+        assertEquals(listOf(n), NoteRules.view(listOf(n, Note("t1", "typed", 2)), filter = NoteFilter.HANDWRITTEN))
+    }
+
+    @Test
+    fun aHandwritingIdThatIsAPathIsDropped() {
+        assertEquals("", NoteRules.clean(Note("h1", "words", 1, ink = "../../shared_prefs/x")).ink)
+        assertEquals("ink-1", NoteRules.clean(Note("h1", "", 1, ink = "ink-1")).ink)
+    }
 }

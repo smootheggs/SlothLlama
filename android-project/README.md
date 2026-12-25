@@ -741,6 +741,36 @@ the pictures to `app/build/outputs/roborazzi/`.
   Note, or your first tab if Note is hidden; a tutor's on Chat. Look up's tone link still opens
   Tones when it's hidden, shown at the end of the row while you're there. Kept in app
   preferences (`bubble_tabs`, in backups); rules in `BubbleTabRules`, tested in BubbleUnitTests.
+  (2.21) **Handwritten notes** (`ui/ink`). A note can be written by hand: Notes' pen button, or
+  the bubble's **Write** tab (Write replaces Tones in the default tabs). A page is 1,000 × 1,414
+  units (A4's shape) whatever the screen; the screen fits its width and zooms to 5×. The page is
+  an `InkSurface`: finished strokes drawn underneath with Jetpack Ink's `CanvasStrokeRenderer`,
+  and Ink's `InProgressStrokesView` on top for the stroke under the pen (front-buffered, the
+  least delay the screen allows). The surface decides what each pointer does: a pen writes with
+  the tool (its eraser end, or the side button held, erases); a touch while a pen is down or for
+  400 ms after is a palm and ignored; a finger writes only while **Finger draws** is on (until a
+  pen is first used here), otherwise one finger moves the page and two move and zoom (a stroke the
+  first finger began is taken back). Tools: Pen and Brush (Ink's pressure pen, Brush broad),
+  Pencil and Marker (the marker, Pencil thinner and see-through), Highlight (the highlighter, its
+  overlaps not darkening), the eraser (whole strokes it touches), Select (a lasso holds strokes
+  60 % inside it; drag to move, kept on the page; Duplicate, Delete) and Shapes (line, arrow,
+  box, oval, drawn as even strokes). Six ink colours, each with a shade for light paper and one
+  for dark (`InkColour`); three widths; each tool remembers its own (`NotepadPrefs`, in backups).
+  Paper: white, cream, grey, black or eight more; ink called "Ink" flips black/white with the
+  paper. Undo and Redo (`InkHistory`, 100 steps), pages up to 100 (a removed page clears its
+  steps). **Read my writing** draws the page black on white and reads it with the photo reader
+  (`TextReader`, ML Kit's bundled models, nothing downloaded), to copy or use as the note's typed
+  words. **Save page as a picture**: a PNG to a file you pick (`CreateDocument`).
+  Storage: `files/ink/<id>.ink`, one file per note, written whole and atomically off the main
+  thread (`InkStore`), a moment after the last change and at once when the page goes. The format
+  is the app's own (`InkCodec`): "SLNK", a version, the doc's details as JSON, then each stroke's
+  tool, colour, width and points (tenths of a unit, ms gaps, pressure, tilt and orientation as a
+  byte each; about 9 bytes a point). A note holds the id in `Note.ink`; a handwritten note isn't
+  kept until something is written on it, and a deleted one's file goes once Undo has passed
+  (files no note names are swept after a day). The bubble's page is a draft (`ink/draft.ink`)
+  until **Save to Notes** gives it a note. In backups (`ink`, each file in Base64); Devices in step
+  carries the note but not its pages, and the note says so on the other device. Rules in
+  `InkRules`, `InkGeometry` and `InkCodec`, tested in InkUnitTests and NotesUnitTests.
   (1.85) **Export as Markdown** (Notes ⋯): the notebook you're looking at, or all notes, to a file
   you pick (`CreateDocument`), a heading per notebook, the quote as a block quote, lists as tasks.
   Nothing else is written or sent. On a book's SlothBooks page, **Your notes** shows the notes
@@ -858,6 +888,13 @@ the pictures to `app/build/outputs/roborazzi/`.
   being a press file (a snapshot can't pass for one); each paper in it is checked exactly as a
   paper from the Lobster is (known format, sizes capped, links only https, pictures redrawn here),
   and a file already taken isn't read again. Rules: `OneExpress`, tested in OneExpressUnitTests.
+- **Handwriting files are data** (2.21). A handwritten note's file is read by the app's own
+  Kotlin (`InkCodec`), never by a native parser: magic and version first, every count and size
+  capped (16 MB a file, 100 pages, 20,000 strokes a page, 10,000 points a stroke, 3 million in
+  all), positions clamped, and a file must carry the id it's filed under. Ids name files, so
+  only letters, digits, - and _ pass, wherever they come from (a note, a backup, another device);
+  anything else is dropped. A page leaves only as a PNG to a file you pick, and reading your
+  writing happens on the device.
 - **Message text can't open a turn** (1.63). Special tokens written in a message, a document or
   a web page ("<|im_start|>system", "<think>", "<start_of_turn>"…) are broken up before the
   model reads them, so text can't pose as the app's own instructions; only the chat template

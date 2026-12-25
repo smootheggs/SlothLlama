@@ -1,0 +1,90 @@
+package app.localmind.assistant.ui.ink
+
+import androidx.ink.brush.Brush
+import androidx.ink.brush.BrushFamily
+import androidx.ink.brush.InputToolType
+import androidx.ink.brush.SelfOverlap
+import androidx.ink.brush.StockBrushes
+import androidx.ink.strokes.MutableStrokeInputBatch
+import androidx.ink.strokes.Stroke
+import androidx.ink.strokes.StrokeInput
+import app.localmind.assistant.domain.ink.InkPoint
+import app.localmind.assistant.domain.ink.InkRules
+import app.localmind.assistant.domain.ink.InkStroke
+import app.localmind.assistant.domain.ink.InkTool
+
+/**
+ * (2.21) Between the notepad's own strokes ([InkStroke], what's saved) and Jetpack Ink's
+ * ([Stroke], what's drawn). Ink 1.0's stock brushes: the pressure pen (Pen, and Brush at a broad
+ * width, which tapers with pressure), the marker (Marker and Shapes, and Pencil, thinner and a
+ * little see-through) and the highlighter (see-through, and its own overlaps don't darken).
+ */
+object InkBrushes {
+    /** How closely a stroke's outline follows the points, in page units. */
+    private const val EPSILON = 0.08f
+
+    private val pen: BrushFamily by lazy { StockBrushes.pressurePen() }
+    private val marker: BrushFamily by lazy { StockBrushes.marker() }
+    private val highlighter: BrushFamily by lazy { StockBrushes.highlighter(selfOverlap = SelfOverlap.DISCARD) }
+
+    fun brush(tool: InkTool, argb: Int, size: Float): Brush {
+        val family = when (tool) {
+            InkTool.PEN, InkTool.BRUSH -> pen
+            InkTool.HIGHLIGHTER -> highlighter
+            else -> marker
+        }
+        val colour = when (tool) {
+            InkTool.PENCIL -> withAlpha(argb, 0xD0)
+            InkTool.HIGHLIGHTER -> withAlpha(argb, 0x6A)
+            else -> argb
+        }
+        return Brush.createWithColorIntArgb(family, colour, size, EPSILON)
+    }
+
+    fun brushFor(s: InkStroke, darkPaper: Boolean): Brush = brush(s.tool, InkRules.inkArgb(s.colour, darkPaper), s.size)
+
+    private fun withAlpha(argb: Int, alpha: Int): Int = (argb and 0x00FFFFFF) or (alpha shl 24)
+
+    /** [s] as an Ink stroke for drawing, or null if Ink won't take its points. */
+    fun toInk(s: InkStroke, darkPaper: Boolean): Stroke? = runCatching {
+        val hasPressure = s.points.all { it.pressure >= 0f }
+        val hasTilt = s.points.all { it.tilt >= 0f }
+        val hasOrientation = s.points.all { it.orientation >= 0f }
+        val type = if (hasPressure) InputToolType.STYLUS else InputToolType.TOUCH
+        val batch = MutableStrokeInputBatch()
+        for (p in s.points) {
+            batch.add(
+                type = type,
+                x = p.x,
+                y = p.y,
+                elapsedTimeMillis = p.t.toLong(),
+                pressure = if (hasPressure) p.pressure.coerceIn(0f, 1f) else StrokeInput.NO_PRESSURE,
+                tiltRadians = if (hasTilt) p.tilt else StrokeInput.NO_TILT,
+                orientationRadians = if (hasOrientation) p.orientation else StrokeInput.NO_ORIENTATION
+            )
+        }
+        Stroke(brushFor(s, darkPaper), batch)
+    }.getOrNull()
+
+    /** A stroke Ink drew, as the notepad keeps it: [meta]'s tool, colour and width with Ink's points. */
+    fun fromInk(stroke: Stroke, meta: InkStroke): InkStroke? {
+        val inputs = stroke.inputs
+        val n = inputs.size
+        if (n == 0) return null
+        val one = StrokeInput()
+        val start = inputs.populate(0, one).elapsedTimeMillis
+        val points = ArrayList<InkPoint>(n)
+        for (i in 0 until n) {
+            inputs.populate(i, one)
+            points += InkPoint(
+                x = one.x,
+                y = one.y,
+                t = (one.elapsedTimeMillis - start).coerceIn(0L, Int.MAX_VALUE.toLong()).toInt(),
+                pressure = if (one.hasPressure) one.pressure else InkRules.NONE,
+                tilt = if (one.hasTilt) one.tiltRadians else InkRules.NONE,
+                orientation = if (one.hasOrientation) one.orientationRadians else InkRules.NONE
+            )
+        }
+        return meta.copy(points = points)
+    }
+}

@@ -16,8 +16,8 @@ android {
         applicationId = "app.localmind.assistant"
         minSdk = 33 // required by the llama.cpp module
         targetSdk = 35
-        versionCode = 161
-        versionName = "2.20.0"
+        versionCode = 162
+        versionName = "2.21.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -150,6 +150,13 @@ dependencies {
     implementation(libs.androidx.activity.compose)
     // (2.15) The baseline profile (src/main/baseline-prof.txt) installed on a sideloaded install.
     implementation(libs.androidx.profileinstaller)
+    // (2.21) The handwriting notepad (Jetpack Ink: drawing under the pen with the least delay, the
+    // stock pen, marker and highlighter, and stroke shapes). Strokes are saved by the app's own
+    // checked format (InkCodec), so no Ink parser reads a file.
+    implementation(libs.androidx.ink.authoring)
+    implementation(libs.androidx.ink.brush)
+    implementation(libs.androidx.ink.rendering)
+    implementation(libs.androidx.ink.strokes)
     implementation(platform(libs.androidx.compose.bom))
     // (2.17) The trial build tries the newer Compose (1.9: lists as smooth as Views) before the
     // release does; the higher BOM wins for that build only.
