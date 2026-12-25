@@ -9,4 +9,12 @@ if ! diff <(sed 1d "$a") <(sed 1d "$b") > /dev/null; then
   diff <(sed 1d "$a") <(sed 1d "$b") || true
   exit 1
 fi
+# A text field's label lerps bodyLarge <-> bodySmall; lerp throws if their line heights mix em
+# and sp (the 2.19 Settings crash). Both must be in em.
+for role in bodyLarge bodySmall; do
+  if ! grep -E "^\s*$role = TextStyle\(.*lineHeight = [^,]*\.em" "$a" > /dev/null; then
+    echo "::error::SharedLook: $role's lineHeight must be in em (a text field's label lerps bodyLarge and bodySmall; em and sp can't mix)."
+    exit 1
+  fi
+done
 echo "SharedLook.kt: the same in both apps"

@@ -4,6 +4,17 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 2.26.2 and SlothLobster 1.32.1 — 2026-12-25
+
+**Settings opens again**
+
+- **Fixed: Settings crashed on open**, and so did every box with a floating label (the name
+  field in Settings → Home, the edit dialogs, adding a flashcard, the backup password, persona
+  editing; in SlothLobster its settings and the Listen and Watch forms). Since SlothLlama 2.19
+  and SlothLobster 1.31, the label's two sizes measured their line spacing in different units,
+  and blending one into the other as the label rises is not allowed, so the page crashed. Both
+  now use the same unit; nothing looks different. A check now stops the two drifting apart.
+
 ## SlothLlama 2.26.1 — 2026-12-25
 
 **The crash report outside Settings**

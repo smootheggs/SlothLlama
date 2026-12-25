@@ -156,6 +156,9 @@ New in 1.3:
   Settings at the rail's foot. On wide screens the Deck, Orders and Listen show two sheets side
   by side. **Compact rail** (Settings → Look) shows the icons without their names. Send, the
   main buttons and the radio's play button are white on OLED black, black on White.
+  (1.32.1) Material's bodyLarge and bodySmall keep their line heights in the same unit (em): a
+  text field's label blends one into the other, and mixing em with sp crashed every labelled
+  field from 1.31 on (`scripts/check-shared-look.sh` checks).
   (1.31) **One type with SlothLlama**: the Lobster bundles Roboto (SIL Open Font License,
   `docs/fonts`) and sets SlothLlama's type scale and five corners, both from `SharedLook.kt`, so
   the two apps' letters, sizes and spacing match on every phone. Before, each phone drew the

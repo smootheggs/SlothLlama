@@ -48,7 +48,9 @@ are a labelled bar pinned along the bottom on every device. (1.72.1) A row that 
 edge that has more (`Modifier.fadeEdges`), and device previews include Android's large text.
 (2.3; first released as 2.3.1, since 2.3.0 didn't build) **One look with the SlothLobster**, after Claude's new design: the greys live in
 `ui/theme/SharedLook.kt`, the same file in both apps (`scripts/check-shared-look.sh` flags any
-drift), neutral rather than green, with moss the Llama's one colour and coral the Lobster's.
+drift, and (2.26.2) checks that Material's bodyLarge and bodySmall keep their line heights in em:
+a text field's label blends the two, and em mixed with sp crashed every labelled field from 2.19
+until 2.26.2), neutral rather than green, with moss the Llama's one colour and coral the Lobster's.
 Beside the rail, a page sits in a rounded sheet (28 dp corners, an 8 dp gap); inside it the
 theme's canvas is the sheet, so pages need no change. The rail has no edge mark and no line: the
 place you're on has a soft moss pill, a white + starts a new chat, Search sits under it and

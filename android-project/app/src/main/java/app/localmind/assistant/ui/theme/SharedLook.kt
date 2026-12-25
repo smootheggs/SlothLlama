@@ -140,6 +140,12 @@ object SharedLook {
      * Material's text roles in the same Roboto, with no letter spacing, so a Text with no style
      * of its own, a dialog's title or a menu item matches the rest. A Text that sets only its
      * size takes [Typography.bodyLarge], whose line height is relative: 1.5× its size.
+     *
+     * (Llama 2.26.2, Lobster 1.32.1) [Typography.bodySmall]'s line height is relative too. A text
+     * field's label slides between bodyLarge (resting in the box) and bodySmall (raised to its
+     * edge) with `lerp`, which can't mix em and sp and throws: from Llama 2.19 / Lobster 1.31 every
+     * field with a label crashed its page (Settings, the edit dialogs, the Lobster's settings).
+     * The two must stay in the same unit; scripts/check-shared-look.sh checks.
      */
     fun typography(sans: FontFamily): Typography {
         val t = Typography()
@@ -152,7 +158,8 @@ object SharedLook {
             titleSmall = t.titleSmall.sans(),
             bodyLarge = TextStyle(fontFamily = sans, fontSize = 16.sp, lineHeight = 1.5.em),
             bodyMedium = TextStyle(fontFamily = sans, fontSize = 14.sp, lineHeight = 20.sp),
-            bodySmall = TextStyle(fontFamily = sans, fontSize = 13.sp, lineHeight = 18.sp),
+            // 18 sp at 13 sp, as before, in em so the label can slide from bodyLarge (see above).
+            bodySmall = TextStyle(fontFamily = sans, fontSize = 13.sp, lineHeight = (18f / 13f).em),
             labelLarge = TextStyle(fontFamily = sans, fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium),
             labelMedium = TextStyle(fontFamily = sans, fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.Medium),
             labelSmall = TextStyle(fontFamily = sans, fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.Medium)
