@@ -59,6 +59,24 @@ object ReplyTools {
     /** Everything offered rather than run. */
     val OFFERS = SAVES + ACTIONS
 
+    /** (2.32) A suggestion's field that says it was made in a chat holding outside text. */
+    const val OUTSIDE_FIELD = "outside"
+
+    /**
+     * (2.32) Why a question can't be offered to the Lobster, or null when it can: no links or
+     * query strings, no long encoded-looking strings (where a page could tuck in private words),
+     * no long runs of digits (a phone or account number), no e-mail addresses.
+     */
+    fun webProblem(q: String): String? = when {
+        Regex("(?i)(https?://|www\\.|\\b[a-z0-9-]+\\.(com|net|org|io|co|info|xyz|ru|cn)\\b)").containsMatchIn(q) -> "it holds a web address"
+        Regex("[?&][A-Za-z0-9_]+=").containsMatchIn(q) -> "it holds a query string"
+        Regex("[A-Za-z0-9+/_=-]{24,}").containsMatchIn(q) -> "it holds a long encoded-looking string"
+        // Nine digits or more, spaces and dashes aside (a date's eight are fine).
+        Regex("(?:\\d[\\s-]?){9,}").containsMatchIn(q) -> "it holds a long number"
+        Regex("[\\w.+-]+@[\\w-]+\\.[\\w.]+").containsMatchIn(q) -> "it holds an e-mail address"
+        else -> null
+    }
+
     /** (2.28) The longest question offered to the Lobster: short enough to show whole. */
     const val MAX_WEB_CHARS = 140
     /** (2.28) The longest timer offered: a day. */

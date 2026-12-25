@@ -529,7 +529,7 @@ class AtlasViewModel @Inject constructor(
         askInbox.post(
             LaunchRequest.Shared(
                 prompt = prompt,
-                document = attachments.textDocument("Atlas · ${c.english}", card),
+                document = attachments.textDocument("Atlas · ${c.english}", card, own = true),
                 personaId = personaId,
                 send = prompt.isNotBlank()
             )

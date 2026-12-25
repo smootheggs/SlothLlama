@@ -4,6 +4,20 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 2.32.0 — 2026-12-25
+
+**Outside text kept in its place**
+
+- **Hidden characters are taken out** of any text you didn't write (the Lobster's findings and
+  pages, shared articles, files, a photo's text) before it's kept or read by the model: the
+  invisible characters a page can use to hide instructions, the ones that make text read in a
+  different order than it shows, and the like. Everything you can see stays as it was.
+- **A chat holding outside text is more careful**: the model can't offer to remember anything
+  from it (it can offer a note instead), can't offer to send a question to the Lobster, and any
+  suggestion it does make there carries an amber line saying it came from such a chat.
+- **Web questions it offers stay plain**: no web addresses, query strings, long coded-looking
+  strings, long numbers or e-mail addresses, so nothing private can be tucked into one.
+
 ## SlothLlama 2.31.0 — 2026-12-25
 
 **The chat page in two bubbles**

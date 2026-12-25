@@ -112,6 +112,12 @@ data class GenerationRequest(
     val totalContextBudgetTokens: Int = 4096,
     /** Reasoning models only: think before answering (slower, sometimes smarter). */
     val allowThinking: Boolean = false,
+    /**
+     * (2.32) The chat holds text from outside (a page, a shared article, a file): the model may
+     * not offer to remember anything or to look anything up online in it, and other offers are
+     * marked as made in such a chat. Worked out from the messages, not told by the model.
+     */
+    val outsideText: Boolean = false,
     /** A tutor's language: its finished replies get their Pinyin / Jyutping checked against the dictionary. */
     val speechLanguage: app.localmind.assistant.domain.persona.SpeechLanguage? = null,
     /** The shape of the cards this persona writes (1.63); llama.cpp keeps a card to it once one starts. */

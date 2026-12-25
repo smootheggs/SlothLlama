@@ -114,9 +114,15 @@ class AttachmentStore @Inject constructor(
     }
 
     /** Text from elsewhere (shared from another app, brought by the Lobster) as a chat document. */
-    fun textDocument(name: String, text: String): DocumentText {
-        val fitted = fit(text, MAX_DOCUMENT_TOKENS)
-        return DocumentText(name = name.ifBlank { "Shared text" }, text = fitted, truncated = fitted.length < text.length)
+    /**
+     * A text to attach to a message. (2.32) [own]: the user's own words or the app's own card of
+     * their things; everything else counts as outside text (see [DocumentText.own]). Invisible
+     * characters are taken out either way ([app.localmind.assistant.domain.inference.UntrustedText]).
+     */
+    fun textDocument(name: String, text: String, own: Boolean = false): DocumentText {
+        val clean = app.localmind.assistant.domain.inference.UntrustedText.clean(text)
+        val fitted = fit(clean, MAX_DOCUMENT_TOKENS)
+        return DocumentText(name = name.ifBlank { "Shared text" }, text = fitted, truncated = fitted.length < clean.length, own = own)
     }
 
     /**

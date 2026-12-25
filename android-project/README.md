@@ -976,6 +976,17 @@ Each test starts the whole app, so these tests run with 3 GB and a fresh JVM eve
   only letters, digits, - and _ pass, wherever they come from (a note, a backup, another device);
   anything else is dropped. A page leaves only as a PNG to a file you pick, and reading your
   writing happens on the device.
+- **Outside text** (2.32). Text you didn't write (a page or findings the Lobster brought, a shared
+  article, a file, a photo's text) is cleaned of what a reader can't see before it's kept or
+  read: Unicode tag characters, zero-width and joiner characters, bidirectional overrides and
+  isolates, the byte-order mark, soft hyphens and control characters (`UntrustedText`; every
+  visible character, Chinese, kana, tone marks and emoji included, stays). Documents are marked as
+  your own (`own="yes"`: a note, a desk or book card, the calculator's numbers) or not; anything
+  unmarked, older messages included, counts as outside. In a chat holding outside text the model
+  can't offer to remember anything (it may offer a note), can't offer a question to the Lobster,
+  and every suggestion it makes there says so in amber; the tap checks the card again. In any
+  chat, a web question it offers may not hold a web address, a query string, a long encoded-looking
+  string, nine digits or more, or an e-mail address (`ReplyTools.webProblem`).
 - **Message text can't open a turn** (1.63). Special tokens written in a message, a document or
   a web page ("<|im_start|>system", "<think>", "<start_of_turn>"…) are broken up before the
   model reads them, so text can't pose as the app's own instructions; only the chat template

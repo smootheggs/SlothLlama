@@ -547,7 +547,7 @@ class DeskViewModel @Inject constructor(
                 // The card's forms are in the Trader's persona (1.50.1), so they aren't sent twice.
                 prompt = "Draft a first rule to test this idea, as simply as the idea allows. " +
                     "Say in one line how the rule tests the idea, then write the card. Use only the rule card forms you were given; don't work out any numbers.",
-                document = attachments.textDocument("Idea: ${idea.thesis.take(60)}", idea.asText() + "\n\n" + have),
+                document = attachments.textDocument("Idea: ${idea.thesis.take(60)}", idea.asText() + "\n\n" + have, own = true),
                 personaId = BuiltInPersonas.TRADER.id
             )
         )
@@ -664,7 +664,7 @@ class DeskViewModel @Inject constructor(
         askInbox.post(
             LaunchRequest.Shared(
                 prompt = prompt,
-                document = attachments.textDocument("SlothDesk: the week to ${f.sunday}", text),
+                document = attachments.textDocument("SlothDesk: the week to ${f.sunday}", text, own = true),
                 personaId = personaId,
                 send = prompt.isNotBlank()
             )
@@ -1000,7 +1000,7 @@ class DeskViewModel @Inject constructor(
         askInbox.post(
             LaunchRequest.Shared(
                 prompt = prompt,
-                document = attachments.textDocument("SlothDesk: ${rep.label}", text),
+                document = attachments.textDocument("SlothDesk: ${rep.label}", text, own = true),
                 personaId = personaId,
                 send = prompt.isNotBlank()
             )

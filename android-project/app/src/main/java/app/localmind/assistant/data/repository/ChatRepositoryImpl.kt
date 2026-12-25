@@ -251,6 +251,9 @@ class ChatRepositoryImpl @Inject constructor(
             // The engine keeps it within a third of the loaded context.
             maxOutputTokens = app.localmind.assistant.domain.chat.ReplyLengthRules.maxTokens(length, persona.maxOutputTokens, 0),
             allowThinking = assistantSettings.thinking.value,
+            // (2.32) Any document in the chat, this message included, that isn't the user's own.
+            outsideText = app.localmind.assistant.domain.attachments.Attachments.hasOutsideText(content) ||
+                existingMessages.any { app.localmind.assistant.domain.attachments.Attachments.hasOutsideText(it.content) },
             speechLanguage = persona.speech,
             // The Trader's and the Librarian's cards keep their lines (1.63), and (1.65) the
             // model may look things up as it answers where the tools are on for this persona.

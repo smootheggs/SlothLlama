@@ -329,7 +329,9 @@ class LlamaCppInferenceEngine @Inject constructor(
                 app.localmind.assistant.domain.tools.ReplyTools.instructions(
                     saves = true, wiki = replyTools.hasWikipedia(),
                     // (2.28) The calendar only when it may be read; the web only when the Lobster is set up.
-                    calendar = replyTools.canReadCalendar(), web = replyTools.canAskLobster()
+                    calendar = replyTools.canReadCalendar(),
+                    // (2.32) Not in a chat holding outside text: a page can't get its words sent on.
+                    web = replyTools.canAskLobster() && !request.outsideText
                 ) else request.personaSystemInstruction,
             totalContextBudgetTokens = loadedContext - if (photo != null) PHOTO_TOKENS else 0,
             maxOutputTokens = if (thinks) minOf(request.maxOutputTokens + THINKING_TOKENS, loadedContext / 2)
@@ -488,7 +490,7 @@ class LlamaCppInferenceEngine @Inject constructor(
                             calls++
                             val step = if (calls > app.localmind.assistant.domain.tools.ReplyTools.MAX_CALLS) {
                                 app.localmind.assistant.data.tools.ToolStep("That's the most lookups for one reply; answer with what you have.")
-                            } else replyTools.run(found.call, request.speechLanguage)
+                            } else replyTools.run(found.call, request.speechLanguage, outside = request.outsideText)
                             step.shown?.let { looked += it }
                             if (step.shown != null || step.proposal != null) emit(GenerationEvent.ToolUsed(step.shown, step.proposal))
                             val result = "\n<result>" + app.localmind.assistant.domain.tools.ReplyTools.resultText(

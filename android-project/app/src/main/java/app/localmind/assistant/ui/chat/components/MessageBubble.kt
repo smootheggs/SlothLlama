@@ -431,6 +431,11 @@ private fun Suggestion(p: app.localmind.assistant.domain.tools.Proposal, enabled
     ) {
         val (doIt, done, notDone) = app.localmind.assistant.domain.tools.ReplyTools.offerWords(p.kind)
         Text("Suggested", color = P.Muted, style = app.localmind.assistant.ui.theme.SlothType.Section)
+        // (2.32) Made in a chat holding outside text: a page may have put it there.
+        if (p.fields[app.localmind.assistant.domain.tools.ReplyTools.OUTSIDE_FIELD] == "1") Text(
+            "Suggested in a chat with outside text (a page, file or shared article): check it before you tap.",
+            color = P.Warning, style = app.localmind.assistant.ui.theme.SlothType.Small
+        )
         Text(p.label, color = P.Text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
         when (p.state) {
             app.localmind.assistant.domain.tools.Proposal.SAVED -> Text(done, color = P.Accent, fontSize = 13.sp)

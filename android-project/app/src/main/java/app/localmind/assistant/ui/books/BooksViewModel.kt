@@ -464,7 +464,7 @@ class BooksViewModel @Inject constructor(
         askInbox.post(
             LaunchRequest.Shared(
                 prompt = prompt,
-                document = attachments.textDocument("${book.title} · your card", text),
+                document = attachments.textDocument("${book.title} · your card", text, own = true),
                 personaId = personaId,
                 send = send
             )
@@ -484,7 +484,7 @@ class BooksViewModel @Inject constructor(
         askInbox.post(
             LaunchRequest.Shared(
                 prompt = prompt,
-                document = attachments.textDocument("Your shelf", LibrarianContext.forShelf(shelf.books.value, LocalDate.now())),
+                document = attachments.textDocument("Your shelf", LibrarianContext.forShelf(shelf.books.value, LocalDate.now()), own = true),
                 personaId = personaId,
                 send = send
             )

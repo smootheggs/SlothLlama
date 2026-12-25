@@ -149,7 +149,7 @@ class TradingViewModel @Inject constructor(
     private fun ask(prompt: String, title: String, text: String, personaId: String = BuiltInPersonas.TRADER.id) {
         askInbox.post(
             LaunchRequest.Shared(
-                prompt = prompt, document = attachments.textDocument(title, text), personaId = personaId, send = prompt.isNotBlank()
+                prompt = prompt, document = attachments.textDocument(title, text, own = true), personaId = personaId, send = prompt.isNotBlank()
             )
         )
     }

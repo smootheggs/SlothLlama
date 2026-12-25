@@ -178,7 +178,8 @@ class SecurePromptAssembler @Inject constructor(
     }
 
     fun sanitizeUntrustedPassage(raw: String, onInjectionDetected: () -> Unit): String {
-        var cleaned = raw
+        // (2.32) First what a reader can't see: tag characters, zero-width and bidi controls.
+        var cleaned = app.localmind.assistant.domain.inference.UntrustedText.clean(raw)
         for (pattern in injectionPatterns) {
             if (pattern.containsMatchIn(cleaned)) {
                 onInjectionDetected()

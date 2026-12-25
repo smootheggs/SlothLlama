@@ -60,7 +60,11 @@ class ReplyToolExecutor @Inject constructor(
     /** (2.28) Whether the model may offer to look something up online: the Lobster is set up. */
     fun canAskLobster(): Boolean = runCatching { mailbox.isReady }.getOrDefault(false)
 
-    suspend fun run(call: ReplyTools.Call?, language: SpeechLanguage?): ToolStep {
+    /**
+     * Runs [call]. (2.32) [outside]: the chat holds text from outside, so nothing is remembered,
+     * nothing is offered to the Lobster, and what is offered says it was offered in such a chat.
+     */
+    suspend fun run(call: ReplyTools.Call?, language: SpeechLanguage?, outside: Boolean = false): ToolStep {
         if (call == null) return ToolStep("That call wasn't understood. Write it as <tool>{\"name\": \"…\", \"args\": {…}}</tool>, or answer without it.")
         return try {
             when (call.name) {
@@ -73,8 +77,8 @@ class ReplyToolExecutor @Inject constructor(
                 ReplyTools.WIKIPEDIA -> wikipediaLookup(call.arg("title").ifEmpty { call.arg("query") }, call.arg("find"))
                 ReplyTools.CALENDAR -> calendarLookup(call)
                 ReplyTools.FLASHCARDS -> flashcardsLookup(call.arg("query"))
-                ReplyTools.CARD, ReplyTools.NOTE, ReplyTools.REMEMBER -> propose(call, language)
-                ReplyTools.TIMER, ReplyTools.ALARM, ReplyTools.WEB -> offer(call)
+                ReplyTools.CARD, ReplyTools.NOTE, ReplyTools.REMEMBER -> marked(propose(call, language, outside), outside)
+                ReplyTools.TIMER, ReplyTools.ALARM, ReplyTools.WEB -> marked(offer(call, outside), outside)
                 else -> ToolStep("There's no tool called ${call.name}.")
             }
         } catch (e: CancellationException) {
@@ -199,6 +203,12 @@ class ReplyToolExecutor @Inject constructor(
         )
     }
 
+    /** (2.32) An offer made in a chat holding outside text says so on its card. */
+    private fun marked(step: ToolStep, outside: Boolean): ToolStep {
+        val p = step.proposal ?: return step
+        return if (outside) ToolStep(step.forModel, step.shown, p.copy(fields = p.fields + (ReplyTools.OUTSIDE_FIELD to "1"))) else step
+    }
+
     /** (2.29) One card for the model: the term, its reading, its meaning and its language. */
     private fun cardLine(c: app.localmind.assistant.data.study.Flashcard): String =
         "- ${c.term} ${c.pronunciation}: ${c.meaning} (${c.language.label})".take(160)
@@ -207,7 +217,7 @@ class ReplyToolExecutor @Inject constructor(
      * (2.28) A timer, an alarm or a question for the Lobster, offered under the reply. Nothing
      * happens until you tap it; the question shown is the whole of what would be sent.
      */
-    private fun offer(call: ReplyTools.Call): ToolStep {
+    private fun offer(call: ReplyTools.Call, outside: Boolean): ToolStep {
         val label = call.arg("label").take(40).ifEmpty { null }
         val (shown, fields) = when (call.name) {
             ReplyTools.TIMER -> {
@@ -222,8 +232,11 @@ class ReplyToolExecutor @Inject constructor(
             }
             else -> {
                 if (!canAskLobster()) return ToolStep("The SlothLobster isn't set up, so nothing can be looked up online. Answer with what you know and say it may be out of date.")
+                // (2.32) Not from a chat holding outside text: a page can't get its words sent on.
+                if (outside) return ToolStep("Nothing is offered to the Lobster in a chat that holds text from outside. The user can ask it themselves from the message box.")
                 val q = ReplyTools.webQuestion(call)
                 if (q.length < 3) return ToolStep("Looking something up needs a question.")
+                ReplyTools.webProblem(q)?.let { return ToolStep("That question wasn't offered: $it. Ask a short plain question.") }
                 "Ask the Lobster to look up: $q" to mapOf("question" to q)
             }
         }
@@ -243,7 +256,7 @@ class ReplyToolExecutor @Inject constructor(
     }
 
     /** A save becomes a suggestion; nothing is written until you tap it. */
-    private fun propose(call: ReplyTools.Call, language: SpeechLanguage?): ToolStep {
+    private fun propose(call: ReplyTools.Call, language: SpeechLanguage?, outside: Boolean): ToolStep {
         val (label, fields) = when (call.name) {
             ReplyTools.CARD -> {
                 val term = call.arg("term").take(60)
@@ -260,6 +273,8 @@ class ReplyToolExecutor @Inject constructor(
             }
             else -> {
                 if (!memory.enabled.value) return ToolStep("Memory is off on this tablet (Settings → Memory), so nothing can be remembered.")
+                // (2.32) A page in the chat could have written it: offer a note instead.
+                if (outside) return ToolStep("Nothing is remembered in a chat that holds text from outside (a page, a shared article, a file). Offer it as a note instead if it's worth keeping.")
                 val fact = call.arg("fact").take(200)
                 if (fact.isEmpty()) return ToolStep("Nothing to remember was given.")
                 "Remember: $fact" to mapOf("fact" to fact)
@@ -300,8 +315,12 @@ class ReplyToolExecutor @Inject constructor(
             "Saved to Notes 📝"
         }
         ReplyTools.REMEMBER -> {
-            memory.add(p.fields["fact"].orEmpty())
-            "Remembered"
+            // (2.32) Never from a chat holding outside text, even if such a card were stored.
+            if (p.fields[ReplyTools.OUTSIDE_FIELD] == "1") "Not remembered: it came from a chat with outside text"
+            else {
+                memory.add(p.fields["fact"].orEmpty())
+                "Remembered"
+            }
         }
         // (2.28) What you tapped is what happens: the fields shown on the suggestion, checked again.
         ReplyTools.TIMER -> {
@@ -318,6 +337,9 @@ class ReplyToolExecutor @Inject constructor(
         ReplyTools.WEB -> {
             val text = LookUpRules.orderText(p.fields["question"].orEmpty()).take(ReplyTools.MAX_WEB_CHARS)
             if (text.length < 3) "Nothing to look up"
+            // (2.32) Checked again on the tap, from what the card shows.
+            else if (ReplyTools.webProblem(text) != null) "Not sent: ${ReplyTools.webProblem(text)}"
+            else if (p.fields[ReplyTools.OUTSIDE_FIELD] == "1") "Not sent: it came from a chat with outside text"
             else if (!canAskLobster()) "The Lobster isn't set up (Lobster page)"
             else {
                 val order = mailbox.send(OrderKind.RESEARCH, text)
