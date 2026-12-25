@@ -779,6 +779,15 @@ the pictures to `app/build/outputs/roborazzi/`.
   回宫格, 九宫格 (110-unit squares, eight to a row), pinyin four-line groups, 原稿用紙. For this
   page or every page; new pages copy the page you're on, new notes the last choice
   (`NotepadPrefs.template`). Tested in InkTemplateUnitTests.
+  (2.23) **Trace sheets** (Paper → Lines → Trace sheet, or ⋯ → Make a trace sheet): characters
+  typed, pasted or taken from flashcards (due soonest first), Chinese characters only, each once,
+  up to 40 (`TraceRules.chars`, beyond the basic plane too). A page holds eight rows: the character
+  solid, then 0–4 grey copies, then empty squares to six, in 米, 田, 回 or 九宫格; Jyutping and/or
+  Pinyin to the left, looked up once with `ChineseDictionary.romanize` and kept on the page
+  (`InkPage.trace`, a `TraceSheet`, cleaned on reading: Chinese characters only, readings to
+  letters, digits and tone marks, squares and counts from the known set). Characters are drawn in
+  the device's own font. The sheet replaces an empty page or goes after the open one
+  (`InkRules.placeSheets`). Tested in TraceSheetUnitTests.
   (1.85) **Export as Markdown** (Notes ⋯): the notebook you're looking at, or all notes, to a file
   you pick (`CreateDocument`), a heading per notebook, the quote as a block quote, lists as tasks.
   Nothing else is written or sent. On a book's SlothBooks page, **Your notes** shows the notes

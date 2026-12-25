@@ -4,7 +4,9 @@ import android.content.Context
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.localmind.assistant.data.dictionary.ChineseDictionary
 import app.localmind.assistant.data.ink.InkStore
+import app.localmind.assistant.data.local.LocalMindDao
 import app.localmind.assistant.data.ink.NotepadPrefs
 import app.localmind.assistant.data.ocr.TextReader
 import app.localmind.assistant.data.tools.NotesStore
@@ -22,6 +24,10 @@ import app.localmind.assistant.domain.ink.Paper
 import app.localmind.assistant.domain.ink.ShapeKind
 import app.localmind.assistant.domain.notes.Note
 import app.localmind.assistant.domain.ocr.OcrScript
+import app.localmind.assistant.domain.persona.SpeechLanguage
+import app.localmind.assistant.domain.ink.TraceReadings
+import app.localmind.assistant.domain.ink.TraceRow
+import app.localmind.assistant.domain.ink.TraceRules
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
@@ -76,7 +82,9 @@ class NotepadViewModel @Inject constructor(
     private val store: InkStore,
     private val prefs: NotepadPrefs,
     private val notes: NotesStore,
-    private val reader: TextReader
+    private val reader: TextReader,
+    private val dictionary: ChineseDictionary,
+    private val dao: LocalMindDao
 ) : ViewModel() {
 
     private val _ui = MutableStateFlow(
@@ -229,6 +237,58 @@ class NotepadViewModel @Inject constructor(
         setDoc(next, s.selection)
     }
 
+    // (2.23) Trace sheets.
+
+    /** How the last trace sheet was made, for the builder to start from. */
+    fun traceDefaults(): Triple<InkTemplate, Int, TraceReadings> = Triple(prefs.traceSquare, prefs.traceCount, prefs.traceReadings)
+
+    /** Characters from your flashcards, the ones due soonest first. */
+    suspend fun cardCharacters(): String = withContext(Dispatchers.IO) {
+        val cards = runCatching { dao.getAllVocabulary() }.getOrDefault(emptyList()).sortedBy { it.nextReviewAt }
+        TraceRules.chars(cards.joinToString("") { it.term }).take(CARD_CHARS).joinToString("")
+    }
+
+    /**
+     * A trace sheet for the characters in [text]: a page for every few, with their Pinyin and
+     * Jyutping from the dictionary on the device. It takes the open page's place if that's empty,
+     * or goes after it.
+     */
+    fun makeTraceSheet(text: String, square: InkTemplate, traces: Int, readings: TraceReadings) {
+        val chars = TraceRules.chars(text)
+        if (chars.isEmpty()) {
+            _ui.update { it.copy(message = "Type some Chinese characters first.") }
+            return
+        }
+        prefs.traceSquare = square
+        prefs.traceCount = traces
+        prefs.traceReadings = readings
+        viewModelScope.launch {
+            val rows = chars.map { ch ->
+                TraceRow(
+                    ch,
+                    pinyin = if (readings == TraceReadings.JYUTPING || readings == TraceReadings.NONE) "" else readingOf(ch, SpeechLanguage.MANDARIN),
+                    jyutping = if (readings == TraceReadings.PINYIN || readings == TraceReadings.NONE) "" else readingOf(ch, SpeechLanguage.CANTONESE)
+                )
+            }
+            val s = _ui.value
+            val doc = s.doc ?: return@launch
+            val sheets = TraceRules.pages(rows, square, traces, readings)
+            val (next, at) = InkRules.placeSheets(doc, s.page, sheets, store::newPageId, System.currentTimeMillis())
+            if (next === doc) {
+                _ui.update { it.copy(message = "A note holds up to ${InkRules.MAX_PAGES} pages.") }
+                return@launch
+            }
+            setDoc(next)
+            _ui.update { it.copy(page = at, message = "Trace sheet ready: ${chars.size} ${if (chars.size == 1) "character" else "characters"}.") }
+        }
+    }
+
+    /** One character's reading, or "" when the dictionary doesn't have it. */
+    private suspend fun readingOf(ch: String, language: SpeechLanguage): String {
+        val r = runCatching { dictionary.romanize(ch, language) }.getOrDefault("").trim()
+        return if (r.isEmpty() || r == ch) "" else TraceRules.cleanReading(r)
+    }
+
     fun goToPage(index: Int) {
         val doc = _ui.value.doc ?: return
         if (index !in doc.pages.indices) return
@@ -363,5 +423,6 @@ class NotepadViewModel @Inject constructor(
         private const val SAVE_AFTER_MS = 600L
         private const val PICTURE_WIDTH = 2000
         private const val READ_WIDTH = 1600
+        private const val CARD_CHARS = 16
     }
 }

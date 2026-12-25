@@ -16,6 +16,10 @@ import app.localmind.assistant.domain.ink.InkTemplates
 import app.localmind.assistant.domain.ink.InkTool
 import app.localmind.assistant.domain.ink.MarkWeight
 import app.localmind.assistant.domain.ink.TemplateMark
+import app.localmind.assistant.domain.ink.TraceCell
+import app.localmind.assistant.domain.ink.TraceReadings
+import app.localmind.assistant.domain.ink.TraceRules
+import app.localmind.assistant.domain.ink.TraceSheet
 
 /**
  * (2.21) Drawing a page: the paper and (2.22) its printed lines in page units on a canvas
@@ -34,12 +38,60 @@ object InkPainter {
     fun drawPaper(canvas: Canvas, paperArgb: Int, page: InkPage, dark: Boolean, pxPerUnit: Float) {
         canvas.drawRect(0f, 0f, InkRules.PAGE_W, InkRules.PAGE_H, Paint().apply { color = paperArgb })
         drawTemplate(canvas, InkTemplate.of(page.template), dark, pxPerUnit)
+        page.trace?.let { drawTrace(canvas, it, dark, pxPerUnit) }
     }
 
     /** (2.22) [template]'s lines, coloured for light or [dark] paper. */
     fun drawTemplate(canvas: Canvas, template: InkTemplate, dark: Boolean, pxPerUnit: Float) {
         if (template == InkTemplate.BLANK) return
-        val list = synchronized(marks) { marks.getOrPut(template) { InkTemplates.marks(template) } }
+        drawMarks(canvas, synchronized(marks) { marks.getOrPut(template) { InkTemplates.marks(template) } }, dark, pxPerUnit)
+    }
+
+    /**
+     * (2.23) A trace sheet: each row's practice squares, the character solid in the first and grey
+     * in the next few, and its readings to the left. Characters come from the device's own fonts.
+     */
+    fun drawTrace(canvas: Canvas, sheet: TraceSheet, dark: Boolean, pxPerUnit: Float) {
+        val square = InkTemplate.of(sheet.square)
+        val cells = TraceRules.cells(sheet)
+        drawMarks(canvas, cells.flatMap { InkTemplates.square(square, it.left, it.top, it.size) }, dark, pxPerUnit)
+        val ink = InkRules.inkArgb(InkColour.INK, dark)
+        val solid = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = ink
+            textAlign = Paint.Align.CENTER
+            textSize = TraceRules.CELL * 0.74f
+            typeface = Typeface.DEFAULT
+        }
+        val faint = Paint(solid).apply { color = (ink and 0x00FFFFFF) or (0x3A shl 24) }
+        val fm = solid.fontMetrics
+        val lift = (fm.ascent + fm.descent) / 2
+        for (c in cells) {
+            val paint = when (c.kind) {
+                TraceCell.Kind.SOLID -> solid
+                TraceCell.Kind.TRACE -> faint
+                TraceCell.Kind.EMPTY -> continue
+            }
+            canvas.drawText(sheet.rows[c.row].char, c.left + c.size / 2, c.top + c.size / 2 - lift, paint)
+        }
+        val readings = TraceReadings.of(sheet.readings)
+        if (readings == TraceReadings.NONE) return
+        val jyut = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = InkRules.inkArgb(InkColour.GREEN, dark); textSize = 24f }
+        val pin = Paint(jyut).apply { color = InkRules.inkArgb(InkColour.BLUE, dark) }
+        sheet.rows.forEachIndexed { i, row ->
+            val (x, mid) = TraceRules.labelAt(i)
+            when (readings) {
+                TraceReadings.BOTH -> {
+                    canvas.drawText(row.jyutping, x, mid - 6f, jyut)
+                    canvas.drawText(row.pinyin, x, mid + 24f, pin)
+                }
+                TraceReadings.JYUTPING -> canvas.drawText(row.jyutping, x, mid + 9f, jyut)
+                TraceReadings.PINYIN -> canvas.drawText(row.pinyin, x, mid + 9f, pin)
+                TraceReadings.NONE -> Unit
+            }
+        }
+    }
+
+    private fun drawMarks(canvas: Canvas, list: List<TemplateMark>, dark: Boolean, pxPerUnit: Float) {
         val hairline = 1f / pxPerUnit.coerceAtLeast(0.01f)
         val dash = DashPathEffect(floatArrayOf(6f, 5f), 0f)
         val linePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }

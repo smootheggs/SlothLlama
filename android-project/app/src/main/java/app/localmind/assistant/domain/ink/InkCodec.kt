@@ -49,7 +49,7 @@ object InkCodec {
     )
 
     @Serializable
-    private data class PageMeta(val id: String, val template: String = InkRules.BLANK)
+    private data class PageMeta(val id: String, val template: String = InkRules.BLANK, val trace: TraceSheet? = null)
 
     fun encode(doc: InkDoc): ByteArray {
         val bytes = ByteArrayOutputStream()
@@ -58,7 +58,7 @@ object InkCodec {
             out.writeByte(VERSION)
             val meta = Meta(
                 id = doc.id, paper = doc.paper.name, paperArgb = doc.paperArgb, createdAt = doc.createdAt, updatedAt = doc.updatedAt,
-                pages = doc.pages.map { PageMeta(it.id, it.template) }
+                pages = doc.pages.map { PageMeta(it.id, it.template, it.trace) }
             )
             val metaBytes = json.encodeToString(Meta.serializer(), meta).toByteArray(Charsets.UTF_8)
             out.writeInt(metaBytes.size)
@@ -139,7 +139,7 @@ object InkCodec {
                 if (total > MAX_TOTAL_POINTS) return null
                 strokes += s
             }
-            InkPage(pageId, strokes, pm.template.take(40))
+            InkPage(pageId, strokes, pm.template.take(40), pm.trace?.let(TraceRules::clean))
         }
         return InkDoc(id, pages, paper, meta.paperArgb, meta.createdAt, meta.updatedAt)
     }

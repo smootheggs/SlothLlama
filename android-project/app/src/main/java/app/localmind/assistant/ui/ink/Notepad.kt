@@ -122,6 +122,14 @@ import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import app.localmind.assistant.domain.ink.InkTemplate
 import app.localmind.assistant.domain.ink.TemplateGroup
+import androidx.compose.material.icons.outlined.Translate
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
+import app.localmind.assistant.domain.ink.TraceReadings
+import app.localmind.assistant.domain.ink.TraceRow
+import app.localmind.assistant.domain.ink.TraceRules
+import app.localmind.assistant.domain.ink.TraceSheet
+import app.localmind.assistant.ui.common.SlothField
 
 /**
  * (2.21) A handwritten note, full page: the tools down the left and the pages down the right when
@@ -157,6 +165,7 @@ fun NotepadScreen(
         }
     }
     var paperOpen by rememberSaveable { mutableStateOf(false) }
+    var traceOpen by rememberSaveable { mutableStateOf(false) }
     var confirmRemove by rememberSaveable { mutableStateOf(false) }
     val savePicture = rememberSavePicture(vm)
 
@@ -167,6 +176,7 @@ fun NotepadScreen(
                 ui = ui, title = title, closeIsBack = closeIsBack, onClose = { vm.flush(); onClose() },
                 wide = wide, full = full, onFull = onFull, vm = vm,
                 onPaper = { paperOpen = true }, onSavePicture = savePicture, onRemovePage = { confirmRemove = true },
+                onTrace = { traceOpen = true },
                 extraMenu = extraMenu
             )
             HorizontalDivider(color = P.Border)
@@ -200,7 +210,8 @@ fun NotepadScreen(
         }
         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
     }
-    if (paperOpen) PaperSheet(ui, vm, onDismiss = { paperOpen = false })
+    if (paperOpen) PaperSheet(ui, vm, onDismiss = { paperOpen = false }, onTrace = { paperOpen = false; traceOpen = true })
+    if (traceOpen) TraceBuilderSheet(vm, onDismiss = { traceOpen = false })
     ReadSheet(ui, vm, onUseText)
     if (confirmRemove) {
         AlertDialog(
@@ -238,6 +249,7 @@ fun WritePane(
         }
     }
     var paperOpen by rememberSaveable { mutableStateOf(false) }
+    var traceOpen by rememberSaveable { mutableStateOf(false) }
     Box(modifier.background(P.Canvas)) {
         Column(Modifier.fillMaxSize()) {
             ToolRow(ui, vm, onPaper = { paperOpen = true }, compact = true)
@@ -260,7 +272,8 @@ fun WritePane(
         }
         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = 64.dp))
     }
-    if (paperOpen) PaperSheet(ui, vm, onDismiss = { paperOpen = false })
+    if (paperOpen) PaperSheet(ui, vm, onDismiss = { paperOpen = false }, onTrace = { paperOpen = false; traceOpen = true })
+    if (traceOpen) TraceBuilderSheet(vm, onDismiss = { traceOpen = false })
     ReadSheet(ui, vm, onUseText)
 }
 
@@ -334,6 +347,7 @@ private fun NotepadBar(
     onPaper: () -> Unit,
     onSavePicture: () -> Unit,
     onRemovePage: () -> Unit,
+    onTrace: () -> Unit,
     extraMenu: @Composable ColumnScope.(dismiss: () -> Unit) -> Unit
 ) {
     var menu by remember { mutableStateOf(false) }
@@ -369,7 +383,8 @@ private fun NotepadBar(
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, modifier = Modifier.background(P.Elevated)) {
                 MenuRow(Icons.Outlined.TextFields, "Read my writing") { menu = false; vm.readWriting() }
                 MenuRow(Icons.Outlined.Image, "Save page as a picture") { menu = false; onSavePicture() }
-                if (!wide) MenuRow(Icons.Outlined.Description, "Paper") { menu = false; onPaper() }
+                if (!wide) MenuRow(Icons.Outlined.Description, "Paper and lines") { menu = false; onPaper() }
+                MenuRow(Icons.Outlined.Translate, "Make a trace sheet") { menu = false; onTrace() }
                 MenuRow(Icons.Outlined.LayersClear, "Clear this page") { menu = false; vm.clearPage() }
                 if ((ui.doc?.pages?.size ?: 1) > 1) MenuRow(Icons.Outlined.Delete, "Remove this page") { menu = false; onRemovePage() }
                 extraMenu { menu = false }
@@ -666,7 +681,7 @@ private fun OptionsSheet(ui: NotepadUi, vm: NotepadViewModel, onDismiss: () -> U
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun PaperSheet(ui: NotepadUi, vm: NotepadViewModel, onDismiss: () -> Unit) {
+private fun PaperSheet(ui: NotepadUi, vm: NotepadViewModel, onDismiss: () -> Unit, onTrace: () -> Unit) {
     val doc = ui.doc ?: return
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = P.Card) {
         Column(
@@ -686,14 +701,14 @@ private fun PaperSheet(ui: NotepadUi, vm: NotepadViewModel, onDismiss: () -> Uni
                     PaperDot(Color(argb), "Colour ${i + 1}", doc.paper == Paper.MORE && (doc.paperArgb or OPAQUE) == argb) { vm.setPaper(Paper.MORE, argb) }
                 }
             }
-            PaperExtras(ui, vm)
+            PaperExtras(ui, vm, onTrace)
         }
     }
 }
 
 /** (2.22) The printed lines: for this page or every page, by group, each drawn as it will look. */
 @Composable
-private fun PaperExtras(ui: NotepadUi, vm: NotepadViewModel) {
+private fun PaperExtras(ui: NotepadUi, vm: NotepadViewModel, onTrace: () -> Unit) {
     val current = InkTemplate.of(ui.current?.template)
     var everyPage by rememberSaveable { mutableStateOf(false) }
     val pages = ui.doc?.pages?.size ?: 1
@@ -711,6 +726,8 @@ private fun PaperExtras(ui: NotepadUi, vm: NotepadViewModel) {
     TemplateGroup.entries.forEach { g ->
         SectionLabel(g.label)
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // (2.23) The trace sheet leads the Chinese and Japanese row: it makes pages rather than lines.
+            if (g == TemplateGroup.CJK) TraceTile(ui.paperArgb, onTrace)
             InkTemplate.entries.filter { it.group == g }.forEach { t ->
                 TemplateTile(t, ui.paperArgb, t == current) { vm.setTemplate(t, everyPage) }
             }
@@ -758,6 +775,95 @@ private fun PaperDot(colour: Color, label: String, on: Boolean, onClick: () -> U
     ) {
         Box(Modifier.size(40.dp).clip(CircleShape).background(colour).border(if (on) 3.dp else 1.dp, if (on) P.Accent else P.BorderStrong, CircleShape))
         Text(label, color = if (on) P.Accent else P.Muted, style = SlothType.Label, maxLines = 1)
+    }
+}
+
+/** (2.23) The tile that opens the trace sheet builder, drawn as a small sheet. */
+@Composable
+private fun TraceTile(paperArgb: Int, onClick: () -> Unit) {
+    val dark = InkRules.isDark(paperArgb)
+    val sample = remember { TraceSheet(listOf(TraceRow("水"), TraceRow("火"), TraceRow("木")), InkTemplate.MI.id, 2, TraceReadings.NONE.id) }
+    Column(
+        Modifier.width(80.dp).clip(SlothShapes.Row).clickable(role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = "Trace sheet: make pages of characters to write over" }.padding(4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Canvas(
+            Modifier.fillMaxWidth().aspectRatio(InkRules.PAGE_W / InkRules.PAGE_H).clip(SlothShapes.Tag)
+                .border(1.dp, P.Accent, SlothShapes.Tag)
+        ) {
+            val k = size.width / InkRules.PAGE_W
+            drawIntoCanvas { c ->
+                val native = c.nativeCanvas
+                native.drawColor(paperArgb)
+                native.save()
+                native.scale(k, k)
+                InkPainter.drawTrace(native, sample, dark, k)
+                native.restore()
+            }
+        }
+        Text("Trace sheet…", color = P.Accent, style = SlothType.Label, maxLines = 1)
+    }
+}
+
+/**
+ * (2.23) Making a trace sheet: the characters (typed, pasted or from your flashcards), the squares,
+ * how many grey copies to write over, and which readings to print.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun TraceBuilderSheet(vm: NotepadViewModel, onDismiss: () -> Unit) {
+    val defaults = remember { vm.traceDefaults() }
+    var text by rememberSaveable { mutableStateOf("") }
+    var square by rememberSaveable { mutableStateOf(defaults.first) }
+    var traces by rememberSaveable { mutableStateOf(defaults.second) }
+    var readings by rememberSaveable { mutableStateOf(defaults.third) }
+    val scope = rememberCoroutineScope()
+    val count = TraceRules.chars(text).size
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = P.Card) {
+        Column(
+            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 20.dp).navigationBarsPadding(),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Text("Trace sheet", color = P.Text, style = SlothType.Title, modifier = Modifier.semantics { heading() })
+            Text(
+                "Each character gets a row: written once in full, then in grey to write over, then empty squares to try on your own. " +
+                    "Readings come from the dictionary on the device.",
+                color = P.Muted, style = SlothType.Small
+            )
+            SlothField(
+                text, { text = it }, label = "Characters to practise", placeholder = "凍檸茶",
+                hint = when {
+                    count == 0 -> "Chinese characters only; anything else is skipped."
+                    count >= TraceRules.MAX_CHARS -> "$count characters (the most one sheet takes)"
+                    else -> "$count ${if (count == 1) "character" else "characters"}"
+                },
+                max = 300
+            )
+            SlothLink("From my flashcards, due soonest first") {
+                scope.launch {
+                    val cards = vm.cardCharacters()
+                    if (cards.isNotEmpty()) text = cards
+                }
+            }
+            SectionLabel("Squares")
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TraceRules.SQUARES.forEach { t -> SlothChip(t.label, on = square == t, spoken = t.spoken) { square = t } }
+            }
+            SectionLabel("Grey copies to write over")
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                (0..TraceRules.MAX_TRACES).forEach { n -> SlothChip("$n", on = traces == n) { traces = n } }
+            }
+            SectionLabel("Readings")
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TraceReadings.entries.forEach { r -> SlothChip(r.label, on = readings == r) { readings = r } }
+            }
+            SlothButton("Make sheet", primary = true, enabled = count > 0, modifier = Modifier.fillMaxWidth()) {
+                vm.makeTraceSheet(text, square, traces, readings)
+                onDismiss()
+            }
+        }
     }
 }
 

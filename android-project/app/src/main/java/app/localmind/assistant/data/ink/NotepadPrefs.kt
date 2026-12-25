@@ -8,6 +8,8 @@ import app.localmind.assistant.domain.ink.InkTemplate
 import app.localmind.assistant.domain.ink.InkTool
 import app.localmind.assistant.domain.ink.Paper
 import app.localmind.assistant.domain.ink.ShapeKind
+import app.localmind.assistant.domain.ink.TraceReadings
+import app.localmind.assistant.domain.ink.TraceRules
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -52,6 +54,19 @@ class NotepadPrefs @Inject constructor(@ApplicationContext context: Context) {
         get() = InkTemplate.of(prefs.getString(TEMPLATE, null)).id
         set(v) = prefs.edit().putString(TEMPLATE, InkTemplate.of(v).id).apply()
 
+    /** (2.23) How the last trace sheet was made: its squares, grey copies and readings. */
+    var traceSquare: InkTemplate
+        get() = InkTemplate.of(prefs.getString(TRACE_SQUARE, null)).takeIf { it in TraceRules.SQUARES } ?: InkTemplate.MI
+        set(v) = prefs.edit().putString(TRACE_SQUARE, v.id).apply()
+
+    var traceCount: Int
+        get() = prefs.getInt(TRACE_COUNT, 2).coerceIn(0, TraceRules.MAX_TRACES)
+        set(v) = prefs.edit().putInt(TRACE_COUNT, v.coerceIn(0, TraceRules.MAX_TRACES)).apply()
+
+    var traceReadings: TraceReadings
+        get() = TraceReadings.of(prefs.getString(TRACE_READINGS, null))
+        set(v) = prefs.edit().putString(TRACE_READINGS, v.id).apply()
+
     var paper: Paper
         get() = enumOr(prefs.getString(PAPER, null), Paper.WHITE).takeIf { it != Paper.MORE } ?: Paper.WHITE
         set(v) = prefs.edit().putString(PAPER, v.name).apply()
@@ -67,5 +82,8 @@ class NotepadPrefs @Inject constructor(@ApplicationContext context: Context) {
         private const val PEN_SEEN = "pen_seen"
         private const val PAPER = "paper"
         private const val TEMPLATE = "template"
+        private const val TRACE_SQUARE = "trace_square"
+        private const val TRACE_COUNT = "trace_count"
+        private const val TRACE_READINGS = "trace_readings"
     }
 }

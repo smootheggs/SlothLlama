@@ -74,11 +74,15 @@ data class InkStroke(
     val points: List<InkPoint>
 )
 
-/** A page: its strokes, and the lines printed on it ([template], "blank" for none). */
+/**
+ * A page: its strokes, and the lines printed on it ([template], "blank" for none). (2.23) A trace
+ * sheet's page also carries its characters ([trace]), printed under the writing.
+ */
 data class InkPage(
     val id: String,
     val strokes: List<InkStroke> = emptyList(),
-    val template: String = InkRules.BLANK
+    val template: String = InkRules.BLANK,
+    val trace: TraceSheet? = null
 )
 
 /** A handwritten note's pages. */
@@ -160,6 +164,24 @@ object InkRules {
         val at = (after + 1).coerceIn(0, doc.pages.size)
         val template = doc.pages.getOrNull(after)?.template ?: BLANK
         return doc.copy(pages = doc.pages.toMutableList().apply { add(at, newPage(pageId, template)) }, updatedAt = now)
+    }
+
+    /**
+     * (2.23) Trace sheets put in after page [at] (or in its place, if it's empty and plain), up to
+     * [MAX_PAGES]; [ids] gives each new page its id. Returns the doc and the first sheet's index.
+     */
+    fun placeSheets(doc: InkDoc, at: Int, sheets: List<TraceSheet>, ids: () -> String, now: Long): Pair<InkDoc, Int> {
+        if (sheets.isEmpty()) return doc to at
+        val here = doc.pages.getOrNull(at)
+        val replace = here != null && here.strokes.isEmpty() && here.trace == null
+        val start = if (replace) at else (at + 1).coerceIn(0, doc.pages.size)
+        val room = MAX_PAGES - doc.pages.size + (if (replace) 1 else 0)
+        val made = sheets.take(room.coerceAtLeast(0)).map { InkPage(ids(), emptyList(), BLANK, it) }
+        if (made.isEmpty()) return doc to at
+        val pages = doc.pages.toMutableList()
+        if (replace) pages.removeAt(at)
+        pages.addAll(start, made)
+        return doc.copy(pages = pages, updatedAt = now) to start
     }
 
     /** Page [index] removed; the last page can't be (it's emptied instead). */

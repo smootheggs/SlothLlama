@@ -4,6 +4,21 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 2.23.0 — 2026-12-24
+
+**Trace sheets**
+
+- **Pages of characters to write over**: type or paste characters (or take them from your
+  flashcards, the ones due soonest first) and make a sheet. Each character gets a row: written
+  once in full, then in grey to write over (none to four copies), then empty squares to try on
+  your own, in 米字格, 田字格, 回宫格 or 九宫格.
+- **Readings beside each row**: Jyutping and Pinyin, either, or none, from the dictionary on the
+  device.
+- Up to 40 characters, eight rows to a page; the sheet takes an empty page's place or goes after
+  the one you're on. From Paper → Lines (its tile leads the Chinese and Japanese row) or ⋯ → Make
+  a trace sheet, in Notes and in the bubble.
+- The grey characters are the device's own Chinese font, so nothing is downloaded.
+
 ## SlothLlama 2.22.0 — 2026-12-24
 
 **Lines on the page**
