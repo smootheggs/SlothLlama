@@ -243,7 +243,14 @@ dependencies {
 if (project.hasProperty("devicePreviews")) {
     android.sourceSets.getByName("test").java.srcDir("src/previews/java")
     android.testOptions.unitTests.isIncludeAndroidResources = true
-    android.testOptions.unitTests.all { it.systemProperty("roborazzi.test.record", "true") }
+    android.testOptions.unitTests.all {
+        it.systemProperty("roborazzi.test.record", "true")
+        // (2.27.1) Each test starts the whole app on the JVM, and Robolectric keeps a little of every
+        // start: 60 in one JVM ran out of Gradle's 512 MB (the last ten upright pages failed with
+        // OutOfMemoryError). More room, and a fresh JVM every 15 tests.
+        it.maxHeapSize = "3g"
+        it.forkEvery = 15
+    }
     dependencies {
         testImplementation("org.robolectric:robolectric:4.14.1")
         testImplementation("io.github.takahirom.roborazzi:roborazzi:1.26.0")

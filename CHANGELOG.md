@@ -34,6 +34,8 @@ newest five releases of each app).
 - The Lobster starts its background scheduler on demand when nothing has started it yet (on the
   tablet Android still starts it first, as before); the check runs without Android's start-up
   step, and it failed every test until this.
+- The check's tests get more memory and a fresh start every 15: sixty app starts in a row ran out
+  of the default and the last ten failed, though no page had crashed.
 
 ## SlothLlama 2.26.2 and SlothLobster 1.32.1 — 2026-12-25
 

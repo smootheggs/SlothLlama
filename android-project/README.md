@@ -127,6 +127,7 @@ debug-only intent (`MainActivity.ACTION_SCREEN_CHECK`, behind `BuildConfig.DEBUG
 build has no such way in. If the check itself is ever wrong, run the workflow by hand with
 "Release even if the screen check fails" ticked. Locally:
 `gradle :app:testDebugUnitTest -PdevicePreviews --tests 'app.localmind.assistant.ScreenCheck*'`.
+Each test starts the whole app, so these tests run with 3 GB and a fresh JVM every 15.
 
 1. **Get the llama.cpp sources** (pinned submodule, once):
    ```
