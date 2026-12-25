@@ -9,6 +9,13 @@ on:
       - "lobster-app/**"
       - ".github/workflows/lobster.yml"
   workflow_dispatch:
+    inputs:
+      # (2.27) The way out if the screen check itself is ever wrong: run the workflow by hand from
+      # the Actions tab with this ticked, and a signed build is released even if a page failed.
+      release_without_screen_check:
+        description: "Release even if the screen check fails"
+        type: boolean
+        default: false
 
 # The build only reads the code. Third-party steps are pinned to exact commits, so a moved or
 # hijacked tag can't swap in code that would see the signing key.
@@ -178,14 +185,72 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
+  # The screen check (1.33): the real Lobster started on the JVM (Robolectric) with no data, opened
+  # on every page (the five tabs, Settings, Search), sideways and upright, plus a labelled field in
+  # both themes. A page that crashes fails this job and the release waits for it. The APK artifact
+  # is still built either way; each page is kept as a picture in the lobster-screen-check artifact.
+  screens:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out code
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - name: Set up Java 17
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Install the SDK platform
+        run: |
+          SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/android-sdk}}"
+          SDKM="$SDK/cmdline-tools/latest/bin/sdkmanager"
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
+          yes | "$SDKM" --licenses > /dev/null || true
+          "$SDKM" --install "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
+        with:
+          gradle-version: "8.11.1"
+          cache-read-only: true
+
+      - name: Open every page
+        working-directory: lobster-app
+        run: |
+          if gradle :app:testDebugUnitTest -PscreenCheck --tests 'app.slothlobster.ScreenCheck*' --console=plain; then
+            echo "### ✅ Screen check: every page opened, sideways and upright" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "### ❌ Screen check: a page crashed (the release waits; see this job's log and the test report)" >> "$GITHUB_STEP_SUMMARY"
+            echo "::error::A page crashed in the screen check"
+            exit 1
+          fi
+
+      - name: Upload the pages and the test report
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: lobster-screen-check
+          path: |
+            lobster-app/app/build/outputs/roborazzi/screens/
+            lobster-app/app/build/reports/tests/testDebugUnitTest/
+          if-no-files-found: ignore
+          retention-days: 14
+
   # Publishes each signed build of sloth-terminal as a GitHub release, so Obtainium on the tablet
   # can notice and install updates. Only this job can write to the repository, and it runs no
   # build tools: just the pinned download and checkout steps (the changelog, as text) and GitHub's own gh
   # command. Debug builds are
   # never published. The newest 5 SlothLobster releases are kept.
   release:
-    needs: build
-    if: needs.build.outputs.signed == 'true' && github.ref == 'refs/heads/sloth-terminal'
+    needs: [build, screens]
+    # always() so a failed screen check still reaches this line, which then decides: release only
+    # when the check passed, or when it was waived by hand (workflow_dispatch, above).
+    if: >-
+      always() && needs.build.result == 'success' && needs.build.outputs.signed == 'true' &&
+      github.ref == 'refs/heads/sloth-terminal' &&
+      (needs.screens.result == 'success' || (github.event_name == 'workflow_dispatch' && inputs.release_without_screen_check))
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

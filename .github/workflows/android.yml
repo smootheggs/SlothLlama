@@ -11,6 +11,13 @@ on:
       - ".gitmodules"
       - ".github/workflows/android.yml"
   workflow_dispatch:
+    inputs:
+      # (2.27) The way out if the screen check itself is ever wrong: run the workflow by hand from
+      # the Actions tab with this ticked, and a signed build is released even if a page failed.
+      release_without_screen_check:
+        description: "Release even if the screen check fails"
+        type: boolean
+        default: false
 
 # A newer push replaces a build still running for the same branch.
 # The build only reads the code. Third-party steps are pinned to exact commits, so a moved or
@@ -380,14 +387,80 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
+  # The screen check (2.27): the real app started on the JVM (Robolectric) with no data, opened on
+  # every page, sideways and upright, plus text fields with labels in both themes. A page that
+  # crashes fails this job, and the release waits for it, so a crash like 2.19's (Settings and
+  # every labelled field) can't reach Obtainium. The APK artifact is still built either way. Each
+  # page is kept as a picture in the screen-check artifact.
+  screens:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - name: Check out code (with the pinned llama.cpp submodule)
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          submodules: recursive
+
+      - name: Set up Java 17
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Install NDK, CMake and SDK platform
+        run: |
+          SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/android-sdk}}"
+          SDKM="$SDK/cmdline-tools/latest/bin/sdkmanager"
+          [ -x "$SDKM" ] || { echo "::error::sdkmanager not found in $SDK"; exit 1; }
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
+          yes | "$SDKM" --licenses > /dev/null || true
+          "$SDKM" --install "ndk;29.0.13113456" "cmake;3.31.6" "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
+        with:
+          gradle-version: "8.11.1"
+          cache-read-only: true
+
+      - name: Fetch sherpa-onnx (offline voice input), checksum-verified
+        run: android-project/scripts/fetch-sherpa-onnx.sh
+
+      - name: Open every page
+        working-directory: android-project
+        run: |
+          if gradle :app:testDebugUnitTest -PdevicePreviews --tests 'app.localmind.assistant.ScreenCheck*' --console=plain; then
+            echo "### ✅ Screen check: every page opened, sideways and upright" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "### ❌ Screen check: a page crashed (the release waits; see this job's log and the test report)" >> "$GITHUB_STEP_SUMMARY"
+            echo "::error::A page crashed in the screen check"
+            exit 1
+          fi
+
+      - name: Upload the pages and the test report
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: screen-check
+          path: |
+            android-project/app/build/outputs/roborazzi/screens/
+            android-project/app/build/reports/tests/testDebugUnitTest/
+          if-no-files-found: ignore
+          retention-days: 14
+
   # Publishes each signed build of sloth-terminal as a GitHub release, so Obtainium on the tablet
   # can notice and install updates. Only this job can write to the repository, and it runs no
   # build tools: just the pinned download and checkout steps (the changelog, as text) and GitHub's own gh
   # command. Debug builds are
   # never published. The newest 5 SlothLlama releases are kept.
   release:
-    needs: build
-    if: needs.build.outputs.signed == 'true' && github.ref == 'refs/heads/sloth-terminal'
+    needs: [build, screens]
+    # always() so a failed screen check still reaches this line, which then decides: release only
+    # when the check passed, or when it was waived by hand (workflow_dispatch, above).
+    if: >-
+      always() && needs.build.result == 'success' && needs.build.outputs.signed == 'true' &&
+      github.ref == 'refs/heads/sloth-terminal' &&
+      (needs.screens.result == 'success' || (github.event_name == 'workflow_dispatch' && inputs.release_without_screen_check))
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

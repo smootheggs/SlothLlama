@@ -36,6 +36,11 @@ class LobsterViewModel(app: Application) : AndroidViewModel(app) {
     fun openListen() { _listenAsked.value += 1 }
     fun listenUsed() { _listenAsked.value = 0 }
 
+    /** (1.33) Debug builds only: a page to open by name, for the screen check (see MainActivity). */
+    private val _screenAsked = MutableStateFlow<String?>(null)
+    val screenAsked: StateFlow<String?> = _screenAsked.asStateFlow()
+    fun openScreen(name: String) { _screenAsked.value = name }
+
     /** (1.22) The rail's + asks for a new order: the Deck puts the cursor in its order box. */
     private val _orderAsked = MutableStateFlow(0)
     val orderAsked: StateFlow<Int> = _orderAsked.asStateFlow()

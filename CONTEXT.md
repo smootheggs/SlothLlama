@@ -26,7 +26,8 @@ Details live elsewhere: `android-project/README.md` (what each part does), `docs
   Roboto and passes it in; (Llama 2.26, Lobster 1.32) the **writing box**'s padding and its
   17-point `Type.Writing` as well. In the writing box, **Send** always holds the bottom-right
   corner (grey until ready, Stop while replying); the mic is a quiet icon beside it. Avoid: a
-  button that turns into Send; (Llama 2.26.2, Lobster 1.32.1) Material's bodyLarge and bodySmall
+  button that turns into Send; (Llama 2.27, Lobster 1.33) a new page must be reachable by the
+  screen check: add it to `Destination` (Llama) or the Lobster's `screenCheckTargets()`; (Llama 2.26.2, Lobster 1.32.1) Material's bodyLarge and bodySmall
   line heights both in em, since a text field's label blends them and em can't mix with sp;
   the **sheet** is the rounded panel a page sits in beside the rail; the **pill** marks the place
   you're on; **compact rail** is the rail without names. Moss is the Llama's one colour, coral the

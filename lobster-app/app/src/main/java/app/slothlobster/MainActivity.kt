@@ -72,10 +72,20 @@ class MainActivity : ComponentActivity() {
     /** (1.21) The radio's notification or alarm: the player opens. Only this app's own intents carry it. */
     private fun takeListen(intent: Intent?) {
         if (intent?.action == ACTION_LISTEN) vm.openListen()
+        // (1.33) The screen check, in debug builds only (BuildConfig.DEBUG is a constant, so a
+        // release build has no such branch). Only a known page's name is taken.
+        if (BuildConfig.DEBUG && intent?.action == ACTION_SCREEN_CHECK) {
+            intent.getStringExtra(EXTRA_SCREEN)?.takeIf { it in screenCheckTargets() }?.let(vm::openScreen)
+        }
     }
 
     companion object {
         const val ACTION_LISTEN = "app.slothlobster.action.LISTEN"
+        const val ACTION_SCREEN_CHECK = "app.slothlobster.SCREEN_CHECK"
+        const val EXTRA_SCREEN = "screen"
+
+        /** (1.33) Every page, by name: the five tabs, Settings and Search everything. */
+        fun screenCheckTargets(): List<String> = app.slothlobster.ui.Tab.entries.map { it.name } + listOf("SETTINGS", "SEARCH")
     }
 
     override fun onResume() {

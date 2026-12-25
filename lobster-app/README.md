@@ -299,3 +299,12 @@ stories that went up to the top (`inTop`), so they reach Later too.
 GitHub Actions builds it (`.github/workflows/lobster.yml`) whenever `lobster-app/` changes, signed
 with the same key as SlothLlama. It is a separate Gradle build, so SlothLlama's APK never contains
 any of its network code. The mark is `art/sloth-lobster.svg`.
+
+(1.33) **The screen check** (`app/src/screens/java/.../ScreenCheck.kt`, the `screens` job) starts
+the real Lobster on the JVM (Robolectric) with no data, opens each tab, Settings and Search
+everything, sideways and upright, and types into a labelled field in both themes. A crash fails
+the job and the release waits for it (the APK artifact is still built); the pages are kept as
+pictures in the lobster-screen-check artifact. Pages open through a debug-only intent
+(`MainActivity.ACTION_SCREEN_CHECK`, behind `BuildConfig.DEBUG`). To release anyway, run the
+workflow by hand with "Release even if the screen check fails" ticked. Locally:
+`gradle :app:testDebugUnitTest -PscreenCheck --tests 'app.slothlobster.ScreenCheck*'`.

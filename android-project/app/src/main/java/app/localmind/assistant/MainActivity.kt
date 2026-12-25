@@ -267,6 +267,12 @@ class MainActivity : ComponentActivity() {
                             ?.let { askInbox.post(LaunchRequest.OpenChat(it)) }
                 }
             }
+            // (2.27) The screen check, in debug builds only (BuildConfig.DEBUG is a constant, so
+            // a release build has no such branch). Only a page's name is taken, and only a known one.
+            ACTION_SCREEN_CHECK -> if (BuildConfig.DEBUG) {
+                intent.getStringExtra(EXTRA_TARGET)?.takeIf { it in screenCheckTargets() }
+                    ?.let { askInbox.post(LaunchRequest.OpenScreen(it)) }
+            }
         }
     }
 
@@ -276,6 +282,10 @@ class MainActivity : ComponentActivity() {
         const val EXTRA_ASK_TEXT = "ask_text"
         const val ACTION_SHORTCUT = "app.localmind.assistant.SHORTCUT"
         const val EXTRA_TARGET = "target"
+        const val ACTION_SCREEN_CHECK = "app.localmind.assistant.SCREEN_CHECK"
+
+        /** (2.27) Every page, by name, for the screen check. */
+        fun screenCheckTargets(): List<String> = Destination.entries.map { it.name }
     }
 }
 
@@ -405,6 +415,7 @@ private fun SlothRoot(
                 request.noteId?.let(notesViewModel::open)
             }
             is LaunchRequest.Wikipedia -> lookUpWiki(request.text)
+            is LaunchRequest.OpenScreen -> Destination.entries.firstOrNull { it.name == request.name }?.let(::navigate)
             null -> Unit
         }
     }

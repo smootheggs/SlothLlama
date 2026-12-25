@@ -100,6 +100,17 @@ fun LobsterUi(vm: LobsterViewModel) {
     // (1.23) Search everything, as a sheet over the page.
     var searchOpen by rememberSaveable { mutableStateOf(false) }
 
+    // (1.33) The screen check (debug builds only) opens one page by name.
+    val screenAsked by vm.screenAsked.collectAsStateWithLifecycle()
+    LaunchedEffect(screenAsked) {
+        when (val name = screenAsked) {
+            null -> Unit
+            "SETTINGS" -> settingsOpen = true
+            "SEARCH" -> searchOpen = true
+            else -> Tab.entries.firstOrNull { it.name == name }?.let { tab = it }
+        }
+    }
+
     // The radio's notification (or its alarm) opens the player.
     LaunchedEffect(listenAsked) {
         if (listenAsked > 0) {

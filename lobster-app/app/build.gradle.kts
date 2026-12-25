@@ -13,8 +13,8 @@ android {
         applicationId = "app.slothlobster"
         minSdk = 29
         targetSdk = 35
-        versionCode = 46
-        versionName = "1.32.1"
+        versionCode = 47
+        versionName = "1.33.0"
         manifestPlaceholders["appLabel"] = "SlothLobster"
     }
 
@@ -108,4 +108,20 @@ dependencies {
 
     testImplementation(libs.junit)
     debugImplementation(libs.androidx.ui.tooling)
+}
+
+// (1.33) The screen check: the real app on the JVM (Robolectric), opened on every page, upright and
+// sideways. Only with -PscreenCheck, which CI's "screens" job passes: the APK and the ordinary unit
+// tests never compile or download any of this.
+if (project.hasProperty("screenCheck")) {
+    android.sourceSets.getByName("test").java.srcDir("src/screens/java")
+    android.testOptions.unitTests.isIncludeAndroidResources = true
+    android.testOptions.unitTests.all { it.systemProperty("roborazzi.test.record", "true") }
+    dependencies {
+        testImplementation("org.robolectric:robolectric:4.14.1")
+        testImplementation("io.github.takahirom.roborazzi:roborazzi:1.26.0")
+        testImplementation(platform(libs.androidx.compose.bom))
+        testImplementation("androidx.compose.ui:ui-test-junit4")
+        debugImplementation("androidx.compose.ui:ui-test-manifest")
+    }
 }

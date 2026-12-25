@@ -4,6 +4,19 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 2.27.0 and SlothLobster 1.33.0 — 2026-12-25
+
+**Every page opened before a release**
+
+- **The screen check**: each build now starts both apps on GitHub's servers with no data and opens
+  every page, sideways and upright, then types into fields with labels in both themes. If a page
+  crashes, the build is marked failed and **no release goes out**, so Obtainium never offers a
+  version with a page that crashes. The APK is still built, to install by hand if you want it.
+  The check's pictures of every page are kept with the run for two weeks.
+- If the check itself is ever wrong, the workflow can be run by hand from the Actions tab with
+  "Release even if the screen check fails" ticked.
+- Nothing changes in the apps you use: the way the check opens a page exists only in debug builds.
+
 ## SlothLlama 2.26.2 and SlothLobster 1.32.1 — 2026-12-25
 
 **Settings opens again**

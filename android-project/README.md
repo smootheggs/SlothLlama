@@ -118,6 +118,16 @@ the run's lint-report and device-previews artifacts, and neither holds up the AP
 `gradle :app:testDebugUnitTest -PdevicePreviews --tests '*Upright' --tests '*Sideways'` writes
 the pictures to `app/build/outputs/roborazzi/`.
 
+(2.27) **The screen check** (`app/src/previews/java/.../ScreenCheck.kt`, CI's `screens` job)
+starts the real app on the JVM (Robolectric) with no data and opens every page, sideways and
+upright, then types into labelled text fields in both themes. A page that throws fails the job,
+and **the release waits for it**, so a crash like 2.19's can't reach Obtainium (the APK artifact is
+still built). Each page is kept as a picture in the screen-check artifact. Pages are opened by a
+debug-only intent (`MainActivity.ACTION_SCREEN_CHECK`, behind `BuildConfig.DEBUG`), so a release
+build has no such way in. If the check itself is ever wrong, run the workflow by hand with
+"Release even if the screen check fails" ticked. Locally:
+`gradle :app:testDebugUnitTest -PdevicePreviews --tests 'app.localmind.assistant.ScreenCheck*'`.
+
 1. **Get the llama.cpp sources** (pinned submodule, once):
    ```
    git submodule update --init --recursive

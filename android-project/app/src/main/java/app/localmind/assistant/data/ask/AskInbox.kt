@@ -45,6 +45,11 @@ sealed interface LaunchRequest {
     data class OpenNotes(val noteId: String?, val notebook: String? = null) : LaunchRequest
     /** (1.99) Look this up in Wikipedia: a word selected in another app ("Look up in Wikipedia"). */
     data class Wikipedia(val text: String) : LaunchRequest
+    /**
+     * (2.27) Debug builds only: open one page by its name, for the screen check (CI opens every
+     * page on the JVM and fails if one crashes). Release builds never post it.
+     */
+    data class OpenScreen(val name: String) : LaunchRequest
 }
 
 /** Holds the latest launch request until the main screen picks it up. */
