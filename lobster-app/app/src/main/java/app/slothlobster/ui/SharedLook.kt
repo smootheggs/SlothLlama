@@ -100,6 +100,17 @@ object SharedLook {
     /** (Llama 2.5, Lobster 1.24) The writing box's corners: the chat box, the order boxes, New chat. */
     val WritingBoxCorner = 24.dp
 
+    /**
+     * (Llama 2.26, Lobster 1.32) The writing box's insides, the same in both apps: more room where
+     * the words begin than at the end, where Send sits in the corner; and a small gap between the
+     * words and the row of buttons under them, so the box reads as one piece.
+     */
+    val WritingPadStart = 16.dp
+    val WritingPadEnd = 8.dp
+    val WritingPadTop = 12.dp
+    val WritingPadBottom = 8.dp
+    val WritingGap = 6.dp
+
     // --- (Llama 2.19, Lobster 1.31) One type and one set of corners for both apps ---
 
     /**
@@ -110,6 +121,8 @@ object SharedLook {
      * - [Display] 28/34 semibold, [Title] 18/24 semibold, [Heading] 16/22 medium,
      * - [Body] 15/22, [Small] 13/18, [Label] 11/14 medium with 1.0 tracking,
      * - [Section] 13/18 medium, [Data] 14/20 mono.
+     * - (Llama 2.26, Lobster 1.32) [Writing] 17/24: the words in the writing box, a size up so
+     *   what you write reads easily as you write it.
      */
     class Type(sans: FontFamily, mono: FontFamily) {
         val Display = TextStyle(fontFamily = sans, fontSize = 28.sp, lineHeight = 34.sp, fontWeight = FontWeight.SemiBold)
@@ -120,6 +133,7 @@ object SharedLook {
         val Label = TextStyle(fontFamily = sans, fontSize = 11.sp, lineHeight = 14.sp, letterSpacing = 1.sp, fontWeight = FontWeight.Medium)
         val Section = TextStyle(fontFamily = sans, fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.Medium)
         val Data = TextStyle(fontFamily = mono, fontSize = 14.sp, lineHeight = 20.sp)
+        val Writing = TextStyle(fontFamily = sans, fontSize = 17.sp, lineHeight = 24.sp)
     }
 
     /**

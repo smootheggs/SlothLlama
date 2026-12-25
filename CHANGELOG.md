@@ -4,6 +4,23 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 2.26.0 and SlothLobster 1.32.0 — 2026-12-25
+
+**Send stays put**
+
+- **Send is always there**: 2.24's one button turned into the mic whenever the box was empty, so
+  the way to send seemed to vanish. Now Send has the bottom-right corner for good: grey while
+  there's nothing to send, white once there is, Stop while a reply comes.
+- **The mic is a quiet icon beside it**, not a second round button: tap to dictate, hold to talk
+  hands-free, as before. It steps aside while a reply comes or you're editing a message.
+- **Nothing sits short of the edge**: the bottom row now runs the box's full width, so the mic
+  and Send line up with its right side. A long persona name shortens instead of pushing them.
+- **The words a touch larger**: what you write in the chat's box, and in the Lobster's order
+  boxes in both apps, is 17-point type with room between the lines, and the boxes share the same
+  padding to the point.
+- **SlothLobster's Send matches**: grey with a faint arrow until there's something to send, then
+  white. The order-kind chip is easier to hit (44 points).
+
 ## SlothLlama 2.25.0 — 2026-12-24
 
 **A smarter assistant**

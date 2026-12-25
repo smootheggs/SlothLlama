@@ -57,6 +57,8 @@ object SlothType {
     val Label = shared.Label
     val Section = shared.Section
     val Data = shared.Data
+    /** (2.26) The words in the writing box: 17/24. */
+    val Writing = shared.Writing
 
     /** Formula terms and axis names: Noto Serif italic, at the size of the text around them. */
     val Term = TextStyle(fontFamily = SlothFonts.Serif, fontStyle = FontStyle.Italic)

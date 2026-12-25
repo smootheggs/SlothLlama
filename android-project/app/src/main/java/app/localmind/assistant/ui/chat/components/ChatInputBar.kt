@@ -82,6 +82,7 @@ import app.localmind.assistant.domain.chat.ReplyLength
 import app.localmind.assistant.domain.chat.SavedPrompt
 import app.localmind.assistant.domain.chat.SlashPrompts
 import app.localmind.assistant.ui.theme.SlothType
+import app.localmind.assistant.ui.theme.SharedLook
 
 /** Reading/typing column width on tablets; phones simply use the full width. */
 val ChatColumnMaxWidth = 760.dp
@@ -174,13 +175,18 @@ fun ChatInputBar(
         AnimatedVisibility(visible = showQuick) {
             QuickActionRow(quickActions, onQuickAction, Modifier.padding(bottom = 8.dp))
         }
+        val box = RoundedCornerShape(SharedLook.WritingBoxCorner)
         Column(
             Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(24.dp))
+                .clip(box)
                 .background(P.Elevated)
-                .border(1.dp, P.Border, RoundedCornerShape(24.dp))
-                .padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 8.dp)
+                .border(1.dp, P.Border, box)
+                // (2.26) The same insides as the Lobster's order box (SharedLook).
+                .padding(
+                    start = SharedLook.WritingPadStart, end = SharedLook.WritingPadEnd,
+                    top = SharedLook.WritingPadTop, bottom = SharedLook.WritingPadBottom
+                )
         ) {
             AnimatedVisibility(visible = editingMessage != null) {
                 Row(
@@ -242,7 +248,7 @@ fun ChatInputBar(
                 BasicTextField(
                     value = inputText,
                     onValueChange = onInputTextChanged,
-                    textStyle = SlothType.Body.copy(color = P.Text),
+                    textStyle = SlothType.Writing.copy(color = P.Text),
                     cursorBrush = SolidColor(P.Accent),
                     maxLines = 8,
                     modifier = Modifier
@@ -253,18 +259,21 @@ fun ChatInputBar(
                     decorationBox = { inner ->
                         Box {
                             if (inputText.isEmpty()) {
-                                Text(placeholder, color = P.Faint, style = SlothType.Body, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(placeholder, color = P.Faint, style = SlothType.Writing, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                             inner()
                         }
                     }
                 )
 
-                Spacer(Modifier.size(8.dp))
+                Spacer(Modifier.size(SharedLook.WritingGap))
 
-                // (2.24) One row: + for everything else, the persona, what's switched on, then one
-                // button that's the mic, Send or Stop as the moment needs.
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                // (2.26) One row across the whole box: + for everything else, the persona and what's
+                // switched on on the left; the mic, then Send, at the right. Send is always in the
+                // corner, grey until there's something to send, Stop while a reply comes, so the
+                // way to send never moves or disappears (2.24 swapped it for the mic and let the
+                // row stop short of the edge).
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     PlusMenu(
                         enabled = !isGenerating && !attachments.busy,
                         onPhoto = onAttachPhoto,
@@ -279,35 +288,41 @@ fun ChatInputBar(
                         replyLength = replyLength,
                         onReplyLength = onReplyLength
                     )
-                    PersonaChip(
-                        active = activePersona,
-                        personas = personas,
-                        enabled = !isGenerating && editingMessage == null,
-                        onSelect = onSelectPersona,
-                        modifier = Modifier.weight(1f, fill = false)
-                    )
-                    Row(
-                        Modifier.weight(1f).horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        if (libraryOn) OnChip("Library", "Stop searching my library", onToggleLibrary)
-                        if (replyLength != ReplyLength.NORMAL) OnChip(replyLength.label, "Back to normal-length replies") { onReplyLength(ReplyLength.NORMAL) }
+                    // The middle takes what's left, so the mic and Send keep their corner however
+                    // long the persona's name; the name shortens before they move.
+                    Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                        PersonaChip(
+                            active = activePersona,
+                            personas = personas,
+                            enabled = !isGenerating && editingMessage == null,
+                            onSelect = onSelectPersona,
+                            modifier = Modifier.weight(1f, fill = false)
+                        )
+                        if (libraryOn || replyLength != ReplyLength.NORMAL) {
+                            Row(
+                                Modifier.weight(1f, fill = false).horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                if (libraryOn) OnChip("Library", "Stop searching my library", onToggleLibrary)
+                                if (replyLength != ReplyLength.NORMAL) OnChip(replyLength.label, "Back to normal-length replies") { onReplyLength(ReplyLength.NORMAL) }
+                            }
+                        }
                     }
-                    Spacer(Modifier.width(4.dp))
-                    when {
-                        isGenerating -> RoundAction(
+                    if (!isGenerating && editingMessage == null) MicAction(onSpeak = startVoice, onTalk = startHandsFree)
+                    if (isGenerating) {
+                        RoundAction(
                             onClick = onStopGeneration,
                             filled = true,
                             contentDescription = "Stop generating"
                         ) { tint -> Icon(Icons.Default.Stop, null, tint = tint, modifier = Modifier.size(20.dp)) }
-                        canSubmit || editingMessage != null || inputText.isNotBlank() || !attachments.isEmpty -> RoundAction(
+                    } else {
+                        RoundAction(
                             onClick = submit,
                             filled = canSubmit,
                             enabled = canSubmit,
                             contentDescription = if (editingMessage != null) "Send the edited message" else "Send"
                         ) { tint -> Icon(Icons.Default.ArrowUpward, null, tint = tint, modifier = Modifier.size(20.dp)) }
-                        else -> MicAction(onSpeak = startVoice, onTalk = startHandsFree)
                     }
                 }
             }
@@ -359,8 +374,8 @@ private fun OnChip(text: String, spoken: String, onClick: () -> Unit) {
 }
 
 /**
- * (2.24) The mic, when there's nothing to send: a tap dictates into the box, holding it starts a
- * hands-free conversation (also under +).
+ * (2.24) The mic: a tap dictates into the box, holding it starts a hands-free conversation (also
+ * under +). (2.26) A quiet icon beside Send, not a second round button: Send is the one to find.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -369,7 +384,6 @@ private fun MicAction(onSpeak: () -> Unit, onTalk: () -> Unit) {
         Modifier
             .size(44.dp)
             .clip(CircleShape)
-            .border(1.dp, P.Control, CircleShape)
             .combinedClickable(
                 role = Role.Button,
                 onClickLabel = "Speak",
@@ -379,7 +393,7 @@ private fun MicAction(onSpeak: () -> Unit, onTalk: () -> Unit) {
             )
             .semantics { contentDescription = "Speak. Hold for a hands-free conversation" },
         contentAlignment = Alignment.Center
-    ) { Icon(Icons.Outlined.Mic, contentDescription = null, tint = P.Text, modifier = Modifier.size(20.dp)) }
+    ) { Icon(Icons.Outlined.Mic, contentDescription = null, tint = P.Muted, modifier = Modifier.size(22.dp)) }
 }
 
 /**
@@ -554,16 +568,18 @@ private fun PersonaChip(
     Box(modifier) {
         Row(
             Modifier
+                .heightIn(min = 44.dp)
                 .clip(SlothShapes.Field)
                 .clickable(role = Role.Button, enabled = enabled) { menuOpen = true }
-                .padding(horizontal = 8.dp, vertical = 6.dp),
+                .padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(active.badge, color = P.Accent, style = SlothType.Body)
             Spacer(Modifier.width(6.dp))
+            // (2.26) The name gives way first, so the arrow stays and nothing pushes Send off the row.
             Text(
                 active.name, color = P.Muted, style = SlothType.Small.copy(fontWeight = FontWeight.Medium),
-                maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 220.dp)
+                maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false).widthIn(max = 220.dp)
             )
             Icon(Icons.Default.KeyboardArrowDown, contentDescription = "Choose persona", tint = P.Faint, modifier = Modifier.size(18.dp))
         }

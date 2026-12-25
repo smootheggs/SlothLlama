@@ -469,9 +469,12 @@ the pictures to `app/build/outputs/roborazzi/`.
   count, and simplified / traditional don't matter. Needs the voice model.
 - **Hands-free conversation.** **+ → Talk**, or hold the mic (2.24): talk, pause, and the reply is
   read aloud, then it listens again. Stop with ■, or it pauses after two silent turns.
-- **The composer** (2.24). One button on the right, changing with the moment: the mic (tap to
-  dictate, hold to talk hands-free) when the box is empty, Send once there's something to send,
-  Stop while a reply comes. **+** holds the rest: Photo, Document, Search my library, Talk, Your
+- **The composer** (2.24, 2.26). Send keeps the bottom-right corner: grey until there's something
+  to send, white when there is, Stop while a reply comes. Beside it, a quiet mic icon (tap to
+  dictate, hold to talk hands-free; hidden while replying or editing). The bottom row runs the
+  box's full width, and the persona's name shortens before anything moves. The box's padding,
+  corner and 17-point writing type come from `SharedLook` (`WritingPad*`, `WritingGap`,
+  `Type.Writing`), the same as the Lobster's order boxes. **+** holds the rest: Photo, Document, Search my library, Talk, Your
   prompts and the chat's reply length. What's on (the library, a length other than Normal) shows
   as a chip in the row; a tap switches it off. **Your prompts**: type / and pick one; it's sent in
   place of its name with anything written after it below (`SlashPrompts`, the usual seven to

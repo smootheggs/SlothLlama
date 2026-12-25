@@ -23,7 +23,10 @@ Details live elsewhere: `android-project/README.md` (what each part does), `docs
 - **The shared look** (Llama 2.3, Lobster 1.22): one design for both apps, after Claude's.
   **SharedLook** is the file of greys and sizes, the same in both (`scripts/check-shared-look.sh`),
   and (Llama 2.19, Lobster 1.31) of the type scale and the five corners too: each app bundles
-  Roboto and passes it in;
+  Roboto and passes it in; (Llama 2.26, Lobster 1.32) the **writing box**'s padding and its
+  17-point `Type.Writing` as well. In the writing box, **Send** always holds the bottom-right
+  corner (grey until ready, Stop while replying); the mic is a quiet icon beside it. Avoid: a
+  button that turns into Send;
   the **sheet** is the rounded panel a page sits in beside the rail; the **pill** marks the place
   you're on; **compact rail** is the rail without names. Moss is the Llama's one colour, coral the
   Lobster's; the main action is white ("inverse"). (Llama 2.4, Lobster 1.23) The **search sheet**

@@ -34,7 +34,6 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -44,6 +43,8 @@ import app.slothlobster.mailbox.OrderKind
  * (1.24) The writing box, one piece for the Deck's order box and the Orders form, the same design
  * as SlothLlama's chat box: the words on top in a raised box, then a row with Paste, the kind of
  * order and the white Send. Options a kind needs (papers, repeats) sit between the two.
+ * (1.32) Its padding, the words' type and the grey Send-in-waiting come from SharedLook, so the
+ * Lobster's box and SlothLlama's are the same to the point.
  */
 
 /** The raised box with its corners and edge; [content] is the field, any options, then [WritingRow]. */
@@ -56,7 +57,10 @@ fun WritingBox(modifier: Modifier = Modifier, content: @Composable ColumnScope.(
             .clip(shape)
             .background(Sea.Raised)
             .border(1.dp, Sea.Border, shape)
-            .padding(start = 16.dp, end = 10.dp, top = 14.dp, bottom = 10.dp),
+            .padding(
+                start = SharedLook.WritingPadStart, end = SharedLook.WritingPadEnd,
+                top = SharedLook.WritingPadTop, bottom = SharedLook.WritingPadBottom
+            ),
         verticalArrangement = Arrangement.spacedBy(10.dp),
         content = content
     )
@@ -68,13 +72,13 @@ fun WritingField(text: String, onChange: (String) -> Unit, hint: String, modifie
     BasicTextField(
         value = text,
         onValueChange = onChange,
-        modifier = modifier.fillMaxWidth().padding(end = 6.dp).heightIn(min = 48.dp).semantics { contentDescription = label },
-        textStyle = TextStyle(color = Sea.Text, fontSize = 17.sp, lineHeight = 24.sp),
+        modifier = modifier.fillMaxWidth().padding(end = 8.dp).heightIn(min = 48.dp).semantics { contentDescription = label },
+        textStyle = LobsterType.Writing.copy(color = Sea.Text),
         cursorBrush = SolidColor(Sea.Coral),
         maxLines = 6,
         decorationBox = { field ->
             Box {
-                if (text.isEmpty()) Text(hint, color = Sea.Faint, fontSize = 17.sp, lineHeight = 24.sp)
+                if (text.isEmpty()) Text(hint, color = Sea.Faint, style = LobsterType.Writing)
                 field()
             }
         }
@@ -92,7 +96,7 @@ fun WritingRow(
     onSend: () -> Unit
 ) {
     val clipboard = LocalClipboardManager.current
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         IconButton(
             onClick = {
                 val pasted = clipboard.getText()?.text.orEmpty().trim()
@@ -108,18 +112,21 @@ fun WritingRow(
     }
 }
 
-/** Send: white on OLED black (black on White) when there's something to send. */
+/**
+ * Send: white on OLED black (black on White) when there's something to send. (1.32) Waiting, it's
+ * the border grey with a faint arrow, as in SlothLlama's box: there, but plainly not ready.
+ */
 @Composable
 fun SendCircle(ready: Boolean, onSend: () -> Unit) {
     Box(
         Modifier
             .size(44.dp)
             .clip(CircleShape)
-            .background(if (ready) Sea.Inverse else Sea.Off)
+            .background(if (ready) Sea.Inverse else Sea.Border)
             .clickable(enabled = ready, role = Role.Button, onClickLabel = "Send the order", onClick = onSend),
         contentAlignment = Alignment.Center
     ) {
-        Icon(LobsterIcons.Send, contentDescription = "Send the order", tint = if (ready) Sea.OnInverse else Sea.Muted, modifier = Modifier.size(20.dp))
+        Icon(LobsterIcons.Send, contentDescription = "Send the order", tint = if (ready) Sea.OnInverse else Sea.Faint, modifier = Modifier.size(20.dp))
     }
 }
 
@@ -128,26 +135,34 @@ fun SendCircle(ready: Boolean, onSend: () -> Unit) {
 fun KindChip(kind: OrderKind, onPick: (OrderKind) -> Unit) {
     var menuOpen by remember { mutableStateOf(false) }
     Box {
-        Row(
+        // (1.32) A 44-point target around the 36-point pill, the same reach as SlothLlama's persona chip.
+        Box(
             Modifier
-                .heightIn(min = 36.dp)
+                .heightIn(min = 44.dp)
                 .clip(SharedLook.CornerRound)
-                .background(Sea.Card)
-                .clickable(role = Role.DropdownList, onClickLabel = "Choose the kind of order") { menuOpen = true }
-                .padding(horizontal = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                .clickable(role = Role.DropdownList, onClickLabel = "Choose the kind of order") { menuOpen = true },
+            contentAlignment = Alignment.Center
         ) {
-            Text(kind.label, color = Sea.Text, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-            Icon(LobsterIcons.Chevron, contentDescription = null, tint = Sea.Muted, modifier = Modifier.size(14.dp).rotate(90f))
+            Row(
+                Modifier
+                    .heightIn(min = 36.dp)
+                    .clip(SharedLook.CornerRound)
+                    .background(Sea.Card)
+                    .padding(horizontal = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Text(kind.label, color = Sea.Text, style = LobsterType.Small.copy(fontWeight = FontWeight.Medium))
+                Icon(LobsterIcons.Chevron, contentDescription = null, tint = Sea.Muted, modifier = Modifier.size(14.dp).rotate(90f))
+            }
         }
         DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
             ORDER_KINDS.forEach { k ->
                 DropdownMenuItem(
                     text = {
                         Column {
-                            Text(k.label, color = Sea.Text, fontSize = 15.sp, lineHeight = 20.sp)
-                            Text(k.hint, color = Sea.Faint, fontSize = 13.sp, lineHeight = 18.sp)
+                            Text(k.label, color = Sea.Text, style = LobsterType.Body)
+                            Text(k.hint, color = Sea.Faint, style = LobsterType.Small)
                         }
                     },
                     trailingIcon = if (k == kind) ({ Icon(LobsterIcons.Check, contentDescription = "Chosen", tint = Sea.Coral, modifier = Modifier.size(18.dp)) }) else null,

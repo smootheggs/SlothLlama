@@ -2,6 +2,7 @@ package app.localmind.assistant.ui.lobster
 
 import app.localmind.assistant.ui.theme.SlothShapes
 import app.localmind.assistant.ui.theme.SharedLook
+import app.localmind.assistant.ui.theme.SlothType
 import android.Manifest
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -77,7 +78,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -334,9 +334,13 @@ private fun OrderBox(enabled: Boolean, onSend: (OrderKind, String, Boolean, Stri
             .clip(box)
             .background(P.Elevated)
             .border(1.dp, P.Border, box)
-            .padding(start = 18.dp, end = 14.dp, top = 16.dp, bottom = 12.dp)
+            // (2.26) The writing box's insides and words, as the chat's and the Lobster's own.
+            .padding(
+                start = SharedLook.WritingPadStart, end = SharedLook.WritingPadEnd,
+                top = SharedLook.WritingPadTop, bottom = SharedLook.WritingPadBottom
+            )
     ) {
-        Box(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(end = 4.dp)) {
+        Box(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(end = 8.dp)) {
             if (text.isEmpty()) {
                 Text(
                     when (kind) {
@@ -346,13 +350,13 @@ private fun OrderBox(enabled: Boolean, onSend: (OrderKind, String, Boolean, Stri
                         OrderKind.PAPERS -> "A topic, a paper's title, a DOI or an arXiv link"
                         else -> "What should it find out?"
                     },
-                    color = P.Faint, fontSize = 15.sp
+                    color = P.Faint, style = SlothType.Writing
                 )
             }
             BasicTextField(
                 value = text,
                 onValueChange = { text = it },
-                textStyle = TextStyle(fontFamily = SlothFonts.Sans, color = P.Text, fontSize = 15.sp, lineHeight = 21.sp),
+                textStyle = SlothType.Writing.copy(color = P.Text),
                 cursorBrush = SolidColor(P.Lobster),
                 maxLines = 8,
                 modifier = Modifier.fillMaxWidth()
