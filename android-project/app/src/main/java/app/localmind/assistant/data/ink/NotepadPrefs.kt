@@ -4,6 +4,7 @@ import android.content.Context
 import app.localmind.assistant.domain.ink.InkColour
 import app.localmind.assistant.domain.ink.InkRules
 import app.localmind.assistant.domain.ink.InkSize
+import app.localmind.assistant.domain.ink.InkTemplate
 import app.localmind.assistant.domain.ink.InkTool
 import app.localmind.assistant.domain.ink.Paper
 import app.localmind.assistant.domain.ink.ShapeKind
@@ -13,7 +14,7 @@ import javax.inject.Singleton
 
 /**
  * (2.21) How you last left the notepad's pen: the tool, each tool's colour and width, the shape,
- * whether a finger draws, and the paper new notes start on. App preferences (`notepad`), in
+ * whether a finger draws, and the paper (and (2.22) lines) new notes start on. App preferences (`notepad`), in
  * backups with the other settings.
  */
 @Singleton
@@ -46,6 +47,11 @@ class NotepadPrefs @Inject constructor(@ApplicationContext context: Context) {
         get() = prefs.getBoolean(PEN_SEEN, false)
         set(v) = prefs.edit().putBoolean(PEN_SEEN, v).apply()
 
+    /** (2.22) The printed lines new notes start with: the ones you chose last. */
+    var template: String
+        get() = InkTemplate.of(prefs.getString(TEMPLATE, null)).id
+        set(v) = prefs.edit().putString(TEMPLATE, InkTemplate.of(v).id).apply()
+
     var paper: Paper
         get() = enumOr(prefs.getString(PAPER, null), Paper.WHITE).takeIf { it != Paper.MORE } ?: Paper.WHITE
         set(v) = prefs.edit().putString(PAPER, v.name).apply()
@@ -60,5 +66,6 @@ class NotepadPrefs @Inject constructor(@ApplicationContext context: Context) {
         private const val FINGER = "finger_draws"
         private const val PEN_SEEN = "pen_seen"
         private const val PAPER = "paper"
+        private const val TEMPLATE = "template"
     }
 }

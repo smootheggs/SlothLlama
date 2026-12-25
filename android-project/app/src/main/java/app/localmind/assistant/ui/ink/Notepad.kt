@@ -117,6 +117,11 @@ import app.localmind.assistant.ui.theme.SlothType
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import app.localmind.assistant.ui.theme.SlothPalette as P
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
+import app.localmind.assistant.domain.ink.InkTemplate
+import app.localmind.assistant.domain.ink.TemplateGroup
 
 /**
  * (2.21) A handwritten note, full page: the tools down the left and the pages down the right when
@@ -686,10 +691,63 @@ private fun PaperSheet(ui: NotepadUi, vm: NotepadViewModel, onDismiss: () -> Uni
     }
 }
 
-/** What else the paper sheet offers: from 2.22, the printed lines. */
-@Suppress("UNUSED_PARAMETER")
+/** (2.22) The printed lines: for this page or every page, by group, each drawn as it will look. */
 @Composable
-private fun ColumnScope.PaperExtras(ui: NotepadUi, vm: NotepadViewModel) = Unit
+private fun PaperExtras(ui: NotepadUi, vm: NotepadViewModel) {
+    val current = InkTemplate.of(ui.current?.template)
+    var everyPage by rememberSaveable { mutableStateOf(false) }
+    val pages = ui.doc?.pages?.size ?: 1
+    Text("Lines", color = P.Text, style = SlothType.Heading, modifier = Modifier.padding(top = 8.dp).semantics { heading() })
+    if (pages > 1) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(if (everyPage) "For all $pages pages" else "For this page", color = P.Text, style = SlothType.Body, modifier = Modifier.weight(1f))
+            Text("Every page", color = P.Muted, style = SlothType.Small, modifier = Modifier.padding(end = 8.dp))
+            Switch(
+                checked = everyPage, onCheckedChange = { everyPage = it },
+                colors = SwitchDefaults.colors(checkedTrackColor = P.Accent, checkedThumbColor = P.OnAccent)
+            )
+        }
+    }
+    TemplateGroup.entries.forEach { g ->
+        SectionLabel(g.label)
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            InkTemplate.entries.filter { it.group == g }.forEach { t ->
+                TemplateTile(t, ui.paperArgb, t == current) { vm.setTemplate(t, everyPage) }
+            }
+        }
+    }
+    Text(
+        "A new page takes the lines of the page you're on; a new note starts with the ones you chose last.",
+        color = P.Faint, style = SlothType.Small
+    )
+}
+
+@Composable
+private fun TemplateTile(t: InkTemplate, paperArgb: Int, on: Boolean, onClick: () -> Unit) {
+    val dark = InkRules.isDark(paperArgb)
+    Column(
+        Modifier.width(80.dp).clip(SlothShapes.Row).clickable(role = Role.Button, onClick = onClick)
+            .semantics { selected = on; contentDescription = t.spoken }.padding(4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Canvas(
+            Modifier.fillMaxWidth().aspectRatio(InkRules.PAGE_W / InkRules.PAGE_H).clip(SlothShapes.Tag)
+                .border(if (on) 2.dp else 1.dp, if (on) P.Accent else P.Border, SlothShapes.Tag)
+        ) {
+            val k = size.width / InkRules.PAGE_W
+            drawIntoCanvas { c ->
+                val native = c.nativeCanvas
+                native.drawColor(paperArgb)
+                native.save()
+                native.scale(k, k)
+                InkPainter.drawTemplate(native, t, dark, k)
+                native.restore()
+            }
+        }
+        Text(t.label, color = if (on) P.Accent else P.Muted, style = SlothType.Label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
 
 @Composable
 private fun PaperDot(colour: Color, label: String, on: Boolean, onClick: () -> Unit) {

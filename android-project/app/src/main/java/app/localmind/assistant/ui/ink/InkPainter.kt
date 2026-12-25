@@ -2,33 +2,108 @@ package app.localmind.assistant.ui.ink
 
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.DashPathEffect
 import android.graphics.Matrix
 import android.graphics.Paint
+import android.graphics.Typeface
 import androidx.ink.rendering.android.canvas.CanvasStrokeRenderer
 import app.localmind.assistant.domain.ink.InkColour
 import app.localmind.assistant.domain.ink.InkDoc
 import app.localmind.assistant.domain.ink.InkPage
 import app.localmind.assistant.domain.ink.InkRules
+import app.localmind.assistant.domain.ink.InkTemplate
+import app.localmind.assistant.domain.ink.InkTemplates
 import app.localmind.assistant.domain.ink.InkTool
+import app.localmind.assistant.domain.ink.MarkWeight
+import app.localmind.assistant.domain.ink.TemplateMark
 
 /**
- * (2.21) Drawing a page: the paper (and, from 2.22, its printed lines) in page units on a canvas
+ * (2.21) Drawing a page: the paper and (2.22) its printed lines in page units on a canvas
  * already scaled to the page, and a whole page as a picture (for Save as picture, the notes list
  * and reading your writing).
  */
 object InkPainter {
-    private val paperPaint = Paint().apply { style = Paint.Style.FILL }
+    // Pages are drawn on the screen and, for pictures, on other threads at once: each drawing
+    // makes its own paints, and only the laid-out marks are shared.
+    private val marks = HashMap<InkTemplate, List<TemplateMark>>()
 
-    /** The paper, filling the page; [canvas] is in page units. */
-    fun drawPaper(canvas: Canvas, paperArgb: Int, page: InkPage, dark: Boolean) {
-        paperPaint.color = paperArgb
-        canvas.drawRect(0f, 0f, InkRules.PAGE_W, InkRules.PAGE_H, paperPaint)
-        drawTemplate(canvas, page, dark)
+    /**
+     * The paper, filling the page, and its printed lines; [canvas] is in page units, and
+     * [pxPerUnit] is how many screen pixels a unit is (so a line is never thinner than a pixel).
+     */
+    fun drawPaper(canvas: Canvas, paperArgb: Int, page: InkPage, dark: Boolean, pxPerUnit: Float) {
+        canvas.drawRect(0f, 0f, InkRules.PAGE_W, InkRules.PAGE_H, Paint().apply { color = paperArgb })
+        drawTemplate(canvas, InkTemplate.of(page.template), dark, pxPerUnit)
     }
 
-    /** The page's printed lines. 2.21 has plain paper only. */
-    @Suppress("UNUSED_PARAMETER")
-    fun drawTemplate(canvas: Canvas, page: InkPage, dark: Boolean) = Unit
+    /** (2.22) [template]'s lines, coloured for light or [dark] paper. */
+    fun drawTemplate(canvas: Canvas, template: InkTemplate, dark: Boolean, pxPerUnit: Float) {
+        if (template == InkTemplate.BLANK) return
+        val list = synchronized(marks) { marks.getOrPut(template) { InkTemplates.marks(template) } }
+        val hairline = 1f / pxPerUnit.coerceAtLeast(0.01f)
+        val dash = DashPathEffect(floatArrayOf(6f, 5f), 0f)
+        val linePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+        val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+        val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD) }
+        for (m in list) {
+            when (m) {
+                is TemplateMark.Line -> {
+                    style(linePaint, m.weight, dark, hairline)
+                    linePaint.pathEffect = if (m.dashed) dash else null
+                    canvas.drawLine(m.x0, m.y0, m.x1, m.y1, linePaint)
+                }
+                is TemplateMark.Rect -> {
+                    style(linePaint, m.weight, dark, hairline)
+                    linePaint.pathEffect = null
+                    canvas.drawRect(m.left, m.top, m.right, m.bottom, linePaint)
+                }
+                is TemplateMark.Dot -> {
+                    dotPaint.color = colour(m.weight, dark)
+                    canvas.drawCircle(m.x, m.y, maxOf(m.radius, hairline), dotPaint)
+                }
+                is TemplateMark.Label -> {
+                    textPaint.color = colour(m.weight, dark)
+                    textPaint.textSize = m.size
+                    canvas.drawText(m.text, m.x, m.y, textPaint)
+                }
+            }
+        }
+    }
+
+    private fun style(p: Paint, w: MarkWeight, dark: Boolean, hairline: Float) {
+        p.color = colour(w, dark)
+        p.strokeWidth = maxOf(
+            when (w) {
+                MarkWeight.STRONG -> 1.8f
+                MarkWeight.ACCENT, MarkWeight.ALT -> 1.6f
+                else -> 1.1f
+            },
+            hairline
+        )
+    }
+
+    /** The printed lines' colours: soft enough to write over, on light paper and on dark. */
+    private fun colour(w: MarkWeight, dark: Boolean): Int = if (dark) {
+        when (w) {
+            MarkWeight.FAINT -> 0x26FFFFFF
+            MarkWeight.LINE -> 0x40FFFFFF
+            MarkWeight.STRONG -> 0x66FFFFFF
+            MarkWeight.ACCENT -> 0xA6FF8F7A.toInt()
+            MarkWeight.ACCENT_FAINT -> 0x66FF8F7A
+            MarkWeight.ALT -> 0xA69CC98A.toInt()
+            MarkWeight.ALT_FAINT -> 0x669CC98A
+        }
+    } else {
+        when (w) {
+            MarkWeight.FAINT -> 0x1F000000
+            MarkWeight.LINE -> 0x38000000
+            MarkWeight.STRONG -> 0x5C000000
+            MarkWeight.ACCENT -> 0xB3C24A3A.toInt()
+            MarkWeight.ACCENT_FAINT -> 0x66C24A3A
+            MarkWeight.ALT -> 0xB33D7A3A.toInt()
+            MarkWeight.ALT_FAINT -> 0x663D7A3A
+        }
+    }
 
     /**
      * Page [index] of [doc] as a picture [widthPx] wide. [forReading]: black strokes on white with
@@ -46,10 +121,9 @@ object InkPainter {
         val paperArgb = if (forReading) WHITE else InkRules.paperArgb(doc)
         val dark = !forReading && InkRules.isDark(paperArgb)
         if (forReading) {
-            paperPaint.color = WHITE
-            canvas.drawRect(0f, 0f, InkRules.PAGE_W, InkRules.PAGE_H, paperPaint)
+            canvas.drawColor(WHITE)
         } else {
-            drawPaper(canvas, paperArgb, page, dark)
+            drawPaper(canvas, paperArgb, page, dark, scale)
         }
         val renderer = CanvasStrokeRenderer.create()
         for (s in page.strokes) {

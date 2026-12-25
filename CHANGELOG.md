@@ -4,6 +4,22 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 2.22.0 — 2026-12-24
+
+**Lines on the page**
+
+- **Sixteen kinds of page** under Paper → Lines, each shown as it will look:
+  - Everyday: blank, lined (with a margin), dotted, grid, to-do (a box to tick on every line),
+    Cornell (cues, notes and a summary) and storyboard (frames with lines for captions).
+  - Music: staff, guitar tab and chord boxes (six strings, five frets, a line for the name).
+  - Chinese and Japanese: 田字格, 米字格, 回宫格 and 九宫格 practice squares (eight to a row, red
+    with faint guides), pinyin lines (four lines, for pinyin or jyutping) and 原稿用紙
+    manuscript squares in green.
+- **For this page or every page**; a new page takes the lines of the page you're on, and a new
+  note starts with the ones you chose last.
+- The lines are soft enough to write over and turn light on dark paper. They show on saved
+  pictures, and stay out when your writing is read.
+
 ## SlothLlama 2.21.0 — 2026-12-24
 
 **Write by hand**

@@ -45,9 +45,9 @@ class InkStore @Inject constructor(@ApplicationContext context: Context) {
     private fun file(id: String): File? = InkRules.validId(id)?.let { File(dir, "$it.ink") }
 
     /** A new, blank doc (not saved until something is drawn, or [save] is called). */
-    fun blank(id: String = UUID.randomUUID().toString(), paper: Paper = Paper.WHITE): InkDoc {
+    fun blank(id: String = UUID.randomUUID().toString(), paper: Paper = Paper.WHITE, template: String = InkRules.BLANK): InkDoc {
         val now = System.currentTimeMillis()
-        return InkDoc(id, listOf(InkRules.newPage(newPageId())), paper, createdAt = now, updatedAt = now)
+        return InkDoc(id, listOf(InkRules.newPage(newPageId(), template)), paper, createdAt = now, updatedAt = now)
     }
 
     fun newPageId(): String = UUID.randomUUID().toString().take(12)

@@ -444,7 +444,7 @@ class InkSurface(context: Context) : FrameLayout(context) {
             canvas.drawColor(deskArgb)
             canvas.save()
             canvas.concat(worldToView)
-            InkPainter.drawPaper(canvas, paperArgb, page, dark)
+            InkPainter.drawPaper(canvas, paperArgb, page, dark, scale())
             edge.color = if (dark) 0x33FFFFFF else 0x22000000
             edge.strokeWidth = units(1f)
             canvas.drawRect(0f, 0f, InkRules.PAGE_W, InkRules.PAGE_H, edge)

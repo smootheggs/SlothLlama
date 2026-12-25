@@ -771,6 +771,14 @@ the pictures to `app/build/outputs/roborazzi/`.
   until **Save to Notes** gives it a note. In backups (`ink`, each file in Base64); Devices in step
   carries the note but not its pages, and the note says so on the other device. Rules in
   `InkRules`, `InkGeometry` and `InkCodec`, tested in InkUnitTests and NotesUnitTests.
+  (2.22) **Lines** (Paper → Lines): `InkTemplate` (a page stores its id; one this version doesn't
+  know shows blank) laid out in page units by `InkTemplates` as lines, boxes, dots and labels with
+  a weight (faint, line, strong, red accent, green) that `InkPainter` colours for light or dark
+  paper, never thinner than a pixel. Everyday: blank, lined, dotted, grid, to-do, Cornell,
+  storyboard. Music: staff, guitar tab, chord boxes. Chinese and Japanese: 田字格, 米字格,
+  回宫格, 九宫格 (110-unit squares, eight to a row), pinyin four-line groups, 原稿用紙. For this
+  page or every page; new pages copy the page you're on, new notes the last choice
+  (`NotepadPrefs.template`). Tested in InkTemplateUnitTests.
   (1.85) **Export as Markdown** (Notes ⋯): the notebook you're looking at, or all notes, to a file
   you pick (`CreateDocument`), a heading per notebook, the quote as a block quote, lists as tasks.
   Nothing else is written or sent. On a book's SlothBooks page, **Your notes** shows the notes

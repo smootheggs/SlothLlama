@@ -16,6 +16,7 @@ import app.localmind.assistant.domain.ink.InkPage
 import app.localmind.assistant.domain.ink.InkRules
 import app.localmind.assistant.domain.ink.InkSize
 import app.localmind.assistant.domain.ink.InkStroke
+import app.localmind.assistant.domain.ink.InkTemplate
 import app.localmind.assistant.domain.ink.InkTool
 import app.localmind.assistant.domain.ink.Paper
 import app.localmind.assistant.domain.ink.ShapeKind
@@ -100,7 +101,7 @@ class NotepadViewModel @Inject constructor(
         history.clear()
         _ui.update { it.copy(doc = null, page = 0, loading = true, missing = false, selection = emptySet(), canUndo = false, canRedo = false, readText = null) }
         viewModelScope.launch {
-            val doc = store.load(clean) ?: if (create) store.blank(clean, prefs.paper) else null
+            val doc = store.load(clean) ?: if (create) store.blank(clean, prefs.paper, prefs.template) else null
             if (openId != clean) return@launch
             _ui.update { it.copy(doc = doc, loading = false, missing = doc == null) }
         }
@@ -217,6 +218,17 @@ class NotepadViewModel @Inject constructor(
         setDoc(doc.copy(paper = paper, paperArgb = argb, updatedAt = System.currentTimeMillis()), _ui.value.selection)
     }
 
+    /** (2.22) The printed lines for this page, or [everyPage]; new notes start with them too. */
+    fun setTemplate(template: InkTemplate, everyPage: Boolean) {
+        val s = _ui.value
+        val doc = s.doc ?: return
+        prefs.template = template.id
+        val now = System.currentTimeMillis()
+        val next = if (everyPage) doc.copy(pages = doc.pages.map { it.copy(template = template.id) }, updatedAt = now)
+        else InkRules.changePage(doc, s.page, now) { it.copy(template = template.id) }
+        setDoc(next, s.selection)
+    }
+
     fun goToPage(index: Int) {
         val doc = _ui.value.doc ?: return
         if (index !in doc.pages.indices) return
@@ -275,7 +287,7 @@ class NotepadViewModel @Inject constructor(
             notes.save(note)
             openId = null
             history.clear()
-            val fresh = store.blank(InkRules.DRAFT_ID, kept.paper)
+            val fresh = store.blank(InkRules.DRAFT_ID, kept.paper, kept.pages.lastOrNull()?.template ?: InkRules.BLANK)
             openId = InkRules.DRAFT_ID
             _ui.update { it.copy(doc = fresh, page = 0, selection = emptySet(), canUndo = false, canRedo = false, message = "Saved to Notes.") }
             done(note.id)
