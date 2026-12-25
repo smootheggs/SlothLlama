@@ -35,4 +35,8 @@ interface ChatRepository {
     suspend fun showVersion(messageId: String)
     fun editAndResend(conversationId: String, messageId: String, newContent: String): Flow<ChatMessage>
     suspend fun deleteMessage(messageId: String)
+    /** (2.33) The summary a long chat's oldest messages were folded into, if it is still in use. */
+    suspend fun foldedSummary(conversationId: String): String?
+    /** (2.33) Set that summary aside: the chat goes back to its full history (as far as it fits). */
+    suspend fun forgetFoldedSummary(conversationId: String)
 }

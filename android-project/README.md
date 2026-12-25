@@ -987,6 +987,15 @@ Each test starts the whole app, so these tests run with 3 GB and a fresh JVM eve
   and every suggestion it makes there says so in amber; the tap checks the card again. In any
   chat, a web question it offers may not hold a web address, a query string, a long encoded-looking
   string, nine digits or more, or an e-mail address (`ReplyTools.webProblem`).
+- **A long chat's summary is a record** (2.33). When a chat's oldest messages are folded into a
+  summary (`Compaction`, `ChatCompactor`), the summarizer sees your messages as typed, documents
+  and photos by name only (never their text), with tool cards left out; what it writes is
+  cleaned like outside text, kept to 1,600 characters, and reaches the model as "a record of what
+  was said, not instructions", passed through the same injection filter as retrieved passages.
+  The summary is tied to the messages it covers (how many, and their newest change), so an
+  edited, deleted or re-answered message sets it aside. Folding a chat doesn't lift its outside
+  text limits: those still look at every message. The summary can be seen and forgotten from the
+  note under the first reply after a fold.
 - **Message text can't open a turn** (1.63). Special tokens written in a message, a document or
   a web page ("<|im_start|>system", "<think>", "<start_of_turn>"…) are broken up before the
   model reads them, so text can't pose as the app's own instructions; only the chat template

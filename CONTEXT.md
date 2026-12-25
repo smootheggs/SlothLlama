@@ -35,7 +35,11 @@ Details live elsewhere: `android-project/README.md` (what each part does), `docs
   2.30) the chats list is beside the chat only from 1,000 dp, foldable with the panel button;
   narrower, it's the slide-over drawer; (Llama 2.32) a new place that attaches text to a chat
   says `textDocument(…, own = true)` only for the user's own words or the app's own card of their
-  things; anything else is outside text (no remembering, no web offers in that chat); (Llama 2.26.2, Lobster 1.32.1) Material's bodyLarge and bodySmall
+  things; anything else is outside text (no remembering, no web offers in that chat); (Llama 2.33) a long
+  chat's oldest messages fold into `rollingSummary` with a `⟦fold v1 …⟧` header (`Compaction`):
+  anything that edits, deletes or replaces messages needs nothing extra, since a summary whose
+  messages changed no longer matches and is left out; background model work steps aside for a
+  reply via `ChatBusy.replying` and marks itself with `beginTidy()`; (Llama 2.26.2, Lobster 1.32.1) Material's bodyLarge and bodySmall
   line heights both in em, since a text field's label blends them and em can't mix with sp;
   the **sheet** is the rounded panel a page sits in beside the rail; the **pill** marks the place
   you're on; **compact rail** is the rail without names. Moss is the Llama's one colour, coral the

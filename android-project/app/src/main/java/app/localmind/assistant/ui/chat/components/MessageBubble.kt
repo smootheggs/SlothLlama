@@ -57,6 +57,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.localmind.assistant.domain.model.ChatMessage
@@ -297,6 +298,23 @@ private fun ReplyFooter(message: ChatMessage, isLatest: Boolean) {
                 .border(1.dp, P.Accent, SlothShapes.Field)
                 .clickable(role = Role.Button, onClick = onContinue)
                 .padding(horizontal = 14.dp, vertical = 7.dp)
+        )
+    }
+    // (2.33) Said once, on the first reply after the oldest messages were folded into a summary.
+    val onShowFolded = chat.onShowFolded
+    if (message.hasNote(MessageNotes.FOLDED)) {
+        Text(
+            androidx.compose.ui.text.buildAnnotatedString {
+                append("The oldest messages are now kept as a short summary, so the chat can go on.")
+                if (onShowFolded != null) {
+                    append("  ")
+                    withStyle(androidx.compose.ui.text.SpanStyle(color = P.Accent, fontWeight = FontWeight.Medium)) { append("See it") }
+                }
+            },
+            color = P.Faint, style = app.localmind.assistant.ui.theme.SlothType.Small,
+            modifier = Modifier.padding(top = 6.dp).then(
+                if (onShowFolded != null) Modifier.clickable(role = Role.Button, onClickLabel = "See the summary", onClick = onShowFolded) else Modifier
+            )
         )
     }
     if (message.hasNote(MessageNotes.TRIMMED)) {

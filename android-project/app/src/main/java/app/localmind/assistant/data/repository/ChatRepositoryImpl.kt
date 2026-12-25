@@ -30,6 +30,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.FlowCollector
 import app.localmind.assistant.domain.chat.AnswerVersions
+import app.localmind.assistant.domain.chat.Compaction
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
@@ -53,7 +54,9 @@ class ChatRepositoryImpl @Inject constructor(
     /** (1.91) A tutor's corrections go into the mistake log. */
     private val mistakes: app.localmind.assistant.data.tutor.MistakeLog,
     /** (2.24) Each chat's reply length. */
-    private val replyLengths: app.localmind.assistant.data.chat.ReplyLengthStore
+    private val replyLengths: app.localmind.assistant.data.chat.ReplyLengthStore,
+    // (2.33) Folds a long chat's oldest messages into a summary after a reply.
+    private val compactor: app.localmind.assistant.data.chat.ChatCompactor
 ) : ChatRepository {
 
     override val engineState: StateFlow<EngineRuntimeState>
@@ -144,6 +147,21 @@ class ChatRepositoryImpl @Inject constructor(
         dao.deleteMessage(messageId)
     }
 
+    override suspend fun foldedSummary(conversationId: String): String? = withContext(Dispatchers.IO) {
+        val conversation = dao.getConversationById(conversationId) ?: return@withContext null
+        val turns = dao.getMessagesForConversation(conversationId)
+            .filter {
+                it.status == MessageStatus.COMPLETE.name &&
+                    (it.role == MessageRole.USER.name || it.role == MessageRole.ASSISTANT.name)
+            }
+            .map { Compaction.Turn(it.role, it.content, it.createdAt, it.updatedAt, 0) }
+        Compaction.split(conversation.rollingSummary, turns).summary?.text
+    }
+
+    override suspend fun forgetFoldedSummary(conversationId: String) = withContext(Dispatchers.IO) {
+        dao.setRollingSummary(conversationId, null)
+    }
+
     override suspend fun stopGeneration() {
         engine.cancelGeneration()
     }
@@ -220,10 +238,22 @@ class ChatRepositoryImpl @Inject constructor(
         emit(assistantPlaceholder.toDomain())
 
         // 4. Retrieve conversation history for context assembly
-        val existingMessages = dao.getMessagesForConversation(conversation.id)
+        val completed = dao.getMessagesForConversation(conversation.id)
             // The new user message goes in <user_request>, so leave it out of the history.
             .filter { it.id != assistantMsgId && it.id != userMsgId && it.status == MessageStatus.COMPLETE.name }
-            .map { PromptTurn(role = it.role, content = it.content) }
+        val existingMessages = completed.map { PromptTurn(role = it.role, content = it.content) }
+        // (2.33) A long chat's oldest messages may be folded into a summary: the reply gets the
+        // summary and the messages after it. A summary whose messages have since changed is left out.
+        val folded = Compaction.split(
+            conversation.rollingSummary,
+            completed.filter { it.role == MessageRole.USER.name || it.role == MessageRole.ASSISTANT.name }
+                .map { Compaction.Turn(it.role, it.content, it.createdAt, it.updatedAt, 0) }
+        ).summary
+        val historyForReply = if (folded == null) existingMessages
+            else completed.filter { it.createdAt > folded.through }.map { PromptTurn(role = it.role, content = it.content) }
+        // The first reply after a fold says so, once.
+        val newlyFolded = folded != null &&
+            completed.none { it.role == MessageRole.ASSISTANT.name && it.createdAt > folded.made }
 
         val persona = personaRepository.byId(conversation.personaId)
         val replyTools = assistantSettings.replyTools.value && toolRunner.enabledFor(persona)
@@ -241,8 +271,8 @@ class ChatRepositoryImpl @Inject constructor(
                 // (2.25) Every persona knows what day it is.
                 app.localmind.assistant.domain.chat.AssistantContext.dateLine(java.time.LocalDate.now(), java.time.ZoneId.systemDefault())
             ).joinToString("\n\n"),
-            conversationSummary = conversation.rollingSummary,
-            recentMessages = existingMessages,
+            conversationSummary = folded?.text,
+            recentMessages = historyForReply,
             retrievedPassages = emptyList(),
             // What the user asked SlothLlama to remember (Settings → Memory), when memory is on.
             userMemories = runCatching { memory.forPrompt(content.trim()) }.getOrDefault(emptyList()),
@@ -329,7 +359,8 @@ class ChatRepositoryImpl @Inject constructor(
                     // messages no longer fit the context. promptTokens holds the context in use.
                     val notes = listOfNotNull(
                         MessageNotes.LENGTH.takeIf { event.stoppedAtLimit },
-                        MessageNotes.TRIMMED.takeIf { event.historyTrimmed }
+                        MessageNotes.TRIMMED.takeIf { event.historyTrimmed },
+                        MessageNotes.FOLDED.takeIf { newlyFolded }
                     ).joinToString(",").ifEmpty { null }
                     // (1.91) A language tutor's "✏️" correction joins the mistake log, with what you wrote.
                     runCatching {
@@ -427,6 +458,11 @@ class ChatRepositoryImpl @Inject constructor(
         } finally {
             ChatBusy.end()
         }
+        // (2.33) Once the reply is in, fold the oldest messages if the history is getting full.
+        (engine.runtimeState.value as? app.localmind.assistant.domain.inference.EngineRuntimeState.Ready)?.let { ready ->
+            val room = ready.maxTokens * 2 / 3 - Compaction.estimate(request.personaSystemInstruction) - TOOLS_AND_MEMORY_TOKENS
+            compactor.afterReply(conversation.id, room)
+        }
     }
 
     /**
@@ -518,6 +554,9 @@ class ChatRepositoryImpl @Inject constructor(
 }
 
 const val DEFAULT_MODEL_ID = "gemma-2-2b-it-litert-int4"
+
+/** (2.33) Room kept, when judging how full a chat is, for the tool instructions and memory lines. */
+private const val TOOLS_AND_MEMORY_TOKENS = 600
 
 /** (2.25) The statuses a reply kept as a version may have. */
 private val VERSION_STATUSES = setOf(MessageStatus.COMPLETE.name, MessageStatus.CANCELLED.name, MessageStatus.ALTERNATE.name)

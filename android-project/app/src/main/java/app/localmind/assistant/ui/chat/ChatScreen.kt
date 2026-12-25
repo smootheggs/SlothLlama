@@ -66,6 +66,7 @@ import app.localmind.assistant.domain.persona.BuiltInPersonas
 import app.localmind.assistant.ui.chat.components.ChatInputBar
 import app.localmind.assistant.ui.chat.components.QuickAction
 import app.localmind.assistant.ui.chat.components.ClearAllConversationsDialog
+import app.localmind.assistant.ui.chat.components.FoldedSummaryDialog
 import app.localmind.assistant.ui.chat.components.ConversationDrawerContent
 import app.localmind.assistant.ui.chat.components.DefaultStarterPrompts
 import app.localmind.assistant.ui.chat.components.DeleteConversationDialog
@@ -307,7 +308,8 @@ fun ChatScreen(
                 onProposal = viewModel::decideProposal,
                 versions = uiState.latestVersions,
                 onShowVersion = viewModel::showVersion,
-                onLookItUp = if (lookUpAllowed) viewModel::lookItUpFor else null
+                onLookItUp = if (lookUpAllowed) viewModel::lookItUpFor else null,
+                onShowFolded = viewModel::showFoldedSummary
             ),
             LocalWordTapAction provides wordTap,
             LocalPhotoFile provides viewModel::photoFile
@@ -543,6 +545,14 @@ fun ChatScreen(
         )
     }
 
+    val foldedSummary by viewModel.foldedSummary.collectAsStateWithLifecycle()
+    foldedSummary?.let { text ->
+        FoldedSummaryDialog(
+            summary = text,
+            onForget = viewModel::forgetFoldedSummary,
+            onDismiss = viewModel::closeFoldedSummary
+        )
+    }
     uiState.renameTarget?.let { conv ->
         RenameConversationDialog(
             conversation = conv,

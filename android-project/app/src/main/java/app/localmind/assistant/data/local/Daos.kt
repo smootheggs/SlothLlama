@@ -64,6 +64,10 @@ interface LocalMindDao {
     @Query("UPDATE conversations SET title = :title, updatedAt = :updatedAt WHERE id = :id")
     suspend fun updateConversationTitle(id: String, title: String, updatedAt: Long)
 
+    /** (2.33) The folded summary of a chat's older messages; leaves updatedAt (the chat list's order) alone. */
+    @Query("UPDATE conversations SET rollingSummary = :summary WHERE id = :id")
+    suspend fun setRollingSummary(id: String, summary: String?)
+
     @Query("UPDATE conversations SET isArchived = :isArchived, updatedAt = :updatedAt WHERE id = :id")
     suspend fun setConversationArchived(id: String, isArchived: Boolean, updatedAt: Long)
 

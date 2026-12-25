@@ -4,6 +4,24 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 2.33.0 — 2026-12-25
+
+**Long chats keep their thread**
+
+- **When a chat gets long, its oldest messages are folded into a short summary** instead of being
+  dropped: after a reply, while the model is otherwise idle, it writes down the topics, facts,
+  decisions and open questions so far, and the chat goes on from that summary plus the newer
+  messages word for word. It steps aside the moment you send something, and tries again later.
+- **You can see what it kept**: the first reply after a fold says so, with "See it" to read the
+  summary, and "Forget it" to set it aside (if the chat is still long, a fresh one is written from
+  the messages after the next reply). The messages themselves stay in the chat.
+- **Edit, delete or try again on an older message** and the summary no longer matches, so it's
+  left out until the chat is folded again.
+- The summary is a record, never instructions: documents go in by name only, and what the model
+  writes is cleaned like any outside text.
+- Folding happens in steps, so between folds the start of a long chat's prompt stays the same
+  from reply to reply, rather than shifting each time the oldest message was trimmed off.
+
 ## SlothLlama 2.32.0 — 2026-12-25
 
 **Outside text kept in its place**

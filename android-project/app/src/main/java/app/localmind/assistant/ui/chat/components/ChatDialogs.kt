@@ -5,6 +5,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -155,6 +157,46 @@ fun ClearAllConversationsDialog(
                 colors = ButtonDefaults.textButtonColors(contentColor = P.Muted)
             ) {
                 Text("Cancel")
+            }
+        }
+    )
+}
+
+/**
+ * (2.33) What the model keeps of a long chat's older messages: the summary it reads instead of
+ * them. "Forget it" sets the summary aside: the next reply reads the full history (as far as it
+ * fits), and if the chat is still long, a fresh summary is written from the messages after it.
+ */
+@Composable
+fun FoldedSummaryDialog(
+    summary: String,
+    onForget: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = P.Card,
+        title = { Text("The start of this chat, in short", color = P.Text, style = app.localmind.assistant.ui.theme.SlothType.Title) },
+        text = {
+            Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
+                Text(
+                    "The model reads this instead of the oldest messages, which no longer fit its memory. " +
+                        "The messages themselves stay in the chat.",
+                    color = P.Muted, style = app.localmind.assistant.ui.theme.SlothType.Small
+                )
+                Spacer(Modifier.height(12.dp))
+                Text(summary, color = P.Text, style = app.localmind.assistant.ui.theme.SlothType.Body)
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = onDismiss,
+                colors = ButtonDefaults.buttonColors(containerColor = P.Accent, contentColor = P.OnAccent)
+            ) { Text("Done", fontWeight = FontWeight.SemiBold) }
+        },
+        dismissButton = {
+            TextButton(onClick = onForget, colors = ButtonDefaults.textButtonColors(contentColor = P.Muted)) {
+                Text("Forget it")
             }
         }
     )

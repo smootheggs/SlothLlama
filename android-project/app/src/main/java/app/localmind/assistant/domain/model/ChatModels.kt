@@ -68,6 +68,8 @@ object MessageNotes {
     const val LENGTH = "LENGTH"
     /** Older messages no longer fit the model's context when this reply was written. */
     const val TRIMMED = "TRIMMED"
+    /** (2.33) The first reply after the chat's oldest messages were folded into a summary. */
+    const val FOLDED = "FOLDED"
 }
 
 fun ChatMessage.hasNote(note: String): Boolean =

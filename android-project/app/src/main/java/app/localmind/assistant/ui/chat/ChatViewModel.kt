@@ -408,6 +408,23 @@ class ChatViewModel @Inject constructor(
         viewModelScope.launch { repository.showVersion(messageId) }
     }
 
+    // (2.33) The summary a long chat's oldest messages were folded into.
+    private val _foldedSummary = MutableStateFlow<String?>(null)
+    val foldedSummary: StateFlow<String?> = _foldedSummary.asStateFlow()
+
+    fun showFoldedSummary() {
+        val id = _activeConversationId.value?.takeIf { it != DRAFT_ID } ?: return
+        viewModelScope.launch { _foldedSummary.value = repository.foldedSummary(id) }
+    }
+
+    fun closeFoldedSummary() { _foldedSummary.value = null }
+
+    fun forgetFoldedSummary() {
+        val id = _activeConversationId.value?.takeIf { it != DRAFT_ID } ?: return
+        _foldedSummary.value = null
+        viewModelScope.launch { repository.forgetFoldedSummary(id) }
+    }
+
     // (2.25) Looking things up with the Lobster.
 
     /** The Lobster is set up, so a question can be sent to it. */

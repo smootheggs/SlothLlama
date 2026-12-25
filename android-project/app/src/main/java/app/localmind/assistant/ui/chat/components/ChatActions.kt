@@ -27,7 +27,9 @@ data class ChatActions(
     val versions: Pair<String, app.localmind.assistant.domain.chat.Versions>? = null,
     val onShowVersion: ((String) -> Unit)? = null,
     /** (2.25) Ask the Lobster to look up the question a reply answered (by the reply's id); null when it isn't set up. */
-    val onLookItUp: ((String) -> Unit)? = null
+    val onLookItUp: ((String) -> Unit)? = null,
+    /** (2.33) See the summary the chat's oldest messages were folded into. */
+    val onShowFolded: (() -> Unit)? = null
 )
 
 val LocalChatActions = compositionLocalOf { ChatActions() }
