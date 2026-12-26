@@ -1,0 +1,1106 @@
+{
+ "concepts": [
+  {
+   "exercises": [
+    "two-fer",
+    "leap",
+    "raindrops",
+    "darts",
+    "collatz-conjecture"
+   ],
+   "id": "functions",
+   "title": "Functions and control flow"
+  },
+  {
+   "exercises": [
+    "reverse-string",
+    "isogram",
+    "pangram",
+    "rna-transcription",
+    "rotational-cipher"
+   ],
+   "id": "strings",
+   "title": "Strings and text"
+  },
+  {
+   "exercises": [
+    "resistor-color-duo",
+    "secret-handshake",
+    "flatten-array",
+    "sieve",
+    "list-ops"
+   ],
+   "id": "lists",
+   "title": "Lists and sequences"
+  },
+  {
+   "exercises": [
+    "word-count",
+    "scrabble-score",
+    "anagram",
+    "etl",
+    "allergies"
+   ],
+   "id": "dicts",
+   "title": "Dicts and sets"
+  },
+  {
+   "exercises": [
+    "isbn-verifier",
+    "luhn",
+    "phone-number",
+    "bob"
+   ],
+   "id": "errors",
+   "title": "Errors and validation"
+  },
+  {
+   "exercises": [
+    "clock",
+    "matrix",
+    "grade-school",
+    "high-scores",
+    "bank-account"
+   ],
+   "id": "classes",
+   "title": "Types and classes"
+  },
+  {
+   "exercises": [
+    "matching-brackets",
+    "binary-search",
+    "run-length-encoding",
+    "sublist"
+   ],
+   "id": "state",
+   "title": "State and recursion"
+  },
+  {
+   "exercises": [
+    "markdown",
+    "dnd-character",
+    "bowling",
+    "ocr-numbers"
+   ],
+   "id": "refactoring",
+   "title": "Refactoring and clean APIs"
+  },
+  {
+   "exercises": [
+    "tournament",
+    "grep",
+    "rest-api"
+   ],
+   "id": "programs",
+   "title": "Files, parsing and programs"
+  }
+ ],
+ "exercises": [
+  {
+   "blurb": "Create a sentence of the form \"One for X, one for me.\".",
+   "concept": "functions",
+   "files": {
+    "docs": [
+     "introduction.md",
+     "instructions.md"
+    ],
+    "example": "example.py",
+    "solution": "two_fer.py",
+    "test": "two_fer_test.py"
+   },
+   "module": "two_fer",
+   "order": 0,
+   "sha256": {
+    "example.py": "af93ba8264743e83d4d9b5b9bdab13ab40093b991f00a05695317cb86f2def0c",
+    "instructions.md": "dba15e6cec7e7e6829ae758454f24877faad0508c956253fb71b143c8b845124",
+    "introduction.md": "d7f815ae35098996ef16499353e745fa58a04bdded10760c74479b8686ece6ca",
+    "two_fer.py": "600aa175b627d620d7c1e2e23255e8325c47756f03b6ed3f42a1cb123a7ccd3f",
+    "two_fer_test.py": "277860d03d82722d77893da34414a80047e7ec5179c0a493910a1f92403c7b02"
+   },
+   "slug": "two-fer",
+   "source": "",
+   "source_url": "https://github.com/exercism/problem-specifications/issues/757"
+  },
+  {
+   "blurb": "Determine whether a given year is a leap year.",
+   "concept": "functions",
+   "files": {
+    "docs": [
+     "introduction.md",
+     "instructions.md"
+    ],
+    "example": "example.py",
+    "solution": "leap.py",
+    "test": "leap_test.py"
+   },
+   "module": "leap",
+   "order": 1,
+   "sha256": {
+    "example.py": "0284bd1228151f679b12ad7c481f5deb470e7bea1a795a546dae04d47aff8cd3",
+    "instructions.md": "c75b7d21f54de2d97011662b26cca3358dc66b7ec98f381a65dbcfa85a65b6ae",
+    "introduction.md": "4e2dcf9878dbea61faa0fa76aac7ec012e7a39f39c3b80d8b9c3df4b85ef98aa",
+    "leap.py": "48e4d658d1170efdd86432c2efa0291e0a088cb5c73ee4ec85b649ea09c5b47f",
+    "leap_test.py": "3f6b56157b829928484e98ce3aad7e20a57bd8c6eccd7e7c733999c0f41009db"
+   },
+   "slug": "leap",
+   "source": "CodeRanch Cattle Drive, Assignment 3",
+   "source_url": "https://web.archive.org/web/20240907033714/https://coderanch.com/t/718816/Leap"
+  },
+  {
+   "blurb": "Convert a number into its corresponding raindrop sounds - Pling, Plang and Plong.",
+   "concept": "functions",
+   "files": {
+    "docs": [
+     "introduction.md",
+     "instructions.md",
+     "instructions.append.md"
+    ],
+    "example": "example.py",
+    "solution": "raindrops.py",
+    "test": "raindrops_test.py"
+   },
+   "module": "raindrops",
+   "order": 2,
+   "sha256": {
+    "example.py": "3ad290b78505c36ca98a0bbf74aa08c798239e9330ee54706de38ea94dabc782",
+    "instructions.append.md": "4cb9583e53d676de6885aec76d1dc272389fd0250bc4cadc11c8e18c05d796c0",
+    "instructions.md": "a0062bfd8e608af9c986f62cfab4724f1047d63273e058aaa183252f81a8964e",
+    "introduction.md": "7b8bd3aa73f2ac9bca80fbbe0760405313e2f8519f7e2127da289e388227d78b",
+    "raindrops.py": "34c3b81047f6e1ed793ac659781dce7d8248638bb1d1986bfaa9de698e38c632",
+    "raindrops_test.py": "cfec3b7f5b14feffd36e3ae90aeeaeaf6e287a848136f40adf832f2d9520b19b"
+   },
+   "slug": "raindrops",
+   "source": "A variation on FizzBuzz, a famous technical interview question that is intended to weed out potential candidates. That question is itself derived from Fizz Buzz, a popular children's game for teaching division.",
+   "source_url": "https://en.wikipedia.org/wiki/Fizz_buzz"
+  },
+  {
+   "blurb": "Calculate the points scored in a single toss of a Darts game.",
+   "concept": "functions",
+   "files": {
+    "docs": [
+     "instructions.md",
+     "hints.md"
+    ],
+    "example": "example.py",
+    "solution": "darts.py",
+    "test": "darts_test.py"
+   },
+   "module": "darts",
+   "order": 3,
+   "sha256": {
+    "darts.py": "4c91344eb61974bf267a0ebf546037598c9d65ed58db141c8696ecb07afc7956",
+    "darts_test.py": "d09a3a9535c3405e27178c4efa5cedbc95a649c223d7fd7ef502fbb5479b4770",
+    "example.py": "bf7d8a404c1519502c655a3b3d4798c435cb43433c3a28bc3a5f486c40e48912",
+    "hints.md": "494f5073cb92be2f5d7d3f7fcfbad33237594f35c35cd60597b331cca57f4b71",
+    "instructions.md": "080480cf90b3a55b22e56907726dda736e4540f5713dd3ac8ca6f9dc2a0b09c6"
+   },
+   "slug": "darts",
+   "source": "Inspired by an exercise created by a professor Della Paolera in Argentina",
+   "source_url": ""
+  },
+  {
+   "blurb": "Calculate the number of steps to reach 1 using the Collatz conjecture.",
+   "concept": "functions",
+   "files": {
+    "docs": [
+     "introduction.md",
+     "instructions.md",
+     "instructions.append.md"
+    ],
+    "example": "example.py",
+    "solution": "collatz_conjecture.py",
+    "test": "collatz_conjecture_test.py"
+   },
+   "module": "collatz_conjecture",
+   "order": 4,
+   "sha256": {
+    "collatz_conjecture.py": "6feeaf8a1ef1995b84334c67f653029c1ed38da8fc04988092b38219347667d7",
+    "collatz_conjecture_test.py": "eea15e93d25ebcba6760d8b91a30bab2dc40c8dfa84d79ddc990e0100621ef8f",
+    "example.py": "fd9503cb41ecb554204bd662ddf4e8ad07e4962f1b0cfe46652d7faab5bc495a",
+    "instructions.append.md": "a3d6cc6bdc0170c865952dc5457529ba675e60d1eccdc72da72e7e53a845a39c",
+    "instructions.md": "8604e02ab9ecf86a3b16bb2dd45c94428f613579797909f4d81389add639ed2b",
+    "introduction.md": "08ac0043eb5b2387fd151d5e5d4aaf451fb2e7c57cddf38f75b7c3a1d5746092"
+   },
+   "slug": "collatz-conjecture",
+   "source": "Wikipedia",
+   "source_url": "https://en.wikipedia.org/wiki/Collatz_conjecture"
+  },
+  {
+   "blurb": "Reverse a given string.",
+   "concept": "strings",
+   "files": {
+    "docs": [
+     "introduction.md",
+     "instructions.md"
+    ],
+    "example": "example.py",
+    "solution": "reverse_string.py",
+    "test": "reverse_string_test.py"
+   },
+   "module": "reverse_string",
+   "order": 5,
+   "sha256": {
+    "example.py": "3aeb3382cce0c00e099275fe3c6c91a5c0eb84ec3a7a06dbafadefe360e3f9ec",
+    "instructions.md": "c830b83b9928a3d4201fed9fd1e00c9684f980c79d0fa2967eb8567f7d8e1d08",
+    "introduction.md": "0da78e5e9e0ad09c33a2d1e2a21f78c5721fe2ea2cb7e9e9d8ad7f473f27d0c4",
+    "reverse_string.py": "5bc26dc9f0d0f2b775dbac358c48a160e16ab1ddda2f584dcd7940f08803024a",
+    "reverse_string_test.py": "ad0002ab99809bab30e034fdaa7f13d4cba28b7b9f894557fb3390a462dc59eb"
+   },
+   "slug": "reverse-string",
+   "source": "Introductory challenge to reverse an input string",
+   "source_url": "https://www.freecodecamp.org/news/how-to-reverse-a-string-in-javascript-in-3-different-ways-75e4763c68cb"
+  },
+  {
+   "blurb": "Determine whether a phrase is an isogram, a word with no repeated letters.",
+   "concept": "strings",
+   "files": {
+    "docs": [
+     "instructions.md"
+    ],
+    "example": "example.py",
+    "solution": "isogram.py",
+    "test": "isogram_test.py"
+   },
+   "module": "isogram",
+   "order": 6,
+   "sha256": {
+    "example.py": "5867393671ccf45c615716034faa5ed981a7c0bf29e89cc1d5a422aaa759e9d9",
+    "instructions.md": "305c8c909e7d4c3c4aad609f4e4ecf71b7de253e7cc692fb94c32ac9dcce0b91",
+    "isogram.py": "45c3fed548692cf328d05f9411340f1fe87799b40e0cb8714dfebf09cde8dd72",
+    "isogram_test.py": "da87f8efb5ed7633c913c9596811567237b420a86727964f784edf7f5e1ca782"
+   },
+   "slug": "isogram",
+   "source": "Wikipedia",
+   "source_url": "https://en.wikipedia.org/wiki/Isogram"
+  },
+  {
+   "blurb": "Determine whether a phrase uses every letter in the Latin alphabet.",
+   "concept": "strings",
+   "files": {
+    "docs": [
+     "introduction.md",
+     "instructions.md"
+    ],
+    "example": "example.py",
+    "solution": "pangram.py",
+    "test": "pangram_test.py"
+   },
+   "module": "pangram",
+   "order": 7,
+   "sha256": {
+    "example.py": "c0b3fdd0c2783d6864e7c86782df3dd79117ebbf474d0b720f5a23a89dca087c",
+    "instructions.md": "b86ade3a947b8cd6f2091323f17c69832f7ba5253d6a5875a85e57a2d0af4e65",
+    "introduction.md": "ee9ded9703aa7b01eb61774b87b215c31155c3d7ad59593100e690ca29cbdb73",
+    "pangram.py": "3474ce1ea267159c13470a2c4db286ea94547c7e642010308e1b122313c3aae1",
+    "pangram_test.py": "2bf4550020f1d191c05c7ce318cef604dccb75e9f185f0c3b56586c4cb453897"
+   },
+   "slug": "pangram",
+   "source": "Wikipedia",
+   "source_url": "https://en.wikipedia.org/wiki/Pangram"
+  },
+  {
+   "blurb": "Given a DNA strand, return its RNA complement.",
+   "concept": "strings",
+   "files": {
+    "docs": [
+     "introduction.md",
+     "instructions.md"
+    ],
+    "example": "example.py",
+    "solution": "rna_transcription.py",
+    "test": "rna_transcription_test.py"
+   },
+   "module": "rna_transcription",
+   "order": 8,
+   "sha256": {
+    "example.py": "7ddeb2f48bb19ddb75218b7cd0af28d416934bd870839ba316db6319fd9ab42e",
+    "instructions.md": "536c5cafa069914558ea1c4ae2ad147b2004833d9361b0f89969202432a565b4",
+    "introduction.md": "73342d60e795aed04fcec0422263ee9408c1cfcdf523a11600ac2bc0a08bc6ee",
+    "rna_transcription.py": "eddf1f7425a0be6f9141f56b1c4e1d4f540fe629acfa2d1ccdad0a701e3f9df5",
+    "rna_transcription_test.py": "dfd60aa613e1e0b115e30619d05bda5379646c23ddce0946fc4556778dc3b094"
+   },
+   "slug": "rna-transcription",
+   "source": "Hyperphysics",
+   "source_url": "https://web.archive.org/web/20220408112140/http://hyperphysics.phy-astr.gsu.edu/hbase/Organic/transcription.html"
+  },
+  {
+   "blurb": "Create an implementation of the rotational cipher, also sometimes called the Caesar cipher.",
+   "concept": "strings",
+   "files": {
+    "docs": [
+     "instructions.md"
+    ],
+    "example": "example.py",
+    "solution": "rotational_cipher.py",
+    "test": "rotational_cipher_test.py"
+   },
+   "module": "rotational_cipher",
+   "order": 9,
+   "sha256": {
+    "example.py": "3719346c3cd1ccfc91f11d1590d5d332d51fa515830c44b901a411e36548ce48",
+    "instructions.md": "063e18971693fa07411e5037e7b12701fa1df1e6139ef00181dcd3798e0318cf",
+    "rotational_cipher.py": "1b300272a811aaaa7fdcc30f80873557b1f719e4c9a2156668bcec5d5d703acb",
+    "rotational_cipher_test.py": "7417ab1b826082aa93bcff9c16f6d0eae79a473713e9390c5f82b8697cf921b3"
+   },
+   "slug": "rotational-cipher",
+   "source": "Wikipedia",
+   "source_url": "https://en.wikipedia.org/wiki/Caesar_cipher"
+  },
+  {
+   "blurb": "Convert color codes, as used on resistors, to a numeric value.",
+   "concept": "lists",
+   "files": {
+    "docs": [
+     "instructions.md"
+    ],
+    "example": "example.py",
+    "solution": "resistor_color_duo.py",
+    "test": "resistor_color_duo_test.py"
+   },
+   "module": "resistor_color_duo",
+   "order": 10,
+   "sha256": {
+    "example.py": "427909cbb5f0854a637d274267d1ac038047571a9f06e85ab4da1e35072ebeb7",
+    "instructions.md": "ea9b9a2b0a8203f5a9f4a294ddaa48a9a75c44447409c822e0187f7fb30f7003",
+    "resistor_color_duo.py": "6089bfd833aae51eed329c0b008bf507621a00509fb6d75a588c96f576268a7f",
+    "resistor_color_duo_test.py": "55f2dc631840e48d488c8e7e22f81b901b6052eadd219285a417754eeaa0a99a"
+   },
+   "slug": "resistor-color-duo",
+   "source": "Maud de Vries, Erik Schierboom",
+   "source_url": "https://github.com/exercism/problem-specifications/issues/1464"
+  },
+  {
+   "blurb": "Given a decimal number, convert it to the appropriate sequence of events for a secret handshake.",
+   "concept": "lists",
+   "files": {
+    "docs": [
+     "introduction.md",
+     "instructions.md",
+     "instructions.append.md"
+    ],
+    "example": "example.py",
+    "solution": "secret_handshake.py",
+    "test": "secret_handshake_test.py"
+   },
+   "module": "secret_handshake",
+   "order": 11,
+   "sha256": {
+    "example.py": "58ec4af66ea89a5d7ae7ff505725ed20627742b0bb5612ae4e38b3dd58b9190c",
+    "instructions.append.md": "c80dc299a3b137350fa055fd1c4a4318addcbafa48a57984f24e7adddba33895",
+    "instructions.md": "08f7722f3a5b2f672aa81329f5b1858969fca6bc10a6345050bd8a7f9f8cd95b",
+    "introduction.md": "1c9b9d077ea891c94d69b1ff27b38b4194ac0517b67359eb6aaccba292147187",
+    "secret_handshake.py": "9111e61838fab9f1f92e0bdad47d50c83ebca35875843d0f35dfeaf4f3d7efdd",
+    "secret_handshake_test.py": "c7bbdfbf898ed9577ec67e640adbcce36b2c547cd86d0fe1ff57f89b18cbc003"
+   },
+   "slug": "secret-handshake",
+   "source": "Bert, in Mary Poppins",
+   "source_url": "https://www.imdb.com/title/tt0058331/quotes/?item=qt0437047"
+  },
+  {
+   "blurb": "Take a nested list and return a single list with all values except nil/null.",
+   "concept": "lists",
+   "files": {
+    "docs": [
+     "introduction.md",
+     "instructions.md"
+    ],
+    "example": "example.py",
+    "solution": "flatten_array.py",
+    "test": "flatten_array_test.py"
+   },
+   "module": "flatten_array",
+   "order": 12,
+   "sha256": {
+    "example.py": "0dbe31fa4237bcbf95e0a2e1d78a6ed22af823e53ab41d3016b1af1961c1c424",
+    "flatten_array.py": "401ea326018afe24c8ddc88dc3bdef0a4366c77cc3dc6151dbbd724f1be0f55e",
+    "flatten_array_test.py": "61c4e336ecaa4f82a0ad5049366798c89ee9e11041f791e6138f9ad0124d57ae",
+    "instructions.md": "63565a5050e18f4712892e44c07e3bfa210951594834f9ce3b4565832022635b",
+    "introduction.md": "e5883208018220f80578bf3c0ecf8edd744359c9a61065370010385b0a7a1662"
+   },
+   "slug": "flatten-array",
+   "source": "Interview Question",
+   "source_url": "https://reference.wolfram.com/language/ref/Flatten.html"
+  },
+  {
+   "blurb": "Use the Sieve of Eratosthenes to find all the primes from 2 up to a given number.",
+   "concept": "lists",
+   "files": {
+    "docs": [
+     "introduction.md",
+     "instructions.md"
+    ],
+    "example": "example.py",
+    "solution": "sieve.py",
+    "test": "sieve_test.py"
+   },
+   "module": "sieve",
+   "order": 13,
+   "sha256": {
+    "example.py": "ed2e115b1dcee9dbd8417464de6830406a09a65480c1c70ae0bd43bba09918ee",
+    "instructions.md": "f96083f6493d008cbf35adf07a8f5269a8af8a179473cb4d8ce0af2cd987fc40",
+    "introduction.md": "b6a0cf428a0136571652f3f47fe7f9f8cff2141431d2811d0d8282b4c011b091",
+    "sieve.py": "9436c427e83570fc4d8565889551351efdc043c0301c655ba0dbfa85d8a500b3",
+    "sieve_test.py": "d7d0defba0b8c2d11b9803f1f8ed351b0c596f9e6e8a80e84a08704f498f5c87"
+   },
+   "slug": "sieve",
+   "source": "Sieve of Eratosthenes at Wikipedia",
+   "source_url": "https://en.wikipedia.org/wiki/Sieve_of_Eratosthenes"
+  },
+  {
+   "blurb": "Implement basic list operations.",
+   "concept": "lists",
+   "files": {
+    "docs": [
+     "instructions.md"
+    ],
+    "example": "example.py",
+    "solution": "list_ops.py",
+    "test": "list_ops_test.py"
+   },
+   "module": "list_ops",
+   "order": 14,
+   "sha256": {
+    "example.py": "fb206c755414929f90770f4e086f1ab11236a458be1b8edaa2bb0bd974dc8a93",
+    "instructions.md": "1235a228ad839cf3214c06b45fb4c9d594133a015382ffdabbfd188b70dacce1",
+    "list_ops.py": "a3ff5742b7a38f4f35d7a9cb0d86f10fa6b7ac31777e9adf3fc06099978e38c8",
+    "list_ops_test.py": "f2e808cf749eccd2c16adf6901a53256f02ba4afb83cc9f894c1de6ee92d20af"
+   },
+   "slug": "list-ops",
+   "source": "",
+   "source_url": ""
+  },
+  {
+   "blurb": "Given a phrase, count the occurrences of each word in that phrase.",
+   "concept": "dicts",
+   "files": {
+    "docs": [
+     "introduction.md",
+     "instructions.md",
+     "hints.md"
+    ],
+    "example": "example.py",
+    "solution": "word_count.py",
+    "test": "word_count_test.py"
+   },
+   "module": "word_count",
+   "order": 15,
+   "sha256": {
+    "example.py": "129bad980e78c3eef2ef194a44e620064c3ead013e1d28933f44b7abc2b6225d",
+    "hints.md": "58e9cde79786bd969e98b0df7aba2dc569d107b6a2ef022985204fc1e779c5ea",
+    "instructions.md": "65364f9d1f4a86b65c802ef54b4b7c0700430fab364b088a32c7affdf6d9070b",
+    "introduction.md": "776056adc64f278716c680c37b69d029341b6f675bb23185053a8a98f5e592a8",
+    "word_count.py": "a0c9790c56b4e6c5e312797cee0aa83e63f5a6e409db017b5156b0af068ebaae",
+    "word_count_test.py": "bbf093a9c4effd3d56a248593223f98380e169ac52477ee745606334a3af63f5"
+   },
+   "slug": "word-count",
+   "source": "This is a classic toy problem, but we were reminded of it by seeing it in the Go Tour.",
+   "source_url": ""
+  },
+  {
+   "blurb": "Given a word, compute the Scrabble score for that word.",
+   "concept": "dicts",
+   "files": {
+    "docs": [
+     "introduction.md",
+     "instructions.md"
+    ],
+    "example": "example.py",
+    "solution": "scrabble_score.py",
+    "test": "scrabble_score_test.py"
+   },
+   "module": "scrabble_score",
+   "order": 16,
+   "sha256": {
+    "example.py": "ae878a71bdf11acb3f8669ee0799bbb8748ece21c542783d483b68692c721e30",
+    "instructions.md": "307baa031c69df457280029cccc4653d7adc007dcef402b4ea2c0e7ee2e9f7c7",
+    "introduction.md": "1ccc20ea7ac658cbd8b57b34de58f1f4f419cf5ee945e2d0e6fbfaf40fcbb184",
+    "scrabble_score.py": "f9c953efbc6734754c10fa32aaa308cdc06004ae1b7fdb552fdb4ab6b346986b",
+    "scrabble_score_test.py": "adc5906ec56491074b5cbdb4f20e209813346cb3f6485271849a52e86ae4ead3"
+   },
+   "slug": "scrabble-score",
+   "source": "Inspired by the Extreme Startup game",
+   "source_url": "https://github.com/rchatley/extreme_startup"
+  },
+  {
+   "blurb": "Find the words that use the same letters as another word.",
+   "concept": "dicts",
+   "files": {
+    "docs": [
+     "introduction.md",
+     "instructions.md"
+    ],
+    "example": "example.py",
+    "solution": "anagram.py",
+    "test": "anagram_test.py"
+   },
+   "module": "anagram",
+   "order": 17,
+   "sha256": {
+    "anagram.py": "17e82073db3b14f57cca0e782783c60d3d60d04ca5c38e66341fd13e10aff7da",
+    "anagram_test.py": "c55003ec30ce4ee591da0e28b247d0a2e38dc37cdd09d47892b44cd0bcf60e92",
+    "example.py": "e1fb33c372db75f99e2d0893d4170908d70b4975e38abedca2966fbc3c0d7848",
+    "instructions.md": "dc5595b08571a71bf0146dc3dbd5668a348468f1f28fdcb12a432b49afd51a71",
+    "introduction.md": "417bb211f77d55e3b1f2fdea0df5deb250547981e87ca015479530918d35d79e"
+   },
+   "slug": "anagram",
+   "source": "Inspired by the Extreme Startup game",
+   "source_url": "https://github.com/rchatley/extreme_startup"
+  },
+  {
+   "blurb": "Change the data format for scoring a game to more easily add other languages.",
+   "concept": "dicts",
+   "files": {
+    "docs": [
+     "introduction.md",
+     "instructions.md"
+    ],
+    "example": "example.py",
+    "solution": "etl.py",
+    "test": "etl_test.py"
+   },
+   "module": "etl",
+   "order": 18,
+   "sha256": {
+    "etl.py": "5e34d42dc94cee233cc64aee65b553632e6f41005d9fb7e0c7074f07794dfa36",
+    "etl_test.py": "ec572d0b9ce87cf25ed83703cce6ac6aed1131152a1da500fc41e6ca6c5ce6bf",
+    "example.py": "822b8f2ee63bf3697fda3d508cef8cb1b71442de3620afb5e7a34ddc65058167",
+    "instructions.md": "580c4e73a8efa56c2ae50ebbf367e85c2c7356cb7cef937856e1fcb6700d0524",
+    "introduction.md": "8361edb236f5afb136f2a4d26a42a063f6d947c1f1d3bd40c6563729d40d7976"
+   },
+   "slug": "etl",
+   "source": "Based on an exercise by the JumpstartLab team for students at The Turing School of Software and Design.",
+   "source_url": "https://www.turing.edu/"
+  },
+  {
+   "blurb": "Given a person's allergy score, determine whether or not they're allergic to a given item, and their full list of allergies.",
+   "concept": "dicts",
+   "files": {
+    "docs": [
+     "instructions.md"
+    ],
+    "example": "example.py",
+    "solution": "allergies.py",
+    "test": "allergies_test.py"
+   },
+   "module": "allergies",
+   "order": 19,
+   "sha256": {
+    "allergies.py": "2d0ef3333fa3298428a21f1ea445df0f7f4868d60921c24925e377b7bb14ef81",
+    "allergies_test.py": "c3a4e95861996e10c7ae25f2ad82fc3248dbaf64b9bf8882ec6cdc307ddc4322",
+    "example.py": "718ff6d0c828237aea54204d01c23e57da23908a4a0558d328a01a6e707ad417",
+    "instructions.md": "90b620aa23a92e538dd1654ca72ba48a932a653e9806708d8c482e685e0551ec"
+   },
+   "slug": "allergies",
+   "source": "Exercise by the JumpstartLab team for students at The Turing School of Software and Design.",
+   "source_url": "https://www.turing.edu/"
+  },
+  {
+   "blurb": "Check if a given string is a valid ISBN-10 number.",
+   "concept": "errors",
+   "files": {
+    "docs": [
+     "instructions.md"
+    ],
+    "example": "example.py",
+    "solution": "isbn_verifier.py",
+    "test": "isbn_verifier_test.py"
+   },
+   "module": "isbn_verifier",
+   "order": 20,
+   "sha256": {
+    "example.py": "e34f8af1b4e3a2264549e4aaf128a96aeb158bd971c2e479183c88fa57d88033",
+    "instructions.md": "f5fb98c13a958239286c75feaabfbd345cc7b8d09198921739f2740d9e4e0572",
+    "isbn_verifier.py": "8b6c8bf16ae090ae0407472c971c11039c7c7a7e39c2cbf0221a2f169e7cc0bd",
+    "isbn_verifier_test.py": "236b1a0a3568bdf19b227f76c9bde46c14a3683236ef88ac3dae8c5b78e163e8"
+   },
+   "slug": "isbn-verifier",
+   "source": "Converting a string into a number and some basic processing utilizing a relatable real world example.",
+   "source_url": "https://en.wikipedia.org/wiki/International_Standard_Book_Number#ISBN-10_check_digit_calculation"
+  },
+  {
+   "blurb": "Given a number determine whether or not it is valid per the Luhn formula.",
+   "concept": "errors",
+   "files": {
+    "docs": [
+     "introduction.md",
+     "instructions.md"
+    ],
+    "example": "example.py",
+    "solution": "luhn.py",
+    "test": "luhn_test.py"
+   },
+   "module": "luhn",
+   "order": 21,
+   "sha256": {
+    "example.py": "8c9b705167891902cc94605dd71668082cc7b8cd2b67cc1054e40755d38b5d23",
+    "instructions.md": "bf03a99ff7849b897f3214d7e3bc11c38af7049a61f17a8647b0eb7f127bf240",
+    "introduction.md": "a6789783b26e44087b4246f59aa663739cc95adf7f15a7de6fc2052a22314623",
+    "luhn.py": "b6e0478001be928db7981864f123019011b818072dfb630ea42d6349fbb46f2b",
+    "luhn_test.py": "90cf5d447cb728e7bf35a96452da3e7ca3aa9e200300be44ff7f62532fe00d9d"
+   },
+   "slug": "luhn",
+   "source": "The Luhn Algorithm on Wikipedia",
+   "source_url": "https://en.wikipedia.org/wiki/Luhn_algorithm"
+  },
+  {
+   "blurb": "Clean up user-entered phone numbers so that they can be sent SMS messages.",
+   "concept": "errors",
+   "files": {
+    "docs": [
+     "introduction.md",
+     "instructions.md",
+     "instructions.append.md"
+    ],
+    "example": "example.py",
+    "solution": "phone_number.py",
+    "test": "phone_number_test.py"
+   },
+   "module": "phone_number",
+   "order": 22,
+   "sha256": {
+    "example.py": "4724acfb7b22518b9a0b4b3ea031cb614cda2a58225f4aaf1a52416b3225a846",
+    "instructions.append.md": "c093e2195d15a182ea018a10043a58945b5238d8f1d9a8d10dade09a7c70e5de",
+    "instructions.md": "a742d267f1cc3fd63836a9856b669dfa063fb703205e23e9360892727d23f581",
+    "introduction.md": "1c2db9c6e42cd118049a4254e8e0d6e973c44f5e4bfe472a9af5fa52a620e16e",
+    "phone_number.py": "be4018194beaf2c67df5d95e277d5cf7a7344c03a3c64d283aabcf0a2a0480d7",
+    "phone_number_test.py": "68c6fc5c281f12eb0a0d5f4e9c963e33b5f1a69576cccce2c712bec9788b6c8e"
+   },
+   "slug": "phone-number",
+   "source": "Exercise by the JumpstartLab team for students at The Turing School of Software and Design.",
+   "source_url": "https://www.turing.edu/"
+  },
+  {
+   "blurb": "Bob is a lackadaisical teenager. In conversation, his responses are very limited.",
+   "concept": "errors",
+   "files": {
+    "docs": [
+     "introduction.md",
+     "instructions.md"
+    ],
+    "example": "example.py",
+    "solution": "bob.py",
+    "test": "bob_test.py"
+   },
+   "module": "bob",
+   "order": 23,
+   "sha256": {
+    "bob.py": "6a18e5f01a7ce738ca0d82f9c79ce0821f72462adff7ab08f8f1e7dc3738ec50",
+    "bob_test.py": "10d99aaf1bd3a168cfd0a1523ca7d82352085e87e70210c01d90078ffcf0ec77",
+    "example.py": "f9162a6932c526d8ce23a710ddd488fb3c8e02115ba3bd9702a8da316b19242b",
+    "instructions.md": "810f3d27ac3122cd83de440217a7dbb5f93bf490879b8888f450614cdaebdca5",
+    "introduction.md": "ea9cc27036da07fe94954ffaa9e55f3b2bd6328bc122539b854ef410ed27e6b6"
+   },
+   "slug": "bob",
+   "source": "Inspired by the 'Deaf Grandma' exercise in Chris Pine's Learn to Program tutorial.",
+   "source_url": "https://pine.fm/LearnToProgram/chap_06.html"
+  },
+  {
+   "blurb": "Implement a clock that handles times without dates.",
+   "concept": "classes",
+   "files": {
+    "docs": [
+     "instructions.md",
+     "instructions.append.md"
+    ],
+    "example": "example.py",
+    "solution": "clock.py",
+    "test": "clock_test.py"
+   },
+   "module": "clock",
+   "order": 24,
+   "sha256": {
+    "clock.py": "100e038269d235a1dd22a94d00163486c3071d2d4bb6e3dd599f6402881a387e",
+    "clock_test.py": "a6de9797ea417fc705fd5f64431353ee586931308832ce97412f8d2beb02e9c5",
+    "example.py": "91f83a5bfbdda1a953599b8c04d699a310a4ec32a6a65bb42649237e452cb6aa",
+    "instructions.append.md": "70fda89ba0b0afb6912e034b0bb69a36707ffa2910b80c670fcf3a6f5711da27",
+    "instructions.md": "65338ed438fa4f485cacc0dcc6fb75aa0c15ef2613e12a0762f7a3e99f09cf7d"
+   },
+   "slug": "clock",
+   "source": "Pairing session with Erin Drummond",
+   "source_url": ""
+  },
+  {
+   "blurb": "Given a string representing a matrix of numbers, return the rows and columns of that matrix.",
+   "concept": "classes",
+   "files": {
+    "docs": [
+     "instructions.md",
+     "instructions.append.md"
+    ],
+    "example": "example.py",
+    "solution": "matrix.py",
+    "test": "matrix_test.py"
+   },
+   "module": "matrix",
+   "order": 25,
+   "sha256": {
+    "example.py": "ef0e9fb9763f955fdd663c7f736cb6dccd91575884609ae1729210f7d1264adb",
+    "instructions.append.md": "a4208dd66b4311170941d8e773e384828efab904c0cc5ab73d2dcf753ece8df4",
+    "instructions.md": "0a52fb404642fcddb52d52e22e0fff74c609b1b1a08be07454f70949011b85fb",
+    "matrix.py": "406d4eee92596abfbd1cebdd1afec54c44b8d81ef29972a3f1630062c00053ed",
+    "matrix_test.py": "0e568e80ebcf9c9f97a2aaf1a6aa43fa39ba2d77ad9187eb441d364304d562c5"
+   },
+   "slug": "matrix",
+   "source": "Exercise by the JumpstartLab team for students at The Turing School of Software and Design.",
+   "source_url": "https://www.turing.edu/"
+  },
+  {
+   "blurb": "Given students' names along with the grade that they are in, create a roster for the school.",
+   "concept": "classes",
+   "files": {
+    "docs": [
+     "instructions.md",
+     "instructions.append.md"
+    ],
+    "example": "example.py",
+    "solution": "grade_school.py",
+    "test": "grade_school_test.py"
+   },
+   "module": "grade_school",
+   "order": 26,
+   "sha256": {
+    "example.py": "f6a52a73ebe023737547952d2b27231a0eaa086f2b9804aac4c137b9fd687473",
+    "grade_school.py": "d2af6e7a288b738c4d98ec1989f5a604809a07abe42d76a7aebe223d7460d53d",
+    "grade_school_test.py": "58429ba9e73455a4431af9c16d444962961cb7b30e789f14fb003b3d79ae1f4f",
+    "instructions.append.md": "291c4cb814a73900225eb81360cf99bb1fb1bd24b29e360fc7cb1d2845494eb7",
+    "instructions.md": "ef33fbfa868c6f453c0ddfe0581f6e1028f542701f939c3745d2da31013f564b"
+   },
+   "slug": "grade-school",
+   "source": "A pairing session with Phil Battos at gSchool",
+   "source_url": ""
+  },
+  {
+   "blurb": "Manage a player's High Score list.",
+   "concept": "classes",
+   "files": {
+    "docs": [
+     "instructions.md",
+     "instructions.append.md"
+    ],
+    "example": "example.py",
+    "solution": "high_scores.py",
+    "test": "high_scores_test.py"
+   },
+   "module": "high_scores",
+   "order": 27,
+   "sha256": {
+    "example.py": "53e85f81a9ef081a5205bb7a75547331b8afad9afcc2108060937e4b1d02aae4",
+    "high_scores.py": "557d5397ac44666225e0064a8eec4509b397429370a8c0552af59861c6069dd8",
+    "high_scores_test.py": "d341e0c98a5bc683006a8ec1dc116417c9ab092bd55a3fae2c516171c2473b9a",
+    "instructions.append.md": "266b4656696f55eb75ddbd221bc8d69b616a006a4eb43fede9f6c8b51fa48297",
+    "instructions.md": "6faf9db3e6ec6dd88ea85069f5496a43c8624f0f594d7522d1ae7fd0068feafb"
+   },
+   "slug": "high-scores",
+   "source": "Tribute to the eighties' arcade game Frogger",
+   "source_url": ""
+  },
+  {
+   "blurb": "Simulate a bank account supporting opening/closing, withdrawals, and deposits of money. Watch out for concurrent transactions!",
+   "concept": "classes",
+   "files": {
+    "docs": [
+     "introduction.md",
+     "instructions.md",
+     "instructions.append.md"
+    ],
+    "example": "example.py",
+    "solution": "bank_account.py",
+    "test": "bank_account_test.py"
+   },
+   "module": "bank_account",
+   "order": 28,
+   "sha256": {
+    "bank_account.py": "ed205e497b0fd700bababdba5d0b2522e67f03d7c166e3ae1d1d9da4dd76d60e",
+    "bank_account_test.py": "290abd910ab6077a9d6614a58bffa580fa58fd375c6224c55036f86b0cc172a0",
+    "example.py": "e75d1fb46070b291a9404f36be076944e5c8e2f20582cf3dd6e9195bde1be7e4",
+    "instructions.append.md": "7c9b43f19518163b640b2d2f1d050cc86e03edba7f5974b2f942a23d75056d26",
+    "instructions.md": "ad0c5ba4f4feaf16a2b0224b6da0f521fcfc683c30b57d2d061feab02a936535",
+    "introduction.md": "2e727a4587e11d589e4fb38116cc24e1550d04d781725bdb50ed70028dedce2a"
+   },
+   "slug": "bank-account",
+   "source": "",
+   "source_url": ""
+  },
+  {
+   "blurb": "Make sure the brackets and braces all match.",
+   "concept": "state",
+   "files": {
+    "docs": [
+     "introduction.md",
+     "instructions.md"
+    ],
+    "example": "example.py",
+    "solution": "matching_brackets.py",
+    "test": "matching_brackets_test.py"
+   },
+   "module": "matching_brackets",
+   "order": 29,
+   "sha256": {
+    "example.py": "2503d36351b1f2f0522125af2d0130a62f6b1f0f64e303b28f391e2045ea5ad1",
+    "instructions.md": "931a9807a9dc1060a4f64e9cf47f031fe05d726a5c55374cc272ebcf572b4adf",
+    "introduction.md": "8da8560979130cc068b63793565b5844f2c8d0136df3b87559c6f3a5885d3345",
+    "matching_brackets.py": "4ef34ca43dc6bfeb9a9d91aa97be3b56ee4f51e237c86cd7b45cf78f7621b1dc",
+    "matching_brackets_test.py": "f6f81fdb8b965dbd27904d3f5a64bf2fb8c96947de837269100bfa0e3a969c11"
+   },
+   "slug": "matching-brackets",
+   "source": "Ginna Baker",
+   "source_url": ""
+  },
+  {
+   "blurb": "Implement a binary search algorithm.",
+   "concept": "state",
+   "files": {
+    "docs": [
+     "introduction.md",
+     "instructions.md",
+     "instructions.append.md"
+    ],
+    "example": "example.py",
+    "solution": "binary_search.py",
+    "test": "binary_search_test.py"
+   },
+   "module": "binary_search",
+   "order": 30,
+   "sha256": {
+    "binary_search.py": "3b8e72f5d008750ab8077229b82f2972a11731a9de7f8fef268b38a3d5ba6bea",
+    "binary_search_test.py": "26ab60087dd9d904b6fe3599b6cb80bed9df5be3273c031d394af9dc1b3961a7",
+    "example.py": "52016821fdea677eeb485f2f16b691a148ea005abf5631e5611c507044c9e62b",
+    "instructions.append.md": "4d7c53c35ff23a2b05e262aedc3ca00c6f1d3883a5282b8256fbf5f647ccaef1",
+    "instructions.md": "7040e821132504a716886d67fd61036712a82cabfbf7b3d5491a47aeb9aeca5b",
+    "introduction.md": "ddcffe773f13961fe24c103b15d06e7ae0eb439a60cbe773006be6409f0b7f50"
+   },
+   "slug": "binary-search",
+   "source": "Wikipedia",
+   "source_url": "https://en.wikipedia.org/wiki/Binary_search_algorithm"
+  },
+  {
+   "blurb": "Implement run-length encoding and decoding.",
+   "concept": "state",
+   "files": {
+    "docs": [
+     "instructions.md"
+    ],
+    "example": "example.py",
+    "solution": "run_length_encoding.py",
+    "test": "run_length_encoding_test.py"
+   },
+   "module": "run_length_encoding",
+   "order": 31,
+   "sha256": {
+    "example.py": "66b830bc46359debf4079f10c693be02fb26846de597c0a467ae3894c5115416",
+    "instructions.md": "b49dda3f0e0342100024d535671436e261446b3ddf8f37efc0f73a7a0c66c25d",
+    "run_length_encoding.py": "c3b0b67c4405c2fa57775afb84b570dd219a3bc3bf4a1c1de68fce20454d2f9c",
+    "run_length_encoding_test.py": "73a14247652af881d2ec9ec7f7cfdd310212608f28e6d112e4393225caff3748"
+   },
+   "slug": "run-length-encoding",
+   "source": "Wikipedia",
+   "source_url": "https://en.wikipedia.org/wiki/Run-length_encoding"
+  },
+  {
+   "blurb": "Determine if a list is a sublist of another list.",
+   "concept": "state",
+   "files": {
+    "docs": [
+     "instructions.md"
+    ],
+    "example": "example.py",
+    "solution": "sublist.py",
+    "test": "sublist_test.py"
+   },
+   "module": "sublist",
+   "order": 32,
+   "sha256": {
+    "example.py": "b0c3bdbf6c73ddf82d7843e1bd0bdaa042ec67d880bced2b553aac82ad2f98e6",
+    "instructions.md": "e2e0e3d2a34e366ec4e242a7c80fe93eb992f2233702655ffb45512c7e6a9dfd",
+    "sublist.py": "05198e74feefce72160c48cb771c99870cb092436d6a5b40c2edd8d5a6df5fb7",
+    "sublist_test.py": "b469e54a6a07b476ee4e456026b3acc1af2120673f54da7e2b2d16624dba6bfc"
+   },
+   "slug": "sublist",
+   "source": "",
+   "source_url": ""
+  },
+  {
+   "blurb": "Refactor a Markdown parser.",
+   "concept": "refactoring",
+   "files": {
+    "docs": [
+     "instructions.md"
+    ],
+    "example": "example.py",
+    "solution": "markdown.py",
+    "test": "markdown_test.py"
+   },
+   "module": "markdown",
+   "order": 33,
+   "sha256": {
+    "example.py": "165b16b3d55138f9b7e02acac537e4befb8dad9e7cbeef76f6b09b9f586c4719",
+    "instructions.md": "b206cf223181a97e3caa039c9b99aa0aaed97eb25e5b6ef23e258931ff00e7c3",
+    "markdown.py": "3d6dbc85ae307226cdb74099579567d5a7e26ed403399fafb3ff1c4c7f3a2cd8",
+    "markdown_test.py": "2fbf76c87436053e93c87abf607827026c80b3f44a7593db2b76f9f29a339dc1"
+   },
+   "slug": "markdown",
+   "source": "",
+   "source_url": ""
+  },
+  {
+   "blurb": "Randomly generate Dungeons & Dragons characters.",
+   "concept": "refactoring",
+   "files": {
+    "docs": [
+     "introduction.md",
+     "instructions.md"
+    ],
+    "example": "example.py",
+    "solution": "dnd_character.py",
+    "test": "dnd_character_test.py"
+   },
+   "module": "dnd_character",
+   "order": 34,
+   "sha256": {
+    "dnd_character.py": "34ba86cdf1972ec6dcfd8ae1c8b1978e6187c8fad35a40ee446bd35b332c3d27",
+    "dnd_character_test.py": "d6425acc004b52aa9ec401c8755a8280f1d5ff4255fa99b689817cb262213661",
+    "example.py": "566be121fbb20aa0e6e8c2d1cc7f6337d267bd4cc149dd00541c075b38fc47cc",
+    "instructions.md": "3be0c5408141f545b6c4f6824c99311a11e27e5c7b3852b394d4188c0c9604b5",
+    "introduction.md": "dff0a022809b89edfb055b2f3a5df1f27fe6dec2fadf0a3836185fd16e985a6a"
+   },
+   "slug": "dnd-character",
+   "source": "Simon Shine, Erik Schierboom",
+   "source_url": "https://github.com/exercism/problem-specifications/issues/616#issuecomment-437358945"
+  },
+  {
+   "blurb": "Score a bowling game.",
+   "concept": "refactoring",
+   "files": {
+    "docs": [
+     "instructions.md",
+     "instructions.append.md"
+    ],
+    "example": "example.py",
+    "solution": "bowling.py",
+    "test": "bowling_test.py"
+   },
+   "module": "bowling",
+   "order": 35,
+   "sha256": {
+    "bowling.py": "a356c0682b6c0c04e9e30a7da603b2014c227426b43bbe37f34cd99913d368b6",
+    "bowling_test.py": "8693190e244637d69796f2ab2f09abe73f468b9d62a918b2329b02d76eed7406",
+    "example.py": "7f634589daeb5c2974d3600d8eaf60a8fa157c0ceb37fe7341e47ea0b2e9ca8f",
+    "instructions.append.md": "51b23a84cccf816778935b8dce09c0f88fc0deda3bdc896152a2c65ec9d341fc",
+    "instructions.md": "38a7d249928abfaac3e24d47222283a9bc3a6c5c599d9cea1d43bbe55eb8de1c"
+   },
+   "slug": "bowling",
+   "source": "The Bowling Game Kata from UncleBob",
+   "source_url": "https://web.archive.org/web/20221001111000/http://butunclebob.com/ArticleS.UncleBob.TheBowlingGameKata"
+  },
+  {
+   "blurb": "Given a 3 x 4 grid of pipes, underscores, and spaces, determine which number is represented, or whether it is garbled.",
+   "concept": "refactoring",
+   "files": {
+    "docs": [
+     "introduction.md",
+     "instructions.md",
+     "instructions.append.md"
+    ],
+    "example": "example.py",
+    "solution": "ocr_numbers.py",
+    "test": "ocr_numbers_test.py"
+   },
+   "module": "ocr_numbers",
+   "order": 36,
+   "sha256": {
+    "example.py": "1f05dfe4975c1c7bc74941fdfaeda21dd16c1b9469bb628a573e429f5e71830c",
+    "instructions.append.md": "20a0819fb35b8018f6128c95d777282edfe0ab367381b28f898c5bfda5153e43",
+    "instructions.md": "a125bf10facc5c0dc602d39be03ec199da350379168e9a980aa49dd1942d3f8a",
+    "introduction.md": "2ef784be69a5c0890626d1411a327b62fad1c824d0f9dfd3f76bdbdf50d9248c",
+    "ocr_numbers.py": "94887109787e503ad474c25abe1f819cde6cf93728502d6b922baeb7ea9a8474",
+    "ocr_numbers_test.py": "8823891e68d248ac26093c89c83b740165ebf05bb6eae42c2701466892a16984"
+   },
+   "slug": "ocr-numbers",
+   "source": "Inspired by the Bank OCR kata",
+   "source_url": "https://codingdojo.org/kata/BankOCR/"
+  },
+  {
+   "blurb": "Tally the results of a small football competition.",
+   "concept": "programs",
+   "files": {
+    "docs": [
+     "instructions.md"
+    ],
+    "example": "example.py",
+    "solution": "tournament.py",
+    "test": "tournament_test.py"
+   },
+   "module": "tournament",
+   "order": 37,
+   "sha256": {
+    "example.py": "da9c6c3b385d6539b73e2c39664ff1ae7664e93fdb708411773d441cd32cc72e",
+    "instructions.md": "a545d4c4160a1d9310ad162434a716f20db989b3a995bb818fec8038c1362b6e",
+    "tournament.py": "4f231ed8cddf8f63d8b5f59777e3bdf162e97acc9f87803ed736e6b75afdb130",
+    "tournament_test.py": "52272f90080beb0d352b281c2aa46c33d6a0208f2707e7b94b9fa1aadb0b1b2a"
+   },
+   "slug": "tournament",
+   "source": "",
+   "source_url": ""
+  },
+  {
+   "blurb": "Search files for lines matching a pattern.",
+   "concept": "programs",
+   "files": {
+    "docs": [
+     "introduction.md",
+     "instructions.md"
+    ],
+    "example": "example.py",
+    "solution": "grep.py",
+    "test": "grep_test.py"
+   },
+   "module": "grep",
+   "order": 38,
+   "sha256": {
+    "example.py": "cac7f6c5ee08c8700bad86e30f00e1cb334e85cb6884d072c2577b3eb1a90cf8",
+    "grep.py": "00350df01f0993f6268ba128c4d05a693a7188573fb9fca5275be53738fe829a",
+    "grep_test.py": "9ca767db5f5f65e112b232cfec31e95af4c0666ffee3262e26b278cfbd835f89",
+    "instructions.md": "c68254de5f7f8eb68527d638595ce53dedfec499cd52cca0ad5bff8b3065e980",
+    "introduction.md": "a8e13d11e6b216d4511c265d5b60882258c1eee63ad13ef3168c53910a3eb518"
+   },
+   "slug": "grep",
+   "source": "Conversation with Nate Foster.",
+   "source_url": "https://www.cs.cornell.edu/courses/cs3110/2014sp/hw/0/ps0.pdf"
+  },
+  {
+   "blurb": "Implement a RESTful API for tracking IOUs.",
+   "concept": "programs",
+   "files": {
+    "docs": [
+     "instructions.md"
+    ],
+    "example": "example.py",
+    "solution": "rest_api.py",
+    "test": "rest_api_test.py"
+   },
+   "module": "rest_api",
+   "order": 39,
+   "sha256": {
+    "example.py": "394374b0b87ac6e2bfa2cf135f101369dea35c3ee01f02fe55b1cbde0df538a6",
+    "instructions.md": "78a070c6efa1adc7f6c98b357e7455e5f5b80ca9cd5c75e1c999e9868fa2f8b7",
+    "rest_api.py": "249967634165d5b28853c6b7ce2ff83f384b864c2547bcdaf82f93d00df7575a",
+    "rest_api_test.py": "3fae966db6e7935a9338a72f017f764d36c6cbff6c6f9c812d4fe6d9b49af47e"
+   },
+   "slug": "rest-api",
+   "source": "",
+   "source_url": ""
+  }
+ ],
+ "format": "slothcode-pack",
+ "runtime": {
+  "python": ">=3.10"
+ },
+ "source": {
+  "commit": "01871d023532e390f3daf43b215ada2789c4e72c",
+  "licence": "MIT",
+  "licence_file": "LICENSE-exercism.txt",
+  "repo": "https://github.com/exercism/python"
+ },
+ "track": "python",
+ "v": 1
+}

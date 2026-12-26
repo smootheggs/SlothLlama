@@ -4,6 +4,21 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## Learn › Code groundwork — 2026-12-26
+
+**Python exercises, and a runner for Termux**
+
+- No app change yet; the Learn › Code screens come in 2.71. This adds what they'll use:
+  - **The Python pack:** 40 exercises from Exercism's Python track (MIT), in nine concepts from
+    functions to small programs, each with its instructions, a starting file, the tests and an
+    example answer. The pack is pinned to one commit and every file is hashed.
+  - **slothcode,** the runner you link into Termux once. It tests your solution against the
+    pinned tests in a private folder, with time, memory and file limits and none of your
+    environment, and writes the results where SlothLlama will read them. A file from the shared
+    folder runs only if its hash matches the one in the command SlothLlama gives you.
+  - **A CI check** proves every example passes its tests and no starting file does.
+- Setting up Termux: `tools/slothcode/README.md`.
+
 ## Build checks — 2026-12-26 (after SlothLlama 2.69.0)
 
 **A compile fix, and Robolectric's jars pinned**

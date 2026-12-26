@@ -1,0 +1,53 @@
+# (2.70) Checks Learn › Code's exercise packs and the slothcode runner that runs them in Termux.
+# The pack's tests and examples come from Exercism (MIT, pinned in tools/slothcode/build_pack.py)
+# and are run only here and on your own Termux, never inside SlothLlama. This job has no
+# secrets and can only read the repository: it can't push, release or sign anything.
+name: Check the coding exercises
+
+on:
+  push:
+    paths:
+      - "learn-code/**"
+      - "tools/slothcode/**"
+      - ".github/workflows/learn-code.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: learn-code-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    # The oldest Python the pack allows (3.10, Ubuntu 22.04) and a current one (3.12, 24.04);
+    # Termux ships the newest, which the runner's own tests also cover.
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: The pack is the pinned one, and its code keeps to the policy
+        run: python3 -I tools/slothcode/build_pack.py --check
+
+      - name: The runner's own tests
+        run: python3 -I tools/slothcode/tests/test_slothcode.py -v
+
+      - name: Every example passes its tests, and no starting file does
+        shell: bash
+        run: |
+          python3 --version
+          set +e
+          tools/slothcode/slothcode verify-pack python > "$RUNNER_TEMP/verify.txt" 2>&1
+          code=$?
+          set -e
+          cat "$RUNNER_TEMP/verify.txt"
+          { echo "### Coding exercises ($(python3 --version))"; echo '```'; tail -n 45 "$RUNNER_TEMP/verify.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          exit "$code"

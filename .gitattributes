@@ -1,0 +1,3 @@
+# (2.70) Exercise packs keep Exercism's files byte for byte (PACK.json hashes them), Markdown
+# line breaks (two trailing spaces) included, so git's whitespace check leaves them alone.
+learn-code/** -whitespace

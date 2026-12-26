@@ -1,0 +1,7 @@
+#!/usr/bin/env sh
+# slothcode: SlothLlama's exercise runner for Termux. Link it once:
+#   ln -sf ~/slothllama/tools/slothcode/slothcode "$PREFIX/bin/slothcode"
+# It always runs the slothcode.py beside it (the real file, through the link), isolated (-I).
+set -eu
+here=$(dirname "$(readlink -f "$0")")
+exec python3 -I "$here/slothcode.py" "$@"

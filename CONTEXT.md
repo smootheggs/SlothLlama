@@ -217,6 +217,18 @@ Wed"), **Continue** and **New chat**, **Favourites**, then three pillars and a q
   **shape** is one way to finger a chord, worked out from its notes), **scales** (a **position**
   is five frets of one), the **songbook** (your pasted **sheets**; **shift** moves the key, the
   **capo** shows the shapes you play), and **ear** training.
+- **Learn › Code** (2.70 groundwork; screens in 2.71): learning to program. **SlothLlama teaches,
+  Termux runs**: the app never runs code. A **track** is one language; its **pack**
+  (`learn-code/<track>/`, `PACK.json` with every file's SHA-256) holds **exercises** (an
+  Exercism slug: instructions, a **stub** to start from, the **tests**, an **exemplar** in
+  `example.py`) grouped into **concepts**. **slothcode** (`tools/slothcode/`, linked into
+  Termux's `$PREFIX/bin`) is the **runner**: `test <track> <slug> --sha256 <hex>` for a solution
+  in the **shared folder** (`Documents/SlothCode/<track>/<slug>/`), `--local` for one edited in
+  Termux (`~/.slothcode/solutions/`); **results** come back as `results/<track>-<slug>.json`
+  (`slothcode-result`). The hash comes on the clipboard, never from the folder. Planned lesson
+  steps: **prove it**, worked example, predict, **Parsons** (lines in order), write, review; also
+  **diagnose** and **write the tests**. Avoid: "sandbox" for Termux (it can't take the network
+  away), "compile in the app".
 
 ## Know
 
