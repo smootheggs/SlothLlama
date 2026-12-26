@@ -40,11 +40,13 @@ data class BenchTiming(
     val readTps: List<Double>,
     val writeTps: List<Double>,
     val loadMillis: Long,
-    val memoryMb: Int
+    val memoryMb: Int,
+    /** (2.38) It ran on the GPU through Vulkan (the experiment). */
+    val vulkan: Boolean = false
 )
 
-/** Where a benchmark runs. */
-enum class BenchBackend(val label: String) { GPU("GPU"), CPU("CPU"), BOTH("Both") }
+/** Where a benchmark runs. (2.38) [VULKAN]: the experiment, against where the model runs now. */
+enum class BenchBackend(val label: String) { GPU("GPU"), CPU("CPU"), BOTH("Both"), VULKAN("Vulkan test") }
 
 object Bench {
     /** Each benchmark reads the prompt and writes the reply this many times; the medians count. */
@@ -83,7 +85,11 @@ object Bench {
         timing: BenchTiming, device: String
     ): BenchRun = BenchRun(
         id = id, at = at, model = model, modelName = modelName,
-        backend = if (timing.onGpu) "GPU" else "CPU",
+        backend = when {
+            timing.vulkan -> "Vulkan"
+            timing.onGpu -> "GPU"
+            else -> "CPU"
+        },
         threads = timing.threads,
         promptTokens = timing.promptTokens,
         readTps = median(timing.readTps),
@@ -92,8 +98,28 @@ object Bench {
         memoryMb = timing.memoryMb,
         spreadPct = spreadPct(timing.writeTps),
         device = device,
-        fellBack = asked == BenchBackend.GPU && !timing.onGpu
+        fellBack = (asked == BenchBackend.GPU || asked == BenchBackend.VULKAN) && !timing.onGpu
     )
+
+    /** (2.38) A turn's worth of work for comparing two runs: reading a prompt and writing a reply. */
+    const val TURN_READ_TOKENS = 600
+    const val TURN_WRITE_TOKENS = 200
+    /** Vulkan has to be this much quicker over a turn to be used: a margin over run-to-run noise. */
+    const val VULKAN_MARGIN = 1.10
+
+    /** Seconds for one turn at [r]'s speeds; infinite when either wasn't measured. */
+    fun turnSeconds(r: BenchRun): Double =
+        if (r.readTps <= 0.0 || r.writeTps <= 0.0) Double.POSITIVE_INFINITY
+        else TURN_READ_TOKENS / r.readTps + TURN_WRITE_TOKENS / r.writeTps
+
+    /**
+     * (2.38) Whether chats with a model should use Vulkan: only when the Vulkan run really ran on
+     * the GPU and a turn is at least [VULKAN_MARGIN] times quicker than on [now] (where the
+     * model runs today: the usual GPU, or the CPU).
+     */
+    fun vulkanWins(now: BenchRun, vulkan: BenchRun): Boolean =
+        vulkan.backend == "Vulkan" && !vulkan.fellBack && now.model == vulkan.model &&
+            turnSeconds(vulkan) * VULKAN_MARGIN <= turnSeconds(now)
 
     /** A speed for the screen: one decimal under 100, whole numbers above. */
     fun speed(tps: Double): String = when {
@@ -103,7 +129,7 @@ object Bench {
     }
 
     /** "CPU · 4" or "GPU". */
-    fun where(r: BenchRun): String = if (r.backend == "CPU") "CPU · ${r.threads}" else "GPU"
+    fun where(r: BenchRun): String = if (r.backend == "CPU") "CPU · ${r.threads}" else r.backend
 
     /** Plain text to paste on another device or in a chat. */
     fun asText(runs: List<BenchRun>, device: String, date: (Long) -> String): String = buildString {

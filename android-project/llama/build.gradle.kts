@@ -13,6 +13,18 @@ plugins {
 val openClDir = rootProject.file("third_party/opencl")
 val openClLibrary = openClDir.resolve("lib/arm64-v8a/libOpenCL.so")
 val withOpenCl = openClLibrary.isFile && openClDir.resolve("include/CL/cl.h").isFile
+// (2.38) The Vulkan experiment: llama.cpp's Vulkan backend (for Mali GPUs) is built only when
+// scripts/fetch-vulkan.sh has prepared the pinned headers (CI runs it when the workflow is started
+// by hand with "Vulkan experiment" ticked). It's built as libsloth-vk.so, which the app opens only
+// when you try Vulkan in the benchmark; chats use it only for a model it measured faster.
+val vulkanDir = rootProject.file("third_party/vulkan")
+val vulkanPaths = vulkanDir.resolve("paths.properties").takeIf { it.isFile }?.let { f ->
+    java.util.Properties().apply { f.inputStream().use { load(it) } }
+}
+val vulkanGlslc = vulkanPaths?.getProperty("glslc")?.let(::file)?.takeIf { it.canExecute() }
+val vulkanLibrary = vulkanPaths?.getProperty("libvulkan")?.let(::file)?.takeIf { it.isFile }
+val withVulkan = vulkanGlslc != null && vulkanLibrary != null && vulkanDir.resolve("include/vulkan/vulkan.hpp").isFile
+if (withVulkan) logger.lifecycle("llama.cpp: also building the Vulkan backend (experiment)")
 // CI sets SLOTH_CCACHE to ccache's path, so unchanged C++ isn't compiled again on every build.
 val ccache = providers.environmentVariable("SLOTH_CCACHE").orNull?.takeIf { file(it).canExecute() }
 logger.lifecycle(if (withOpenCl) "llama.cpp: building with the GPU (OpenCL) backend" else "llama.cpp: CPU only (run scripts/fetch-opencl.sh for the GPU backend)")
@@ -60,6 +72,13 @@ android {
                     arguments += "-DGGML_OPENCL_USE_ADRENO_KERNELS=ON"
                     arguments += "-DOpenCL_INCLUDE_DIR=${openClDir.resolve("include").absolutePath}"
                     arguments += "-DOpenCL_LIBRARY=${openClLibrary.absolutePath}"
+                }
+                if (withVulkan) {
+                    arguments += "-DGGML_VULKAN=ON"
+                    arguments += "-DVulkan_INCLUDE_DIR=${vulkanDir.resolve("include").absolutePath}"
+                    arguments += "-DVulkan_LIBRARY=${vulkanLibrary!!.absolutePath}"
+                    arguments += "-DVulkan_GLSLC_EXECUTABLE=${vulkanGlslc!!.absolutePath}"
+                    arguments += "-DSPIRV-Headers_DIR=${vulkanDir.resolve("spirv/cmake").absolutePath}"
                 }
             }
         }

@@ -4,6 +4,22 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 2.38.0 — 2026-12-25
+
+**The Vulkan experiment**
+
+- **A GPU for the Tab S11 Ultra, maybe**: a build made with the Vulkan experiment (run the
+  workflow by hand with "Vulkan experiment" ticked) carries llama.cpp's Vulkan backend. Models ›
+  Benchmark then has **Vulkan test**: it times the model where it runs now, then on the GPU through
+  Vulkan, and chats use Vulkan for that model only if a turn is at least 10% quicker there.
+  **Stop using it** puts the model back.
+- **It can't get in the way**: Vulkan is opened only for the test, or for a model it won, never
+  at start-up; if the driver takes the app down while opening, the app remembers and leaves Vulkan
+  alone (with **Try again**). A crash on the first reply puts that model on the CPU, as on any GPU.
+  The matrix-core paths that mobile drivers have trouble with are off.
+- Ordinary builds are as before, with no Vulkan in them. A model on the GPU now always goes on
+  exactly one GPU backend, and its photos go on the same one.
+
 ## SlothLlama 2.37.0 — 2026-12-25
 
 **A tighter Sloth Express**

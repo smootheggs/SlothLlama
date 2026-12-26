@@ -23,6 +23,26 @@ import javax.inject.Singleton
 class GpuSettings @Inject constructor(@ApplicationContext context: Context) {
     private val prefs = context.getSharedPreferences("gpu", Context.MODE_PRIVATE)
 
+    /**
+     * (2.38) The Vulkan experiment. This build has the Vulkan backend (libsloth-vk.so) only when
+     * it was made with the experiment on; it's opened only when you try it in the benchmark, or
+     * when a model you measured faster on it is loaded. A model goes on Vulkan only when the
+     * benchmark showed it faster there than where it runs now ([vulkanModels]).
+     */
+    val vulkanBuilt: Boolean = java.io.File(context.applicationInfo.nativeLibraryDir, "libsloth-vk.so").isFile
+
+    private val _vulkanName = MutableStateFlow<String?>(null)
+    /** Vulkan's GPU ("" = none or it won't open), or null before it's been opened. */
+    val vulkanName: StateFlow<String?> = _vulkanName.asStateFlow()
+
+    private val _vulkanModels = MutableStateFlow(prefs.getStringSet(KEY_VULKAN_MODELS, emptySet()).orEmpty().toSet())
+    /** Model files the benchmark measured faster on Vulkan: chats run them there. */
+    val vulkanModels: StateFlow<Set<String>> = _vulkanModels.asStateFlow()
+
+    private val _vulkanBroken = MutableStateFlow(prefs.getBoolean(KEY_VULKAN_BROKEN, false))
+    /** Opening Vulkan took the app down once: it isn't opened again unless you retry it. */
+    val vulkanBroken: StateFlow<Boolean> = _vulkanBroken.asStateFlow()
+
     private val _enabled = MutableStateFlow(prefs.getBoolean(KEY_ENABLED, true))
     /** The user's switch: use the GPU when this tablet has one llama.cpp supports. */
     val enabled: StateFlow<Boolean> = _enabled.asStateFlow()
@@ -36,6 +56,12 @@ class GpuSettings @Inject constructor(@ApplicationContext context: Context) {
     val gpuName: StateFlow<String?> = _gpuName.asStateFlow()
 
     init {
+        // (2.38) The app went down while opening Vulkan: don't open it again, and no model uses it.
+        if (prefs.getBoolean(KEY_VULKAN_OPENING, false)) {
+            prefs.edit().remove(KEY_VULKAN_OPENING).putBoolean(KEY_VULKAN_BROKEN, true).remove(KEY_VULKAN_MODELS).commit()
+            _vulkanBroken.value = true
+            _vulkanModels.value = emptySet()
+        }
         prefs.getString(KEY_PENDING, null)?.let { crashed ->
             val updated = _cpuOnlyModels.value + crashed
             prefs.edit().remove(KEY_PENDING).putStringSet(KEY_CPU_ONLY, updated).commit()
@@ -58,8 +84,53 @@ class GpuSettings @Inject constructor(@ApplicationContext context: Context) {
         _gpuName.value = name
     }
 
-    fun shouldUseGpu(modelFile: String): Boolean =
-        _enabled.value && !_gpuName.value.isNullOrEmpty() && modelFile !in _cpuOnlyModels.value
+    /**
+     * (2.38) Where [modelFile] runs: [VULKAN] when the benchmark measured it faster there (and
+     * Vulkan is open), else [OPENCL] when this device has the usual GPU, else null (the CPU).
+     */
+    fun backendFor(modelFile: String): String? = when {
+        !_enabled.value || modelFile in _cpuOnlyModels.value -> null
+        modelFile in _vulkanModels.value && !_vulkanName.value.isNullOrEmpty() -> VULKAN
+        !_gpuName.value.isNullOrEmpty() -> OPENCL
+        else -> null
+    }
+
+    fun shouldUseGpu(modelFile: String): Boolean = backendFor(modelFile) != null
+
+    /** The GPU's name for [backend]. */
+    fun nameFor(backend: String?): String? = when (backend) {
+        VULKAN -> _vulkanName.value
+        OPENCL -> _gpuName.value
+        else -> null
+    }?.takeIf { it.isNotEmpty() }
+
+    /** Whether a model already on the GPU may put its photos there too (not after a crash). */
+    fun allowsGpu(key: String): Boolean = _enabled.value && key !in _cpuOnlyModels.value
+
+    /** Whether Vulkan should be opened now: built, not broken, and wanted ([asked], or a model uses it). */
+    fun wantsVulkan(asked: Boolean): Boolean =
+        vulkanBuilt && !_vulkanBroken.value && _vulkanName.value == null && (asked || _vulkanModels.value.isNotEmpty())
+
+    /** Around opening Vulkan: written with commit() so a crash inside is remembered. */
+    fun beginVulkan() { prefs.edit().putBoolean(KEY_VULKAN_OPENING, true).commit() }
+
+    fun endVulkan(name: String) {
+        prefs.edit().remove(KEY_VULKAN_OPENING).commit()
+        _vulkanName.value = name
+    }
+
+    /** [modelFile] runs on Vulkan from now on ([on]), or where it ran before. */
+    fun setVulkan(modelFile: String, on: Boolean) {
+        val updated = if (on) _vulkanModels.value + modelFile else _vulkanModels.value - modelFile
+        prefs.edit().putStringSet(KEY_VULKAN_MODELS, updated).apply()
+        _vulkanModels.value = updated
+    }
+
+    /** Lets Vulkan be opened again after it took the app down (the next app start). */
+    fun retryVulkan() {
+        prefs.edit().remove(KEY_VULKAN_BROKEN).apply()
+        _vulkanBroken.value = false
+    }
 
     /** Called just before [modelFile] first touches the GPU. Written with commit() so it survives a crash. */
     fun beginAttempt(modelFile: String) {
@@ -84,5 +155,11 @@ class GpuSettings @Inject constructor(@ApplicationContext context: Context) {
         private const val KEY_ENABLED = "enabled"
         private const val KEY_CPU_ONLY = "cpu_only_models"
         private const val KEY_PENDING = "pending_attempt"
+        private const val KEY_VULKAN_MODELS = "vulkan_models"
+        private const val KEY_VULKAN_OPENING = "vulkan_opening"
+        private const val KEY_VULKAN_BROKEN = "vulkan_broken"
+        /** Backend names, as llama.cpp gives them. */
+        const val OPENCL = "OpenCL"
+        const val VULKAN = "Vulkan"
     }
 }

@@ -12,6 +12,8 @@ android-project/app/libs/*.aar
 android-project/app/libs/*.part
 # Prepared by android-project/scripts/fetch-opencl.sh
 android-project/third_party/opencl/
+# Prepared by android-project/scripts/fetch-vulkan.sh (the Vulkan experiment, 2.38)
+android-project/third_party/vulkan/
 # Built by android-project/scripts/fetch-dictionary.sh
 android-project/app/src/main/assets/dictionary/
 # (1.93) Built in CI from pinned, checksum-verified data (scripts/fetch-strokes.sh).

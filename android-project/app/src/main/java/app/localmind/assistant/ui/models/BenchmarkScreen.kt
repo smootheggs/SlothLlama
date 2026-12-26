@@ -51,6 +51,7 @@ import app.localmind.assistant.domain.bench.BenchRun
 import app.localmind.assistant.ui.common.SlothTopBar
 import app.localmind.assistant.ui.theme.SlothFonts
 import app.localmind.assistant.ui.theme.SlothPalette as P
+import app.localmind.assistant.ui.theme.SlothType
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -63,7 +64,10 @@ class BenchActions(
     val start: () -> Unit,
     val stop: () -> Unit,
     val copy: () -> Unit,
-    val clear: () -> Unit
+    val clear: () -> Unit,
+    /** (2.38) Chats with the selected model stop using Vulkan; Vulkan may be tried again. */
+    val stopVulkan: () -> Unit = {},
+    val retryVulkan: () -> Unit = {}
 )
 
 /**
@@ -86,7 +90,8 @@ fun BenchmarkScreen(viewModel: BenchmarkViewModel, onBack: () -> Unit) {
             select = viewModel::select, backend = viewModel::setBackend, threads = viewModel::setThreads,
             start = viewModel::start, stop = viewModel::stop,
             copy = { clipboard.setText(AnnotatedString(viewModel.resultsText())) },
-            clear = viewModel::clearResults
+            clear = viewModel::clearResults,
+            stopVulkan = viewModel::stopVulkan, retryVulkan = viewModel::retryVulkan
         )
     }
     Box(Modifier.fillMaxSize().background(P.Canvas)) {
@@ -216,13 +221,35 @@ private fun TestCard(state: BenchUiState, actions: BenchActions) {
             Text("LiteRT models aren't timed here yet; their speed shows under each reply.", color = P.Muted, fontSize = 13.sp)
         }
         Text("Runs on", color = P.Muted, fontSize = 13.sp)
+        // (2.38) The Vulkan test shows only in a build that has the experiment.
+        val choices = state.choices
         Segments(
-            options = BenchBackend.entries.map { it.label },
-            selected = if (state.hasGpu) state.backend.ordinal else BenchBackend.CPU.ordinal,
-            enabled = !state.running && state.hasGpu
-        ) { actions.backend(BenchBackend.entries[it]) }
+            options = choices.map { it.label },
+            selected = choices.indexOf(state.backend).takeIf { it >= 0 } ?: choices.indexOf(BenchBackend.CPU),
+            enabled = !state.running && choices.size > 1
+        ) { actions.backend(choices[it]) }
         if (!state.hasGpu && state.gpuName != null) {
             Text("llama.cpp has no GPU support on this chip, so models run on the CPU.", color = P.Muted, fontSize = 13.sp)
+        }
+        if (state.backend == BenchBackend.VULKAN && BenchBackend.VULKAN in choices) {
+            Text(
+                "An experiment: times the model where it runs now, then on the GPU through Vulkan. Chats use Vulkan " +
+                    "for this model only if a turn is at least 10% quicker there. If the driver fails, the app closes " +
+                    "once and Vulkan is left alone after that.",
+                color = P.Muted, style = SlothType.Small
+            )
+        }
+        if (state.selectedFile != null && state.selectedFile in state.vulkanModels) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Chats with this model use Vulkan.", color = P.Text, style = SlothType.Small, modifier = Modifier.weight(1f))
+                TextButton(onClick = actions.stopVulkan, enabled = !state.running) { Text("Stop using it", color = P.Accent) }
+            }
+        }
+        if (state.vulkanBuilt && state.vulkanBroken) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Vulkan closed the app when it opened, so it's left alone.", color = P.Muted, style = SlothType.Small, modifier = Modifier.weight(1f))
+                TextButton(onClick = actions.retryVulkan, enabled = !state.running) { Text("Try again", color = P.Accent) }
+            }
         }
         Text("CPU threads", color = P.Muted, fontSize = 13.sp)
         Segments(

@@ -157,6 +157,18 @@ Each test starts the whole app, so these tests run with 3 GB and a fresh JVM eve
 3. Optional, for the GPU backend: run `scripts/fetch-opencl.sh` (with `ANDROID_HOME` set). It
    fetches the Khronos OpenCL headers and loader at pinned commits; CI always runs it. Without
    it the app builds CPU-only.
+   (2.38) **The Vulkan experiment**, for Mali GPUs (the Tab S11 Ultra): `scripts/fetch-vulkan.sh`
+   fetches the Vulkan and SPIR-V headers at pinned commits (glslc and libvulkan come from the NDK);
+   CI runs it only when the workflow is started by hand with **Vulkan experiment** ticked, since
+   the shaders add build time. llama.cpp's Vulkan backend is then built as `libsloth-vk.so`, so
+   llama.cpp's own "load every backend" passes it by; the app opens it only when you pick
+   **Vulkan test** in Models › Benchmark, guarded like a first GPU load (a driver that takes the app
+   down there is remembered, and Vulkan is left alone). Its matrix-core paths are off
+   (`GGML_VK_DISABLE_COOPMAT`, `…COOPMAT2`). The test times the model where it runs now, then on
+   Vulkan; chats use Vulkan for that model only if a turn (600 tokens read, 200 written) is at
+   least 10% quicker (`Bench.vulkanWins`), and **Stop using it** undoes that. A model on the GPU is
+   only ever on one backend's GPU: native code passes llama.cpp that device alone, and the photo
+   projector goes on the same one.
 4. Open `android-project/`, sync Gradle, press ▶ with the tablet selected.
    (2.15) `app/src/main/baseline-prof.txt` is SlothLlama's baseline profile: the code for startup,
    Home, the Express, the reader and chats, compiled at install (ProfileInstaller writes it on the

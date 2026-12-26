@@ -76,7 +76,8 @@ class LlamaCppInferenceEngine @Inject constructor(
     @Volatile private var loadedFile: File? = null
     @Volatile private var loadedContext: Int = 0
     /** Whether the loaded model was asked to use the GPU (so a change of setting reloads it). */
-    @Volatile private var loadedWantsGpu: Boolean = false
+    /** (2.38) The GPU backend the loaded model was asked to use (null = the CPU). */
+    @Volatile private var loadedWantsGpu: String? = null
     /** The loaded model really is on the GPU (it may have fallen back to the CPU). */
     @Volatile private var loadedOnGpu: Boolean = false
     /** The first reply after a GPU load is still part of the crash-guarded attempt. */
@@ -96,18 +97,32 @@ class LlamaCppInferenceEngine @Inject constructor(
         gpu.gpuName.value.orEmpty()
     }
 
-    private fun initNative() {
+    private fun initNative(vulkanAsked: Boolean = false) {
         LlamaNative.ensureInitialized(context.applicationInfo.nativeLibraryDir, gpu.kernelCacheDir)
         if (gpu.gpuName.value == null) {
             val name = runCatching { LlamaNative.gpuName() }.getOrDefault("")
             gpu.reportGpu(name)
             Log.i(TAG, if (name.isEmpty()) "No GPU backend; models run on the CPU" else "GPU available: $name")
         }
+        // (2.38) Vulkan only when it's being tried, or a model measured faster on it is in use;
+        // guarded, since a driver can take the app down as it opens.
+        if (gpu.wantsVulkan(vulkanAsked)) {
+            gpu.beginVulkan()
+            val name = runCatching { LlamaNative.loadVulkan(context.applicationInfo.nativeLibraryDir) }.getOrDefault("")
+            gpu.endVulkan(name)
+            Log.i(TAG, if (name.isEmpty()) "Vulkan: no GPU" else "Vulkan GPU: $name")
+        }
+    }
+
+    /** (2.38) Opens Vulkan for the benchmark, and names its GPU ("" when there's none). */
+    suspend fun probeVulkan(): String = withContext(nativeThread) {
+        initNative(vulkanAsked = true)
+        gpu.vulkanName.value.orEmpty()
     }
 
     suspend fun loadFile(file: File): Result<Unit> = withContext(nativeThread) {
         runCatching { initNative() }
-        val wantGpu = gpu.shouldUseGpu(file.name)
+        val wantGpu = gpu.backendFor(file.name)
         val options = currentOptions()
         val loaded = loadedOptions
         if (loadedFile == file && loadedWantsGpu == wantGpu && loaded != null &&
@@ -126,7 +141,7 @@ class LlamaCppInferenceEngine @Inject constructor(
             ModelLibrary.ggufProblem(file)?.let { error("${file.name} can't be loaded: $it.") }
             initNative()
             applyOptions(options)
-            val onGpu = if (wantGpu) loadOnGpu(file, options.context) else false
+            val onGpu = if (wantGpu != null) loadOnGpu(file, options.context, wantGpu) else false
             if (!onGpu) loadOnCpu(file, options.context)
             loadedOptions = options
             loadedFile = file
@@ -134,7 +149,7 @@ class LlamaCppInferenceEngine @Inject constructor(
             loadedOnGpu = onGpu
             loadedContext = LlamaNative.contextSize()
             nativeChat = null
-            val gpuName = if (onGpu) gpu.gpuName.value?.let(::shortGpuName) else null
+            val gpuName = if (onGpu) gpu.nameFor(wantGpu)?.let(::shortGpuName) else null
             status.set(
                 EngineRuntimeState.Ready(
                     file.name, loadedContext, canThink = LlamaNative.supportsThinking(), gpu = gpuName,
@@ -157,9 +172,15 @@ class LlamaCppInferenceEngine @Inject constructor(
      * Tries the whole model on the GPU. Returns false (with nothing loaded) when the GPU can't hold
      * it, so the caller falls back to the CPU. A hard GPU crash is caught by [GpuSettings] instead.
      */
-    private fun loadOnGpu(file: File, contextTokens: Int): Boolean {
-        val note = if (gpu.firstGpuSetup()) "Setting up the GPU (first time, about a minute)" else "Loading on the GPU"
+    private fun loadOnGpu(file: File, contextTokens: Int, backend: String): Boolean {
+        val note = when {
+            backend == GpuSettings.VULKAN -> "Loading on the GPU (Vulkan)"
+            gpu.firstGpuSetup() -> "Setting up the GPU (first time, about a minute)"
+            else -> "Loading on the GPU"
+        }
         status.set(EngineRuntimeState.Loading(file.name, note))
+        // (2.38) The chosen backend's GPU only (native code never spreads a model over two).
+        LlamaNative.setGpuBackend(backend)
         gpu.beginAttempt(file.name)
         if (LlamaNative.load(file.absolutePath, ALL_LAYERS) != 0) {
             Log.w(TAG, "GPU load failed for ${file.name}; using the CPU")
@@ -193,17 +214,17 @@ class LlamaCppInferenceEngine @Inject constructor(
     }
 
     /**
-     * Times [file] for the benchmark (1.52): it's loaded on the GPU when [onGpu] and the GPU can
+     * Times [file] for the benchmark (1.52): it's loaded on [backend]'s GPU (2.38: OpenCL or Vulkan) when it can
      * take it (else on the CPU), then reads [Bench.PROMPT] and writes [Bench.WRITE_TOKENS] tokens,
      * [Bench.RUNS] times, with [threads] CPU threads. Runs on the native thread, so never alongside
      * a reply. The model stays loaded afterwards, with the usual threads, and the chat is replayed
      * on its next reply. [stopBenchmark] ends it early.
      */
-    suspend fun benchmark(file: File, onGpu: Boolean, threads: Int, onStage: (String) -> Unit): BenchTiming = withContext(nativeThread) {
+    suspend fun benchmark(file: File, backend: String?, threads: Int, onStage: (String) -> Unit): BenchTiming = withContext(nativeThread) {
         // A reply in progress suspends between tokens; unloading its model then would break it.
         check(!replying) { "A reply is still being written. Try again when it's finished." }
         cancelRequested = false
-        initNative()
+        initNative(vulkanAsked = backend == GpuSettings.VULKAN)
         unloadOnThread()
         try {
             ModelLibrary.ggufProblem(file)?.let { error("${file.name} can't be loaded: $it.") }
@@ -212,19 +233,20 @@ class LlamaCppInferenceEngine @Inject constructor(
             // The same rules as a chat: no GPU, or a model that took the app down on it, means the CPU.
             val options = currentOptions()
             applyOptions(options)
-            val gpuOk = onGpu && !gpu.gpuName.value.isNullOrEmpty() && file.name !in gpu.cpuOnlyModels.value && loadOnGpu(file, options.context)
+            val gpuOk = backend != null && gpu.nameFor(backend) != null && file.name !in gpu.cpuOnlyModels.value &&
+                loadOnGpu(file, options.context, backend)
             if (!gpuOk) loadOnCpu(file, options.context)
             loadedOptions = options
             val loadMillis = SystemClock.elapsedRealtime() - loadStart
             loadedFile = file
-            loadedWantsGpu = onGpu
+            loadedWantsGpu = backend
             loadedOnGpu = gpuOk
             loadedContext = LlamaNative.contextSize()
             nativeChat = null
             status.set(
                 EngineRuntimeState.Ready(
                     file.name, loadedContext, canThink = LlamaNative.supportsThinking(),
-                    gpu = if (gpuOk) gpu.gpuName.value?.let(::shortGpuName) else null,
+                    gpu = if (gpuOk) gpu.nameFor(backend)?.let(::shortGpuName) else null,
                     canSee = library.projectorFor(file) != null
                 )
             )
@@ -261,7 +283,7 @@ class LlamaCppInferenceEngine @Inject constructor(
                 writes += Bench.tps(written, t2 - t1)
             }
             val memoryMb = (android.os.Debug.getPss() / 1024).toInt()
-            BenchTiming(gpuOk, used, promptTokens, reads, writes, loadMillis, memoryMb)
+            BenchTiming(gpuOk, used, promptTokens, reads, writes, loadMillis, memoryMb, vulkan = gpuOk && backend == GpuSettings.VULKAN)
         } catch (e: Throwable) {
             gpu.endAttempt()
             gpuAttemptOpen = false
@@ -289,7 +311,7 @@ class LlamaCppInferenceEngine @Inject constructor(
         loadedFile = null
         loadedOptions = null
         loadedContext = 0
-        loadedWantsGpu = false
+        loadedWantsGpu = null
         loadedOnGpu = false
         nativeChat = null
         gpuAttemptOpen = false
@@ -375,7 +397,7 @@ class LlamaCppInferenceEngine @Inject constructor(
         // First reply after a GPU load, or the first photo on the GPU: guarded, so a driver crash
         // puts that model (or its photos) on the CPU next time.
         val visionKey = file.name + GpuSettings.VISION_SUFFIX
-        val visionOnGpu = photo != null && loadedOnGpu && gpu.shouldUseGpu(visionKey)
+        val visionOnGpu = photo != null && loadedOnGpu && gpu.allowsGpu(visionKey)
         val guardKey = when {
             visionOnGpu && !LlamaNative.hasProjector() -> visionKey
             gpuAttemptOpen -> file.name
@@ -390,7 +412,7 @@ class LlamaCppInferenceEngine @Inject constructor(
                 status.set(
                     EngineRuntimeState.Ready(
                         file.name, loadedContext, canThink = LlamaNative.supportsThinking(),
-                        gpu = if (loadedOnGpu) gpu.gpuName.value?.let(::shortGpuName) else null, canSee = rc == 0
+                        gpu = if (loadedOnGpu) gpu.nameFor(loadedWantsGpu)?.let(::shortGpuName) else null, canSee = rc == 0
                     )
                 )
                 if (rc != 0) {

@@ -18,6 +18,13 @@ on:
         description: "Release even if the screen check fails"
         type: boolean
         default: false
+      # (2.38) Also build llama.cpp's Vulkan backend, to try it on a Mali GPU (the Tab S11 Ultra).
+      # Off for ordinary builds: its shaders add a good deal of build time. The app opens it only
+      # when you try it in the benchmark.
+      vulkan_experiment:
+        description: "Vulkan experiment: also build the Vulkan backend"
+        type: boolean
+        default: false
 
 # A newer push replaces a build still running for the same branch.
 # The build only reads the code. Third-party steps are pinned to exact commits, so a moved or
@@ -32,7 +39,8 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 75
+    # (2.38) The Vulkan experiment's shaders take a while longer.
+    timeout-minutes: ${{ (github.event_name == 'workflow_dispatch' && inputs.vulkan_experiment) && 120 || 75 }}
     outputs:
       signed: ${{ steps.apk.outputs.signed }}
       version: ${{ steps.version.outputs.version }}
@@ -72,6 +80,10 @@ jobs:
 
       - name: Prepare OpenCL for the GPU backend (pinned commits)
         run: android-project/scripts/fetch-opencl.sh
+
+      - name: Prepare Vulkan headers for the Vulkan experiment (pinned commits)
+        if: github.event_name == 'workflow_dispatch' && inputs.vulkan_experiment
+        run: android-project/scripts/fetch-vulkan.sh
 
       # The dictionary only changes when its pinned sources or build script do.
       - name: Reuse the dictionary from an earlier build
@@ -138,6 +150,12 @@ jobs:
           unzip -l "$APK" | grep -q 'lib/arm64-v8a/libggml-opencl.so' || { echo "::error::libggml-opencl.so is missing from the APK"; exit 1; }
           if unzip -l "$APK" | grep -q 'lib/arm64-v8a/libOpenCL.so'; then echo "::error::libOpenCL.so must not be packaged"; exit 1; fi
           echo "GPU backend packaged; OpenCL comes from the tablet's driver"
+          # (2.38) The Vulkan experiment's backend, under its own name, only when it was asked for.
+          if [ "${{ github.event_name == 'workflow_dispatch' && inputs.vulkan_experiment }}" = "true" ]; then
+            unzip -l "$APK" | grep -q 'lib/arm64-v8a/libsloth-vk.so' || { echo "::error::libsloth-vk.so is missing from the APK"; exit 1; }
+            echo "Vulkan backend packaged (experiment)"
+          fi
+          if unzip -l "$APK" | grep -q 'lib/arm64-v8a/libggml-vulkan.so'; then echo "::error::the Vulkan backend must be named libsloth-vk.so"; exit 1; fi
           unzip -l "$APK" | grep -q 'assets/dictionary/dictionary.db' || { echo "::error::The dictionary is missing from the APK"; exit 1; }
           for list in fr zh yue; do unzip -l "$APK" | grep -q "assets/core/$list.json" || { echo "::error::The Core words list $list.json is missing from the APK"; exit 1; }; done
           unzip -l "$APK" | grep -q 'lib/arm64-v8a/libkiwix.so' || { echo "::error::libkiwix (Wikipedia files) is missing from the APK"; exit 1; }

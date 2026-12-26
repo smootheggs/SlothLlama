@@ -118,8 +118,15 @@ Java_app_localmind_llama_LlamaNative_init(JNIEnv *env, jobject /*unused*/, jstri
     setenv("GGML_OPENCL_KERNEL_CACHE_DIR", cache_dir, /* overwrite */ 1);
     env->ReleaseStringUTFChars(kernelCacheDir, cache_dir);
 
+    // (2.38) Vulkan, when it's tried, uses neither of its matrix-core paths: they're where mobile
+    // drivers have been seen to go wrong. Set before any Vulkan device is opened.
+    setenv("GGML_VK_DISABLE_COOPMAT", "1", /* overwrite */ 0);
+    setenv("GGML_VK_DISABLE_COOPMAT2", "1", /* overwrite */ 0);
+
     // Loading all backend variants: the CPU ones, and the GPU (OpenCL) one when this build has it
-    // and the tablet's driver can be opened. A missing driver is skipped silently.
+    // and the tablet's driver can be opened. A missing driver is skipped silently. (2.38) The
+    // Vulkan backend is built under another name (libsloth-vk.so), so it isn't loaded here:
+    // only [loadVulkan] opens it, when you try it.
     const auto *path_to_backend = env->GetStringUTFChars(nativeLibDir, 0);
     LOGi("Loading backends from %s", path_to_backend);
     ggml_backend_load_all_from_path(path_to_backend);
@@ -130,13 +137,41 @@ Java_app_localmind_llama_LlamaNative_init(JNIEnv *env, jobject /*unused*/, jstri
     LOGi("Backend initiated; Log handler set.");
 }
 
+// (2.38) Which GPU backend a model goes on: OpenCL (the usual one), or Vulkan when it's tried.
+static std::string g_gpu_backend = "OpenCL";
+static bool        g_vulkan_tried = false;
+
+static const char *backend_of(ggml_backend_dev_t dev) {
+    ggml_backend_reg_t reg = ggml_backend_dev_backend_reg(dev);
+    const char *name = reg ? ggml_backend_reg_name(reg) : nullptr;
+    return name ? name : "";
+}
+
+/** The first GPU of [backend] ("OpenCL", "Vulkan"), or nullptr. */
+static ggml_backend_dev_t gpu_of(const std::string &backend) {
+    for (size_t i = 0; i < ggml_backend_dev_count(); i++) {
+        ggml_backend_dev_t dev = ggml_backend_dev_get(i);
+        const auto type = ggml_backend_dev_type(dev);
+        if ((type == GGML_BACKEND_DEVICE_TYPE_GPU || type == GGML_BACKEND_DEVICE_TYPE_IGPU) && backend == backend_of(dev)) {
+            return dev;
+        }
+    }
+    return nullptr;
+}
+
 static int load_impl(const std::string &path, int gpu_layers) {
     llama_model_params model_params = llama_model_default_params();
     // An empty device list keeps everything on the CPU, including the large-batch work that
     // llama.cpp would otherwise hand to a GPU even with zero layers offloaded.
     static ggml_backend_dev_t no_devices[] = { nullptr };
+    // (2.38) On the GPU, only the chosen backend's GPU: never every GPU llama.cpp knows of.
+    static ggml_backend_dev_t gpu_devices[] = { nullptr, nullptr };
     if (gpu_layers == 0) {
         model_params.devices = no_devices;
+    } else {
+        gpu_devices[0] = gpu_of(g_gpu_backend);
+        if (!gpu_devices[0]) { return 3; }
+        model_params.devices = gpu_devices;
     }
     model_params.n_gpu_layers = gpu_layers;
 
@@ -159,19 +194,50 @@ Java_app_localmind_llama_LlamaNative_load(JNIEnv *env, jobject, jstring jmodel_p
     return load_impl(path, (int) gpu_layers);
 }
 
-/** The GPU llama.cpp can use (e.g. "QUALCOMM Adreno(TM) 750"), or "" if there is none. */
+static jstring gpu_description(JNIEnv *env, ggml_backend_dev_t dev) {
+    if (!dev) { return env->NewStringUTF(""); }
+    const char *description = ggml_backend_dev_description(dev);
+    return env->NewStringUTF(description ? description : ggml_backend_dev_name(dev));
+}
+
+/** The usual (OpenCL) GPU llama.cpp can use (e.g. "QUALCOMM Adreno(TM) 750"), or "" if there is none. */
 extern "C"
 JNIEXPORT jstring JNICALL
 Java_app_localmind_llama_LlamaNative_gpuName(JNIEnv *env, jobject /*unused*/) {
-    for (size_t i = 0; i < ggml_backend_dev_count(); i++) {
-        ggml_backend_dev_t dev = ggml_backend_dev_get(i);
-        const auto type = ggml_backend_dev_type(dev);
-        if (type == GGML_BACKEND_DEVICE_TYPE_GPU || type == GGML_BACKEND_DEVICE_TYPE_IGPU) {
-            const char *description = ggml_backend_dev_description(dev);
-            return env->NewStringUTF(description ? description : ggml_backend_dev_name(dev));
+    return gpu_description(env, gpu_of("OpenCL"));
+}
+
+/**
+ * (2.38) Opens the Vulkan backend (once) and names its GPU, or "" if this build has none, the
+ * driver won't open, or it has no GPU. The caller guards this like a first GPU load: a driver that
+ * takes the app down here is remembered, and Vulkan isn't opened again.
+ */
+extern "C"
+JNIEXPORT jstring JNICALL
+Java_app_localmind_llama_LlamaNative_loadVulkan(JNIEnv *env, jobject /*unused*/, jstring nativeLibDir) {
+    if (!g_vulkan_tried) {
+        g_vulkan_tried = true;
+        const auto *dir = env->GetStringUTFChars(nativeLibDir, 0);
+        const std::string lib = std::string(dir) + "/libsloth-vk.so";
+        env->ReleaseStringUTFChars(nativeLibDir, dir);
+        if (access(lib.c_str(), R_OK) == 0) {
+            LOGi("Opening the Vulkan backend: %s", lib.c_str());
+            if (!ggml_backend_load(lib.c_str())) { LOGw("The Vulkan backend didn't open"); }
+        } else {
+            LOGi("This build has no Vulkan backend");
         }
     }
-    return env->NewStringUTF("");
+    return gpu_description(env, gpu_of("Vulkan"));
+}
+
+/** (2.38) The GPU backend the next load uses: "OpenCL" or "Vulkan". */
+extern "C"
+JNIEXPORT void JNICALL
+Java_app_localmind_llama_LlamaNative_setGpuBackend(JNIEnv *env, jobject /*unused*/, jstring jname) {
+    const auto *name = env->GetStringUTFChars(jname, 0);
+    const std::string n(name);
+    env->ReleaseStringUTFChars(jname, name);
+    g_gpu_backend = (n == "Vulkan") ? "Vulkan" : "OpenCL";
 }
 
 // Threads asked for by the benchmark (0 = the usual choice below).
@@ -1096,7 +1162,10 @@ Java_app_localmind_llama_LlamaNative_loadProjector(JNIEnv *env, jobject /*unused
     if (!g_model) { return 1; }
     if (g_mtmd) { return 0; }
     mtmd_context_params params = mtmd_context_params_default();
-    params.use_gpu = use_gpu;
+    // (2.38) On the GPU, the same one the model is on, never just the first llama.cpp found.
+    ggml_backend_dev_t projector_gpu = use_gpu ? gpu_of(g_gpu_backend) : nullptr;
+    params.use_gpu = projector_gpu != nullptr;
+    params.device = projector_gpu;
     params.print_timings = false;
     params.n_threads = thread_count();
     params.warmup = false;

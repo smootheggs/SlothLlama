@@ -26,12 +26,22 @@ object LlamaNative {
 
     private external fun init(nativeLibDir: String, kernelCacheDir: String)
 
-    /** The GPU llama.cpp can use (e.g. "QUALCOMM Adreno(TM) 750"), or "" when there is none. */
+    /** The usual (OpenCL) GPU llama.cpp can use (e.g. "QUALCOMM Adreno(TM) 750"), or "" when there is none. */
     external fun gpuName(): String
 
     /**
+     * (2.38) Opens the Vulkan backend (the experiment; once) and names its GPU, or "" when this
+     * build has none or the driver won't open. Guard the call: a driver can take the app down here.
+     */
+    external fun loadVulkan(nativeLibDir: String): String
+
+    /** (2.38) The GPU backend the next GPU load uses: "OpenCL" (the usual) or "Vulkan". */
+    external fun setGpuBackend(name: String)
+
+    /**
      * Returns 0 on success, non-zero if the file can't be loaded (unsupported architecture, damaged,
-     * or not enough memory). [gpuLayers]: -1 = every layer on the GPU, 0 = CPU only.
+     * or not enough memory; 3 = no GPU of the chosen backend). [gpuLayers]: -1 = every layer on the
+     * GPU, 0 = CPU only.
      */
     external fun load(modelPath: String, gpuLayers: Int): Int
 

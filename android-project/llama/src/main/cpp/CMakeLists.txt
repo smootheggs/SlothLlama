@@ -30,6 +30,12 @@ if(NOT EXISTS ${LLAMA_SRC}/CMakeLists.txt)
 endif()
 add_subdirectory(${LLAMA_SRC} build-llama)
 
+# (2.38) The Vulkan backend (the experiment), when built, goes by its own name, so llama.cpp's
+# "load every backend" passes it by: the app opens it (LlamaNative.loadVulkan) only when asked.
+if(TARGET ggml-vulkan)
+    set_target_properties(ggml-vulkan PROPERTIES OUTPUT_NAME "sloth-vk")
+endif()
+
 add_library(${CMAKE_PROJECT_NAME} SHARED llama_jni.cpp)
 
 target_compile_definitions(${CMAKE_PROJECT_NAME} PRIVATE
