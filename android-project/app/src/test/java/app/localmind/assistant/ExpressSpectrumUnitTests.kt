@@ -45,7 +45,9 @@ class ExpressSpectrumUnitTests {
 
     @Test
     fun `yours first, then the file, then the built-in list, unless switched off`() {
-        val setup = EditionSetup()
+        // (2.59) The built-in list is used only once you switch it on.
+        assertNull(Spectrum.leanOf(EditionSetup(), "Reuters", none, builtIn))
+        val setup = EditionSetup(spectrum = SpectrumSetup(builtIn = true, builtInChosen = true))
         val file = Spectrum.Book(Ratings("My list", ratings = listOf(Rating("Reuters", Spectrum.LEAN_LEFT))))
         assertEquals(Spectrum.CENTER to Spectrum.From.BUILT_IN, Spectrum.leanOf(setup, "Reuters", none, builtIn))
         assertEquals(Spectrum.LEAN_LEFT to Spectrum.From.FILE, Spectrum.leanOf(setup, "Reuters", file, builtIn))

@@ -332,6 +332,11 @@ Each test starts the whole app, so these tests run with 3 GB and a fresh JVM eve
   country, and every source with **Read it here** (its clean copy, offline, when it came with the
   paper; a top story brings up to three more read clean), **Save for later** and **Open the page**.
   Upright one column; sideways on a wide screen, the story beside its sources.
+  (2.59, Lobster 1.39) **Pickups count once.** An agency's dispatch carried by other sites is one
+  report (`Wires`: the outlet's own name, a dateline or byline near the start such as "(Reuters)"
+  or "AFP —", the same long headline word for word, or the same opening). The front page picks
+  its top stories by independent reports, and the line says so: "5 independent of 23 outlets",
+  or "1 Reuters report · 9 pickups".
   **Stories across languages** (2.8; other editions need SlothLobster 1.27): with the meaning model
   (EmbeddingGemma, fetched through the Lobster from the Express's settings, checked by its SHA-256,
   run here offline), the newest paper's stories are joined by meaning: the same event told in German,
@@ -346,9 +351,10 @@ Each test starts the whole app, so these tests run with 3 GB and a fresh JVM eve
   it cites must say it (its words, or for another language its names) and every number in it must
   be in a cited source; what doesn't hold is taken out, and the page says how many. Tap a number
   for the passage it rests on, with Read it here, Save for later and Open the page. Each story gets
-  a mark from the checked lines and its coverage, never from the model: **Corroborated** (every
-  line on two outlets or more, and carried by as many as you set), **Accounts differ**, **Partly
-  single-source** or **Developing**. Written on the tablet while it's charging or the Express is
+  a mark from the checked lines and its coverage, never from the model: **Multi-source · N
+  independent** (2.59, was Corroborated: every line found in two independent reports or more, and
+  carried by as many independent outlets as you set; it shows the sources say it, not that it's
+  true), **Accounts differ**, **Partly single-source** or **Developing**. Written on the tablet while it's charging or the Express is
   open, after the paper is joined across languages, with the chat model already loaded; a chat
   always comes first. Kept beside the paper, citing sources by their link.
   **Context, timeline and impact** (2.10): the summary also gives background, dated events (each
@@ -376,8 +382,9 @@ Each test starts the whole app, so these tests run with 3 GB and a fresh JVM eve
   **The spectrum** (2.14): how the outlets that carried a story lean, counted from your outlet
   table: a bar on the story's page with pills to read one side, a small bar in the paper, and
   "mostly from the left/right" by one rule for both sides. Built in: AllSides Media Bias
-  Ratings™ by AllSides.com as of October 2019 (CC BY-NC 4.0), a dated starting point you can
-  switch off; open your own ratings file, or set an outlet's leaning yourself (yours win).
+  Ratings™ by AllSides.com as of October 2019 (CC BY-NC 4.0), US outlets only, (2.59) off unless
+  you switch it on (settings saved before had it on without anyone choosing: `builtInChosen`);
+  open your own ratings file, or set an outlet's leaning yourself (yours win).
   **Sections from anything** (1.95, needs SlothLobster 1.17): **+ New section** asks what it's about:
   a country or region from the Atlas (Venezuela brings Venezuela, Venezuelan, venezolano, Caracas
   and its biggest cities, in the language of the news you pick: Spanish from Venezuela's own Google

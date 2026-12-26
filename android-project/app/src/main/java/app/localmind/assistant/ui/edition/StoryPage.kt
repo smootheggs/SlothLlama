@@ -193,7 +193,7 @@ private fun Known(
                 Modifier.fillMaxWidth().clip(SlothShapes.Field).background(P.Card).padding(12.dp),
                 verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
-                Text(mark, color = if (mark == Briefs.CORROBORATED) P.Accent else P.Text, style = SlothType.Body, fontWeight = FontWeight.Medium)
+                Text(Briefs.label(mark, coverage), color = if (mark == Briefs.CORROBORATED) P.Accent else P.Text, style = SlothType.Body, fontWeight = FontWeight.Medium)
                 Text(Briefs.meaning(mark), color = P.Muted, style = SlothType.Small)
             }
         }

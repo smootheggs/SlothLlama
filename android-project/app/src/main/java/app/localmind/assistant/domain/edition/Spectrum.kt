@@ -119,7 +119,7 @@ object Spectrum {
         if (mine == NONE) return null
         if (mine in LEANS) return mine to From.YOURS
         file.of(name)?.let { return it to From.FILE }
-        if (setup.spectrum.builtIn) builtIn.of(name)?.let { return it to From.BUILT_IN }
+        if (setup.spectrum.useBuiltIn) builtIn.of(name)?.let { return it to From.BUILT_IN }
         return null
     }
 
@@ -249,7 +249,13 @@ object Spectrum {
 data class SpectrumSetup(
     val on: Boolean = true,
     /** Use the built-in October 2019 snapshot where neither you nor a file rates an outlet. */
-    val builtIn: Boolean = true,
+    val builtIn: Boolean = false,
+    /**
+     * (2.59) You chose [builtIn] yourself, here. The snapshot is off unless you switch it on: a
+     * 2019 list of US outlets says little about Hong Kong, Latin American or European news, and
+     * settings saved before 2.59 had it on without anyone choosing it.
+     */
+    val builtInChosen: Boolean = false,
     /** "Mostly one side" at this percentage of the rated outlets… */
     val share: Int = 75,
     /** …once at least this many are rated. */
@@ -258,4 +264,7 @@ data class SpectrumSetup(
     val part: Boolean = true,
     /** The ratings file you opened, if any. */
     val file: Ratings? = null
-)
+) {
+    /** (2.59) Whether the 2019 snapshot is used: only when you switched it on. */
+    val useBuiltIn: Boolean get() = builtIn && builtInChosen
+}

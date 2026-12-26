@@ -11,12 +11,24 @@ data class Coverage(
     val outlets: Int,
     val countries: List<Pair<String, Int>>,
     val langs: List<String>,
-    val unknown: Int
+    val unknown: Int,
+    /** (2.59) Independent reports among the articles here: an agency's dispatch and its pickups are one ([Wires]). */
+    val independent: Int = outlets,
+    /** (2.59) The agencies whose dispatches are among them, most first. */
+    val agencies: List<String> = emptyList()
 ) {
-    /** "23 outlets · 9 countries · 4 languages"; "" for a story only one outlet told. */
+    /**
+     * "23 outlets · 9 countries · 4 languages"; "" for a story only one outlet told. (2.59) With
+     * pickups: "5 independent of 23 outlets · …", or "1 Reuters report · 9 pickups" when every
+     * article is one agency's.
+     */
     val line: String
         get() = if (outlets < 2) "" else listOfNotNull(
-            "$outlets outlets",
+            when {
+                independent <= 1 && agencies.size == 1 -> "1 ${agencies.single()} report · ${outlets - 1} pickup${if (outlets - 1 == 1) "" else "s"}"
+                independent in 1 until outlets -> "$independent independent of $outlets outlets"
+                else -> "$outlets outlets"
+            },
             countries.size.takeIf { it >= 2 }?.let { "$it countries" },
             langs.size.takeIf { it >= 2 }?.let { "$it languages" }
         ).joinToString(" · ")
@@ -37,12 +49,22 @@ object Coverages {
             .sortedWith(compareByDescending<Map.Entry<String, Int>> { it.value }.thenBy { it.key })
             .map { it.key to it.value }
         val langs = notes.mapNotNull { it?.lang?.trim()?.lowercase()?.takeIf { l -> l.isNotBlank() } }.distinct()
+        val pieces = pieces(story)
+        // Outlets named only (no article of their own here) can't be told apart: each counts once.
+        val namedOnly = (names.size - pieces.map { it.outlet.trim().lowercase() }.distinct().size).coerceAtLeast(0)
         return Coverage(
             outlets = maxOf(story.outlets, names.size),
             countries = countries,
             langs = langs,
-            unknown = notes.count { it == null || it.country.isBlank() }
+            unknown = notes.count { it == null || it.country.isBlank() },
+            independent = Wires.independent(pieces) + namedOnly,
+            agencies = Wires.agencies(pieces)
         )
+    }
+
+    /** (2.59) The story's sources as [Wires] reads them: outlet, headline, and the start of the text (or summary). */
+    fun pieces(story: EdStory): List<Wires.Piece> = sources(story).filter { it.outlet.isNotBlank() }.map { s ->
+        Wires.Piece(s.outlet, s.title, if (Editions.hasClean(s)) Editions.cleanText(s, asides = false).take(400) else s.summary)
     }
 
     /**

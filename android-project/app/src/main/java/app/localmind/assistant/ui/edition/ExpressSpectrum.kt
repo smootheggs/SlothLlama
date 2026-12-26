@@ -176,17 +176,17 @@ internal fun SpectrumPage(setup: EditionSetup, builtIn: Spectrum.Book, vm: Editi
             Text(
                 listOfNotNull(
                     p.file?.let { f -> "${f.ratings.size} from \u201c${f.name}\u201d" + listOfNotNull(f.date.ifBlank { null }, f.licence.ifBlank { null }).joinToString(", ").let { if (it.isBlank()) "" else " ($it)" } },
-                    if (p.builtIn) builtIn.ratings?.let { "${builtIn.size} from \u201c${it.name}\u201d (${it.licence})" } else null,
+                    if (p.useBuiltIn) builtIn.ratings?.let { "${builtIn.size} from \u201c${it.name}\u201d (${it.licence})" } else null,
                     "$yours set by you"
                 ).joinToString(" · ") + ". Yours win, then the file, then the built-in list.",
                 color = P.Muted, style = SlothType.Small
             )
             ToggleRow(
                 "Use the 2019 snapshot",
-                "AllSides Media Bias Ratings\u2122 by AllSides.com, as they stood in October 2019 (CC BY-NC 4.0): a starting point, " +
-                    "where neither you nor a file rates an outlet. Some will have changed since.",
-                p.builtIn
-            ) { on -> vm.setSpectrum { it.copy(builtIn = on) } }
+                "AllSides Media Bias Ratings\u2122 by AllSides.com, as they stood in October 2019 (CC BY-NC 4.0), for US outlets only: " +
+                    "used where neither you nor a file rates an outlet. Off unless you switch it on; many will have changed since.",
+                p.useBuiltIn
+            ) { on -> vm.setSpectrum { it.copy(builtIn = on, builtInChosen = true) } }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 QuietButton("Open a ratings file") { pick.launch(arrayOf("*/*")) }
                 if (p.file != null) QuietButton("Remove the file's ratings", muted = true) { vm.setSpectrum { it.copy(file = null) } }

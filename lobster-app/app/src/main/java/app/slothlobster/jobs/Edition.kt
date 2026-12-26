@@ -604,13 +604,21 @@ object Editions {
             val home = groups.firstOrNull { g -> g.any { same(it.second, k.second, common) } }
             if (home != null) home += k else groups += mutableListOf(k)
         }
+        // (1.39) Counted by independent reports: an agency's dispatch and its pickups are one.
         return groups
             .map { g -> g.map { it.first } }
-            .filter { g -> g.map { it.first.lowercase() }.distinct().size >= atLeast.coerceAtLeast(2) }
-            .sortedWith(compareByDescending<List<Pair<String, FeedItem>>> { g -> g.map { it.first.lowercase() }.distinct().size }
-                .thenByDescending { g -> g.maxOf { it.second.at } })
+            .map { g -> g to independent(g) }
+            .filter { (_, n) -> n >= atLeast.coerceAtLeast(2) }
+            .sortedWith(compareByDescending<Pair<List<Pair<String, FeedItem>>, Int>> { it.second }
+                .thenByDescending { (g, _) -> g.map { it.first.lowercase() }.distinct().size }
+                .thenByDescending { (g, _) -> g.maxOf { it.second.at } })
+            .map { it.first }
             .take(max)
     }
+
+    /** (1.39) How many independent reports [group] (outlet, item) holds: see [Wires]. */
+    fun independent(group: List<Pair<String, FeedItem>>): Int =
+        Wires.independent(group.map { (o, item) -> Wires.Piece(o, item.title, item.summary) })
 
     /** A top story: the best-told version (a summary, the newest), and who else carried it. */
     fun topStory(group: List<Pair<String, FeedItem>>): EdStory {

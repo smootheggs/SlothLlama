@@ -60,7 +60,7 @@ internal fun OutletsPage(setup: EditionSetup, vm: EditionViewModel, onBack: () -
     val table = Outlets.table(setup)
     // (2.14) What the ratings lists say of an outlet, for its row and its dialog.
     val file by vm.fileRatings.collectAsStateWithLifecycle()
-    fun listed(name: String): String? = file.of(name) ?: if (setup.spectrum.builtIn) vm.builtInRatings.of(name) else null
+    fun listed(name: String): String? = file.of(name) ?: if (setup.spectrum.useBuiltIn) vm.builtInRatings.of(name) else null
     val q = Packs.fold(query)
     fun matches(name: String) = q.isEmpty() || Packs.fold(name).contains(q)
 

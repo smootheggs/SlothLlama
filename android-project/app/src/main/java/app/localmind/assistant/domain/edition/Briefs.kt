@@ -62,7 +62,8 @@ data class Draft(
 )
 
 object Briefs {
-    const val CORROBORATED = "Corroborated"
+    /** (2.59) Was "Corroborated": it says what the check shows, not more. */
+    const val CORROBORATED = "Multi-source"
     const val DIFFER = "Accounts differ"
     const val SINGLE = "Partly single-source"
     const val DEVELOPING = "Developing"
@@ -391,18 +392,25 @@ object Briefs {
     fun mark(brief: Brief?, story: EdStory, coverage: Coverage, corroboratedAt: Int, made: Long): String? {
         if (brief == null || brief.lines.isEmpty()) return null
         if (brief.differ.isNotEmpty()) return DIFFER
-        val outletOf = Coverages.sources(story).associate { Editions.storyKey(it) to it.outlet.lowercase() }
-        val single = brief.lines.any { l -> l.cites.mapNotNull { outletOf[it] }.distinct().size < 2 }
+        // (2.59) Each line must rest on two independent reports, not two pickups of one dispatch.
+        val sources = Coverages.sources(story)
+        val reports = Wires.reports(sources.map { s -> Wires.Piece(s.outlet.ifBlank { Editions.storyKey(s) }, s.title, if (Editions.hasClean(s)) Editions.cleanText(s, asides = false).take(400) else s.summary) })
+        val reportOf = sources.withIndex().associate { (i, s) -> Editions.storyKey(s) to reports[i] }
+        val single = brief.lines.any { l -> l.cites.mapNotNull { reportOf[it] }.distinct().size < 2 }
         if (single) return SINGLE
-        val newest = Coverages.sources(story).maxOfOrNull { it.at } ?: 0L
+        val newest = sources.maxOfOrNull { it.at } ?: 0L
         val fresh = newest > 0 && made - newest < DEVELOPING_HOURS * 3_600_000L
-        if (coverage.outlets < corroboratedAt) return if (fresh) DEVELOPING else SINGLE
+        if (coverage.independent < corroboratedAt) return if (fresh) DEVELOPING else SINGLE
         return CORROBORATED
     }
 
+    /** (2.59) A mark as shown: "Multi-source · 5 independent". */
+    fun label(mark: String, coverage: Coverage): String =
+        if (mark == CORROBORATED) "$CORROBORATED · ${coverage.independent} independent" else mark
+
     /** What each mark means, for the legend. */
     fun meaning(mark: String): String = when (mark) {
-        CORROBORATED -> "Every line rests on two outlets or more, and the story was widely carried."
+        CORROBORATED -> "Every line was found in two independent reports or more, and enough independent outlets carried it. It shows the sources say it, not that it's true."
         DIFFER -> "The sources disagree on a fact: both accounts are given."
         SINGLE -> "At least one line rests on a single outlet."
         DEVELOPING -> "Fresh, and only a few outlets so far."

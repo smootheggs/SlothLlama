@@ -242,7 +242,7 @@ internal fun EditionSettings(setup: EditionSetup, personas: List<Persona>, vm: E
                     "Spectrum",
                     if (!setup.spectrum.on) "Off" else listOfNotNull(
                         setup.spectrum.file?.name,
-                        if (setup.spectrum.builtIn) "AllSides 2019" else null,
+                        if (setup.spectrum.useBuiltIn) "AllSides 2019" else null,
                         setup.outlets.count { it.lean.isNotEmpty() }.takeIf { it > 0 }?.let { "$it yours" }
                     ).joinToString(" · ").ifBlank { "No ratings yet" }
                 ) { page = PAGE_SPECTRUM }
@@ -706,8 +706,8 @@ private fun Summaries(setup: EditionSetup, vm: EditionViewModel) {
         ).forEach { (scope, label) -> Pill(label, selected = setup.summaries == scope, quiet = true, small = true) { vm.setSummaries(scope) } }
     }
     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text("Corroborated from", color = P.Text, style = SlothType.Body, modifier = Modifier.weight(1f))
-        Text("outlets", color = P.Faint, style = SlothType.Small, modifier = Modifier.padding(end = 8.dp))
+        Text("Multi-source from", color = P.Text, style = SlothType.Body, modifier = Modifier.weight(1f))
+        Text("independent", color = P.Faint, style = SlothType.Small, modifier = Modifier.padding(end = 8.dp))
         Stepper(setup.corroboratedAt, 2, 8) { vm.setCorroboratedAt(it) }
     }
     val now = when (val w = writer) {

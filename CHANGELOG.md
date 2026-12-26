@@ -4,6 +4,18 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 2.59.0 and SlothLobster 1.39.0 — 2026-12-25
+
+**An honest front page**
+
+- A news agency's report carried by other sites now counts once. The top stories are picked by
+  independent reports, and a story's line says how many: "5 independent of 23 outlets", or
+  "1 Reuters report · 9 pickups".
+- "Corroborated" is now **Multi-source · N independent**, and needs every line found in two
+  independent reports: it shows the sources say it, not that it's true.
+- The 2019 list of US outlets' leanings is off unless you switch it on in the spectrum's
+  settings.
+
 ## SlothLobster 1.38.0 — 2026-12-25
 
 **Hidden text left behind**
