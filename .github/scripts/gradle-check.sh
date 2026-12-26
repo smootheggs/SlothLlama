@@ -19,6 +19,8 @@ ran='There were failing tests|tests completed, [0-9]+ failed|Compilation error|e
 for try in 1 2 3; do
   if gradle "$@" 2>&1 | tee "$log"; [ "${PIPESTATUS[0]}" -eq 0 ]; then exit 0; fi
   # The check ran and failed, or failed for another reason: that's the answer.
+  # A library that isn't there at all ("Could not find", and no server refused) won't appear by waiting.
+  if grep -qE 'Could not find [a-z]' "$log" && ! grep -qE 'Received status code|Too Many Requests' "$log"; then exit 1; fi
   if grep -qE "$ran" "$log" || ! grep -qE "$download" "$log"; then exit 1; fi
   if [ "$try" -lt 3 ]; then
     wait=$((try * ${GRADLE_CHECK_WAIT:-90}))

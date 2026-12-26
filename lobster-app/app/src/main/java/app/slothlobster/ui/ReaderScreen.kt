@@ -16,9 +16,11 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.AnnotatedString
@@ -50,7 +52,12 @@ fun ReaderScreen(
     onOpenJob: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val loaded by produceState<Loaded?>(initialValue = null, id) { value = Loaded(load(id)) }
+    // (1.43.2) What produceState is made of (a remembered state and an effect that fills it), spelled
+    // out: lint's ProduceStateDoesNotAssignValue misread `produceState<Loaded?>(…) { value = … }`,
+    // which does assign. Keyed on the id as well, so another catch shows "Opening…" while it loads
+    // rather than the last one.
+    var loaded by remember(id) { mutableStateOf<Loaded?>(null) }
+    LaunchedEffect(id) { loaded = Loaded(load(id)) }
     val kept = loaded?.kept
     val blocks = remember(kept) { kept?.let { parseBlocks(it.text) }.orEmpty() }
     val uri = LocalUriHandler.current

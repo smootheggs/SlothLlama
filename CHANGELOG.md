@@ -4,6 +4,19 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLobster 1.43.2 — 2026-12-26
+
+**The reader passes lint, and the screen check finds its Android jar**
+
+- Opening a kept catch now shows "Opening…" while another one loads, rather than the last one
+  you read. The loading itself is unchanged; it's written out as a remembered value and an effect
+  that fills it, because lint misread the shorter produceState form (it did set the value).
+- Build checks (both apps, no change in use): 1.43.1 brought Robolectric's Android jar through
+  Gradle, but the folder it was copied to came up empty for the tests. The tests are now given
+  the jar's exact path, checked (and printed) before any test starts, and a failed test prints
+  its whole message. A library that doesn't exist is no longer retried as if it were a refused
+  download.
+
 ## SlothLobster 1.43.1 — 2026-12-26
 
 **WorkManager starts the way the app declares, and the build checks stop downloading at run time**

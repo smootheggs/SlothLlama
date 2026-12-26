@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
@@ -253,20 +255,43 @@ if (project.hasProperty("devicePreviews")) {
     // (CI) Robolectric's Android 14 jar comes through Gradle, which caches it (and retries), instead of
     // Robolectric fetching it from Maven Central inside every test run, where a refused download
     // (429) failed all the previews as if they had crashed. Every test here is @Config(sdk = [34]); the
-    // version must match Robolectric's (4.14.1: Android 14, build 10818077, instrumented i7), or the
-    // tests stop at once with "SDK 34 jar not present", never a silent download.
+    // version must match Robolectric's (4.14.1: Android 14, build 10818077, instrumented i7).
+    // (1.43.2) The tests are told the jar's exact path, as Robolectric's robolectric-deps.properties
+    // (coordinates = file), rather than a folder it searches by file name: the folder (1.43.1)
+    // came up empty-handed on CI. The path is checked here, before any test starts, and printed.
+    val robolectricSdkVersion = "14-robolectric-10818077-i7"
     val robolectricSdk = configurations.create("robolectricSdk") { isTransitive = false }
-    dependencies { robolectricSdk("org.robolectric:android-all-instrumented:14-robolectric-10818077-i7") }
-    val robolectricJars = layout.buildDirectory.dir("robolectric-jars")
-    val syncRobolectricSdk = tasks.register<Sync>("syncRobolectricSdk") {
-        from(robolectricSdk)
-        into(robolectricJars)
+    dependencies { robolectricSdk("org.robolectric:android-all-instrumented:$robolectricSdkVersion") }
+    val robolectricDeps = layout.buildDirectory.file("robolectric-deps/robolectric-deps.properties")
+    val writeRobolectricDeps = tasks.register("writeRobolectricDeps") {
+        val artifacts = robolectricSdk.incoming.artifacts.resolvedArtifacts
+        val out = robolectricDeps
+        inputs.files(robolectricSdk)
+        outputs.file(out)
+        doLast {
+            val found = artifacts.get().filter {
+                val id = it.id.componentIdentifier as? org.gradle.api.artifacts.component.ModuleComponentIdentifier
+                id?.group == "org.robolectric" && id.module == "android-all-instrumented" && id.version == robolectricSdkVersion
+            }
+            val jar = found.singleOrNull()?.file
+            check(jar != null && jar.isFile && jar.length() > 0) {
+                "Robolectric's Android jar didn't resolve as one file: " + artifacts.get().map { "${it.id} -> ${it.file}" }
+            }
+            val props = Properties()
+            props.setProperty("org.robolectric:android-all-instrumented:$robolectricSdkVersion", jar.absolutePath)
+            val file = out.get().asFile
+            file.parentFile.mkdirs()
+            file.writer().use { props.store(it, null) }
+            logger.lifecycle("Robolectric's Android jar: ${jar.absolutePath} (${jar.length() / 1_000_000} MB)")
+        }
     }
     android.testOptions.unitTests.isIncludeAndroidResources = true
     android.testOptions.unitTests.all {
         it.systemProperty("roborazzi.test.record", "true")
-        it.dependsOn(syncRobolectricSdk)
-        it.systemProperty("robolectric.dependency.dir", robolectricJars.get().asFile.absolutePath)
+        it.dependsOn(writeRobolectricDeps)
+        it.systemProperty("robolectric-deps.properties", robolectricDeps.get().asFile.absolutePath)
+        // A failed test says why in the log (the whole message and its causes), not only where.
+        it.testLogging.exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
         // (2.27.1) Each test starts the whole app on the JVM, and Robolectric keeps a little of every
         // start: 60 in one JVM ran out of Gradle's 512 MB (the last ten upright pages failed with
         // OutOfMemoryError). More room, and a fresh JVM every 15 tests.
