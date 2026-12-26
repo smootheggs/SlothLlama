@@ -54,4 +54,43 @@ class MacroTests {
         assertEquals("10Y", Macro.tenor("10 YR"))
         assertNull(Macro.tenor("Note"))
     }
+
+    @Test
+    fun `an order says which parts and from when, at most four years back`() {
+        val today = java.time.LocalDate.of(2026, 12, 26)
+        val a = Macro.request("Markets for SlothDesk: yields positions from 2018-01-01", today)!!
+        assertTrue(a.yields && a.positions && a.backfill)
+        assertEquals("2023-01-01", a.since.toString())
+        val daily = Macro.request("Markets for SlothDesk: yields positions every day at 07:10", today)!!
+        assertEquals("2026-01-01", daily.since.toString())
+        assertTrue(!daily.backfill)
+        assertNull(Macro.request("Markets for SlothDesk", today))
+        // CFTC publishes on Fridays: a daily order fetches positions from Saturday to Monday only.
+        assertTrue(Macro.positionsDue(daily, java.time.LocalDate.of(2026, 12, 26)))
+        assertTrue(!Macro.positionsDue(daily, java.time.LocalDate.of(2026, 12, 23)))
+        assertTrue(Macro.positionsDue(a, java.time.LocalDate.of(2026, 12, 23)))
+    }
+
+    private fun zip(vararg entries: Pair<String, String>): ByteArray {
+        val out = java.io.ByteArrayOutputStream()
+        java.util.zip.ZipOutputStream(out).use { z ->
+            entries.forEach { (name, text) -> z.putNextEntry(java.util.zip.ZipEntry(name)); z.write(text.toByteArray()); z.closeEntry() }
+        }
+        return out.toByteArray()
+    }
+
+    @Test
+    fun `a CFTC zip is read from its one text table, never from a folder entry`() {
+        val head = "\"Market_and_Exchange_Names\",\"Report_Date_as_YYYY-MM-DD\",\"CFTC_Contract_Market_Code\",\"Open_Interest_All\"," +
+            "\"M_Money_Positions_Long_All\",\"M_Money_Positions_Short_All\"\n"
+        val row = "\"GOLD - COMMODITY EXCHANGE INC.\",2026-12-22,\"088691\",520000,210000,20000\n"
+        val other = "\"WHEAT\",2026-12-22,\"001602\",400000,1,2\n"
+        val weeks = Macro.positionsFromZip(zip("f_year.txt" to head + row + other), Macro.Report.DISAGG)
+        assertEquals(1, weeks.size)
+        assertEquals(190000L, weeks[0].groups.getValue("Managed money").let { it.long - it.short })
+        // A name with a folder in it is passed over; with nothing else, the file is refused.
+        val refused = runCatching { Macro.positionsFromZip(zip("../evil.txt" to head + row), Macro.Report.DISAGG) }
+        assertTrue(refused.isFailure)
+        assertTrue(runCatching { Macro.positionsFromZip(zip("x/f_year.txt" to head + row), Macro.Report.DISAGG) }.isFailure)
+    }
 }

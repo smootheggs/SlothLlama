@@ -216,7 +216,8 @@ class Engine(private val lobster: Lobster) {
             store.update { s ->
                 // (1.13) One daily prices order from the tablet: a newer one replaces the last,
                 // so SlothDesk can add what its rules need without two runs a day.
-                val kept = if (rule != null && OrderKind.of(order.kind) == OrderKind.PRICES)
+                // (1.44) The same for SlothDesk's Markets order.
+                val kept = if (rule != null && (OrderKind.of(order.kind) == OrderKind.PRICES || OrderKind.of(order.kind) == OrderKind.MARKETS))
                     s.repeats.filterNot { it.kind == order.kind && it.from == From.TABLET } else s.repeats
                 val repeats = if (rule == null || repeatId == null) kept else kept + Repeat(
                     id = repeatId, kind = order.kind, text = text, deep = job.deep, from = From.TABLET,
@@ -297,6 +298,7 @@ class Engine(private val lobster: Lobster) {
                 OrderKind.FEED_TEST -> feedTest(job)
                 OrderKind.SPORTS -> sports(job)
                 OrderKind.WORLD -> worldOrder(job)
+                OrderKind.MARKETS -> marketsOrder(job)
                 OrderKind.MODEL -> modelOrder(job)
                 OrderKind.PAPERS -> papers(job)
             }
@@ -570,6 +572,32 @@ class Engine(private val lobster: Lobster) {
             fileBase64 = Base64.getEncoder().encodeToString(Sports.encode(g.bundle).toByteArray(Charsets.UTF_8))
         )
         return Outcome(catch, summary, "Results for Sports")
+    }
+
+    /**
+     * (1.44) Yields and positioning for SlothDesk's Markets page: the US Treasury's daily par
+     * curves (nominal and real) and the CFTC's Commitments of Traders, read as numbers only.
+     */
+    private suspend fun marketsOrder(job: Job): Outcome {
+        val ask = Macro.request(job.text) ?: throw WebException("The order doesn't say what to fetch (yields, positions)")
+        val g = Macro.gather(ask, BuildConfig.VERSION_NAME) { what, how -> store.log("markets", what, how) }
+        setSources(job.id, (g.fetched.map { SourceState(it, "", "markets", "done") } + g.failed.map { SourceState(it.first, "", "markets", "failed") }))
+        if (g.fetched.isEmpty() && g.failed.isNotEmpty()) throw WebException("Nothing could be fetched: ${g.failed.first().second}")
+        val summary = Macro.summary(g)
+        val catch = LobsterCatch(
+            id = UUID.randomUUID().toString(),
+            orderId = job.orderId,
+            kind = "markets",
+            title = "Markets · " + listOfNotNull(
+                g.bundle.yields.lastOrNull()?.let { "yields to ${it.date}" },
+                g.bundle.positions.takeIf { it.isNotEmpty() }?.let { p -> "positions to ${p.maxOf { it.date }}" }
+            ).ifEmpty { listOf("nothing new") }.joinToString(", "),
+            text = summary,
+            createdAt = System.currentTimeMillis(),
+            fileName = "slothmacro.json",
+            fileBase64 = Base64.getEncoder().encodeToString(Macro.encode(g.bundle).toByteArray(Charsets.UTF_8))
+        )
+        return Outcome(catch, summary, "Markets for SlothDesk")
     }
 
     /** The crowd's prices for SlothLlama's World page: Polymarket's and Kalshi's public market data only. */
@@ -2091,6 +2119,7 @@ class Engine(private val lobster: Lobster) {
             OrderKind.FEED_TEST -> "Testing a feed"
             OrderKind.SPORTS -> "Fetching results"
             OrderKind.WORLD -> "Reading the markets"
+            OrderKind.MARKETS -> "Fetching yields and positions"
             OrderKind.MODEL -> "Fetching a model"
             OrderKind.PAPERS -> "Finding papers"
         }

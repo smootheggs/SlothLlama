@@ -150,6 +150,15 @@ New in 1.15:
   Fetch it orders exactly that commit (a `"revision"` in the order; only `main` or 40 hex is ever
   put in a URL). A repository whose latest commit is the one you brought isn't read further.
 
+New in 1.44:
+
+- **Markets for SlothDesk**: a `markets` order from SlothDesk › Markets fetches the Treasury's
+  daily par curves (nominal and real) and the CFTC's yearly Commitments of Traders zips, and
+  sends them back as a `slothmacro` file (android-project/docs/LOBSTER_MAILBOX.md). Zips are read
+  in memory, one plain .txt or .csv entry, at most 96 MB uncompressed, never written to disk;
+  positions are fetched Saturday to Monday unless it's a backfill. A newer daily order replaces
+  the last.
+
 New in 1.43 (groundwork, not scheduled yet):
 
 - **Yields and positioning for SlothDesk**: `Macro` reads the US Treasury's daily par yield

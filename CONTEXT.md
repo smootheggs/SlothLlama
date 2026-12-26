@@ -58,6 +58,9 @@ Details live elsewhere: `android-project/README.md` (what each part does), `docs
   `FlashcardsViewModel.extras` (pitch, examples, forms per card);
   (Llama 2.65) `Structures` (legs, presets, grid, payoff, breakevens), `Pitch` + `pitchOf`
   (Kanjium pitch table in japanese.db), `Reading` (coverage, examples): tested, not wired;
+  (Lobster 1.44) `Macro` scheduled: OrderKind.MARKETS, `request`/`positionsDue`/`gather`,
+  `positionsFromZip` (in memory, one plain entry, `Capped` 96 MB), `parsePositionLines` streams;
+  catch kind "markets", file slothmacro.json;
   (Lobster 1.43) `Macro` (Treasury and CFTC parsers, contract codes): tested, not scheduled;
   (Lobster 1.42) `Psl` (assets/psl, PINNED; `PslTests` checks the SHA) behind `FeedHealth.registrable`;
   `Fetch.linkTop/linkShare` for link drift; model orders pinned to a commit (`ModelFetch.Ask.revision`,

@@ -117,6 +117,8 @@ enum class OrderKind(val id: String, val label: String, val hint: String) {
     SPORTS("sports", "Sports", "Results and fixtures for Sports"),
     /** (1.10) The crowd's prices for SlothLlama's World page (Polymarket, Kalshi; read only); a "world" catch comes back. */
     WORLD("world", "World", "The crowd's prices for World"),
+    /** (1.44) US Treasury yields and CFTC positioning for SlothDesk's Markets page; a "markets" catch comes back. */
+    MARKETS("markets", "Markets", "Yields and positioning for SlothDesk"),
     /**
      * (1.15) A GGUF model from Hugging Face for SlothLlama: "owner/repo file.gguf [mmproj.gguf]"
      * (or JSON). Downloaded on Wi-Fi into the mailbox's models folder, checked against the

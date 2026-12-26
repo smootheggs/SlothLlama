@@ -1,6 +1,17 @@
 package app.slothlobster.jobs
 
+import app.slothlobster.web.Web
+import app.slothlobster.web.WebException
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import java.io.ByteArrayInputStream
+import java.io.InputStream
+import java.time.DayOfWeek
+import java.time.LocalDate
+import java.util.zip.ZipInputStream
 
 /**
  * (1.43) Two public, keyless macro sources for SlothDesk, read strictly as numbers:
@@ -74,29 +85,42 @@ object Macro {
     }
 
     /** A CFTC yearly file's rows for [codes], each week's open interest and long/short by group. */
-    fun parsePositions(csv: String, report: Report, codes: Set<String> = CONTRACTS.filterValues { it.second == report }.keys): List<PositionWeek> {
-        val lines = csv.lineSequence().filter { it.isNotBlank() }.take(MAX_ROWS * 5 + 1).toList()
-        val head = lines.firstOrNull()?.let(::fields)?.map { it.trim().trim('"') } ?: return emptyList()
-        fun col(vararg names: String) = names.firstNotNullOfOrNull { n -> head.indexOf(n).takeIf { it >= 0 } } ?: -1
+    fun parsePositions(csv: String, report: Report, codes: Set<String> = CONTRACTS.filterValues { it.second == report }.keys): List<PositionWeek> =
+        parsePositionLines(csv.lineSequence(), report, codes)
+
+    /**
+     * (1.44) The same from lines read one at a time (a yearly file runs to some 20,000 rows of
+     * nearly 200 columns): only the rows for [codes] are kept, at most [MAX_ROWS] * 5 lines read.
+     */
+    fun parsePositionLines(lines: Sequence<String>, report: Report, codes: Set<String> = CONTRACTS.filterValues { it.second == report }.keys): List<PositionWeek> {
+        val rows = lines.filter { it.isNotBlank() }.take(MAX_ROWS * 5 + 1).iterator()
+        if (!rows.hasNext()) return emptyList()
+        val head = fields(rows.next()).map { h -> h.trim().trim('"') }
+        fun col(vararg names: String) = names.firstNotNullOfOrNull { n -> head.indexOf(n).takeIf { i -> i >= 0 } } ?: -1
         val codeCol = col("CFTC_Contract_Market_Code")
         val oiCol = col("Open_Interest_All")
         val dateCols = listOf(col("Report_Date_as_YYYY-MM-DD"), col("Report_Date_as_MM_DD_YYYY"), col("As_of_Date_In_Form_YYMMDD"))
-        if (codeCol < 0 || oiCol < 0 || dateCols.all { it < 0 }) return emptyList()
+        if (codeCol < 0 || oiCol < 0 || dateCols.all { c -> c < 0 }) return emptyList()
         val groupCols = report.groups.map { (name, stem) ->
             Triple(name, col("${stem}_Positions_Long_All"), col("${stem}_Positions_Short_All", "${stem}__Positions_Short_All"))
-        }.filter { it.second >= 0 && it.third >= 0 }
-        return lines.drop(1).mapNotNull { line ->
+        }.filter { g -> g.second >= 0 && g.third >= 0 }
+        val out = ArrayList<PositionWeek>()
+        while (rows.hasNext()) {
+            val line = rows.next()
+            // Cheap first: the code must be somewhere on the line before it's split.
+            if (codes.none { c -> line.contains(c) }) continue
             val f = fields(line)
-            val code = f.getOrNull(codeCol)?.trim()?.trim('"')?.takeIf { it in codes } ?: return@mapNotNull null
-            val date = dateCols.firstNotNullOfOrNull { c -> f.getOrNull(c)?.let(::isoDate) } ?: return@mapNotNull null
-            val oi = count(f.getOrNull(oiCol)) ?: return@mapNotNull null
-            val groups = groupCols.mapNotNull { (name, l, s) ->
+            val code = f.getOrNull(codeCol)?.trim()?.trim('"')?.takeIf { c -> c in codes } ?: continue
+            val date = dateCols.firstNotNullOfOrNull { c -> f.getOrNull(c)?.let(::isoDate) } ?: continue
+            val oi = count(f.getOrNull(oiCol)) ?: continue
+            val groups = groupCols.mapNotNull { (name, l, sh) ->
                 val long = count(f.getOrNull(l)) ?: return@mapNotNull null
-                val short = count(f.getOrNull(s)) ?: return@mapNotNull null
+                val short = count(f.getOrNull(sh)) ?: return@mapNotNull null
                 name to Groups(long, short)
             }.toMap()
-            if (groups.isEmpty()) null else PositionWeek(code, date, oi, groups)
-        }.sortedWith(compareBy({ it.code }, { it.date })).distinctBy { it.code + it.date }
+            if (groups.isNotEmpty()) out += PositionWeek(code, date, oi, groups)
+        }
+        return out.sortedWith(compareBy({ w -> w.code }, { w -> w.date })).distinctBy { w -> w.code + w.date }
     }
 
     private fun count(s: String?): Long? = s?.trim()?.trim('"')?.replace(",", "")?.toLongOrNull()?.takeIf { it in 0..100_000_000 }
@@ -131,4 +155,149 @@ object Macro {
         out += cur.toString()
         return out
     }
+
+    // --- (1.44) The order and the file it brings back ---
+
+    /** What SlothDesk's Markets page gets: a "slothmacro" file (android-project/docs/LOBSTER_MAILBOX.md). */
+    @Serializable
+    data class MacroBundle(
+        val format: String = "slothmacro",
+        val v: Int = 1,
+        @SerialName("made_at") val madeAt: String,
+        @SerialName("made_by") val madeBy: String,
+        /** Par yields by tenor ("1M" … "30Y"), percent. */
+        val yields: List<YieldDay> = emptyList(),
+        /** Par real (TIPS) yields by tenor ("5Y" … "30Y"), percent. */
+        val real: List<YieldDay> = emptyList(),
+        /** Commitments of Traders, futures only, by contract code and report date. */
+        val positions: List<PositionWeek> = emptyList()
+    )
+
+    /** "Markets for SlothDesk: yields positions from 2023-01-01": which parts, and from when. */
+    data class Ask(val yields: Boolean, val positions: Boolean, val since: LocalDate, val backfill: Boolean)
+
+    private val FROM = Regex("\\bfrom\\s+(\\d{4})-(\\d{2})-(\\d{2})\\b", RegexOption.IGNORE_CASE)
+
+    /** At most this many years back, so a backfill stays a few files. */
+    const val MAX_YEARS = 4
+
+    fun request(text: String, today: LocalDate = LocalDate.now()): Ask? {
+        val lower = text.lowercase()
+        val yields = "yields" in lower
+        val positions = "positions" in lower
+        if (!yields && !positions) return null
+        val from = FROM.find(text)?.destructured?.let { (y, m, d) -> runCatching { LocalDate.of(y.toInt(), m.toInt(), d.toInt()) }.getOrNull() }
+        val earliest = LocalDate.of(today.year - MAX_YEARS + 1, 1, 1)
+        val since = (from ?: LocalDate.of(today.year, 1, 1)).let { if (it.isBefore(earliest)) earliest else it }
+        return Ask(yields, positions, since, backfill = from != null)
+    }
+
+    /**
+     * CFTC publishes on Friday afternoons (Eastern), for the Tuesday before: a daily order fetches
+     * the yearly files from Saturday to Monday only, or whenever it's a backfill.
+     */
+    fun positionsDue(ask: Ask, today: LocalDate): Boolean =
+        ask.positions && (ask.backfill || today.dayOfWeek in setOf(DayOfWeek.SATURDAY, DayOfWeek.SUNDAY, DayOfWeek.MONDAY))
+
+    /** A yearly CFTC zip is a few MB; its one text file some tens of MB. */
+    const val MAX_ZIP_BYTES = 12L * 1024 * 1024
+    const val MAX_TEXT_BYTES = 96L * 1024 * 1024
+    private const val MAX_ENTRIES = 4
+
+    /**
+     * The positions in a CFTC yearly zip, read as data: the first entry that is a plain .txt or
+     * .csv name (no folders), streamed line by line and never written anywhere, its uncompressed
+     * size capped at [MAX_TEXT_BYTES]; at most [MAX_ENTRIES] entries looked at.
+     */
+    fun positionsFromZip(bytes: ByteArray, report: Report): List<PositionWeek> {
+        ZipInputStream(ByteArrayInputStream(bytes)).use { zip ->
+            var seen = 0
+            while (true) {
+                val e = zip.nextEntry ?: break
+                if (++seen > MAX_ENTRIES) break
+                val name = e.name
+                val plain = !e.isDirectory && '/' !in name && '\\' !in name && ".." !in name &&
+                    (name.endsWith(".txt", ignoreCase = true) || name.endsWith(".csv", ignoreCase = true))
+                if (!plain) continue
+                return Capped(zip, MAX_TEXT_BYTES).bufferedReader(Charsets.ISO_8859_1).useLines { lines -> parsePositionLines(lines, report) }
+            }
+        }
+        throw WebException("The CFTC file had no text table in it")
+    }
+
+    /** Reads [inner] until [max] bytes, then fails: a zip that inflates too far is refused, not read. */
+    private class Capped(private val inner: InputStream, private val max: Long) : InputStream() {
+        private var count = 0L
+        override fun read(): Int {
+            val b = inner.read()
+            if (b >= 0 && ++count > max) throw WebException("The CFTC file is bigger than expected")
+            return b
+        }
+        override fun read(b: ByteArray, off: Int, len: Int): Int {
+            val n = inner.read(b, off, len)
+            if (n > 0) { count += n; if (count > max) throw WebException("The CFTC file is bigger than expected") }
+            return n
+        }
+        // The zip stream is closed by its own use; closing this one closes only the entry.
+        override fun close() {}
+    }
+
+    class Gathered(val bundle: MacroBundle, val fetched: List<String>, val failed: List<Pair<String, String>>)
+
+    /** Fetches what [ask] needs, a second apart, each file on its own: one that fails is noted and the rest still come. */
+    suspend fun gather(ask: Ask, version: String, today: LocalDate = LocalDate.now(), log: (String, String) -> Unit): Gathered {
+        val fetched = ArrayList<String>()
+        val failed = ArrayList<Pair<String, String>>()
+        val yields = ArrayList<YieldDay>()
+        val real = ArrayList<YieldDay>()
+        val positions = ArrayList<PositionWeek>()
+        val years = (ask.since.year..today.year).toList().takeLast(MAX_YEARS)
+        suspend fun step(label: String, block: suspend () -> Unit) {
+            try {
+                block()
+                fetched += label
+                log(label, "done")
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                failed += label to (e.message ?: "unknown problem")
+                log(label, "failed: ${e.message}")
+            }
+            delay(1_000)
+        }
+        if (ask.yields) for (y in years) {
+            step("Treasury yields $y") { yields += parseYields(text(Web.get(treasuryUrl(y, real = false), maxBytes = 2L * 1024 * 1024).bytes)) }
+            step("Treasury real yields $y") { real += parseYields(text(Web.get(treasuryUrl(y, real = true), maxBytes = 2L * 1024 * 1024).bytes)) }
+        }
+        if (positionsDue(ask, today)) for (y in years) for (r in Report.entries) {
+            step("CFTC ${if (r == Report.DISAGG) "metals" else "currencies"} $y") {
+                positions += positionsFromZip(Web.get(cftcUrl(y, r), maxBytes = MAX_ZIP_BYTES).bytes, r)
+            }
+        }
+        val since = ask.since.toString()
+        val bundle = MacroBundle(
+            madeAt = java.time.Instant.now().toString(), madeBy = "SlothLobster $version",
+            yields = yields.filter { it.date >= since }.sortedBy { it.date }.distinctBy { it.date },
+            real = real.filter { it.date >= since }.sortedBy { it.date }.distinctBy { it.date },
+            positions = positions.filter { it.date >= since }.sortedWith(compareBy({ it.code }, { it.date })).distinctBy { it.code + it.date }
+        )
+        return Gathered(bundle, fetched, failed)
+    }
+
+    private fun text(bytes: ByteArray) = String(bytes, Charsets.UTF_8).removePrefix("\uFEFF")
+
+    private val json = Json { encodeDefaults = true }
+
+    fun encode(b: MacroBundle): String = json.encodeToString(MacroBundle.serializer(), b)
+
+    fun summary(g: Gathered): String = buildString {
+        append("Markets for SlothDesk. Open SlothDesk › Markets in SlothLlama and it takes them in.\n\n")
+        if (g.bundle.yields.isNotEmpty()) append("Yields: ${g.bundle.yields.size} days, the latest ${g.bundle.yields.last().date}\n")
+        if (g.bundle.real.isNotEmpty()) append("Real yields: ${g.bundle.real.size} days\n")
+        if (g.bundle.positions.isNotEmpty()) append("Positions: ${g.bundle.positions.map { it.code }.distinct().size} contracts, the latest ${g.bundle.positions.maxOf { it.date }}\n")
+        if (g.failed.isNotEmpty()) {
+            append("\nNot fetched:\n")
+            g.failed.forEach { (what, why) -> append("- $what: $why\n") }
+        }
+    }.trimEnd()
 }

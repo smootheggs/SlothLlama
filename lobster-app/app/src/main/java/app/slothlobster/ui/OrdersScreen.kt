@@ -252,6 +252,7 @@ private fun placeholder(kind: OrderKind) = when (kind) {
     OrderKind.FEED_TEST -> "Sent from the sources page in SlothLlama's Express"
     OrderKind.SPORTS -> "nba nfl epl f1 from 2026-10-01"
     OrderKind.WORLD -> "polymarket:event-slug kalshi:EVENT-TICKER"
+    OrderKind.MARKETS -> "Sent from SlothDesk's Markets page"
     OrderKind.MODEL -> "unsloth/Qwen3.5-4B-GGUF Qwen3.5-4B-Q4_K_M.gguf"
     OrderKind.PAPERS -> "A topic, a paper's title, a DOI or an arXiv link"
 }
@@ -269,6 +270,7 @@ private fun hint(kind: OrderKind) = when (kind) {
     OrderKind.FEED_TEST -> "A feed read now, to see that it works before a paper relies on it. Nothing is remembered."
     OrderKind.SPORTS -> "Results and fixtures for SlothLlama's Sports page, from ESPN's scoreboard and Jolpica-F1."
     OrderKind.WORLD -> "The crowd's prices for SlothLlama's World page, read from Polymarket and Kalshi. Nothing is traded."
+    OrderKind.MARKETS -> "US Treasury yields (home.treasury.gov) and CFTC positioning (cftc.gov) for SlothDesk, read as numbers only."
     OrderKind.MODEL -> "Downloaded from huggingface.co on Wi-Fi only, checked against its published SHA-256, left in the mailbox's models folder for SlothLlama."
     OrderKind.PAPERS -> "Free copies only, under 12 MB each. Each paper goes to SlothBooks → Papers as it comes."
 }

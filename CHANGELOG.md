@@ -4,6 +4,16 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLobster 1.44.0 — 2026-12-26
+
+**Yields and positioning for SlothDesk**
+
+- A Markets order (sent from SlothDesk) fetches the US Treasury's daily yield curves, nominal
+  and real, and the CFTC's Commitments of Traders for five metals and seven currencies, and
+  sends them back as numbers only. The CFTC's zips are read in memory, one plain text table
+  each with a cap on its size, never written to disk. At most four years back; positions are
+  fetched at weekends, after the CFTC publishes.
+
 ## SlothLlama 2.66.0 — 2026-12-26
 
 **Option structures on the desk, pitch accent, and how much of a story you know**
