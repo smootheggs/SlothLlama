@@ -4,6 +4,14 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 2.60.0 — 2026-12-25
+
+**A stricter check on summaries**
+
+- Each line of a story's summary must now hold where its source says it: a figure has to sit
+  beside the same name in the source, quoted words have to be the source's own, and a line that
+  leaves out "denied", "ruled out" or "allegedly" from what it rests on is taken out.
+
 ## SlothLlama 2.59.0 and SlothLobster 1.39.0 — 2026-12-25
 
 **An honest front page**

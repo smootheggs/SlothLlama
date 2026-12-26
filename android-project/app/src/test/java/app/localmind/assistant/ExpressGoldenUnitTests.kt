@@ -68,6 +68,13 @@ class ExpressGoldenUnitTests {
         "Die Europäische Zentralbank belässt den Einlagensatz bei 2,0 Prozent. Lagarde verweist auf die Lohndaten im Februar."
     )
 
+    private val metals = src(3, "Kitco", "en", "Gold up, silver down", "Gold rose 2.1% while silver fell 3.4% on Tuesday.")
+    private val bank = src(
+        4, "Bloomberg", "en", "Central bank holds",
+        "The central bank ruled out a 25 basis point cut on Wednesday. " +
+            "Opposition lawmakers allege the minister diverted 12 million dollars from the fund."
+    )
+
     /** A line, the source it cites, and whether the check must keep it. */
     private val lines = listOf(
         Triple("The ECB left its deposit rate at 2.0% on Thursday.", reuters, true),
@@ -83,7 +90,18 @@ class ExpressGoldenUnitTests {
         // No name to check across languages: dropped rather than taken on trust.
         Triple("The deposit rate stays at 2.0%.", handelsblatt, false),
         Triple("The deposit rate stays at 2.5%.", handelsblatt, false),
+        // (2.60) Held to the sentence: a figure beside the wrong name, a dropped denial or hedge, a misquote.
+        Triple("Gold fell 3.4% on Tuesday.", metals, false),
+        Triple("Silver fell 3.4% on Tuesday.", metals, true),
+        Triple("Gold rose 2.1% on Tuesday.", metals, true),
+        Triple("The central bank will cut rates by 25 basis points.", bank, false),
+        Triple("The central bank ruled out a cut of 25 basis points.", bank, true),
+        Triple("The minister diverted 12 million dollars from the fund.", bank, false),
+        Triple("Lawmakers allege the minister diverted 12 million dollars.", bank, true),
+        Triple("Lagarde said the bank \"would cut in March whatever the data\".", reuters, false),
+        Triple("Lagarde said the bank \"would look closely at wage figures\".", reuters, true),
     )
+
 
     @Test
     fun `the golden set for the check`() {

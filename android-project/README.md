@@ -354,7 +354,14 @@ Each test starts the whole app, so these tests run with 3 GB and a fresh JVM eve
   a mark from the checked lines and its coverage, never from the model: **Multi-source · N
   independent** (2.59, was Corroborated: every line found in two independent reports or more, and
   carried by as many independent outlets as you set; it shows the sources say it, not that it's
-  true), **Accounts differ**, **Partly single-source** or **Developing**. Written on the tablet while it's charging or the Express is
+  true), **Accounts differ**, **Partly single-source** or **Developing**.
+  (2.60) **Held to the sentence** (`Briefs.holdsTogether`): each figure must sit beside one of
+  the line's names where the source says it (in a sentence with no other figure, or the same
+  part of the sentence, so "Gold rose 2.1% while silver fell 3.4%" doesn't hold "Gold fell
+  3.4%"); words in quotation marks must be in the source word for word; and a line that drops a
+  denial or a hedge its source sentence has ("ruled out", "denied", "allegedly", "reportedly")
+  is taken out. Swapped roles ("A sold to B" for "B sold to A") still need a reader: the check
+  says the sources contain the words and figures, not that the line reads them right. Written on the tablet while it's charging or the Express is
   open, after the paper is joined across languages, with the chat model already loaded; a chat
   always comes first. Kept beside the paper, citing sources by their link.
   **Context, timeline and impact** (2.10): the summary also gives background, dated events (each

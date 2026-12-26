@@ -280,6 +280,71 @@ object Briefs {
         "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"
     )
 
+    // --- (2.60) held to the sentence ---
+
+    /**
+     * (2.60) What a line says must hold where its source says it, not just somewhere in it:
+     * - each number sits beside one of the line's names: in a source sentence that names it and
+     *   has no other figure, or in the same part of the sentence ("Gold rose 2.1% while silver
+     *   fell 3.4%" doesn't hold "Gold fell 3.4%"); a year needn't;
+     * - words in quotation marks are in the source word for word;
+     * - the source sentence the line most rests on doesn't deny it or hedge it ("ruled out",
+     *   "allegedly") while the line states it plainly.
+     * Plain matching, in English for the denials and hedges; a line in another language's source
+     * is held to the first two.
+     */
+    fun holdsTogether(line: String, text: String): Boolean {
+        val sentences = sentencesOf(text)
+        // A line's names that the source has: a capitalised first word it doesn't have ("Once
+        // again…") isn't a name to bind to.
+        val folded = Packs.fold(text)
+        val anchors = names(line).map { it.first }.filter { it in folded }
+        if (anchors.isNotEmpty()) {
+            for (n in numbers(line)) {
+                if (YEAR.matches(n)) continue
+                val bound = sentences.any { s ->
+                    val f = Packs.fold(s)
+                    n in numbers(s) && anchors.any { it in f } &&
+                        (numbers(s).count { !YEAR.matches(it) } <= 1 || clausesOf(s).any { c -> n in numbers(c) && anchors.any { a -> a in Packs.fold(c) } })
+                }
+                if (!bound) return false
+            }
+        }
+        val plainText = plain(text)
+        for (q in QUOTED.findAll(line)) {
+            val said = plain(q.groupValues.drop(1).firstOrNull { it.isNotEmpty() }.orEmpty())
+            if (said.split(' ').size >= 3 && said !in plainText) return false
+        }
+        val best = sentences.maxByOrNull { overlap(line, it) } ?: return true
+        if (overlap(line, best) < SUPPORT) return true
+        val l = " " + plain(line) + " "
+        val b = " " + plain(best) + " "
+        if (DENIALS.any { it in b } && DENIALS.none { it in l }) return false
+        if (HEDGES.any { it in b } && HEDGES.none { it in l }) return false
+        return true
+    }
+
+    private val YEAR = Regex("^(19|20)\\d{2}$")
+    private val QUOTED = Regex("“([^”]{8,300})”|\"([^\"]{8,300})\"|«([^»]{8,300})»")
+    private val SENTENCE_END = Regex("(?<=[.!?。！？])\\s+|\\n+")
+    private val CLAUSE = Regex("[;,]|\\s(?:while|whereas|but|although|and)\\s")
+
+    /** Words that turn a statement round, padded with spaces (the text is [plain]). */
+    private val DENIALS = listOf(
+        " not ", " never ", "n t ", " denied ", " denies ", " deny ", " ruled out ", " rules out ", " rule out ",
+        " rejected ", " rejects ", " refused ", " refuses ", " dismissed ", " no evidence "
+    )
+    /** Words that say a claim is someone's, not settled. */
+    private val HEDGES = listOf(
+        " alleged ", " allegedly ", " allege ", " alleges ", " accused ", " accuses ", " claimed ", " claims ",
+        " reportedly ", " purportedly ", " unconfirmed ", " unverified ", " rumoured ", " rumored "
+    )
+
+    private fun sentencesOf(text: String): List<String> = text.split(SENTENCE_END).map { it.trim() }.filter { it.isNotEmpty() }
+    private fun clausesOf(sentence: String): List<String> = sentence.split(CLAUSE).map { it.trim() }.filter { it.isNotEmpty() }
+    /** Lower case, letters and digits, single spaces ("didn't" is "didn t"). */
+    private fun plain(s: String): String = Packs.fold(s).replace(Regex("[^\\p{L}\\p{N}]+"), " ").trim()
+
     /** A line's names, folded, each with whether it's the line's first word (capitalised anyway). */
     private fun names(line: String): List<Pair<String, Boolean>> =
         line.split(Regex("[^\\p{L}\\p{N}'’.-]+"))
@@ -309,6 +374,8 @@ object Briefs {
         val text = source.title + "\n" + source.text
         val nums = numbers(line)
         if (!numbers(text).containsAll(nums)) return false
+        // (2.60) And held to the sentence it comes from: see [holdsTogether].
+        if (!holdsTogether(line, text)) return false
         if (overlap(line, text) >= SUPPORT) return true
         // Another language: its names must all be there. A line's first word is capitalised
         // anyway, so it's needed only when it's the line's one name.
