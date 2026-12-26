@@ -4,6 +4,15 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 2.40.0 — 2026-12-25
+
+**Pasted text can be outside text**
+
+- Paste something long into the chat box (a page, an e-mail) and a line above the box offers
+  **Treat as outside text**: the paste goes with your message as a document of its own, so the
+  model reads it as reference, and the chat is careful with it the way it is with pages the
+  Lobster brings (no offers to remember, no web questions). **It's mine** keeps it as you pasted it.
+
 ## SlothLlama 2.39.0 — 2026-12-25
 
 **A long chat's summary, kept in its place**

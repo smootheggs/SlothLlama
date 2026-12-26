@@ -376,8 +376,31 @@ class ChatViewModel @Inject constructor(
     }
 
     fun onInputTextChanged(text: String) {
+        val before = _inputText.value
         _inputText.value = text
+        // (2.40) A long paste is offered as outside text, while it's still in the box.
+        val pasted = app.localmind.assistant.domain.chat.Pastes.inserted(before, text)
+        _pasted.value = pasted ?: _pasted.value?.takeIf { it in text }
     }
+
+    // (2.40) A long paste in the box, which can be made outside text.
+    private val _pasted = MutableStateFlow<String?>(null)
+    /** Only while it's still in the box (sending, or deleting it, ends the offer). */
+    val pasted: StateFlow<String?> = combine(_pasted, _inputText) { p, box -> p?.takeIf { it in box } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /** The paste becomes a document of its own, not your words: outside text, with what that limits. */
+    fun pasteAsOutside() {
+        val p = _pasted.value ?: return
+        if (_attachments.value.document != null || _attachments.value.busy) return
+        val rest = app.localmind.assistant.domain.chat.Pastes.without(_inputText.value, p) ?: run { _pasted.value = null; return }
+        _pasted.value = null
+        _inputText.value = rest
+        _attachments.update { it.copy(document = attachmentStore.textDocument("Pasted text", p, own = false)) }
+    }
+
+    /** It's yours after all: the offer goes. */
+    fun keepPasteAsMine() { _pasted.value = null }
 
     // (2.24) Saved prompts and reply length.
 

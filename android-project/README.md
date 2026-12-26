@@ -1012,6 +1012,10 @@ Each test starts the whole app, so these tests run with 3 GB and a fresh JVM eve
   and every suggestion it makes there says so in amber; the tap checks the card again. In any
   chat, a web question it offers may not hold a web address, a query string, a long encoded-looking
   string, nine digits or more, or an e-mail address (`ReplyTools.webProblem`).
+- **Long pastes can be outside text** (2.40). Typed words are yours, but a page or an e-mail
+  pasted into the chat box isn't. A paste of 200 characters or more (`Pastes.inserted`) offers
+  **Treat as outside text**: it leaves the box and goes with the message as a document of its own,
+  not marked as yours, so the chat gets outside text's limits. **It's mine** keeps it as typed.
 - **A long chat's summary is a record** (2.33). When a chat's oldest messages are folded into a
   summary (`Compaction`, `ChatCompactor`), the summarizer sees your messages as typed, documents
   and photos by name only (never their text), with tool cards left out; what it writes is

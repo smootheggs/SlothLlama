@@ -151,3 +151,34 @@ data class ContextMeter(val used: Int, val size: Int) {
         }
     }
 }
+
+/**
+ * (2.40) Text pasted into the chat box. Typed words are yours; a page or an e-mail pasted in
+ * isn't, and could carry instructions meant for the model. So a paste of [MIN_CHARS] or more is
+ * noticed, and can be made outside text (a document of its own) with one tap.
+ */
+object Pastes {
+    const val MIN_CHARS = 200
+
+    /**
+     * What one change to the box put in, when it's a paste: the text between what stayed the
+     * same at either end, if that's [MIN_CHARS] or more; null for typing, deleting and small edits.
+     */
+    fun inserted(before: String, after: String, min: Int = MIN_CHARS): String? {
+        if (after.length - before.length < min) return null
+        var start = 0
+        val most = minOf(before.length, after.length)
+        while (start < most && before[start] == after[start]) start++
+        var end = 0
+        while (end < most - start && before[before.length - 1 - end] == after[after.length - 1 - end]) end++
+        val added = after.substring(start, after.length - end)
+        return added.takeIf { it.trim().length >= min }
+    }
+
+    /** The box without [pasted] (its first appearance), tidied; null if it's no longer there. */
+    fun without(box: String, pasted: String): String? {
+        val at = box.indexOf(pasted)
+        if (at < 0) return null
+        return (box.substring(0, at) + " " + box.substring(at + pasted.length)).replace(Regex("[ \\t]{2,}"), " ").trim()
+    }
+}

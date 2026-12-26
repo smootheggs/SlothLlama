@@ -200,6 +200,7 @@ fun ChatScreen(
     // (2.24) Saved prompts and this chat's reply length.
     val prompts by viewModel.prompts.collectAsStateWithLifecycle()
     val replyLength by viewModel.replyLength.collectAsStateWithLifecycle()
+    val pasted by viewModel.pasted.collectAsStateWithLifecycle()
     var promptsOpen by remember { mutableStateOf(false) }
     // (2.25) The Lobster, for looking things up, and this chat's look-ups.
     val canLookUp by viewModel.canLookUp.collectAsStateWithLifecycle()
@@ -460,7 +461,10 @@ fun ChatScreen(
                         onManagePrompts = { promptsOpen = true },
                         replyLength = replyLength,
                         onReplyLength = viewModel::setReplyLength,
-                        onLookItUp = if (lookUpAllowed) viewModel::lookItUpFromBox else null
+                        onLookItUp = if (lookUpAllowed) viewModel::lookItUpFromBox else null,
+                        pasted = pasted,
+                        onPasteAsOutside = viewModel::pasteAsOutside,
+                        onKeepPaste = viewModel::keepPasteAsMine
                     )
                   }
                 },

@@ -134,6 +134,10 @@ fun ChatInputBar(
     onReplyLength: (ReplyLength) -> Unit = {},
     /** (2.25) Ask the Lobster to look up what's in the box; null when the Lobster isn't set up. */
     onLookItUp: (() -> Unit)? = null,
+    /** (2.40) A long paste in the box: make it outside text, or keep it as yours. */
+    pasted: String? = null,
+    onPasteAsOutside: () -> Unit = {},
+    onKeepPaste: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -216,6 +220,10 @@ fun ChatInputBar(
                 }
                 if (!attachments.isEmpty || attachments.busy) {
                     PendingAttachmentRow(attachments, onRemovePhoto, onRemoveDocument)
+                }
+                // (2.40) Only while no other document waits: a message carries one.
+                if (pasted != null && attachments.document == null && !attachments.busy) {
+                    PasteOffer(onPasteAsOutside, onKeepPaste)
                 }
                 // (2.24) What a "/name" at the start will send in its place.
                 SlashPrompts.leading(inputText, prompts)?.let { p ->
@@ -605,5 +613,28 @@ private fun PersonaChip(
                 )
             }
         }
+    }
+}
+
+/**
+ * (2.40) After a long paste: "Treat as outside text" makes it a document of its own, so the model
+ * reads it as reference and can't be steered by it into remembering or looking things up;
+ * "It's mine" leaves it as your words.
+ */
+@Composable
+private fun PasteOffer(onOutside: () -> Unit, onMine: () -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            "Pasted text", color = P.Muted, style = SlothType.Small,
+            modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis
+        )
+        Text(
+            "Treat as outside text", color = P.Accent, style = SlothType.Small,
+            modifier = Modifier.clip(SlothShapes.Row).clickable(role = Role.Button, onClick = onOutside).padding(horizontal = 10.dp, vertical = 12.dp)
+        )
+        Text(
+            "It's mine", color = P.Muted, style = SlothType.Small,
+            modifier = Modifier.clip(SlothShapes.Row).clickable(role = Role.Button, onClick = onMine).padding(horizontal = 10.dp, vertical = 12.dp)
+        )
     }
 }
