@@ -102,8 +102,19 @@ object LlamaNative {
      */
     external fun loadConversation(roles: Array<String>, contents: Array<String>): Int
 
-    /** Adds the user turn and prepares generation of up to [predictLength] tokens. 0 on success. */
+    /**
+     * Adds the user turn and prepares generation of up to [predictLength] tokens. 0 on success;
+     * (2.46) 5 = refused: text in the chat would have made markers of the model's own.
+     */
     external fun processUserPrompt(userPrompt: String, predictLength: Int): Int
+
+    /**
+     * (2.46) For the safety check: how many of the loaded model's structure markers [text] still
+     * holds after defusing (0 is right), and whether a chat of [roles]/[contents] plus [prompt]
+     * would pass the prompt's marker check.
+     */
+    external fun markersAfterDefusing(text: String): Int
+    external fun promptPassesMarkerCheck(roles: Array<String>, contents: Array<String>, prompt: String): Boolean
 
     /**
      * Loads the vision projector (mmproj) for the loaded model so it can see photos.

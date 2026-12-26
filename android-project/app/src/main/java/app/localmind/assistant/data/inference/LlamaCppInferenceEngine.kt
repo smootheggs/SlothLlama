@@ -505,11 +505,15 @@ class LlamaCppInferenceEngine @Inject constructor(
                     GenerationEvent.Error(
                         code = "PROMPT_FAILED",
                         userMessage = when {
+                            // (2.46) Text in the chat would have read as the model's own markers.
+                            promptRc == 5 -> "Something in this chat (a page, a file, a memory or its summary) would have read as " +
+                                "the model's own markers, so it wasn't sent. Start a new chat without it."
                             image != null && promptRc == 1 -> "The photo doesn't fit in the model's memory with this chat."
                             image != null && promptRc == 4 -> "The model couldn't read that photo."
                             else -> "The model couldn't process that message."
                         },
-                        recommendedAction = if (image != null && promptRc == 1) "Start a new chat and attach the photo there."
+                        recommendedAction = if (promptRc == 5) "Start a new chat."
+                        else if (image != null && promptRc == 1) "Start a new chat and attach the photo there."
                         else "Try again, or start a new chat.",
                         technicalDetails = "processUserPrompt failed ($promptRc)"
                     )

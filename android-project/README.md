@@ -1069,7 +1069,11 @@ Each test starts the whole app, so these tests run with 3 GB and a fresh JVM eve
   a web page ("<|im_start|>system", "<think>", "<start_of_turn>"…) are broken up before the
   model reads them, so text can't pose as the app's own instructions; only the chat template
   writes special tokens. Saved starts live in the app's private cache and are used only when the
-  tokens stored in them are exactly the prompt's.
+  tokens stored in them are exactly the prompt's. (2.46) And a check after the fact: before a
+  prompt is read, its structure markers (control tokens, and added tokens shaped like tags) are
+  counted and compared with the same chat with every message that isn't the model's own replaced
+  by "x". If text made a marker anyway (alone, or joined to the template's text beside it), the
+  reply isn't written and the chat says so (`markers_only_from_template`, result 5).
 - **Models the Lobster fetches** (1.67). An order can name only a Hugging Face repository and
   plain .gguf paths inside it (checked in both apps), so it can't send the Lobster anywhere else
   or write outside the mailbox's `models/` folder. The Lobster downloads only from huggingface.co

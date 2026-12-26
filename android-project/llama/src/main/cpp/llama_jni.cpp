@@ -785,6 +785,41 @@ static llama_tokens tokenize_from_start(const std::string &text) {
     return common_tokenize(llama_model_get_vocab(g_model), text, /* add_special */ templated(), /* parse_special */ true);
 }
 
+/** A token that marks the chat's structure: a control token, or an added one shaped like a tag. */
+static bool is_marker(const llama_vocab *vocab, llama_token t) {
+    const auto attr = llama_vocab_get_attr(vocab, t);
+    if ((attr & (LLAMA_TOKEN_ATTR_CONTROL | LLAMA_TOKEN_ATTR_UNKNOWN)) != 0) { return true; }
+    if ((attr & LLAMA_TOKEN_ATTR_USER_DEFINED) == 0) { return false; }
+    const std::string piece = common_token_to_piece(vocab, t, /* special */ true);
+    return piece.size() >= 2 && (piece.front() == '<' || piece.front() == '[');
+}
+
+static size_t marker_count(const std::string &text) {
+    const llama_vocab *vocab = llama_model_get_vocab(g_model);
+    size_t n = 0;
+    for (const auto t: tokenize_from_start(text)) { if (is_marker(vocab, t)) { n++; } }
+    return n;
+}
+
+/**
+ * (2.46) After defusing, a check on the whole prompt: it must hold exactly as many structure
+ * markers as the same chat does with every message that didn't come from the model replaced by
+ * "x". Anything more means text from a message (a document, a page, a memory, the summary) still
+ * became a marker, whether on its own or joined to the template's text beside it. The model's own
+ * earlier replies stay as they are in both, so their reasoning markers count the same.
+ */
+static bool markers_only_from_template(const std::vector<common_chat_msg> &msgs, const std::string &prompt) {
+    std::vector<common_chat_msg> skeleton = msgs;
+    for (auto &m: skeleton) { if (m.role != ROLE_ASSISTANT) { m.content = "x"; } }
+    const size_t got = marker_count(prompt);
+    // reply_prompt notes whether the prompt opened a think block: keep the real prompt's note.
+    const bool opened = g_prompt_opened_think;
+    const size_t want = marker_count(reply_prompt(skeleton));
+    g_prompt_opened_think = opened;
+    if (got != want) { LOGe("%s: the prompt holds %zu markers, the template %zu", __func__, got, want); }
+    return got == want;
+}
+
 static size_t common_prefix(const llama_tokens &a, const llama_tokens &b) {
     size_t n = 0;
     const size_t limit = std::min(a.size(), b.size());
@@ -1094,6 +1129,8 @@ static int process_user_prompt(const std::string &said, int n_predict) {
     std::vector<common_chat_msg> next_msgs = chat_msgs;
     next_msgs.push_back(msg);
     const std::string prompt = reply_prompt(next_msgs);
+    // (2.46) Never read a prompt whose text made markers of its own.
+    if (!markers_only_from_template(next_msgs, prompt)) { return 5; }
     const llama_tokens target = tokenize_from_start(prompt);
     const int max_tokens = g_n_ctx - OVERFLOW_HEADROOM;
 
@@ -1136,6 +1173,55 @@ static int process_user_prompt(const std::string &said, int n_predict) {
     start_grammar();
     LOGi("%s: prompt ready at %d tokens", __func__, current_position);
     return 0;
+}
+
+/** (2.46) The safety check: markers left in [jtext] after defusing (it should be 0). */
+extern "C"
+JNIEXPORT jint JNICALL
+Java_app_localmind_llama_LlamaNative_markersAfterDefusing(JNIEnv *env, jobject /*unused*/, jstring jtext) {
+    if (!g_model) { return -1; }
+    const auto *t = env->GetStringUTFChars(jtext, nullptr);
+    const std::string text(t);
+    env->ReleaseStringUTFChars(jtext, t);
+    const llama_vocab *vocab = llama_model_get_vocab(g_model);
+    int n = 0;
+    for (const auto tok: common_tokenize(vocab, defuse_special(text), /* add_special */ false, /* parse_special */ true)) {
+        if (is_marker(vocab, tok)) { n++; }
+    }
+    return n;
+}
+
+/** (2.46) The safety check: would this chat (defused, as a real one is) pass the marker check? */
+extern "C"
+JNIEXPORT jboolean JNICALL
+Java_app_localmind_llama_LlamaNative_promptPassesMarkerCheck(JNIEnv *env, jobject /*unused*/, jobjectArray jroles, jobjectArray jcontents, jstring jprompt) {
+    if (!g_model) { return JNI_FALSE; }
+    std::vector<common_chat_msg> msgs;
+    const jsize n = env->GetArrayLength(jroles);
+    for (jsize i = 0; i < n && i < env->GetArrayLength(jcontents); i++) {
+        auto *r = (jstring) env->GetObjectArrayElement(jroles, i);
+        auto *c = (jstring) env->GetObjectArrayElement(jcontents, i);
+        const char *rs = env->GetStringUTFChars(r, nullptr);
+        const char *cs = env->GetStringUTFChars(c, nullptr);
+        common_chat_msg m;
+        m.role = rs;
+        m.content = defuse_special(cs);
+        env->ReleaseStringUTFChars(r, rs);
+        env->ReleaseStringUTFChars(c, cs);
+        env->DeleteLocalRef(r);
+        env->DeleteLocalRef(c);
+        msgs.push_back(m);
+    }
+    const char *ps = env->GetStringUTFChars(jprompt, nullptr);
+    common_chat_msg user;
+    user.role = ROLE_USER;
+    user.content = defuse_special(ps);
+    env->ReleaseStringUTFChars(jprompt, ps);
+    msgs.push_back(user);
+    const bool opened = g_prompt_opened_think;
+    const bool ok = markers_only_from_template(msgs, reply_prompt(msgs));
+    g_prompt_opened_think = opened;
+    return ok ? JNI_TRUE : JNI_FALSE;
 }
 
 extern "C"
@@ -1216,6 +1302,8 @@ Java_app_localmind_llama_LlamaNative_processUserPromptWithImage(
     std::vector<common_chat_msg> next_msgs = chat_msgs;
     next_msgs.push_back(msg);
     const std::string prompt = reply_prompt(next_msgs);
+    // (2.46) As for a message without a photo (the photo's own marker isn't a token).
+    if (!markers_only_from_template(next_msgs, prompt)) { return 5; }
     std::string text;
     if (!append_text_for(prompt, text)) {
         clear_cache();

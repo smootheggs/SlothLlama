@@ -4,6 +4,15 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 2.46.0 — 2026-12-25
+
+**A second check on the model's markers**
+
+- Text from pages, files, memories and summaries has long had the model's own markers (the ones
+  that start a turn or open its thinking) broken up before it's read. Now every prompt is also
+  checked afterwards: it must hold exactly as many markers as the chat's own layout puts there.
+  If anything slipped through, the reply isn't written, and the chat says why.
+
 ## SlothLlama 2.45.0 — 2026-12-25
 
 **Every synced memory waits for a look**
