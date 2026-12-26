@@ -59,6 +59,9 @@ goes out on the web, and brings back what it finds for SlothLlama to read offlin
   link of a paper is read four at a time. **Test a feed** (a `feed-test` order) reads one link
   now and says what it is, how many stories it has, the newest, and whether its first story reads
   clean; nothing is kept.
+  (1.40, groundwork) `FeedHealth` reads a feed's last two weeks of fetches: failing (half of six
+  or more failed), moved (its links now point at another site), a spike (15+ stories and over
+  three times its usual), or hidden-text marks; such a feed is set aside, never silently dropped.
   Since 1.26 a story keeps **every outlet's own article** (not just their names): up to 24 for a
   top story, 8 for a section's. Each top story is **searched for by its own words** in Google News
   to find who else carried it, and with the time left after the paper is read clean, up to three
@@ -123,6 +126,9 @@ New in 1.15:
 - **Models for SlothLlama**: a Model order downloads a .gguf file from Hugging Face, checked
   against its published SHA-256, in ten-minute slices on Wi-Fi; SlothLlama's Models tab shows
   how far it's got and imports it.
+  (1.40, groundwork) `ModelUpdates` tells, from the files you brought (repo, path, SHA-256), when
+  Hugging Face now lists a different SHA-256 for the same file or a new .gguf in the repo; it
+  only reports, and a download still needs your order.
 
 New in 1.13.1:
 

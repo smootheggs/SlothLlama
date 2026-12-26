@@ -4,6 +4,16 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLobster 1.40.0 — 2026-12-25
+
+**Groundwork: feed health and newer model files**
+
+- The rules for two coming features, tested but not yet switched on: telling a feed that keeps
+  failing (half its last six or more fetches in two weeks) from one that has moved to another
+  site, suddenly carries many times its usual stories, or has started hiding text; and noticing
+  when a model you brought has a newer file on Hugging Face, so you can choose to fetch it.
+  Nothing downloads by itself.
+
 ## SlothLlama 2.61.0 — 2026-12-25
 
 **Summaries written once, on the press**

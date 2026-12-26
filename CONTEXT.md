@@ -46,6 +46,8 @@ Details live elsewhere: `android-project/README.md` (what each part does), `docs
   2.56: a 0.85 s pause ends a piece of 4.5 s+); (Llama 2.43, Lobster 1.35) CI builds release APKs unsigned;
   only the `sign` job, in the protected `release` environment, reads the key and signs (after
   checking package and permissions again); never put signing secrets back in a build step;
+  (Lobster 1.40) `FeedHealth` and `ModelUpdates` are tested but not wired yet; a model update is a
+  notice, never a download;
   (Llama 2.61) briefs travel in ExpressKind ("b:" records, newest 4 papers; PendingMarks keeps
   them for papers not here yet); a non-press device waits PRESS_WAIT_MS; the writer waits when warm;
   (Llama 2.60) summary lines also pass `Briefs.holdsTogether` (figures bound to names by
