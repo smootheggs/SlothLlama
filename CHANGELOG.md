@@ -4,6 +4,15 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLobster 1.43.0 — 2026-12-26
+
+**Groundwork for yields and positioning**
+
+- Under the hood, not on screen yet: readers for the US Treasury's daily par yield curves
+  (nominal and real) and the CFTC's weekly Commitments of Traders (metals by trader group,
+  currencies by leveraged funds, asset managers and dealers). They read the files as data only,
+  with strict limits, and aren't scheduled until the screens that use them are built.
+
 ## SlothLlama 2.64.0 — 2026-12-26
 
 **More Japanese, clearer answers on IRR and options, fewer false marks**

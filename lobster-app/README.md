@@ -150,6 +150,15 @@ New in 1.15:
   Fetch it orders exactly that commit (a `"revision"` in the order; only `main` or 40 hex is ever
   put in a URL). A repository whose latest commit is the one you brought isn't read further.
 
+New in 1.43 (groundwork, not scheduled yet):
+
+- **Yields and positioning for SlothDesk**: `Macro` reads the US Treasury's daily par yield
+  curves, nominal and real (one CSV a year from home.treasury.gov), and the CFTC's weekly
+  Commitments of Traders (disaggregated for gold, silver, platinum, palladium and copper; Traders
+  in Financial Futures for EUR, JPY, GBP, CHF, CAD, AUD and MXN), by contract code, not by name.
+  Both are read as plain data, row-capped; a single 10-year series is already available
+  through a Prices order (`fred:DGS10`, `fred:DFII10`).
+
 New in 1.13.1:
 
 - **FX and FRED that actually arrive**: FX pairs come from the Fed's daily noon rates on FRED
