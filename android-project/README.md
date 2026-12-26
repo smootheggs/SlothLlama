@@ -165,8 +165,14 @@ Each test starts the whole app, so these tests run with 3 GB and a fresh JVM eve
    **Vulkan test** in Models › Benchmark, guarded like a first GPU load (a driver that takes the app
    down there is remembered, and Vulkan is left alone). Its matrix-core paths are off
    (`GGML_VK_DISABLE_COOPMAT`, `…COOPMAT2`). The test times the model where it runs now, then on
-   Vulkan; chats use Vulkan for that model only if a turn (600 tokens read, 200 written) is at
-   least 10% quicker (`Bench.vulkanWins`), and **Stop using it** undoes that. A model on the GPU is
+   Vulkan; chats use Vulkan for that model only if it wins (`Bench.vulkanWins`), and **Stop using
+   it** undoes that. (2.42) Each half has a warm-up run that isn't counted (a GPU builds its
+   shaders on first use), a short turn (600 read, 200 written, three runs) and a long one (about
+   2,500 read, 128 written, two runs, `Bench.LONG_PROMPT`); Vulkan wins only if neither turn is
+   slower and both together are at least 10% quicker. The test won't start on a warm tablet
+   (thermal status moderate or above) and waits up to three minutes between halves for it to cool.
+   A result counts only on the setup it was measured on (Android's build fingerprint and the
+   sizes of llama.cpp's libraries), and a model new to Vulkan has its first 20 replies guarded. A model on the GPU is
    only ever on one backend's GPU: native code passes llama.cpp that device alone, and the photo
    projector goes on the same one.
 4. Open `android-project/`, sync Gradle, press ▶ with the tablet selected.

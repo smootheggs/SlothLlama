@@ -35,9 +35,31 @@ class GpuSettings @Inject constructor(@ApplicationContext context: Context) {
     /** Vulkan's GPU ("" = none or it won't open), or null before it's been opened. */
     val vulkanName: StateFlow<String?> = _vulkanName.asStateFlow()
 
-    private val _vulkanModels = MutableStateFlow(prefs.getStringSet(KEY_VULKAN_MODELS, emptySet()).orEmpty().toSet())
-    /** Model files the benchmark measured faster on Vulkan: chats run them there. */
+    /**
+     * (2.42) What a Vulkan result was measured on: Android's build (an OTA brings new GPU
+     * drivers) and the app's native code (llama.cpp's own libraries, by size). A result taken on
+     * anything else no longer counts, and the benchmark asks for the test again.
+     */
+    private val setupStamp: String = buildString {
+        append(android.os.Build.FINGERPRINT)
+        listOf("libllama.so", "libggml-base.so", "libsloth-vk.so").forEach { name ->
+            append('|').append(java.io.File(context.applicationInfo.nativeLibraryDir ?: "", name).length())
+        }
+    }.let { app.localmind.assistant.domain.sync.SyncRules.hash(it) }
+
+    /** Each Vulkan result as "model file<TAB>setup stamp". */
+    private val _vulkanResults = MutableStateFlow(prefs.getStringSet(KEY_VULKAN_MODELS, emptySet()).orEmpty().toSet())
+
+    private val _vulkanModels = MutableStateFlow(current(_vulkanResults.value))
+    /** Model files the benchmark measured faster on Vulkan, on this setup: chats run them there. */
     val vulkanModels: StateFlow<Set<String>> = _vulkanModels.asStateFlow()
+
+    private val _vulkanStale = MutableStateFlow(stale(_vulkanResults.value))
+    /** (2.42) Models measured faster on Vulkan before an Android or app update: worth testing again. */
+    val vulkanStale: StateFlow<Set<String>> = _vulkanStale.asStateFlow()
+
+    private fun current(results: Set<String>) = results.mapNotNull { r -> r.split('\t').takeIf { it.size == 2 && it[1] == setupStamp }?.get(0) }.toSet()
+    private fun stale(results: Set<String>) = results.mapNotNull { r -> r.split('\t').takeIf { it.size != 2 || it[1] != setupStamp }?.get(0) }.toSet() - current(results)
 
     private val _vulkanBroken = MutableStateFlow(prefs.getBoolean(KEY_VULKAN_BROKEN, false))
     /** Opening Vulkan took the app down once: it isn't opened again unless you retry it. */
@@ -60,7 +82,9 @@ class GpuSettings @Inject constructor(@ApplicationContext context: Context) {
         if (prefs.getBoolean(KEY_VULKAN_OPENING, false)) {
             prefs.edit().remove(KEY_VULKAN_OPENING).putBoolean(KEY_VULKAN_BROKEN, true).remove(KEY_VULKAN_MODELS).commit()
             _vulkanBroken.value = true
+            _vulkanResults.value = emptySet()
             _vulkanModels.value = emptySet()
+            _vulkanStale.value = emptySet()
         }
         prefs.getString(KEY_PENDING, null)?.let { crashed ->
             val updated = _cpuOnlyModels.value + crashed
@@ -121,9 +145,24 @@ class GpuSettings @Inject constructor(@ApplicationContext context: Context) {
 
     /** [modelFile] runs on Vulkan from now on ([on]), or where it ran before. */
     fun setVulkan(modelFile: String, on: Boolean) {
-        val updated = if (on) _vulkanModels.value + modelFile else _vulkanModels.value - modelFile
-        prefs.edit().putStringSet(KEY_VULKAN_MODELS, updated).apply()
-        _vulkanModels.value = updated
+        val others = _vulkanResults.value.filterNot { it.substringBefore('\t') == modelFile }.toSet()
+        val updated = if (on) others + "$modelFile\t$setupStamp" else others
+        prefs.edit().putStringSet(KEY_VULKAN_MODELS, updated)
+            // (2.42) A model new to Vulkan is guarded for its first replies.
+            .putInt(KEY_VULKAN_GUARD + modelFile, if (on) VULKAN_GUARDED_REPLIES else 0)
+            .apply()
+        _vulkanResults.value = updated
+        _vulkanModels.value = current(updated)
+        _vulkanStale.value = stale(updated)
+    }
+
+    /** (2.42) [modelFile]'s replies on Vulkan are still being guarded. */
+    fun vulkanGuarded(modelFile: String): Boolean = prefs.getInt(KEY_VULKAN_GUARD + modelFile, 0) > 0
+
+    /** (2.42) One more guarded reply on Vulkan went through. */
+    fun vulkanReplyDone(modelFile: String) {
+        val left = prefs.getInt(KEY_VULKAN_GUARD + modelFile, 0)
+        if (left > 0) prefs.edit().putInt(KEY_VULKAN_GUARD + modelFile, left - 1).apply()
     }
 
     /** Lets Vulkan be opened again after it took the app down (the next app start). */
@@ -158,6 +197,9 @@ class GpuSettings @Inject constructor(@ApplicationContext context: Context) {
         private const val KEY_VULKAN_MODELS = "vulkan_models"
         private const val KEY_VULKAN_OPENING = "vulkan_opening"
         private const val KEY_VULKAN_BROKEN = "vulkan_broken"
+        private const val KEY_VULKAN_GUARD = "vulkan_guard:"
+        /** (2.42) Replies guarded after a model moves to Vulkan. */
+        const val VULKAN_GUARDED_REPLIES = 20
         /** Backend names, as llama.cpp gives them. */
         const val OPENCL = "OpenCL"
         const val VULKAN = "Vulkan"

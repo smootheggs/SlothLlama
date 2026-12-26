@@ -78,10 +78,10 @@ class RoutingInferenceEngine @Inject constructor(
      * Times a GGUF model for the benchmark (1.52). Waits for any reply to finish, and frees a
      * LiteRT model first, so only one model is ever in memory.
      */
-    suspend fun benchmark(file: java.io.File, backend: String?, threads: Int, onStage: (String) -> Unit): app.localmind.assistant.domain.bench.BenchTiming =
+    suspend fun benchmark(file: java.io.File, backend: String?, threads: Int, thorough: Boolean = false, onStage: (String) -> Unit): app.localmind.assistant.domain.bench.BenchTiming =
         switchMutex.withLock {
         if (mediaPipe.isLoaded) mediaPipe.unloadModel()
-        llama.benchmark(file, backend, threads, onStage)
+        llama.benchmark(file, backend, threads, onStage, thorough)
         }
 
     /** (2.38) Opens Vulkan (the experiment) and names its GPU, "" when there's none. */

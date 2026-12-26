@@ -4,6 +4,20 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 2.42.0 — 2026-12-25
+
+**A stricter Vulkan test**
+
+- The Vulkan test now takes several minutes and is harder to fool. It won't start while the tablet
+  is warm, and waits for it to cool between the two halves. Each half starts with a warm-up run
+  that isn't counted, then times a short turn and a long one (about 2,500 tokens read, like a chat
+  with plenty of context). Vulkan is used only if neither turn is slower and both together are at
+  least 10% quicker.
+- A result counts only until Android or the app's llama.cpp changes: after an update, the model goes
+  back where it ran before, and the benchmark says to test it again.
+- A model that moves to Vulkan has its first 20 replies watched, so a driver that fails later, at a
+  long context, puts it back on the CPU instead of closing the app again.
+
 ## SlothLlama 2.41.0 — 2026-12-25
 
 **Synced memories wait for a look when it matters**

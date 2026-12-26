@@ -29,7 +29,11 @@ data class BenchRun(
     val spreadPct: Double,
     val device: String,
     /** The GPU was asked for but the model ran on the CPU (too big for it, or no GPU support). */
-    val fellBack: Boolean = false
+    val fellBack: Boolean = false,
+    /** (2.42) The long turn of the Vulkan test ([Bench.LONG_PROMPT]): its medians, 0 when not run. */
+    val longPromptTokens: Int = 0,
+    val longReadTps: Double = 0.0,
+    val longWriteTps: Double = 0.0
 )
 
 /** What the engine measured in one benchmark: the raw times, before they're summed up. */
@@ -42,7 +46,11 @@ data class BenchTiming(
     val loadMillis: Long,
     val memoryMb: Int,
     /** (2.38) It ran on the GPU through Vulkan (the experiment). */
-    val vulkan: Boolean = false
+    val vulkan: Boolean = false,
+    /** (2.42) The long turn's runs, when it was timed. */
+    val longPromptTokens: Int = 0,
+    val longReadTps: List<Double> = emptyList(),
+    val longWriteTps: List<Double> = emptyList()
 )
 
 /** Where a benchmark runs. (2.38) [VULKAN]: the experiment, against where the model runs now. */
@@ -98,13 +106,21 @@ object Bench {
         memoryMb = timing.memoryMb,
         spreadPct = spreadPct(timing.writeTps),
         device = device,
-        fellBack = (asked == BenchBackend.GPU || asked == BenchBackend.VULKAN) && !timing.onGpu
+        fellBack = (asked == BenchBackend.GPU || asked == BenchBackend.VULKAN) && !timing.onGpu,
+        longPromptTokens = timing.longPromptTokens,
+        longReadTps = median(timing.longReadTps),
+        longWriteTps = median(timing.longWriteTps)
     )
 
     /** (2.38) A turn's worth of work for comparing two runs: reading a prompt and writing a reply. */
     const val TURN_READ_TOKENS = 600
     const val TURN_WRITE_TOKENS = 200
-    /** Vulkan has to be this much quicker over a turn to be used: a margin over run-to-run noise. */
+    /** (2.42) A turn with a long context: what a chat with a persona, memory and a summary reads. */
+    const val LONG_READ_TOKENS = 2_500
+    const val LONG_WRITE_TOKENS = 128
+    /** The long turn's timed runs (after the short ones have warmed everything up). */
+    const val LONG_RUNS = 2
+    /** Vulkan has to be this much quicker over the two turns to be used: a margin over run-to-run noise. */
     const val VULKAN_MARGIN = 1.10
 
     /** Seconds for one turn at [r]'s speeds; infinite when either wasn't measured. */
@@ -112,14 +128,25 @@ object Bench {
         if (r.readTps <= 0.0 || r.writeTps <= 0.0) Double.POSITIVE_INFINITY
         else TURN_READ_TOKENS / r.readTps + TURN_WRITE_TOKENS / r.writeTps
 
+    /** (2.42) Seconds for the long turn; infinite when it wasn't measured. */
+    fun longTurnSeconds(r: BenchRun): Double =
+        if (r.longReadTps <= 0.0 || r.longWriteTps <= 0.0) Double.POSITIVE_INFINITY
+        else LONG_READ_TOKENS / r.longReadTps + LONG_WRITE_TOKENS / r.longWriteTps
+
     /**
-     * (2.38) Whether chats with a model should use Vulkan: only when the Vulkan run really ran on
-     * the GPU and a turn is at least [VULKAN_MARGIN] times quicker than on [now] (where the
-     * model runs today: the usual GPU, or the CPU).
+     * (2.38, 2.42) Whether chats with a model should use Vulkan: only when the Vulkan run really
+     * ran on the GPU, both turns were timed, neither is slower than on [now] (where the model
+     * runs today: the usual GPU, or the CPU), and the two together are at least [VULKAN_MARGIN]
+     * times quicker.
      */
-    fun vulkanWins(now: BenchRun, vulkan: BenchRun): Boolean =
-        vulkan.backend == "Vulkan" && !vulkan.fellBack && now.model == vulkan.model &&
-            turnSeconds(vulkan) * VULKAN_MARGIN <= turnSeconds(now)
+    fun vulkanWins(now: BenchRun, vulkan: BenchRun): Boolean {
+        if (vulkan.backend != "Vulkan" || vulkan.fellBack || now.model != vulkan.model) return false
+        val short = turnSeconds(vulkan) to turnSeconds(now)
+        val long = longTurnSeconds(vulkan) to longTurnSeconds(now)
+        if (listOf(short.first, short.second, long.first, long.second).any { it.isInfinite() }) return false
+        return short.first <= short.second && long.first <= long.second &&
+            (short.first + long.first) * VULKAN_MARGIN <= short.second + long.second
+    }
 
     /** A speed for the screen: one decimal under 100, whole numbers above. */
     fun speed(tps: Double): String = when {
@@ -184,4 +211,11 @@ object Bench {
         string. This was his, she said. Read the page with the folded corner. The ferryman opened
         it, and on that page, in faded pencil, he found his own father's name.
     """.trimIndent()
+
+    /**
+     * (2.42) The long turn's prompt (about 2,500 tokens): the same story told five times over, as
+     * chapters, with the same request, so reading it costs what a long chat's context does.
+     */
+    val LONG_PROMPT: String = PROMPT.substringBefore("\n\n") + "\n\n" +
+        (1..5).joinToString("\n\n") { "Chapter $it.\n" + PROMPT.substringAfter("\n\n") }
 }

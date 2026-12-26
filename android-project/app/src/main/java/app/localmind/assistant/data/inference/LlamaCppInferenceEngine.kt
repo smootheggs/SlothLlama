@@ -220,7 +220,7 @@ class LlamaCppInferenceEngine @Inject constructor(
      * a reply. The model stays loaded afterwards, with the usual threads, and the chat is replayed
      * on its next reply. [stopBenchmark] ends it early.
      */
-    suspend fun benchmark(file: File, backend: String?, threads: Int, onStage: (String) -> Unit): BenchTiming = withContext(nativeThread) {
+    suspend fun benchmark(file: File, backend: String?, threads: Int, onStage: (String) -> Unit, thorough: Boolean = false): BenchTiming = withContext(nativeThread) {
         // A reply in progress suspends between tokens; unloading its model then would break it.
         check(!replying) { "A reply is still being written. Try again when it's finished." }
         cancelRequested = false
@@ -255,9 +255,12 @@ class LlamaCppInferenceEngine @Inject constructor(
             val reads = ArrayList<Double>()
             val writes = ArrayList<Double>()
             var promptTokens = 0
-            for (run in 1..Bench.RUNS) {
+            // (2.42) The thorough test (Vulkan's) starts with a run that isn't counted: a GPU
+            // builds its shaders on first use, which would make run 1 look slow.
+            val first = if (thorough) 0 else 1
+            for (run in first..Bench.RUNS) {
                 if (cancelRequested) error("Stopped.")
-                onStage("Run $run of ${Bench.RUNS}")
+                onStage(if (run == 0) "Warming up" else "Run $run of ${Bench.RUNS}")
                 check(LlamaNative.loadConversation(arrayOf("system"), arrayOf(Bench.SYSTEM)) == 0) { "The model couldn't start the test." }
                 LlamaNative.setSampling(BENCH_TEMPERATURE, TOP_P, TOP_K)
                 val before = LlamaNative.usedTokens()
@@ -279,11 +282,41 @@ class LlamaCppInferenceEngine @Inject constructor(
                     gpuAttemptOpen = false
                 }
                 if (cancelRequested) error("Stopped.")
+                if (run == 0) continue
                 reads += Bench.tps(promptTokens, t1 - t0)
                 writes += Bench.tps(written, t2 - t1)
             }
+            // (2.42) Then a long turn, as a chat with context reads, when the context holds it.
+            val longReads = ArrayList<Double>()
+            val longWrites = ArrayList<Double>()
+            var longTokens = 0
+            if (thorough && loadedContext >= Bench.LONG_READ_TOKENS + Bench.LONG_WRITE_TOKENS + 400) {
+                for (run in 1..Bench.LONG_RUNS) {
+                    if (cancelRequested) error("Stopped.")
+                    onStage("Long turn $run of ${Bench.LONG_RUNS}")
+                    check(LlamaNative.loadConversation(arrayOf("system"), arrayOf(Bench.SYSTEM)) == 0) { "The model couldn't start the test." }
+                    LlamaNative.setSampling(BENCH_TEMPERATURE, TOP_P, TOP_K)
+                    val before = LlamaNative.usedTokens()
+                    val t0 = SystemClock.elapsedRealtime()
+                    if (LlamaNative.processUserPrompt(Bench.LONG_PROMPT, Bench.LONG_WRITE_TOKENS) != 0) break
+                    val t1 = SystemClock.elapsedRealtime()
+                    longTokens = LlamaNative.usedTokens() - before
+                    var written = 0
+                    while (written < Bench.LONG_WRITE_TOKENS && !cancelRequested) {
+                        LlamaNative.generateNextToken() ?: break
+                        written++
+                    }
+                    val t2 = SystemClock.elapsedRealtime()
+                    if (cancelRequested) error("Stopped.")
+                    longReads += Bench.tps(longTokens, t1 - t0)
+                    longWrites += Bench.tps(written, t2 - t1)
+                }
+            }
             val memoryMb = (android.os.Debug.getPss() / 1024).toInt()
-            BenchTiming(gpuOk, used, promptTokens, reads, writes, loadMillis, memoryMb, vulkan = gpuOk && backend == GpuSettings.VULKAN)
+            BenchTiming(
+                gpuOk, used, promptTokens, reads, writes, loadMillis, memoryMb, vulkan = gpuOk && backend == GpuSettings.VULKAN,
+                longPromptTokens = longTokens, longReadTps = longReads, longWriteTps = longWrites
+            )
         } catch (e: Throwable) {
             gpu.endAttempt()
             gpuAttemptOpen = false
@@ -401,6 +434,9 @@ class LlamaCppInferenceEngine @Inject constructor(
         val guardKey = when {
             visionOnGpu && !LlamaNative.hasProjector() -> visionKey
             gpuAttemptOpen -> file.name
+            // (2.42) A model new to Vulkan is guarded for its first replies, not just the first:
+            // a mobile driver tends to fail later, at a long context, not in a short test.
+            loadedOnGpu && loadedWantsGpu == GpuSettings.VULKAN && gpu.vulkanGuarded(file.name) -> file.name
             else -> null
         }
         if (guardKey != null) gpu.beginAttempt(guardKey)
@@ -587,6 +623,7 @@ class LlamaCppInferenceEngine @Inject constructor(
         } finally {
             // Any ending we get to see (done, error, cancel) wasn't a crash.
             if (guarded) gpu.endAttempt()
+            if (guarded && loadedWantsGpu == GpuSettings.VULKAN) gpu.vulkanReplyDone(file.name)
         }
     }
         // While a reply is being written the benchmark won't start (see [benchmark]).

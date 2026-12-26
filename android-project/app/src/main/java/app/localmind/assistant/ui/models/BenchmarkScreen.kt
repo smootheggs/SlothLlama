@@ -233,9 +233,11 @@ private fun TestCard(state: BenchUiState, actions: BenchActions) {
         }
         if (state.backend == BenchBackend.VULKAN && BenchBackend.VULKAN in choices) {
             Text(
-                "An experiment: times the model where it runs now, then on the GPU through Vulkan. Chats use Vulkan " +
-                    "for this model only if a turn is at least 10% quicker there. If the driver fails, the app closes " +
-                    "once and Vulkan is left alone after that.",
+                "An experiment, taking several minutes: times the model where it runs now, then on the GPU through " +
+                    "Vulkan, each with a warm-up, a short turn and a long one, and a pause to cool in between. Chats use " +
+                    "Vulkan for this model only if neither turn is slower and both together are at least 10% quicker. " +
+                    "It's tested again after an Android or app update. If the driver fails, the app closes once and " +
+                    "Vulkan is left alone after that.",
                 color = P.Muted, style = SlothType.Small
             )
         }
@@ -244,6 +246,12 @@ private fun TestCard(state: BenchUiState, actions: BenchActions) {
                 Text("Chats with this model use Vulkan.", color = P.Text, style = SlothType.Small, modifier = Modifier.weight(1f))
                 TextButton(onClick = actions.stopVulkan, enabled = !state.running) { Text("Stop using it", color = P.Accent) }
             }
+        }
+        if (state.selectedFile != null && state.selectedFile in state.vulkanStale && state.selectedFile !in state.vulkanModels) {
+            Text(
+                "This model was quicker on Vulkan before an update. It's back where it ran before until you test it again.",
+                color = P.Muted, style = SlothType.Small
+            )
         }
         if (state.vulkanBuilt && state.vulkanBroken) {
             Row(verticalAlignment = Alignment.CenterVertically) {

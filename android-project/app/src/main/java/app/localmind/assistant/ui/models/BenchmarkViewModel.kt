@@ -47,7 +47,9 @@ data class BenchUiState(
     val vulkanBuilt: Boolean = false,
     val vulkanBroken: Boolean = false,
     /** Models that chats run on Vulkan (the benchmark measured them faster there). */
-    val vulkanModels: Set<String> = emptySet()
+    val vulkanModels: Set<String> = emptySet(),
+    /** (2.42) Models measured faster on Vulkan before an update: worth testing again. */
+    val vulkanStale: Set<String> = emptySet()
 ) {
     val running: Boolean get() = stage != null
     val latest: BenchRun? get() = runs.firstOrNull()
@@ -73,7 +75,8 @@ class BenchmarkViewModel @Inject constructor(
     private val engine: RoutingInferenceEngine,
     private val library: ModelLibrary,
     private val gpu: GpuSettings,
-    private val store: BenchStore
+    private val store: BenchStore,
+    @dagger.hilt.android.qualifiers.ApplicationContext private val context: android.content.Context
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(BenchUiState())
@@ -106,6 +109,7 @@ class BenchmarkViewModel @Inject constructor(
         _state.update { it.copy(vulkanBuilt = gpu.vulkanBuilt) }
         viewModelScope.launch { gpu.vulkanModels.collect { m -> _state.update { it.copy(vulkanModels = m) } } }
         viewModelScope.launch { gpu.vulkanBroken.collect { b -> _state.update { it.copy(vulkanBroken = b) } } }
+        viewModelScope.launch { gpu.vulkanStale.collect { m -> _state.update { it.copy(vulkanStale = m) } } }
     }
 
     /** (2.38) Chats with the selected model stop using Vulkan. */
@@ -140,12 +144,20 @@ class BenchmarkViewModel @Inject constructor(
             s.backend == BenchBackend.BOTH -> listOf(BenchBackend.GPU, BenchBackend.CPU)
             else -> listOf(s.backend)
         }
+        // (2.42) A warm tablet runs slower, and would make the test say the wrong thing.
+        val vulkanTest = s.backend == BenchBackend.VULKAN && s.vulkanBuilt
+        if (vulkanTest && thermal() >= android.os.PowerManager.THERMAL_STATUS_MODERATE) {
+            _state.update { it.copy(message = "The tablet is warm, which would skew the test. Try again once it has cooled down.") }
+            return
+        }
         _state.update { it.copy(stage = "Starting") }
         job = viewModelScope.launch {
             try {
                 val done = ArrayList<BenchRun>()
-                for (backend in plan) {
+                for ((i, backend) in plan.withIndex()) {
                     val label = if (plan.size > 1) "${backend.label}: " else ""
+                    // (2.42) Between the two halves of the Vulkan test, a few minutes to cool, if needed.
+                    if (vulkanTest && i > 0) coolDown { left -> _state.update { it.copy(stage = "Letting the tablet cool (${left}s)") } }
                     if (backend == BenchBackend.VULKAN) {
                         _state.update { it.copy(stage = label + "Opening Vulkan") }
                         if (engine.probeVulkan().isEmpty()) {
@@ -158,7 +170,7 @@ class BenchmarkViewModel @Inject constructor(
                         BenchBackend.GPU -> GpuSettings.OPENCL
                         else -> null
                     }
-                    val timing = engine.benchmark(model.file, asked, s.threads) { stage ->
+                    val timing = engine.benchmark(model.file, asked, s.threads, thorough = vulkanTest) { stage ->
                         _state.update { it.copy(stage = label + stage) }
                     }
                     val run = Bench.run(
@@ -174,13 +186,15 @@ class BenchmarkViewModel @Inject constructor(
                     val (now, vk) = done
                     val wins = Bench.vulkanWins(now, vk)
                     gpu.setVulkan(model.file.name, wins)
-                    val times = "a turn takes %.1f s on Vulkan, %.1f s on the %s".format(
-                        java.util.Locale.ROOT, Bench.turnSeconds(vk), Bench.turnSeconds(now), if (now.backend == "CPU") "CPU" else "usual GPU"
+                    val where = if (now.backend == "CPU") "CPU" else "usual GPU"
+                    val times = "short turn %.1f s on Vulkan vs %.1f s on the %s; long turn %.1f s vs %.1f s".format(
+                        java.util.Locale.ROOT, Bench.turnSeconds(vk), Bench.turnSeconds(now), where, Bench.longTurnSeconds(vk), Bench.longTurnSeconds(now)
                     )
                     _state.update {
                         it.copy(
                             message = when {
                                 vk.fellBack -> "It couldn't run on Vulkan (the model may not fit), so nothing changes."
+                                vk.longReadTps <= 0.0 || now.longReadTps <= 0.0 -> "The long turn didn't fit this model's context, so nothing changes."
                                 wins -> "Vulkan was quicker ($times). Chats with this model now use it."
                                 else -> "Vulkan wasn't clearly quicker ($times), so chats stay as they are."
                             }
@@ -198,6 +212,24 @@ class BenchmarkViewModel @Inject constructor(
                 _state.update { it.copy(stage = null) }
             }
         }
+    }
+
+    private fun thermal(): Int = runCatching {
+        (context.getSystemService(android.content.Context.POWER_SERVICE) as android.os.PowerManager).currentThermalStatus
+    }.getOrDefault(android.os.PowerManager.THERMAL_STATUS_NONE)
+
+    /** Waits (up to three minutes) while the tablet is warmer than "light". */
+    private suspend fun coolDown(onWait: (Int) -> Unit) {
+        var left = COOL_SECONDS
+        while (left > 0 && thermal() >= android.os.PowerManager.THERMAL_STATUS_LIGHT) {
+            onWait(left)
+            kotlinx.coroutines.delay(5_000)
+            left -= 5
+        }
+    }
+
+    private companion object {
+        const val COOL_SECONDS = 180
     }
 
     fun stop() {
