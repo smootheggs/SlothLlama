@@ -56,7 +56,8 @@ class ChatRepositoryImpl @Inject constructor(
     /** (2.24) Each chat's reply length. */
     private val replyLengths: app.localmind.assistant.data.chat.ReplyLengthStore,
     // (2.33) Folds a long chat's oldest messages into a summary after a reply.
-    private val compactor: app.localmind.assistant.data.chat.ChatCompactor
+    private val compactor: app.localmind.assistant.data.chat.ChatCompactor,
+    private val personaThinking: app.localmind.assistant.data.persona.PersonaThinkingStore
 ) : ChatRepository {
 
     override val engineState: StateFlow<EngineRuntimeState>
@@ -280,7 +281,8 @@ class ChatRepositoryImpl @Inject constructor(
             temperature = persona.temperature,
             // The engine keeps it within a third of the loaded context.
             maxOutputTokens = app.localmind.assistant.domain.chat.ReplyLengthRules.maxTokens(length, persona.maxOutputTokens, 0),
-            allowThinking = assistantSettings.thinking.value,
+            // (2.34) The persona's own choice, else Settings → Thinking.
+            allowThinking = personaThinking.thinks(persona.id, assistantSettings.thinking.value),
             // (2.32) Any document in the chat, this message included, that isn't the user's own.
             outsideText = app.localmind.assistant.domain.attachments.Attachments.hasOutsideText(content) ||
                 existingMessages.any { app.localmind.assistant.domain.attachments.Attachments.hasOutsideText(it.content) },

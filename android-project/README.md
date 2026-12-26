@@ -1056,9 +1056,11 @@ files under ~5 GB (up to ~7–8B parameters) run comfortably. Good starting poin
 - **Llama 3.2 3B Instruct** — quick everyday chat
 - **Qwen2.5-7B-Instruct** — deeper answers, slower
 
-Reasoning models (Qwen3, Qwen3.5, DeepSeek-R1 distills) work too; their `<think>` sections are
-hidden. Gemma 4's thinking isn't used (it thinks in a channel the app doesn't hide yet), so it's
-asked to answer directly.
+Reasoning models (Qwen3, Qwen3.5, DeepSeek-R1 distills, and since 2.34 Gemma 4) work too; their
+`<think>` sections and Gemma 4's thought channel (`<|channel>thought … <channel|>`) are hidden,
+and the tool grammar waits until either is over. Settings → Thinking turns thinking on or off for
+everyone; a persona can have its own choice (Personas, ⋯ on its tile), so a maths tutor can think
+while a conversation partner answers straight away.
 
 ### Tutors
 The built-in tutors (Mandarin/Cantonese partner and teacher, any-language partner) are personas like any other —

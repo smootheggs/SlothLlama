@@ -170,7 +170,7 @@ fun PersonasScreen(
                 }
                 item(span = { GridItemSpan(maxLineSpan) }, key = "note") {
                     Text(
-                        "Customize sets a persona's prompt, creativity and reply length. ⋯ on a tile gives it its own model; " +
+                        "Customize sets a persona's prompt, creativity and reply length. ⋯ on a tile gives it its own model and thinking; " +
                             "a tile names its model only when it isn't the usual one.",
                         color = P.Faint, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(top = 4.dp)
                     )
@@ -179,15 +179,18 @@ fun PersonasScreen(
         }
     }
 
+    val thinkingChoices by viewModel.thinkingChoices.collectAsStateWithLifecycle()
+    val usualThinking by viewModel.usualThinking.collectAsStateWithLifecycle()
     choosingModel?.let { persona ->
+        // (2.34) The dialog stays open for the thinking choice below the models; Done closes it.
         ModelDialog(
             persona = persona,
             assigned = modelAssignments[persona.id],
             models = models,
-            onPick = { model ->
-                viewModel.setModel(persona, model)
-                choosingModel = null
-            },
+            onPick = { model -> viewModel.setModel(persona, model) },
+            thinks = thinkingChoices[persona.id],
+            usualThinking = usualThinking,
+            onThinking = { viewModel.setThinking(persona, it) },
             onDismiss = { choosingModel = null }
         )
     }
@@ -457,7 +460,16 @@ private fun NewPersonaTile(onClick: () -> Unit) {
 
 /** The usual model, or one of this persona's own. */
 @Composable
-private fun ModelDialog(persona: Persona, assigned: String?, models: List<LocalModel>, onPick: (LocalModel?) -> Unit, onDismiss: () -> Unit) {
+private fun ModelDialog(
+    persona: Persona,
+    assigned: String?,
+    models: List<LocalModel>,
+    onPick: (LocalModel?) -> Unit,
+    thinks: Boolean?,
+    usualThinking: Boolean,
+    onThinking: (Boolean?) -> Unit,
+    onDismiss: () -> Unit
+) {
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = P.Elevated,
@@ -472,6 +484,19 @@ private fun ModelDialog(persona: Persona, assigned: String?, models: List<LocalM
                         assigned == model.file.name
                     ) { onPick(model) }
                 }
+                // (2.34) Thinking for this persona, when its model can think (Qwen3.5, Gemma 4, …).
+                Text(
+                    "THINKING",
+                    color = P.Faint, style = app.localmind.assistant.ui.theme.SlothType.Label,
+                    modifier = Modifier.padding(start = 8.dp, top = 18.dp, bottom = 4.dp)
+                )
+                ModelChoice(
+                    "As in Settings",
+                    if (usualThinking) "Thinking is on there" else "Thinking is off there",
+                    thinks == null
+                ) { onThinking(null) }
+                ModelChoice("Think first", "Better on hard questions; a pause before each reply", thinks == true) { onThinking(true) }
+                ModelChoice("Answer straight away", "Best for conversation and practice", thinks == false) { onThinking(false) }
             }
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text("Done", color = P.Accent) } }

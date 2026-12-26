@@ -4,6 +4,18 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 2.34.0 — 2026-12-25
+
+**Thinking, persona by persona**
+
+- **Each persona can think, or not, on its own**: ⋯ on its tile in Personas now has a Thinking
+  choice under the models: as in Settings, think first, or answer straight away. A maths tutor
+  can take its time while a conversation partner answers at once.
+- **Gemma 4 can think**: its thought channel is hidden as it streams, the same way Qwen's
+  `<think>` sections are, and the in-reply tools wait until its thinking is over. Before, Gemma 4
+  was always asked to answer directly.
+- The empty "thought" markers Gemma 4 can write even with thinking off no longer show in a reply.
+
 ## SlothLlama 2.33.0 — 2026-12-25
 
 **Long chats keep their thread**

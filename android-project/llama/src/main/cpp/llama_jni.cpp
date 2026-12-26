@@ -71,6 +71,8 @@ static mtmd_context                     * g_mtmd = nullptr;
 static bool                               g_jinja_allowed = true;   // the model's own chat template
 static bool                               g_use_jinja = false;      // allowed, and it rendered at load
 static bool                               g_jinja_thinking = false; // that template has enable_thinking
+// (2.34) That template thinks in Gemma 4's thought channel, <|channel>thought … <channel|>.
+static bool                               g_channel_thinking = false;
 static bool                               g_add_bos = false;
 static bool                               g_cache_q8 = false;       // asked for an 8-bit cache
 static bool                               g_cache_q8_active = false;// and got one
@@ -299,12 +301,13 @@ static void attach_grammar() {
 static void check_jinja() {
     g_use_jinja = false;
     g_jinja_thinking = false;
+    g_channel_thinking = false;
     if (!g_jinja_allowed || !g_chat_templates || !common_chat_templates_was_explicit(g_chat_templates.get())) { return; }
     try {
         g_use_jinja = !common_chat_format_example(g_chat_templates.get(), /* use_jinja */ true, {}).empty();
         if (g_use_jinja && common_chat_templates_support_enable_thinking(g_chat_templates.get())) {
-            // Its own thinking switch is used only when it thinks in <think> blocks, which the app
-            // knows how to hide; others (Gemma 4's thought channel) are asked not to think.
+            // Its own thinking switch is used only when it thinks in a way the app knows how to
+            // hide: <think> blocks, or (2.34) Gemma 4's thought channel. Others are asked not to think.
             common_chat_templates_inputs inputs;
             common_chat_msg user;
             user.role = "user";
@@ -313,14 +316,16 @@ static void check_jinja() {
             inputs.use_jinja = true;
             inputs.enable_thinking = true;
             const auto params = common_chat_templates_apply(g_chat_templates.get(), inputs);
-            g_jinja_thinking = params.thinking_start_tag.find("<think>") != std::string::npos;
+            g_channel_thinking = params.thinking_start_tag.find("<|channel>thought") != std::string::npos;
+            g_jinja_thinking = params.thinking_start_tag.find("<think>") != std::string::npos || g_channel_thinking;
         }
     } catch (const std::exception &e) {
         LOGw("%s: the model's template didn't render (%s); using the built-in format", __func__, e.what());
         g_use_jinja = false;
         g_jinja_thinking = false;
+        g_channel_thinking = false;
     }
-    LOGi("%s: jinja=%d, its own thinking switch=%d", __func__, g_use_jinja, g_jinja_thinking);
+    LOGi("%s: jinja=%d, its own thinking switch=%d, thought channel=%d", __func__, g_use_jinja, g_jinja_thinking, g_channel_thinking);
 }
 
 static int prepare_impl(int n_ctx, bool warmup);
@@ -982,22 +987,32 @@ static void save_state(const llama_tokens &tokens, size_t n) {
 /** After the prompt: the grammar starts now, or once the model's reasoning is over. */
 static void start_grammar() {
     if (g_grammar.empty()) { return; }
-    if (g_prompt_opened_think || (g_thinking_enabled && g_template_thinks)) {
+    // (2.34) Any model whose thinking is on, Gemma 4's thought channel included.
+    if (g_prompt_opened_think || (g_thinking_enabled && (g_template_thinks || g_jinja_thinking))) {
         g_grammar_waiting = true;
     } else {
         attach_grammar();
     }
 }
 
-/** While [g_grammar_waiting]: attach the grammar after "</think>", or at once if no reasoning starts. */
+/**
+ * While [g_grammar_waiting]: attach the grammar after "</think>" (or, 2.34, Gemma 4's "<channel|>"),
+ * or at once if no reasoning starts.
+ */
 static void maybe_attach_grammar() {
     const std::string s = assistant_ss.str();
     if (s.find("</think>") != std::string::npos) { attach_grammar(); return; }
+    if (g_channel_thinking && s.find("<channel|>") != std::string::npos) { attach_grammar(); return; }
     if (g_prompt_opened_think) { return; }
     const size_t start = s.find_first_not_of(" \t\r\n");
     if (start == std::string::npos) { return; }
-    const std::string head = s.substr(start, 7);
-    if (std::string("<think>").compare(0, head.size(), head) == 0) { return; }   // still may be "<think>"
+    const std::string head7 = s.substr(start, 7);
+    if (std::string("<think>").compare(0, head7.size(), head7) == 0) { return; }   // still may be "<think>"
+    if (g_channel_thinking) {
+        const std::string head = s.substr(start, 10);
+        // Still may be "<|channel>", or in the channel until "<channel|>".
+        if (std::string("<|channel>").compare(0, head.size(), head) == 0) { return; }
+    }
     attach_grammar();
 }
 

@@ -76,7 +76,9 @@ class PersonasViewModel @Inject constructor(
     private val personaModels: PersonaModelStore,
     tutorLevels: TutorLevelStore,
     dao: LocalMindDao,
-    private val homePrefs: HomePrefs
+    private val homePrefs: HomePrefs,
+    private val personaThinking: app.localmind.assistant.data.persona.PersonaThinkingStore,
+    assistantSettings: app.localmind.assistant.data.settings.AssistantSettingsStore
 ) : ViewModel() {
 
     /** Favourite persona ids, in Home's order. */
@@ -115,6 +117,13 @@ class PersonasViewModel @Inject constructor(
 
     /** [model] null = use the default model. */
     fun setModel(persona: Persona, model: LocalModel?) = personaModels.set(persona.id, model?.file?.name)
+
+    /** (2.34) Each persona's thinking choice (missing = as Settings), and Settings' own. */
+    val thinkingChoices: StateFlow<Map<String, Boolean>> = personaThinking.choices
+    val usualThinking: StateFlow<Boolean> = assistantSettings.thinking
+
+    /** [thinks] null = as Settings → Thinking. */
+    fun setThinking(persona: Persona, thinks: Boolean?) = personaThinking.set(persona.id, thinks)
 
     private val _draft = MutableStateFlow<PersonaDraft?>(null)
     val draft: StateFlow<PersonaDraft?> = _draft.asStateFlow()
@@ -162,5 +171,6 @@ class PersonasViewModel @Inject constructor(
         _pendingDelete.value = null
         viewModelScope.launch { repository.delete(target.id) }
         personaModels.set(target.id, null)
+        personaThinking.set(target.id, null)
     }
 }

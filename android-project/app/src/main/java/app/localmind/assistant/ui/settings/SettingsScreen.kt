@@ -293,8 +293,9 @@ fun SettingsScreen(
                 Section("Assistant") {
                     ToggleRow(
                         title = "Thinking",
-                        detail = "For reasoning models such as Qwen3.5: think before answering. Better on hard " +
-                            "questions, but adds a 20–60 s pause per reply on the tablet. Off is best for conversation practice.",
+                        detail = "For reasoning models such as Qwen3.5 and Gemma 4: think before answering. Better on hard " +
+                            "questions, but adds a 20–60 s pause per reply on the tablet. Off is best for conversation practice. " +
+                            "A persona can have its own choice (Personas, ⋯ on its tile).",
                         checked = thinking,
                         onCheckedChange = onThinkingChange
                     )

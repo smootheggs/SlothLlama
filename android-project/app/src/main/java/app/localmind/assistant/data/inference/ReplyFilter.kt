@@ -2,7 +2,9 @@ package app.localmind.assistant.data.inference
 
 /**
  * Turns the raw token stream into what the user should see:
- * - hides <think>…</think> reasoning blocks (Qwen 3, DeepSeek-R1 distills, …)
+ * - hides <think>…</think> reasoning blocks (Qwen 3, DeepSeek-R1 distills, …) and (2.34) Gemma 4's
+ *   thought channel, <|channel>thought…<channel|>, including the empty "ghost" channels it can
+ *   write even with thinking off, and a stray closing <channel|>
  * - hides the model's tool calls, <tool>…</tool>, and any <result>…</result> (1.65)
  * - ends the reply at the first stop marker, if any
  * - holds back a trailing "<…" that might still become a tag or marker
@@ -56,7 +58,7 @@ class ReplyFilter(
         if (lt < 0) return visible.length
         val tail = visible.substring(lt)
         val couldBeTag = tail.length <= MAX_TAG_LENGTH &&
-            (THINK_OPEN.startsWith(tail) || TOOL_OPEN.startsWith(tail) || RESULT_OPEN.startsWith(tail) || stopMarkers.any { it.startsWith(tail) })
+            (THINK_OPEN.startsWith(tail) || CHANNEL_OPEN.startsWith(tail) || CHANNEL_CLOSE.startsWith(tail) || TOOL_OPEN.startsWith(tail) || RESULT_OPEN.startsWith(tail) || stopMarkers.any { it.startsWith(tail) })
         return if (couldBeTag) lt else visible.length
     }
 
@@ -64,6 +66,9 @@ class ReplyFilter(
         private const val THINK_OPEN = "<think>"
         private const val THINK_CLOSE = "</think>"
         private const val MAX_TAG_LENGTH = 24
+        /** (2.34) Gemma 4: one token each. */
+        private const val CHANNEL_OPEN = "<|channel>"
+        private const val CHANNEL_CLOSE = "<channel|>"
 
         private const val TOOL_OPEN = "<tool>"
         private const val TOOL_CLOSE = "</tool>"
@@ -89,8 +94,30 @@ class ReplyFilter(
             return out.toString()
         }
 
-        /** Removes complete think blocks; an unclosed one hides everything after it. */
-        fun withoutThinking(text: String): String {
+        /** Removes complete think blocks and thought channels; an unclosed one hides everything after it. */
+        fun withoutThinking(text: String): String = withoutChannels(withoutThinkBlocks(text))
+
+        /**
+         * (2.34) Gemma 4's channels: whole <|channel>…<channel|> blocks go (an unclosed one hides
+         * the rest, it's still thinking), and a closing <channel|> on its own is just dropped: it
+         * can come at the end of an answer, so unlike </think> it never hides what came before.
+         */
+        private fun withoutChannels(text: String): String {
+            if (!text.contains(CHANNEL_OPEN) && !text.contains(CHANNEL_CLOSE)) return text
+            val out = StringBuilder()
+            var i = 0
+            while (i < text.length) {
+                val open = text.indexOf(CHANNEL_OPEN, i)
+                if (open < 0) { out.append(text, i, text.length); break }
+                out.append(text, i, open)
+                val close = text.indexOf(CHANNEL_CLOSE, open + CHANNEL_OPEN.length)
+                if (close < 0) { i = text.length; break }
+                i = close + CHANNEL_CLOSE.length
+            }
+            return out.toString().replace(CHANNEL_CLOSE, "").trimStart()
+        }
+
+        private fun withoutThinkBlocks(text: String): String {
             val out = StringBuilder()
             var i = 0
             // A closing tag with no opener: the reasoning started before the output did; drop it.
