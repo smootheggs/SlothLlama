@@ -38,10 +38,20 @@ object Readable {
             .ifBlank { doc.selectFirst("h1")?.text().orEmpty() }
             .ifBlank { Web.site(baseUrl) }
         doc.select(JUNK).remove()
+        // (1.38) Text a reader can't see is never kept: a page can hide words meant for a model.
+        doc.select("[style]").filter { hiddenByStyle(it.attr("style")) }.forEach { it.remove() }
         val root = mainPart(doc)
         val (lines, asides) = blocks(root)
         return ReadablePage(title, lines, asides)
     }
+
+    private val HIDDEN_STYLE = Regex(
+        "(?:^|;)\\s*(?:display\\s*:\\s*none|visibility\\s*:\\s*(?:hidden|collapse)|opacity\\s*:\\s*0(?:\\.0+)?\\s*(?:!important)?\\s*(?:;|$)|font-size\\s*:\\s*0(?:px|em|rem|%)?\\s*(?:!important)?\\s*(?:;|$))",
+        RegexOption.IGNORE_CASE
+    )
+
+    /** (1.38) Whether an inline [style] hides its element: display none, visibility hidden, opacity 0, or no size of text. */
+    fun hiddenByStyle(style: String): Boolean = HIDDEN_STYLE.containsMatchIn(style)
 
     /** The part of the page with the most paragraph text: the article itself. */
     private fun mainPart(doc: Document): Element {

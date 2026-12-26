@@ -134,7 +134,10 @@ object Sift {
      * words); the section's own check judges what comes back.
      */
     fun headlineSearches(terms: List<String>, max: Int = 2): List<String> {
-        val clean = terms.map { it.trim().trimEnd('*').replace(Regex("[\"():]"), " ").replace(Regex("\\s+"), " ").trim() }
+        // (1.38) Letters, digits, spaces, apostrophes and inner hyphens only: no operators, no exclusions.
+        val clean = terms.map { t ->
+            t.trim().trimEnd('*').replace(Regex("[^\\p{L}\\p{N}\\p{M}'’ -]"), " ").replace(Regex("\\s+"), " ").trim().trim('-', ' ')
+        }
             .filter { it.length in 2..60 }
             .distinctBy(::fold)
         return clean.chunked(TERMS_PER_SEARCH).take(max).map { chunk ->

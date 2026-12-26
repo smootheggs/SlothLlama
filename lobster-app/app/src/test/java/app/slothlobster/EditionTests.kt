@@ -130,6 +130,8 @@ class EditionTests {
         assertEquals("ECB Lagarde March wage", Editions.coverageQuery("ECB's Lagarde links March cut to wage data", setOf("data", "link")))
         assertNull(Editions.coverageQuery("香港天文台考虑发出八号风球"))
         assertNull(Editions.coverageQuery("It is on"))
+        // (1.38) No web addresses or long tokens from a headline go into a search.
+        assertEquals("Gold evil-example Zurich vault", Editions.coverageQuery("Gold evil-example.test x7f9a2b3c4d5e6f7a8b9c0d1e2 Zurich vault"))
     }
 
     @Test

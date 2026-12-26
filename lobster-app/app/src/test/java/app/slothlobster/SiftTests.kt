@@ -85,6 +85,14 @@ class SiftTests {
     }
 
     @Test
+    fun `1_38 - a headline search takes no operators or exclusions`() {
+        assertEquals(
+            listOf("intitle:\"site example com\" OR intitle:gold OR intitle:\"silver rally\""),
+            Sift.headlineSearches(listOf("site:example.com", "-gold", "\"silver\" (rally)"))
+        )
+    }
+
+    @Test
     fun `headline searches are plain, short and in a real edition`() {
         assertEquals(
             listOf("intitle:Venezuela OR intitle:\"América Latina\" OR intitle:Caracas"),

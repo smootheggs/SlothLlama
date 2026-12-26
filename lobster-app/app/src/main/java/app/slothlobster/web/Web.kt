@@ -43,6 +43,8 @@ object Web {
     private const val BROWSER_AGENT =
         "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Mobile Safari/537.36"
     const val MAX_BYTES = 12L * 1024 * 1024
+    /** (1.38) Redirects a request may follow. */
+    const val MAX_REDIRECTS = 5
 
     /** Lookups that resolve to a private, local or loopback address are refused. */
     private val safeDns = object : Dns {
@@ -122,6 +124,10 @@ object Web {
 
     private fun fetch(c: OkHttpClient, request: Request, maxBytes: Long): Fetched =
         c.newCall(request).execute().use { response ->
+            // (1.38) At most a few redirects: each hop is checked anyway, but a long chain is a sign of something off.
+            if (generateSequence(response.priorResponse) { it.priorResponse }.count() > MAX_REDIRECTS) {
+                throw WebException("The site sent the Lobster through too many redirects")
+            }
             val finalUrl = response.request.url.toString()
             if (!finalUrl.startsWith("https://")) throw WebException("The site sent the Lobster to an unencrypted page")
             if (!response.isSuccessful) throw WebException("The site answered ${response.code}")

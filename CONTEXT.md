@@ -46,6 +46,8 @@ Details live elsewhere: `android-project/README.md` (what each part does), `docs
   2.56: a 0.85 s pause ends a piece of 4.5 s+); (Llama 2.43, Lobster 1.35) CI builds release APKs unsigned;
   only the `sign` job, in the protected `release` environment, reads the key and signs (after
   checking package and permissions again); never put signing secrets back in a build step;
+  (Lobster 1.38) clean copies drop inline-hidden elements (`Readable.hiddenByStyle`); at most 5
+  redirects; headline-built searches are plain words (`MAX_QUERY_WORD` 24, no dots or operators);
   (Llama 2.48, Lobster 1.36) `.github/scripts/apk_check.py` allowlists permissions, exported
   components and native libs (report mode until the release variable `SLOTH_STRICT_CHECKS` is true;
   a new permission, export or library must be added to its list there on purpose; (2.55) also

@@ -4,6 +4,15 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLobster 1.38.0 — 2026-12-25
+
+**Hidden text left behind**
+
+- Words a page hides from its readers are now left out of the clean copies the Lobster brings
+  back, so text meant only to trick a model never reaches SlothLlama.
+- A page can send the Lobster through at most five redirects, and the searches it makes from
+  headlines use plain words only.
+
 ## SlothLlama 2.58.0 — 2026-12-25
 
 **Outside text stays outside, even in your notes**

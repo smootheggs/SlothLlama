@@ -240,6 +240,11 @@ stories that went up to the top (`inTop`), so they reach Later too.
   the Android Keystore. The format is in `android-project/docs/LOBSTER_MAILBOX.md`.
 - HTTPS only. It refuses addresses on your own network (router, other apps on the device).
 - Pages are read as text only. Nothing in a page or an order is ever run as a command.
+- (1.38) Text a page hides from its readers (`hidden`, `aria-hidden`, or an inline style of
+  display none, visibility hidden, opacity 0 or no font size) never reaches a clean copy, so
+  words meant only for a model don't travel. A request follows at most five redirects, each
+  checked for a public address. Searches built from headlines take plain words only (no dots,
+  no operators, no exclusions, nothing over 24 characters), and only ever go to Google News.
 - The radio (1.21) plays only HTTPS streams, through the same connection as everything else
   (public addresses only, redirects stay on HTTPS), with Media3's own players. Its service isn't
   exported; the notification, lock screen and headphones may only press its buttons, and it

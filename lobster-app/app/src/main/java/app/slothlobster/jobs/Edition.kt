@@ -356,9 +356,10 @@ object Editions {
      */
     fun coverageNames(title: String): String? {
         if (fold(title).count(::isCjk) >= 4) return null
-        val tokens = title.split(Regex("[^\\p{L}\\p{N}'’.-]+"))
-            .map { it.trim('\'', '’', '.', '-').removeSuffix("'s").removeSuffix("’s") }
-            .filter { it.isNotEmpty() }
+        // (1.38) Plain words, as for coverageQuery.
+        val tokens = title.split(Regex("[^\\p{L}\\p{N}'’-]+"))
+            .map { it.trim('\'', '’', '-').removeSuffix("'s").removeSuffix("’s") }
+            .filter { it.isNotEmpty() && it.length <= MAX_QUERY_WORD }
         val names = tokens.withIndex().filter { (i, t) ->
             val caps = t.length >= 2 && t.all { it.isUpperCase() || it.isDigit() }
             val name = t.first().isUpperCase() && t.length >= 3 && (i > 0 || caps)
@@ -629,6 +630,9 @@ object Editions {
             .take(max)
             .map { (o, item) -> story(o, item) }
 
+    /** (1.38) The longest word a coverage search takes from a headline. */
+    const val MAX_QUERY_WORD = 24
+
     /** (1.26) A top story's articles, and those of a section's story. */
     const val MAX_TOP_ARTICLES = 24
     const val MAX_SECTION_ARTICLES = 8
@@ -640,9 +644,10 @@ object Editions {
      */
     fun coverageQuery(title: String, common: Set<String> = emptySet()): String? {
         if (fold(title).count(::isCjk) >= 4) return null
-        val tokens = title.split(Regex("[^\\p{L}\\p{N}'’.-]+"))
-            .map { it.trim('\'', '’', '.', '-').removeSuffix("'s").removeSuffix("’s") }
-            .filter { it.length >= 3 }
+        // (1.38) Plain words only: no dots (so no web addresses), and nothing long enough to be a token.
+        val tokens = title.split(Regex("[^\\p{L}\\p{N}'’-]+"))
+            .map { it.trim('\'', '’', '-').removeSuffix("'s").removeSuffix("’s") }
+            .filter { it.length in 3..MAX_QUERY_WORD }
             .distinctBy { it.lowercase() }
         val scored = tokens.mapIndexedNotNull { i, t ->
             val w = words(t)
