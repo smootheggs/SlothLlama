@@ -4,6 +4,15 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 2.56.0 — 2026-12-25
+
+**Recordings that switch language**
+
+- In a long recording, a pause of almost a second after a few sentences now starts a new piece.
+  That's usually where a speaker moves from one language to another, and each piece is written
+  down in the language it's heard in, so a short English aside in Mandarin (or the other way
+  round) is less often turned into the wrong language.
+
 ## SlothLlama 2.55.0 and SlothLobster 1.37.0 — 2026-12-25
 
 **More checked before a release is signed**

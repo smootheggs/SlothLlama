@@ -40,7 +40,8 @@ Details live elsewhere: `android-project/README.md` (what each part does), `docs
   `hasOutsideText` across turns); a new tool that reads others' text must set `outside = true`; (Llama 2.44) long recordings: `LongRecorder` + `RecordingService`
   (microphone type), pieces in `RecordingStore` (sound until written, words as they're written);
   the VAD model is an asset fetched by fetch-sherpa-onnx.sh; (Llama 2.50) pieces go through `PieceCutter` (join to ~12 s,
-  300/250 ms edges from `SoundRing`, cap 16 s SenseVoice / 25 s Whisper via `pieceSecondsFor`); (Llama 2.43, Lobster 1.35) CI builds release APKs unsigned;
+  300/250 ms edges from `SoundRing`, cap 16 s SenseVoice / 25 s Whisper via `pieceSecondsFor`;
+  2.56: a 0.85 s pause ends a piece of 4.5 s+); (Llama 2.43, Lobster 1.35) CI builds release APKs unsigned;
   only the `sign` job, in the protected `release` environment, reads the key and signs (after
   checking package and permissions again); never put signing secrets back in a build step;
   (Llama 2.48, Lobster 1.36) `.github/scripts/apk_check.py` allowlists permissions, exported

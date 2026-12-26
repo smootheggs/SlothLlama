@@ -937,7 +937,9 @@ Each test starts the whole app, so these tests run with 3 GB and a fresh JVM eve
   (2.50) Pieces are sized for the voice model (`PieceCutter`): the VAD counts pauses from 0.35 s,
   stretches close together are joined to about 12 s, each piece keeps 300 ms of sound before and
   250 ms after from the recorder's own 64-second buffer (`SoundRing`, never overlapping the piece
-  before), a waiting piece goes after 1.5 s of quiet, and anything longer than the model's limit
+  before), a waiting piece goes after 1.5 s of quiet (2.56: or after 0.85 s once it holds 4.5 s
+  of speech, since a longer pause is where speakers usually switch language and each piece gets
+  its own language guess), and anything longer than the model's limit
   (16 s for SenseVoice, which drops words on long clips; 25 s for Whisper) is cut at its quietest
   moments.
 - **Highlights that come back** (1.66). Press and hold a passage in the Reader (a Library

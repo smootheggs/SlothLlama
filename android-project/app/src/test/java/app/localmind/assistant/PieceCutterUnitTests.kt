@@ -32,6 +32,21 @@ class PieceCutterUnitTests {
     }
 
     @Test
+    fun `a longer pause after enough speech starts a new piece`() {
+        val c = PieceCutter(rate, capSeconds = 16)
+        // 5 s of speech, then a 0.9 s pause: the next stretch starts a piece of its own.
+        assertTrue(c.speech(0, 5_000, 5_400).isEmpty())
+        assertEquals(listOf(0L until 5_250L), c.speech(5_900, 2_000, 8_300))
+        // After 2 s of speech, the same pause doesn't: it's too short to stand alone.
+        assertTrue(c.speech(8_800, 2_000, 11_200).isEmpty())
+        // While waiting, 0.85 s of quiet ends a piece long enough; less doesn't.
+        val d = PieceCutter(rate, capSeconds = 16)
+        d.speech(0, 5_000, 5_400)
+        assertTrue(d.tick(5_800).isEmpty())
+        assertEquals(listOf(0L until 5_250L), d.tick(5_850))
+    }
+
+    @Test
     fun `no sound is written down twice`() {
         val c = PieceCutter(rate, capSeconds = 16, targetSeconds = 4)
         val a = c.speech(0, 3_900, 4_300)

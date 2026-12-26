@@ -10,7 +10,9 @@ package app.localmind.assistant.domain.voice
  * - each piece gets [preMs] of the sound before it and [postMs] after (from the recorder's own
  *   buffer), never reaching into the piece before, so no sound is written down twice;
  * - stretches that follow one another closely are joined into one piece of about [targetSeconds];
- * - a piece waiting to grow is written down once the speaker has been quiet for [quietMs];
+ * - a piece waiting to grow is written down once the speaker has been quiet for [quietMs], or
+ *   (2.56) sooner, after [switchMs], once it already holds [switchSeconds] of speech: a longer
+ *   pause is where speakers usually change language, and each piece gets its own language guess;
  * - a piece longer than [capSeconds] is cut at its quietest moments ([SpeechSegments.split]),
  *   which the recorder does with the sound in hand ([split]).
  *
@@ -23,7 +25,9 @@ class PieceCutter(
     private val targetSeconds: Int = TARGET_SECONDS,
     private val preMs: Int = PRE_MS,
     private val postMs: Int = POST_MS,
-    private val quietMs: Int = QUIET_MS
+    private val quietMs: Int = QUIET_MS,
+    private val switchMs: Int = SWITCH_MS,
+    private val switchSeconds: Double = SWITCH_SECONDS
 ) {
     init {
         require(rate > 0 && capSeconds > 0 && targetSeconds in 1..capSeconds)
@@ -33,6 +37,12 @@ class PieceCutter(
     private val post = postMs.toLong() * rate / 1000
     private val quiet = quietMs.toLong() * rate / 1000
     private val target = targetSeconds.toLong() * rate
+    private val switchGap = switchMs.toLong() * rate / 1000
+    private val switchLength = (switchSeconds * rate).toLong()
+
+    /** (2.56) [g] has enough speech to stand alone, and the pause after it is a long one. */
+    private fun endsAtPause(g: LongRange, gapUntil: Long): Boolean =
+        g.last + 1 - g.first >= switchLength && gapUntil - (g.last + 1) >= switchGap
 
     /** The speech waiting to grow: (first start, last end), or null. */
     private var group: LongRange? = null
@@ -50,6 +60,11 @@ class PieceCutter(
         val g = group
         group = when {
             g == null -> start until end
+            // (2.56) A long pause after enough speech: a piece of its own.
+            endsAtPause(g, start) -> {
+                out += emit(g, now)
+                start until end
+            }
             // Joined, the piece (with its edges) still fits the target: it grows.
             (end - g.first) + pre + post <= target -> g.first until end
             else -> {
@@ -65,7 +80,7 @@ class PieceCutter(
     /** Called as sound comes in: a waiting piece is written down once it's been quiet a while. */
     fun tick(now: Long): List<LongRange> {
         val g = group ?: return emptyList()
-        if (now - (g.last + 1) < quiet) return emptyList()
+        if (now - (g.last + 1) < quiet && !endsAtPause(g, now)) return emptyList()
         group = null
         return listOf(emit(g, now))
     }
@@ -95,5 +110,8 @@ class PieceCutter(
         const val POST_MS = 250
         /** A waiting piece is written down after this long without speech. */
         const val QUIET_MS = 1500
+        /** (2.56) A pause this long ends a piece that already holds [SWITCH_SECONDS] of speech. */
+        const val SWITCH_MS = 850
+        const val SWITCH_SECONDS = 4.5
     }
 }
