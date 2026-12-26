@@ -139,7 +139,10 @@ and **the release waits for it**, so a crash like 2.19's can't reach Obtainium (
 still built). Each page is kept as a picture in the screen-check artifact. Pages are opened by a
 debug-only intent (`MainActivity.ACTION_SCREEN_CHECK`, behind `BuildConfig.DEBUG`), so a release
 build has no such way in. If the check itself is ever wrong, run the workflow by hand with
-"Release even if the screen check fails" ticked. Locally:
+"Release even if the screen check fails" ticked. The screen check and the previews run through
+`.github/scripts/gradle-check.sh`, which tries again when only a download failed (Maven Central's
+"429 Too Many Requests"), never when the check ran and failed, and says which it was; both jobs
+keep their own Gradle cache, as Robolectric's libraries are needed nowhere else. Locally:
 `gradle :app:testDebugUnitTest -PdevicePreviews --tests 'app.localmind.assistant.ScreenCheck*'`.
 Each test starts the whole app, so these tests run with 3 GB and a fresh JVM every 15.
 

@@ -378,7 +378,9 @@ jobs:
         uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
         with:
           gradle-version: "8.11.1"
-          cache-read-only: true
+          # This job keeps its own cache: Robolectric's libraries are needed only by the screen
+          # check and the previews, so with a read-only cache they came from Maven Central every run.
+          cache-read-only: false
 
       - name: Fetch sherpa-onnx (offline voice input), checksum-verified
         run: android-project/scripts/fetch-sherpa-onnx.sh
@@ -386,12 +388,21 @@ jobs:
       - name: Draw the device previews
         working-directory: android-project
         run: |
-          if gradle :app:testDebugUnitTest -PdevicePreviews --tests 'app.localmind.assistant.*Upright' --tests 'app.localmind.assistant.*Sideways' --console=plain; then
-            echo "### ✅ Device previews drawn: see the device-previews artifact" >> "$GITHUB_STEP_SUMMARY"
-          else
-            echo "### ⚠️ Device previews didn't all draw: see this job's log" >> "$GITHUB_STEP_SUMMARY"
-            exit 1
-          fi
+          # A download Maven Central refused is tried again, and isn't reported as a drawing problem.
+          set +e
+          bash "$GITHUB_WORKSPACE/.github/scripts/gradle-check.sh" "$RUNNER_TEMP/previews.log" -- :app:testDebugUnitTest -PdevicePreviews --tests 'app.localmind.assistant.*Upright' --tests 'app.localmind.assistant.*Sideways' --console=plain
+          code=$?
+          set -e
+          case "$code" in
+            0) echo "### ✅ Device previews drawn: see the device-previews artifact" >> "$GITHUB_STEP_SUMMARY" ;;
+            2)
+              echo "### ⚠️ Device previews didn't run: Maven Central wouldn't hand over a test library after three tries. Not a drawing problem: run the failed jobs again." >> "$GITHUB_STEP_SUMMARY"
+              echo "::error::Couldn't download what the device previews need (not a drawing problem)"
+              exit 1 ;;
+            *)
+              echo "### ⚠️ Device previews didn't all draw: see this job's log" >> "$GITHUB_STEP_SUMMARY"
+              exit 1 ;;
+          esac
 
       - name: Upload the device previews
         if: always()
@@ -436,7 +447,9 @@ jobs:
         uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
         with:
           gradle-version: "8.11.1"
-          cache-read-only: true
+          # This job keeps its own cache: Robolectric's libraries are needed only by the screen
+          # check and the previews, so with a read-only cache they came from Maven Central every run.
+          cache-read-only: false
 
       - name: Fetch sherpa-onnx (offline voice input), checksum-verified
         run: android-project/scripts/fetch-sherpa-onnx.sh
@@ -444,13 +457,22 @@ jobs:
       - name: Open every page
         working-directory: android-project
         run: |
-          if gradle :app:testDebugUnitTest -PdevicePreviews --tests 'app.localmind.assistant.ScreenCheck*' --console=plain; then
-            echo "### ✅ Screen check: every page opened, sideways and upright" >> "$GITHUB_STEP_SUMMARY"
-          else
-            echo "### ❌ Screen check: a page crashed (the release waits; see this job's log and the test report)" >> "$GITHUB_STEP_SUMMARY"
-            echo "::error::A page crashed in the screen check"
-            exit 1
-          fi
+          # A download Maven Central refused is tried again, and isn't reported as a page crash.
+          set +e
+          bash "$GITHUB_WORKSPACE/.github/scripts/gradle-check.sh" "$RUNNER_TEMP/screen-check.log" -- :app:testDebugUnitTest -PdevicePreviews --tests 'app.localmind.assistant.ScreenCheck*' --console=plain
+          code=$?
+          set -e
+          case "$code" in
+            0) echo "### ✅ Screen check: every page opened, sideways and upright" >> "$GITHUB_STEP_SUMMARY" ;;
+            2)
+              echo "### ⚠️ Screen check didn't run: Maven Central wouldn't hand over a test library after three tries. Not a page crash: run the failed jobs again." >> "$GITHUB_STEP_SUMMARY"
+              echo "::error::Couldn't download what the screen check needs (not a page crash)"
+              exit 1 ;;
+            *)
+              echo "### ❌ Screen check: a page crashed (the release waits; see this job's log and the test report)" >> "$GITHUB_STEP_SUMMARY"
+              echo "::error::A page crashed in the screen check"
+              exit 1 ;;
+          esac
 
       - name: Upload the pages and the test report
         if: always()

@@ -328,5 +328,7 @@ pictures in the lobster-screen-check artifact. Pages open through a debug-only i
 (`MainActivity.ACTION_SCREEN_CHECK`, behind `BuildConfig.DEBUG`). `LobsterApp` is a WorkManager
 `Configuration.Provider`, so WorkManager starts on demand where Android's start-up provider
 hasn't run (Robolectric doesn't run it). To release anyway, run the
-workflow by hand with "Release even if the screen check fails" ticked. Locally:
+workflow by hand with "Release even if the screen check fails" ticked. It runs through
+`.github/scripts/gradle-check.sh` (a refused download is tried again and reported as such, never
+as a crash) and keeps its own Gradle cache. Locally:
 `gradle :app:testDebugUnitTest -PscreenCheck --tests 'app.slothlobster.ScreenCheck*'`.

@@ -209,18 +209,29 @@ jobs:
         uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
         with:
           gradle-version: "8.11.1"
-          cache-read-only: true
+          # This job keeps its own cache: Robolectric's libraries are needed only by the screen
+          # check and the previews, so with a read-only cache they came from Maven Central every run.
+          cache-read-only: false
 
       - name: Open every page
         working-directory: lobster-app
         run: |
-          if gradle :app:testDebugUnitTest -PscreenCheck --tests 'app.slothlobster.ScreenCheck*' --console=plain; then
-            echo "### ✅ Screen check: every page opened, sideways and upright" >> "$GITHUB_STEP_SUMMARY"
-          else
-            echo "### ❌ Screen check: a page crashed (the release waits; see this job's log and the test report)" >> "$GITHUB_STEP_SUMMARY"
-            echo "::error::A page crashed in the screen check"
-            exit 1
-          fi
+          # A download Maven Central refused is tried again, and isn't reported as a page crash.
+          set +e
+          bash "$GITHUB_WORKSPACE/.github/scripts/gradle-check.sh" "$RUNNER_TEMP/screen-check.log" -- :app:testDebugUnitTest -PscreenCheck --tests 'app.slothlobster.ScreenCheck*' --console=plain
+          code=$?
+          set -e
+          case "$code" in
+            0) echo "### ✅ Screen check: every page opened, sideways and upright" >> "$GITHUB_STEP_SUMMARY" ;;
+            2)
+              echo "### ⚠️ Screen check didn't run: Maven Central wouldn't hand over a test library after three tries. Not a page crash: run the failed jobs again." >> "$GITHUB_STEP_SUMMARY"
+              echo "::error::Couldn't download what the screen check needs (not a page crash)"
+              exit 1 ;;
+            *)
+              echo "### ❌ Screen check: a page crashed (the release waits; see this job's log and the test report)" >> "$GITHUB_STEP_SUMMARY"
+              echo "::error::A page crashed in the screen check"
+              exit 1 ;;
+          esac
 
       - name: Upload the pages and the test report
         if: always()

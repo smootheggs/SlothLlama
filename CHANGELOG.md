@@ -4,6 +4,17 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## Build checks — 2026-12-25
+
+**A refused download is no longer called a crash**
+
+- No change to either app. The screen checks and SlothLlama's device previews need test
+  libraries that only they use, and Maven Central sometimes turns GitHub's machines away ("429
+  Too Many Requests"). Those jobs now try the download again (three tries, a few minutes apart),
+  keep the libraries in their own cache so they aren't downloaded every run, and say plainly
+  when a download failed rather than reporting a page crash. A check that ran and failed is
+  never tried again. The release still waits until the check has really passed.
+
 ## SlothLlama 2.63.0 — 2026-12-25
 
 **Japanese words, option Greeks, cash flows, and checked library answers**
