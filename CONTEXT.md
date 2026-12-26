@@ -58,6 +58,11 @@ Details live elsewhere: `android-project/README.md` (what each part does), `docs
   `FlashcardsViewModel.extras` (pitch, examples, forms per card);
   (Llama 2.65) `Structures` (legs, presets, grid, payoff, breakevens), `Pitch` + `pitchOf`
   (Kanjium pitch table in japanese.db), `Reading` (coverage, examples): tested, not wired;
+  (Llama 2.69) `TinySegmenter` + generated `TinySegmenterModel` (scripts/gen_tinysegmenter.py, pinned
+  SHA-256; assets/tinysegmenter/LICENCE.txt appended to the Japanese notice), `JaSplit.words`
+  (breaks + longest dictionary match, 4 pieces / 16 chars), `JapaneseDictionary.wordsIn`,
+  `EditionViewModel.measureJapanese`; `GrammarWords.JAPANESE`; `Markets.RateSeries/overnight()/ratio()`,
+  `MarketsStore.Asked.rates`, order text `yields positions rates`; PricesOrder.BASE + fx:XAUUSD/XAGUSD/XPTUSD;
   (Lobster 1.45) `Macro.Ask.rates` ("rates" in the order): `OVERNIGHT` (SOFR, EFFR, ESTR =
   ECBESTRVOLWGTTRMDMNRT, SONIA = IUDSOIA) via `fredUrl`/`parseFred` into `MacroBundle.overnight`;
   (Llama 2.68) `data/files/Durable` (tmp, fsync, rename) for every JSON store and covers;

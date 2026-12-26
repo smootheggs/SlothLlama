@@ -8,8 +8,8 @@ package app.localmind.assistant.domain.desk
  * Lobster checks them again.
  */
 object PricesOrder {
-    /** What the shelf reads, first and always. */
-    val BASE = listOf("GLD", "SLV", "USDJPY", "DTB3", "JP3M", "GVZ", "DEXJPUS")
+    /** What the shelf reads, first and always. (2.69) Spot gold, silver and platinum for Markets' ratios (Tiingo FX, from 2020). */
+    val BASE = listOf("GLD", "SLV", "USDJPY", "DTB3", "JP3M", "GVZ", "DEXJPUS", "fx:XAUUSD", "fx:XAGUSD", "fx:XPTUSD")
 
     /** Series the Lobster knows by name, with their own sources. */
     val BUILTIN = setOf("USDJPY", "DTB3", "JP3M", "GVZ", "DEXJPUS")

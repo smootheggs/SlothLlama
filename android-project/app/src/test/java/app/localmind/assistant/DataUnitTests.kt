@@ -195,7 +195,7 @@ class DataUnitTests {
         val names = PricesOrder.names(listOf(crypto, stocks))
         assertEquals(PricesOrder.BASE, names.take(PricesOrder.BASE.size))
         assertEquals(listOf("crypto:BTCUSD", "fx:EURUSD", "fred:DFII10", "SPY"), names.drop(PricesOrder.BASE.size))
-        assertEquals("Prices for SlothDesk: GLD SLV USDJPY DTB3 JP3M GVZ DEXJPUS from 2008-01-01", PricesOrder.text(emptyList()))
+        assertEquals("Prices for SlothDesk: GLD SLV USDJPY DTB3 JP3M GVZ DEXJPUS fx:XAUUSD fx:XAGUSD fx:XPTUSD from 2008-01-01", PricesOrder.text(emptyList()))
         val many = (1..40).map { i -> stocks.copy(benchmark = "T$i", branches = listOf(stocks.branches[0].copy(action = Action.Hold(mapOf("T$i" to 1.0))))) }
         assertEquals(PricesOrder.MAX, PricesOrder.names(many).size)
         assertNotNull(PricesOrder.names(many).firstOrNull { it == "GLD" })

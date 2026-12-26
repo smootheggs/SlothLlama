@@ -103,7 +103,8 @@ class EditionViewModel @Inject constructor(
     private val meaning: app.localmind.assistant.data.meaning.MeaningModel,
     private val grouping: app.localmind.assistant.data.edition.ExpressGrouping,
     private val writer: app.localmind.assistant.data.edition.ExpressWriter,
-    private val spectrumBook: app.localmind.assistant.data.edition.SpectrumBook
+    private val spectrumBook: app.localmind.assistant.data.edition.SpectrumBook,
+    private val japanese: app.localmind.assistant.data.japanese.JapaneseDictionary
 ) : ViewModel() {
 
     /** (1.96) Your devices in step: who could print the paper. */
@@ -407,10 +408,10 @@ class EditionViewModel @Inject constructor(
         readingPrefs.edit().putBoolean("count_grammar", on).apply()
     }
 
-    /** (2.66) Measures a corner's stories (Mandarin, Cantonese, French) for their badges, once each. */
+    /** (2.66) Measures a corner's stories (Mandarin, Cantonese, French; 2.69 Japanese) for their badges, once each. */
     fun measureCorner(corner: EdCorner) = viewModelScope.launch {
         val lang = CornerLanguage.of(corner.lang) ?: return@launch
-        if (!lang.isChinese && lang != CornerLanguage.FRENCH) return@launch
+        if (!lang.isChinese && lang != CornerLanguage.FRENCH && lang != CornerLanguage.JAPANESE) return@launch
         for (st in corner.stories) {
             val key = Editions.storyKey(st)
             if (key in _coverage.value) continue
@@ -439,6 +440,7 @@ class EditionViewModel @Inject constructor(
             CornerLanguage.MANDARIN -> StudyLanguage.MANDARIN
             CornerLanguage.CANTONESE -> StudyLanguage.CANTONESE
             CornerLanguage.FRENCH -> StudyLanguage.FRENCH
+            CornerLanguage.JAPANESE -> StudyLanguage.JAPANESE
             else -> return null
         }
         val cards = runCatching { flashcards.cards.first().filter { it.language == study } }.getOrDefault(emptyList())
@@ -464,6 +466,7 @@ class EditionViewModel @Inject constructor(
             val cov = app.localmind.assistant.domain.study.Reading.coverage(found, knownForms, names, grammar)
             return Measured(cov, cov?.newWords?.map { it.first }?.toSet().orEmpty(), emptyList(), emptyList())
         }
+        if (lang == CornerLanguage.JAPANESE) return measureJapanese(story.title, paras, mature.toSet())
         val list = runCatching { core.load(CoreLanguage.FRENCH) }.getOrNull() ?: return null
         fun bare(t: String) = listOf("le/la ", "le ", "la ", "les ", "l'", "l’").firstOrNull { t.startsWith(it) }?.let { t.removePrefix(it) } ?: t
         val known = HashSet<String>()
@@ -490,6 +493,27 @@ class EditionViewModel @Inject constructor(
         val fresh = cov?.newWords?.map { it.first }?.toSet().orEmpty()
         fun ranges(ts: List<Triple<String, IntRange, Boolean>>) = ts.filter { it.first in fresh }.map { it.second }
         return Measured(cov, fresh, paraTokens.map(::ranges), ranges(titleTokens))
+    }
+
+    /**
+     * (2.69) Japanese: the text as dictionary words (TinySegmenter's breaks, the dictionary's
+     * longest match, endings undone), each counted by its dictionary entry; known when any of
+     * the entry's forms is a known card. There's no Japanese core list yet, so only cards count.
+     */
+    private suspend fun measureJapanese(title: String, paras: List<String>, cards: Set<String>): Measured? {
+        if (!japanese.isAvailable) return null
+        val titleHits = japanese.wordsIn(title)
+        val paraHits = paras.map { japanese.wordsIn(it) }
+        val all = titleHits + paraHits.flatten()
+        fun forms(e: app.localmind.assistant.data.japanese.JaEntry) = e.kanji + e.kana
+        val known = all.filter { h -> forms(h.entry).any { it in cards } }.mapTo(HashSet()) { it.entry.headword }
+        val grammar = all.filter { h -> forms(h.entry).any { it in app.localmind.assistant.domain.study.GrammarWords.JAPANESE } }.mapTo(HashSet()) { it.entry.headword }
+        val found = all.mapIndexed { i, h -> app.localmind.assistant.domain.study.Reading.Found(h.entry.headword, i, h.length) }
+        val cov = app.localmind.assistant.domain.study.Reading.coverage(found, known, emptySet(), grammar)
+        val fresh = cov?.newWords?.map { it.first }?.toSet().orEmpty()
+        fun ranges(hits: List<app.localmind.assistant.domain.japanese.JaSplit.Hit<app.localmind.assistant.data.japanese.JaEntry>>) =
+            hits.filter { it.entry.headword in fresh }.map { it.at until it.at + it.length }
+        return Measured(cov, fresh, paraHits.map(::ranges), ranges(titleHits))
     }
 
     private suspend fun known(language: StudyLanguage): Set<String> =
@@ -528,7 +552,7 @@ class EditionViewModel @Inject constructor(
         val body = paras.map { listOf(Segment(it.t, null, null)) }
         val keys = if (lang == CornerLanguage.FRENCH) frenchKeyWords(paras.joinToString(" ") { it.t } + " " + story.title, level?.name ?: "ELEMENTARY") else emptyList()
         val note = if (lang == CornerLanguage.FRENCH) "Key words: beyond the commonest words for your level (Settings → Tutors), from the Core words list." else ""
-        val m = if (lang == CornerLanguage.FRENCH) runCatching { measure(story, lang) }.getOrNull() else null
+        val m = if (lang == CornerLanguage.FRENCH || lang == CornerLanguage.JAPANESE) runCatching { measure(story, lang) }.getOrNull() else null
         m?.coverage?.let { c -> _coverage.value = _coverage.value + (Editions.storyKey(story) to c) }
         return StoryView(corner, story, lang, title, body, english, keys, null, note, emptySet(), m?.coverage, m?.newWords.orEmpty(), m?.ranges.orEmpty(), m?.titleRanges.orEmpty())
     }

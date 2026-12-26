@@ -441,11 +441,12 @@ https://arxiv.org/abs/2310.01234
   paper already in Papers with its file isn't added again. The Lobster remembers what it has
   brought (DOIs, arXiv numbers, OpenAlex ids, titles), so a repeating order brings only new papers.
 
-## Markets for SlothDesk (SlothLlama 2.67, SlothLobster 1.44)
+## Markets for SlothDesk (SlothLlama 2.67, SlothLobster 1.44; rates 2.69 / 1.45)
 
-SlothDesk › Markets sends a `markets` order: `Markets for SlothDesk: yields positions from 2023-01-01`
-once (three years of history), then `Markets for SlothDesk: yields positions every day at 07:10`
-(a newer daily one replaces the last, as for prices). The Lobster fetches, over HTTPS only:
+SlothDesk › Markets sends a `markets` order: `Markets for SlothDesk: yields positions rates from 2023-01-01`
+once (three years of history), then `Markets for SlothDesk: yields positions rates every day at 07:10`
+(a newer daily one replaces the last, as for prices). A Lobster before 1.45 ignores `rates`. The
+Lobster fetches, over HTTPS only:
 
 - `yields`: the US Treasury's daily par yield curve and par real yield curve, one CSV per year
   (home.treasury.gov), each column found by its header ("1 Mo", "10 Yr");
@@ -456,6 +457,11 @@ once (three years of history), then `Markets for SlothDesk: yields positions eve
   `.csv` name (no folders, no `..`), streamed line by line, uncompressed at most 96 MB, at most 4
   entries looked at; nothing is written to disk. A daily order fetches positions from Saturday to
   Monday only (CFTC publishes on Fridays); a backfill always does. At most four years back.
+  (1.44.1) Lines over 16 KB are passed over unread; a row whose group exceeds the open interest is
+  dropped.
+- `rates` (1.45): four overnight rates from FRED's CSV (fred.stlouisfed.org, no key): `SOFR`,
+  `EFFR` (effective fed funds), `ESTR` (FRED `ECBESTRVOLWGTTRMDMNRT`) and `SONIA` (`IUDSOIA`), each
+  day a real date and a rate within −5 to 25%; FRED's "." (no data) is left out.
 
 The catch is kind `markets`, file `slothmacro.json`:
 
@@ -464,12 +470,16 @@ The catch is kind `markets`, file `slothmacro.json`:
  "yields": [{"date": "2026-12-24", "rates": {"1M": 4.30, "2Y": 3.80, "10Y": 4.21, "30Y": 4.55}}],
  "real":   [{"date": "2026-12-24", "rates": {"5Y": 1.55, "10Y": 1.85, "30Y": 2.20}}],
  "positions": [{"code": "088691", "date": "2026-12-22", "openInterest": 520000,
-                "groups": {"Managed money": {"long": 210000, "short": 20000}}}]}
+                "groups": {"Managed money": {"long": 210000, "short": 20000}}}],
+ "overnight": [{"name": "SOFR", "dates": ["2026-12-23", "2026-12-24"], "values": [3.61, 3.58]}]}
 ```
 
 SlothLlama checks every row (`Markets.parse`): dates must be real ISO dates, tenors from the
 Treasury's list, rates within −5 to 25%, codes from the list above, groups from the two reports'
-names, counts within 0 to 100 million; anything else is dropped. Files over 8 MB are refused.
+names, counts within 0 to 100 million, (2.68) no group above the open interest, (2.69) overnight
+rates by the four names above, as many dates as values; anything else is dropped. Files over 8 MB
+are refused. (2.69) Gold's ratios to silver and platinum aren't in this file: they come from the
+Prices order's `fx:XAUUSD`, `fx:XAGUSD` and `fx:XPTUSD` (Tiingo FX, from 2020, with the Tiingo key).
 
 ## Status (Lobster → SlothLlama), JSON
 

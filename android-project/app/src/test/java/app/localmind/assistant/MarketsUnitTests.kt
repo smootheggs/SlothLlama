@@ -8,8 +8,8 @@ import org.junit.Test
 
 /** 2.67: SlothDesk's Markets page, from the Lobster's "slothmacro" file. */
 class MarketsUnitTests {
-    private fun file(yields: String, positions: String = "[]", real: String = "[]") =
-        """{"format":"slothmacro","v":1,"made_at":"2026-12-26T07:10:00Z","made_by":"SlothLobster 1.44.0","yields":$yields,"real":$real,"positions":$positions}"""
+    private fun file(yields: String, positions: String = "[]", real: String = "[]", overnight: String = "[]") =
+        """{"format":"slothmacro","v":1,"made_at":"2026-12-26T07:10:00Z","made_by":"SlothLobster 1.45.0","yields":$yields,"real":$real,"positions":$positions,"overnight":$overnight}"""
 
     @Test
     fun `the file is checked row by row and anything out of bounds is dropped`() {
@@ -54,6 +54,37 @@ class MarketsUnitTests {
         // Merging the same week again replaces it, never doubles it.
         val again = Markets.merge(data, Markets.parse(file("[]", "[$weeks]")), 2)
         assertEquals(40, again.positions.size)
+    }
+
+    @Test
+    fun `overnight rates are checked, merged by date, and read with the day's change`() {
+        val f1 = Markets.parse(file("[]", overnight = """[{"name":"SOFR","dates":["2026-12-22","2026-12-23"],"values":[3.62,3.61]},
+            {"name":"LIBOR","dates":["2026-12-22"],"values":[5.0]},{"name":"SONIA","dates":["2026-12-22","bad"],"values":[3.7,3.7]},
+            {"name":"EFFR","dates":["2026-12-22"],"values":[99.0]}]"""))
+        assertEquals(listOf("SOFR", "SONIA"), f1.overnight.map { it.name })
+        assertEquals(listOf("2026-12-22"), f1.overnight[1].dates)
+        val f2 = Markets.parse(file("[]", overnight = """[{"name":"SOFR","dates":["2026-12-23","2026-12-24"],"values":[3.63,3.58]}]"""))
+        val data = Markets.merge(Markets.merge(null, f1, 1), f2, 2)
+        val sofr = Markets.overnight(data).first()
+        assertEquals("SOFR", sofr.label)
+        assertEquals("2026-12-24", sofr.date)
+        assertEquals(-5.0, sofr.changeBp!!, 1e-9)
+        assertEquals(3, sofr.history.size)
+        assertEquals(listOf("SOFR", "SONIA"), Markets.overnight(data).map { it.name })
+    }
+
+    @Test
+    fun `a metals ratio is taken on days both prices have, with its three-year percentile`() {
+        val days = (0 until 200).map { java.time.LocalDate.of(2026, 1, 1).plusDays(it.toLong()).toString() }
+        val gold = days.mapIndexed { i, d -> d to 2000.0 + i }.toMap()
+        val silver = days.dropLast(1).associateWith { 25.0 }
+        val r = Markets.ratio("Gold / silver", gold, silver)!!
+        assertEquals(days[198], r.date)
+        assertEquals(2198.0 / 25, r.value, 1e-9)
+        assertEquals(1.0 / 25, r.change!!, 1e-9)
+        assertEquals(100, r.percentile)
+        assertNull(Markets.ratio("Gold / platinum", gold, emptyMap()))
+        assertNull(Markets.ratio("short", gold.entries.take(10).associate { it.toPair() }, silver)!!.percentile)
     }
 
     @Test

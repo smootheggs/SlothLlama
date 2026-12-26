@@ -61,6 +61,8 @@ internal fun MarketsTab(vm: MarketsViewModel, wide: Boolean, snackbar: SnackbarH
     val yields by vm.yields.collectAsStateWithLifecycle()
     val positions by vm.positions.collectAsStateWithLifecycle()
     val asked by vm.asked.collectAsStateWithLifecycle()
+    val overnight by vm.overnight.collectAsStateWithLifecycle()
+    val ratios by vm.ratios.collectAsStateWithLifecycle()
     val message by vm.message.collectAsStateWithLifecycle()
     var part by rememberSaveable { mutableStateOf("yields") }
     LaunchedEffect(Unit) { vm.refresh() }
@@ -89,18 +91,31 @@ internal fun MarketsTab(vm: MarketsViewModel, wide: Boolean, snackbar: SnackbarH
     }
     when (part) {
         "positions" -> PositionsPart(positions, wide, onAsk)
-        else -> YieldsPart(yields, wide, onAsk)
+        else -> YieldsPart(yields, overnight, ratios, asked.backfill && !asked.rates, wide, onAsk)
     }
 }
 
 // --- yields ---
 
 @Composable
-private fun YieldsPart(y: Markets.Yields?, wide: Boolean, onAsk: (String, String) -> Unit) {
+private fun YieldsPart(
+    y: Markets.Yields?,
+    overnight: List<Markets.Overnight>,
+    ratios: List<Markets.Ratio>,
+    ratesNotAsked: Boolean,
+    wide: Boolean,
+    onAsk: (String, String) -> Unit
+) {
     if (y == null) {
         Text("No yields yet: they come with the next run.", color = P.Faint, style = SlothType.Small, modifier = Modifier.padding(top = 16.dp))
         return
     }
+    // (2.69) Overnight rates (from the Lobster's Markets order) and gold's ratios (from SlothDesk's spot prices).
+    val rateRows = overnight.map { o -> Row3(o.label, pct(o.rate), o.changeBp?.takeIf { it != 0.0 }?.let(::bp)) }
+    val ratioRows = ratios.map { r ->
+        Row3(r.name, "%.1f".format(Locale.US, r.value), r.percentile?.let { "${ordinal(it)} pct, 3y" })
+    }
+
     val rows = buildList {
         listOf("2Y", "10Y", "30Y").forEach { t -> y.nominal[t]?.let { add(Row3("$t yield", pct(it), y.changeBp(t)?.let(::bp))) } }
         y.real["10Y"]?.let { add(Row3("10Y real (TIPS)", pct(it), null)) }
@@ -111,10 +126,15 @@ private fun YieldsPart(y: Markets.Yields?, wide: Boolean, onAsk: (String, String
         appendLine("US Treasury par yields on ${y.date} (worked out by SlothLlama from the Treasury's daily curves):")
         rows.forEach { appendLine("- ${it.label}: ${it.value}${it.change?.let { c -> " ($c on the day)" } ?: ""}") }
         y.monthAgo?.let { m -> appendLine("A month before (${m.date}): " + Markets.TENORS.mapNotNull { t -> m.rates[t]?.let { "$t ${pct(it)}" } }.joinToString(", ")) }
+        overnight.forEach { o -> appendLine("${o.label} on ${o.date}: ${pct(o.rate)}${o.changeBp?.let { " (${bp(it)} on the day)" } ?: ""}") }
+        ratios.forEach { r -> appendLine("${r.name} on ${r.date}: ${"%.2f".format(Locale.US, r.value)}${r.percentile?.let { ", at the ${ordinal(it)} percentile of three years" } ?: ""} (from spot closes)") }
     }.trimEnd()
     if (wide) {
         Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(32.dp)) {
-            Column(Modifier.width(320.dp)) { YieldRows(y.date, rows) }
+            Column(Modifier.width(320.dp)) {
+                YieldRows(y.date, rows)
+                RatesAndRatios(overnight, rateRows, ratios, ratioRows, ratesNotAsked)
+            }
             Column(Modifier.weight(1f)) {
                 Curve(y)
                 History(y)
@@ -123,17 +143,31 @@ private fun YieldsPart(y: Markets.Yields?, wide: Boolean, onAsk: (String, String
         }
     } else {
         YieldRows(y.date, rows)
+        RatesAndRatios(overnight, rateRows, ratios, ratioRows, ratesNotAsked)
         Curve(y)
         History(y)
         Asks(summary, "US yields", onAsk)
     }
 }
 
+@Composable
+private fun RatesAndRatios(overnight: List<Markets.Overnight>, rateRows: List<Row3>, ratios: List<Markets.Ratio>, ratioRows: List<Row3>, ratesNotAsked: Boolean) {
+    if (rateRows.isNotEmpty()) RowsCard("Overnight, ${overnight.maxOf { it.date }}", rateRows)
+    else if (ratesNotAsked) Text(
+        "Overnight rates (SOFR, fed funds, €STR, SONIA): tap Update to add them to the order (SlothLobster 1.45).",
+        color = P.Faint, style = SlothType.Small, modifier = Modifier.padding(top = 12.dp)
+    )
+    if (ratioRows.isNotEmpty()) RowsCard("Gold ratios, ${ratios.maxOf { it.date }}", ratioRows)
+}
+
 private class Row3(val label: String, val value: String, val change: String?)
 
 @Composable
-private fun YieldRows(date: String, rows: List<Row3>) {
-    Heading("US Treasury, $date")
+private fun YieldRows(date: String, rows: List<Row3>) = RowsCard("US Treasury, $date", rows)
+
+@Composable
+private fun RowsCard(title: String, rows: List<Row3>) {
+    Heading(title)
     Column(Modifier.fillMaxWidth().clip(SlothShapes.Card).background(P.Card).padding(horizontal = 14.dp, vertical = 6.dp)) {
         rows.forEach { r ->
             Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {

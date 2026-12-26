@@ -22,6 +22,14 @@ object GrammarWords {
         "因為", "所以", "如果", "雖然", "自己", "亦", "仲", "又", "的", "了", "是", "在"
     )
 
+    /** (2.69) Japanese, as JMdict writes them (kana and kanji forms both): any form of an entry counts. */
+    val JAPANESE: Set<String> = setOf(
+        "です", "だ", "である", "ます", "する", "為る", "いる", "居る", "ある", "有る", "在る", "なる", "成る", "こと", "事", "もの", "物",
+        "よう", "様", "ため", "為", "これ", "それ", "あれ", "この", "その", "あの", "ここ", "そこ", "あそこ", "私", "わたし", "彼", "彼女",
+        "から", "まで", "より", "など", "という", "って", "ない", "無い", "また", "もう", "まだ", "でも", "しかし", "そして", "ので", "のに",
+        "けど", "けれど", "けれども", "だけ", "ほど", "くらい", "ぐらい", "について", "による", "として", "において", "とか", "ところ", "所"
+    )
+
     val FRENCH: Set<String> = setOf(
         "le", "la", "les", "un", "une", "des", "du", "de", "au", "aux", "et", "ou", "mais", "donc", "car", "que", "qui", "quoi", "dont", "ce", "cet",
         "cette", "ces", "se", "il", "elle", "ils", "elles", "on", "je", "me", "te", "nous", "vous", "lui", "leur", "leurs", "ne", "pas", "plus",

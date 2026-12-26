@@ -35,7 +35,7 @@ class MarketsStore @Inject constructor(@ApplicationContext context: Context) {
 
     /** What's been asked of the Lobster: the history once, then a daily order. */
     @kotlinx.serialization.Serializable
-    data class Asked(val backfill: Boolean = false, val daily: Boolean = false, val at: Long = 0)
+    data class Asked(val backfill: Boolean = false, val daily: Boolean = false, val at: Long = 0, val rates: Boolean = false)
 
     private val _asked = MutableStateFlow(Asked())
     val askedState: StateFlow<Asked> = _asked.asStateFlow()

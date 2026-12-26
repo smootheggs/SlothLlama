@@ -4,6 +4,20 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 2.69.0 — 2026-12-26
+
+**Japanese coverage, overnight rates and gold's ratios**
+
+- Japanese language corner stories now say how much of them you know ("82% known · 9 new"),
+  and "Show new words" underlines the new ones, like the Chinese and French corners. Words
+  are found with TinySegmenter's word breaks and the Japanese dictionary, so a verb in any
+  form counts as the verb. A word counts as known when it's a flashcard you know.
+- SlothDesk › Markets › Yields: SOFR, fed funds, €STR and SONIA with the day's change, and
+  gold against silver and platinum from spot prices, with where each ratio sits among the
+  last three years. Tap Update once to add the rates to your Lobster order; the ratios
+  come with your next prices (they need the Lobster's Tiingo key).
+- Needs SlothLobster 1.45 for the overnight rates.
+
 ## SlothLobster 1.45.0 — 2026-12-26
 
 **Overnight rates for SlothDesk**

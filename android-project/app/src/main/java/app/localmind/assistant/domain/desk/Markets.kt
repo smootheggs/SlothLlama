@@ -25,6 +25,10 @@ object Markets {
     @Serializable
     data class PositionWeek(val code: String, val date: String, val openInterest: Long, val groups: Map<String, Groups>)
 
+    /** (2.69) One overnight rate's days, percent, oldest first. */
+    @Serializable
+    data class RateSeries(val name: String, val dates: List<String>, val values: List<Double>)
+
     @Serializable
     data class MacroFile(
         val format: String,
@@ -33,7 +37,8 @@ object Markets {
         @SerialName("made_by") val madeBy: String = "",
         val yields: List<YieldDay> = emptyList(),
         val real: List<YieldDay> = emptyList(),
-        val positions: List<PositionWeek> = emptyList()
+        val positions: List<PositionWeek> = emptyList(),
+        val overnight: List<RateSeries> = emptyList()
     )
 
     /** What SlothDesk keeps. */
@@ -42,8 +47,12 @@ object Markets {
         val yields: List<YieldDay> = emptyList(),
         val real: List<YieldDay> = emptyList(),
         val positions: List<PositionWeek> = emptyList(),
-        val updated: Long = 0
+        val updated: Long = 0,
+        val overnight: List<RateSeries> = emptyList()
     )
+
+    /** (2.69) The overnight rates the Lobster brings (SlothLobster 1.45), by the file's name, with how the page says them. */
+    val OVERNIGHT: Map<String, String> = linkedMapOf("SOFR" to "SOFR", "EFFR" to "Fed funds (EFFR)", "ESTR" to "€STR", "SONIA" to "SONIA")
 
     enum class Kind { METAL, FX }
 
@@ -83,7 +92,8 @@ object Markets {
         return MacroFile(
             format = FORMAT, v = f.v, madeAt = f.madeAt.take(40), madeBy = f.madeBy.take(60),
             yields = cleanDays(f.yields), real = cleanDays(f.real),
-            positions = f.positions.asSequence().take(MAX_WEEKS).mapNotNull(::cleanWeek).toList()
+            positions = f.positions.asSequence().take(MAX_WEEKS).mapNotNull(::cleanWeek).toList(),
+            overnight = f.overnight.asSequence().filter { it.name in OVERNIGHT }.distinctBy { it.name }.mapNotNull(::cleanRates).toList()
         )
     }
 
@@ -94,6 +104,16 @@ object Markets {
         val rates = d.rates.filter { (t, r) -> t in TENOR_SET && r.isFinite() && r in -5.0..25.0 }
         if (rates.isEmpty()) null else YieldDay(d.date, rates)
     }.toList()
+
+    private fun cleanRates(r: RateSeries): RateSeries? {
+        if (r.dates.size != r.values.size) return null
+        val by = java.util.TreeMap<String, Double>()
+        for (i in r.dates.indices.take(MAX_DAYS)) {
+            val v = r.values[i]
+            if (validDate(r.dates[i]) && v.isFinite() && v in -5.0..25.0) by[r.dates[i]] = v
+        }
+        return if (by.isEmpty()) null else RateSeries(r.name, by.keys.toList(), by.values.toList())
+    }
 
     private fun cleanWeek(w: PositionWeek): PositionWeek? {
         if (w.code !in BY_CODE || !validDate(w.date) || w.openInterest !in 0..100_000_000) return null
@@ -117,11 +137,22 @@ object Markets {
         (old?.positions.orEmpty() + f.positions).forEach { weeks[it.code + it.date] = it }
         val latest = weeks.values.maxOfOrNull { it.date }
         val cut = latest?.let { java.time.LocalDate.parse(it).minusDays(KEEP_DAYS).toString() }
+        // (2.69) Each overnight rate merged by date, newer days replacing older, four years kept.
+        val names = (old?.overnight.orEmpty() + f.overnight).map { it.name }.distinct()
+        val overnight = names.mapNotNull { n ->
+            val by = java.util.TreeMap<String, Double>()
+            (old?.overnight.orEmpty().filter { it.name == n } + f.overnight.filter { it.name == n }).forEach { r -> r.dates.indices.forEach { i -> by[r.dates[i]] = r.values[i] } }
+            if (by.isEmpty()) return@mapNotNull null
+            val last = by.lastKey()
+            val keep = by.tailMap(java.time.LocalDate.parse(last).minusDays(KEEP_DAYS).toString(), true)
+            RateSeries(n, keep.keys.toList(), keep.values.toList())
+        }
         return Data(
             yields = days(old?.yields.orEmpty(), f.yields),
             real = days(old?.real.orEmpty(), f.real),
             positions = weeks.values.filter { cut == null || it.date >= cut }.sortedWith(compareBy({ it.code }, { it.date })),
-            updated = now
+            updated = now,
+            overnight = overnight
         )
     }
 
@@ -165,6 +196,39 @@ object Markets {
             d.real.takeLast(historyDays).mapNotNull { y -> y.rates["10Y"]?.let { y.date to it } }
         )
     }
+
+    /** (2.69) An overnight rate's latest day: its value, the change from the day before in basis points, and its last half-year. */
+    data class Overnight(val name: String, val label: String, val date: String, val rate: Double, val changeBp: Double?, val history: List<Pair<String, Double>>)
+
+    fun overnight(d: Data?, historyDays: Int = 130): List<Overnight> = OVERNIGHT.mapNotNull { (name, label) ->
+        val r = d?.overnight?.firstOrNull { it.name == name } ?: return@mapNotNull null
+        val n = r.dates.size
+        if (n == 0) return@mapNotNull null
+        Overnight(
+            name, label, r.dates[n - 1], r.values[n - 1],
+            if (n >= 2) (r.values[n - 1] - r.values[n - 2]) * 100 else null,
+            r.dates.takeLast(historyDays).zip(r.values.takeLast(historyDays))
+        )
+    }
+
+    /**
+     * (2.69) A metals ratio from spot closes ([top] and [bottom]: date → price, e.g. XAUUSD and
+     * XAGUSD from SlothDesk's prices): the latest day both have, the change from the day before
+     * both had, and where it sits among the last three years' days (at least half a year of them).
+     */
+    data class Ratio(val name: String, val date: String, val value: Double, val change: Double?, val percentile: Int?)
+
+    fun ratio(name: String, top: Map<String, Double>, bottom: Map<String, Double>): Ratio? {
+        val days = top.keys.filter { d -> d in bottom }.sorted()
+        val values = days.mapNotNull { d -> val a = top.getValue(d); val b = bottom.getValue(d); if (a > 0 && b > 0 && a.isFinite() && b.isFinite()) d to a / b else null }
+        val (date, v) = values.lastOrNull() ?: return null
+        val window = values.takeLast(RATIO_WINDOW).map { it.second }
+        val pct = if (window.size >= RATIO_MIN) window.count { it <= v } * 100 / window.size else null
+        return Ratio(name, date, v, values.getOrNull(values.size - 2)?.let { v - it.second }, pct)
+    }
+
+    private const val RATIO_WINDOW = 3 * 252
+    private const val RATIO_MIN = 126
 
     /** One contract's latest positioning: its headline group's net, the week's change, where it sits in three years. */
     data class Position(

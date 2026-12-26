@@ -542,7 +542,7 @@ fun SettingsScreen(
                         LinkRow("Dictionary sources", "CC-CEDICT (CC BY-SA 4.0) and ToJyutping") { dictionarySources = text }
                     }
                     japaneseLicense?.let { text ->
-                        LinkRow("Japanese sources", "JMdict, KANJIDIC2 (EDRDG, CC BY-SA 4.0) and KanjiVG") { dictionarySources = text }
+                        LinkRow("Japanese sources", "JMdict, KANJIDIC2 (EDRDG, CC BY-SA 4.0), KanjiVG, Kanjium and TinySegmenter") { dictionarySources = text }
                     }
                     LinkRow(
                         "Diagnostics",

@@ -4,6 +4,7 @@ import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.util.Log
 import app.localmind.assistant.domain.japanese.Deinflect
+import app.localmind.assistant.domain.japanese.JaSplit
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
@@ -103,6 +104,15 @@ class JapaneseDictionary @Inject constructor(@ApplicationContext private val con
         return JaWord(found, kanjiOf(found.hits.joinToString("") { it.entry.headword }), pitch)
     }
 
+    /**
+     * (2.69) The dictionary words of [text] for coverage ([JaSplit]: TinySegmenter's breaks, the
+     * longest match, endings undone), each with its most usual entry. At most [MAX_SPLIT] characters.
+     */
+    suspend fun wordsIn(text: String): List<JaSplit.Hit<JaEntry>> {
+        val db = database() ?: return emptyList()
+        return withContext(Dispatchers.IO) { JaSplit.words(text.take(MAX_SPLIT)) { piece -> find(db, piece)?.hits?.firstOrNull()?.entry } }
+    }
+
     /** [word] as met, or what its endings undo to. */
     suspend fun lookup(word: String): JaLookup? {
         val db = database() ?: return null
@@ -170,10 +180,13 @@ class JapaneseDictionary @Inject constructor(@ApplicationContext private val con
         /** (2.62) The Japanese data's attribution (assets/japanese/NOTICE.txt), shown in Settings. */
         fun licenseText(context: Context): String? =
             runCatching { context.assets.open("$ASSET_DIR/NOTICE.txt").bufferedReader().use { it.readText() } }.getOrNull()
+                // (2.69) TinySegmenter's licence goes with it: it splits Japanese corner stories into words.
+                ?.let { notice -> runCatching { context.assets.open("tinysegmenter/LICENCE.txt").bufferedReader().use { notice.trimEnd() + "\n\n" + it.readText() } }.getOrDefault(notice) }
 
         private const val TAG = "JapaneseDictionary"
         private const val ASSET_DIR = "japanese"
         private const val MAX_SCAN = 16
+        private const val MAX_SPLIT = 8_000
         private const val MAX_ENTRIES = 8
     }
 }
