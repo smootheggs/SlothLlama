@@ -9,8 +9,14 @@ traffic; no code hidden outside the APK's own dex files (no .dex, .jar or .apk u
 res/, and no dex anywhere but the top level); and for SlothLlama, no network permission at all.
 
 Allowlists (enforced in strict mode, reported in report mode): every permission it asks for,
-every component other apps can start without a permission, and every native library. A new one
-must be added here on purpose. Report mode lets a build show what it holds without blocking a
+every component other apps can start without a permission, every native library, (2.55) every
+app or intent it asks Android to show it (<queries>), and every provider that can grant access
+to its files. A new one must be added here on purpose. (2.55) A shared user id always stops it.
+
+(2.55) Also, for information only: the web addresses (by host) and the intents that can hand
+data to another app (VIEW, SEND, SENDTO) named anywhere in the app's code, read from the dex
+files' string tables, so a change between releases can be noticed. Not a defence: code can
+build a string at run time. Report mode lets a build show what it holds without blocking a
 release while the lists are first being settled; the sign job runs strict once the protected
 environment's SLOTH_STRICT_CHECKS variable is set to "true".
 
@@ -55,6 +61,8 @@ APPS = {
             r"libkiwix\.so", r"libzim\.so", r"libicu[a-z0-9_]*\.so", r"libandroidx\.graphics\.path\.so", r"libdatastore_shared_counter\.so",
         ],
         "no_network": True,
+        "queries": {"package:app.slothlobster", "package:app.slothlobster.debug", "action:android.intent.action.TTS_SERVICE"},
+        "uri_providers": set(),
         # The tablet's own drivers, never ours: a packaged copy would shadow the real one.
         "forbidden_libs": {"libOpenCL.so", "libvulkan.so", "libggml-vulkan.so"},
     },
@@ -79,6 +87,9 @@ APPS = {
         },
         "libs": [r"libandroidx\.graphics\.path\.so", r"libdatastore_shared_counter\.so", r"libc\+\+_shared\.so"],
         "no_network": False,
+        "queries": {"package:app.localmind.assistant", "package:app.localmind.assistant.debug",
+                    "action:android.support.customtabs.action.CustomTabsService"},
+        "uri_providers": set(),
         "forbidden_libs": set(),
     },
 }
@@ -100,13 +111,13 @@ def boolean(value):
 
 
 def manifest(apk, aapt2):
-    """(element, attributes) for each element of the binary manifest, in order."""
+    """(element, attributes, depth) for each element of the binary manifest, in order."""
     out = run(aapt2, "dump", "xmltree", "--file", "AndroidManifest.xml", apk)
     elements = []
     for line in out.splitlines():
         s = line.strip()
         if s.startswith("E: "):
-            elements.append((s[3:].split(" ")[0], {}))
+            elements.append((s[3:].split(" ")[0], {}, len(line) - len(line.lstrip())))
         elif s.startswith("A: ") and elements:
             body = s[3:]
             m = re.match(r'([^=(]+)(?:\([^)]*\))?=(.*)', body)
@@ -120,6 +131,60 @@ def manifest(apk, aapt2):
                 value = value.split('"')[1]
             elements[-1][1][name.replace(ANDROID, "android:")] = value
     return elements
+
+
+HOST = re.compile(r"https?://([A-Za-z0-9.-]+)")
+HANDOFF = {"android.intent.action.VIEW", "android.intent.action.SEND", "android.intent.action.SENDTO",
+           "android.intent.action.SEND_MULTIPLE", "android.intent.action.WEB_SEARCH"}
+QUIET_HOSTS = {"schemas.android.com", "www.w3.org", "ns.adobe.com", "xml.org", "www.apache.org",
+               "apache.org", "json-schema.org", "purl.org", "localhost"}
+
+
+def uleb(data, i):
+    result = shift = 0
+    while True:
+        b = data[i]
+        i += 1
+        result |= (b & 0x7F) << shift
+        if b < 0x80:
+            return result, i
+        shift += 7
+
+
+def dex_strings(data):
+    """Every string in one dex file's string table (MUTF-8, read as UTF-8 with replacement)."""
+    if len(data) < 0x70 or not data.startswith(b"dex\n"):
+        return
+    count = int.from_bytes(data[0x38:0x3C], "little")
+    table = int.from_bytes(data[0x3C:0x40], "little")
+    for k in range(min(count, 2_000_000)):
+        at = table + 4 * k
+        if at + 4 > len(data):
+            return
+        off = int.from_bytes(data[at:at + 4], "little")
+        if off >= len(data):
+            continue
+        _, start = uleb(data, off)
+        end = data.find(b"\0", start)
+        if end < 0:
+            continue
+        yield data[start:end].decode("utf-8", "replace")
+
+
+def code_strings(apk, names):
+    """(web hosts, hand-off intents) named in the app's dex files."""
+    hosts, intents = set(), set()
+    with zipfile.ZipFile(apk) as z:
+        for n in names:
+            if re.fullmatch(r"classes\d*\.dex", n):
+                for s in dex_strings(z.read(n)):
+                    if s in HANDOFF:
+                        intents.add(s)
+                    for m in HOST.finditer(s):
+                        h = m.group(1).lower().strip(".")
+                        if h and h not in QUIET_HOSTS:
+                            hosts.add(h)
+    return hosts, intents
 
 
 def main():
@@ -143,7 +208,31 @@ def main():
         soft.append(f"permission not on the list: {p}")
 
     elements = manifest(apk, aapt2)
-    for tag, attrs in elements:
+    queries_depth = None
+    for tag, attrs, depth in elements:
+        # (2.55) What it asks Android to let it see: inside <queries> only.
+        if queries_depth is not None and depth <= queries_depth:
+            queries_depth = None
+        if tag == "queries":
+            queries_depth = depth
+            continue
+        if queries_depth is not None:
+            entry = None
+            if tag == "package":
+                entry = "package:" + attrs.get("android:name", "?")
+            elif tag == "action":
+                entry = "action:" + attrs.get("android:name", "?")
+            elif tag == "provider":
+                entry = "provider:" + attrs.get("android:authorities", "?")
+            if entry and entry not in rules["queries"]:
+                soft.append(f"asks to see another app, not on the list: {entry}")
+            continue
+        if tag == "manifest" and "android:sharedUserId" in attrs:
+            hard.append(f"a shared user id ({attrs['android:sharedUserId']}): another app could share its data")
+        if tag == "provider" and boolean(attrs.get("android:grantUriPermissions", "false")):
+            name = attrs.get("android:name", "?")
+            if name not in rules["uri_providers"]:
+                soft.append(f"a provider that can grant access to its files, not on the list: {name}")
         if tag == "application":
             if boolean(attrs.get("android:debuggable", "false")):
                 hard.append("android:debuggable is true")
@@ -182,6 +271,8 @@ def main():
         elif not any(re.fullmatch(p, lib) for p in rules["libs"]):
             soft.append(f"native library not on the list: {n}")
 
+    hosts, intents = code_strings(apk, names)
+
     strict = mode == "strict"
     lines = [f"### APK check: {package} ({mode})", ""]
     lines += [f"- ❌ {h}" for h in hard]
@@ -191,6 +282,9 @@ def main():
         lines.append("- ✅ everything on the lists")
     lines += ["", f"Permissions: {', '.join(sorted(perms)) or 'none'}",
               f"Native libraries: {', '.join(n.rsplit('/', 1)[-1] for n in libs) or 'none'}"]
+    lines += ["", "<details><summary>Named in the code (information only)</summary>", "",
+              f"Hand-off intents: {', '.join(sorted(intents)) or 'none'}", "",
+              f"Web hosts ({len(hosts)}): {', '.join(sorted(hosts)[:80]) or 'none'}", "", "</details>"]
     summary = "\n".join(lines) + "\n"
     print(summary)
     if os.environ.get("GITHUB_STEP_SUMMARY"):

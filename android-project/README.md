@@ -1005,6 +1005,12 @@ Each test starts the whole app, so these tests run with 3 GB and a fresh JVM eve
   shown the lists are right, set the variable `SLOTH_STRICT_CHECKS` to `true` in the `release`
   environment (Environments → release → Environment variables), and from then on anything new
   stops the signing until it's added to the list on purpose.
+  (2.55, Lobster 1.37) Two more lists: the apps and intents each app asks Android to let it see
+  (`<queries>`), and providers that can grant access to their files (none today). A shared user
+  id always stops a release. The summary also lists, for information, the web hosts and the
+  hand-off intents (VIEW, SEND, SENDTO) named anywhere in the app's code, from the dex string
+  tables, so a new one between releases stands out; code can build a string at run time, so
+  it's a check for drift, not a defence.
 - **Signed commits** (2.48). So that a commit pushed with a stolen token, or made on a machine
   that isn't yours, can't reach `sloth-terminal` at all, require every commit there to carry
   your signature. One-time setup:

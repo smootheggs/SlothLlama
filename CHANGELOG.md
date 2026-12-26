@@ -4,6 +4,16 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 2.55.0 and SlothLobster 1.37.0 — 2026-12-25
+
+**More checked before a release is signed**
+
+- Each app's list of the other apps it may look for on the tablet is now checked too, as are
+  any parts that could hand out access to its files. An app set to share its data with another
+  app is never signed.
+- The build's summary now also lists the web addresses and the ways of handing data to another
+  app that the code names, so anything new between releases is easy to spot.
+
 ## SlothLlama 2.54.0 — 2026-12-25
 
 **The marker check can't block an ordinary message**
