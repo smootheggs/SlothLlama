@@ -6,6 +6,7 @@ import app.localmind.assistant.data.home.HomeSettings
 import android.text.format.DateUtils
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.BookmarkBorder
+import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.outlined.MusicNote
 import androidx.compose.material.icons.outlined.GridView
@@ -76,6 +77,8 @@ fun HomeRoute(
     onAtlas: () -> Unit = {},
     /** Music: tuner, metronome, chords, scales, songbook, ear training. */
     onMusic: () -> Unit = {},
+    /** (2.70) Learn › Code: exercises to write, tested in Termux. */
+    onCode: () -> Unit = {},
     /** (1.77) The Pinyin table. */
     onPinyin: () -> Unit = {},
     /** (1.91) Practice: the tutors' corrections, and [practiceWorth] habits worth a card. */
@@ -161,7 +164,8 @@ fun HomeRoute(
             Icons.Outlined.TaskAlt, "Practice", practiceWorth.takeIf { it > 0 }?.let { "$it to card" } ?: "", onPractice,
             if (practiceWorth > 0) Tone.ACCENT else Tone.QUIET, key = "practice"
         ),
-        HomeTile(Icons.Outlined.MusicNote, "Music", "", onMusic)
+        HomeTile(Icons.Outlined.MusicNote, "Music", "", onMusic),
+        HomeTile(Icons.Outlined.Code, "Code", "", onCode, key = "code")
     )
 
     // Know: what you read (SlothBooks), what you note, and what's saved for later.

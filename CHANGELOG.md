@@ -4,6 +4,31 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 2.70.0 — 2026-12-26
+
+**Learn › Code: Python exercises to write, tested in Termux**
+
+- A new **Code** tile under Learn. It holds the Python track: 40 exercises from Exercism (MIT)
+  in nine concepts, from functions to small programs, with what to do next at the top and your
+  progress on each.
+- An exercise has three parts: the **task**, your **code** and the **tests**. On a phone they're
+  tabs; on the tablet sideways, three panes side by side.
+- **The editor** colours Python, numbers the lines, keeps long lines whole (scroll sideways),
+  makes Tab four spaces, keeps the indent on Enter (one deeper after a `:`), and has undo and
+  redo and a row of the symbols the keyboard hides. Your file saves itself as you go.
+- **Test in Termux** puts your file in the shared folder (Documents › SlothCode, chosen once)
+  and copies one command, with your file's SHA-256 in it. Paste it in Termux; slothcode runs
+  the pinned tests and writes the results back. Return to SlothLlama and they're there: each
+  test passed or failed, with its message. If you've changed the file since, it says the
+  results are for an older version.
+- Once every test passes, you see one way others wrote it, beside yours.
+- SlothLlama still never runs code and has no new permissions. The exercises come inside the
+  app and are checked against their SHA-256s before they're shown. From the shared folder it
+  reads only that exercise's results file, at most 1 MB, as plain text.
+- Your code isn't in backups yet.
+- The lessons (worked examples, predict the output, lines in order), hints and code cards come
+  in 2.71.
+
 ## Build checks — 2026-12-26 (strict APK check)
 
 **Eight native libraries the APK has carried for a while are now on its list**

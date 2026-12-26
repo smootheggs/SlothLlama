@@ -11,6 +11,7 @@ on:
   push:
     paths:
       - "android-project/**"
+      - "learn-code/**"
       - ".gitmodules"
       - ".github/workflows/android.yml"
       - ".github/scripts/apk_check.py"

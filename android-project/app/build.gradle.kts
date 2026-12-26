@@ -1,5 +1,7 @@
+import java.nio.file.Files
 import java.security.MessageDigest
 import java.util.Properties
+import javax.inject.Inject
 
 plugins {
     alias(libs.plugins.android.application)
@@ -19,8 +21,8 @@ android {
         applicationId = "app.localmind.assistant"
         minSdk = 33 // required by the llama.cpp module
         targetSdk = 35
-        versionCode = 215
-        versionName = "2.69.0"
+        versionCode = 216
+        versionName = "2.70.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -251,6 +253,47 @@ dependencies {
     androidTestImplementation(libs.androidx.work.testing)
     debugImplementation(libs.androidx.ui.tooling)
     debugImplementation(libs.androidx.ui.test.manifest)
+}
+
+// (2.70) Learn › Code's exercise packs (the repository's learn-code/<track>/, made by
+// tools/slothcode/build_pack.py) in the APK as assets/code/<track>/, so the exercises can be read
+// with no network and no Termux. Only the packs are copied (not learn-code/README.md), and only
+// plain files: the app checks each one against PACK.json's SHA-256 before using it.
+abstract class BundleCodePacks : DefaultTask() {
+    @get:InputDirectory
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val packs: DirectoryProperty
+
+    @get:OutputDirectory
+    abstract val out: DirectoryProperty
+
+    @get:Inject
+    abstract val fs: FileSystemOperations
+
+    @TaskAction
+    fun copy() {
+        // A link could bring a file from outside learn-code/ into the APK: none is followed.
+        val root = packs.get().asFile.toPath()
+        Files.walk(root).use { all ->
+            all.filter { Files.isSymbolicLink(it) }.findFirst().ifPresent { throw GradleException("learn-code: ${root.relativize(it)} is a link") }
+        }
+        fs.sync {
+            from(packs) {
+                include("*/PACK.json", "*/LICENSE-*.txt", "*/*/*.py", "*/*/*.md")
+            }
+            into(out.dir("code"))
+        }
+    }
+}
+
+val bundleCodePacks = tasks.register<BundleCodePacks>("bundleCodePacks") {
+    packs.set(rootProject.layout.projectDirectory.dir("../learn-code"))
+}
+
+androidComponents {
+    onVariants { variant ->
+        variant.sources.assets?.addGeneratedSourceDirectory(bundleCodePacks, BundleCodePacks::out)
+    }
 }
 
 // Device previews (1.54): the screens drawn at the Y700's, the Galaxy S25+'s and the Tab S11

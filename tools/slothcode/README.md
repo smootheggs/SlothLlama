@@ -20,8 +20,8 @@ back for SlothLlama to read.
        slothcode doctor
 
    It checks Python (3.10 or newer), that every pack file matches `PACK.json`, and that it can
-   write to `~/storage/shared/Documents/SlothCode/results`. That's the folder SlothLlama will
-   ask you to choose (2.71). Set `SLOTHCODE_SHARED` to use another one.
+   write to `~/storage/shared/Documents/SlothCode/results`. That's the folder SlothLlama asks
+   you to choose (Learn › Code, 2.70). Set `SLOTHCODE_SHARED` to use another one.
 
 Updating the runner or the packs is a `git pull`: the link always points at the current files.
 
