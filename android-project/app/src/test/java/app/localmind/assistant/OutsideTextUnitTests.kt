@@ -17,6 +17,19 @@ class OutsideTextUnitTests {
     private fun tags(s: String) = s.map { String(Character.toChars(0xE0000 + it.code)) }.joinToString("")
 
     @Test
+    fun `2_53 - library passages and library or Wikipedia lookups count as outside text`() {
+        val passage = app.localmind.assistant.domain.attachments.LibraryPassage("A book", "Chapter 2", "Some text.")
+        assertTrue(Attachments.hasOutsideText(Attachments.compose("What does it say?", null, null, library = listOf(passage))))
+        val wiki = app.localmind.assistant.domain.attachments.ToolResult("library", "Read Caracas on Wikipedia", "")
+        assertTrue(Attachments.hasOutsideText(Attachments.compose("It's the capital.", null, null, tools = listOf(wiki))))
+        // The app's own tools, and the user's own notes, aren't outside text.
+        val sum = app.localmind.assistant.domain.attachments.ToolResult("calculator", "2 + 2 = 4", "4")
+        val notes = app.localmind.assistant.domain.attachments.ToolResult("notes", "Searched your notes for gold: 2 found", "")
+        assertFalse(Attachments.hasOutsideText(Attachments.compose("Sum?", null, null, tools = listOf(sum, notes))))
+        assertFalse(Attachments.hasOutsideText("I typed <library> myself, without a block"))
+    }
+
+    @Test
     fun `hidden characters go, every visible one stays`() {
         val visible = "妈麻马骂 mā má mǎ mà 你好，世界！ 廣東話 冇嘢 カタカナ ひらがな 漢字 한국어 café Ümlaut 🙂 ½ —"
         assertEquals(visible, UntrustedText.clean(visible))

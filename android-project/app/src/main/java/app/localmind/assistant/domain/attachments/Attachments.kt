@@ -255,11 +255,18 @@ object Attachments {
     }
 
     /**
-     * (2.32) Whether [content] holds text from outside: a document not marked as the user's own.
-     * Checked over a whole chat before each reply (see ChatRepositoryImpl).
+     * (2.32, 2.53) Whether [content] holds text from outside: a document not marked as the user's
+     * own, (2.53) passages from the library (files and pages, written by others), or what a
+     * lookup read in the library or the offline Wikipedia. Checked over a whole chat before each
+     * reply (see ChatRepositoryImpl): once a chat has read outside text, it stays a chat that has.
      */
     fun hasOutsideText(content: String): Boolean =
-        DOCUMENT.findAll(content).any { it.groupValues[4].isEmpty() }
+        DOCUMENT.findAll(content).any { it.groupValues[4].isEmpty() } ||
+            LIBRARY.containsMatchIn(content) ||
+            TOOLS.findAll(content).any { block -> resultsIn(block.groupValues[1]).any { it.tool in OUTSIDE_TOOLS } }
+
+    /** (2.53) Tools whose results are text from outside: the library and the offline Wikipedia both report as "library". */
+    val OUTSIDE_TOOLS: Set<String> = setOf("library")
 
     /** Rough token count: one per Chinese character, one per four other characters. */
     fun estimateTokens(text: String): Int {

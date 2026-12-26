@@ -35,7 +35,9 @@ Details live elsewhere: `android-project/README.md` (what each part does), `docs
   2.30) the chats list is beside the chat only from 1,000 dp, foldable with the panel button;
   narrower, it's the slide-over drawer; (Llama 2.32) a new place that attaches text to a chat
   says `textDocument(…, own = true)` only for the user's own words or the app's own card of their
-  things; anything else is outside text (no remembering, no web offers in that chat); (Llama 2.44) long recordings: `LongRecorder` + `RecordingService`
+  things; anything else is outside text (no remembering, no web offers in that chat); (Llama 2.53)
+  so are library passages and library/Wikipedia lookups (`ToolStep.outside` within a reply,
+  `hasOutsideText` across turns); a new tool that reads others' text must set `outside = true`; (Llama 2.44) long recordings: `LongRecorder` + `RecordingService`
   (microphone type), pieces in `RecordingStore` (sound until written, words as they're written);
   the VAD model is an asset fetched by fetch-sherpa-onnx.sh; (Llama 2.50) pieces go through `PieceCutter` (join to ~12 s,
   300/250 ms edges from `SoundRing`, cap 16 s SenseVoice / 25 s Whisper via `pieceSecondsFor`); (Llama 2.43, Lobster 1.35) CI builds release APKs unsigned;

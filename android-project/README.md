@@ -1084,6 +1084,11 @@ Each test starts the whole app, so these tests run with 3 GB and a fresh JVM eve
   and every suggestion it makes there says so in amber; the tap checks the card again. In any
   chat, a web question it offers may not hold a web address, a query string, a long encoded-looking
   string, nine digits or more, or an e-mail address (`ReplyTools.webProblem`).
+  (2.53) Library passages sent with a question, and anything the model reads in the library or
+  the offline Wikipedia while it answers, are outside text too: from that lookup on, the rest of
+  the reply is held to the same limits (`ToolStep.outside`), and the chat counts as holding
+  outside text for every later reply (`Attachments.hasOutsideText`: a `<library>` block, or a
+  lookup result from the library or Wikipedia, found or not).
 - **Long pastes can be outside text** (2.40). Typed words are yours, but a page or an e-mail
   pasted into the chat box isn't. A paste of 200 characters or more (`Pastes.inserted`) offers
   **Treat as outside text**: it leaves the box and goes with the message as a document of its own,

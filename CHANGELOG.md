@@ -4,6 +4,16 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 2.53.0 — 2026-12-25
+
+**Library and Wikipedia text counts as outside text**
+
+- Passages from your library sent with a question, and what the model reads in your library or
+  the offline Wikipedia while it answers, are now treated like a page or a shared file: from
+  then on, that reply and the rest of the chat can't offer to remember anything or to ask the
+  Lobster, and other offers carry the amber mark. Before, only attached documents did this, so a
+  doctored article could have led to an unmarked offer.
+
 ## SlothLlama 2.52.0 — 2026-12-25
 
 **The safety check's test cases, checked on every build**

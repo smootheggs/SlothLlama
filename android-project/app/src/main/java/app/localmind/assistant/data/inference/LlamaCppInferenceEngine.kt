@@ -536,6 +536,8 @@ class LlamaCppInferenceEngine @Inject constructor(
             // reasoning), worked out here, and their results written back into the reply.
             var toolScan = 0
             var calls = 0
+            // (2.53) Once a lookup reads outside text (the library, Wikipedia), the rest of the reply is treated as in such a chat.
+            var outside = request.outsideText
             val looked = mutableListOf<app.localmind.assistant.domain.attachments.ToolResult>()
             try {
                 while (!cancelRequested && !filter.stopped) {
@@ -556,7 +558,8 @@ class LlamaCppInferenceEngine @Inject constructor(
                             calls++
                             val step = if (calls > app.localmind.assistant.domain.tools.ReplyTools.MAX_CALLS) {
                                 app.localmind.assistant.data.tools.ToolStep("That's the most lookups for one reply; answer with what you have.")
-                            } else replyTools.run(found.call, request.speechLanguage, outside = request.outsideText)
+                            } else replyTools.run(found.call, request.speechLanguage, outside = outside)
+                            if (step.outside) outside = true
                             step.shown?.let { looked += it }
                             if (step.shown != null || step.proposal != null) emit(GenerationEvent.ToolUsed(step.shown, step.proposal))
                             val result = "\n<result>" + app.localmind.assistant.domain.tools.ReplyTools.resultText(
