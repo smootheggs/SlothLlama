@@ -57,6 +57,8 @@ Details live elsewhere: `android-project/README.md` (what each part does), `docs
   `JapaneseWordSheet`; `MarkdownContent(marked = …)` + `CitedNote` for library replies (passages from
   the question before, `MessageList.citedBy`); `ModelUpdateCards` on Models (muted repos in the
   mailbox's prefs); Options in Desk `Calculators`, Cash flows in `ToolsPane`;
+  (Lobster 1.41) the engine's `testFeed` is the feed-test order (keeps nothing); Feed health's
+  read-now is `readFeedNow`; a new engine function must not reuse an existing name and signature;
   (Lobster 1.41) `FeedHealth` is wired: `Reading(tracked = …)` keeps fetches of the paper's own feeds
   (`Saved.feedLog`), `noteHealth` sets aside (`Saved.feedAside`), a set-aside feed is read but
   returns nothing; release clears its log; `ModelUpdates` runs weekly (`maybeModelUpdates`) and sends a

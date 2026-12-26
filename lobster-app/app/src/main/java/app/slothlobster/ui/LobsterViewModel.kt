@@ -103,7 +103,7 @@ class LobsterViewModel(app: Application) : AndroidViewModel(app) {
         if (why != null) { _feedTest.value = url to why; return }
         _feedTest.value = url to null
         viewModelScope.launch(Dispatchers.IO) {
-            val aside = runCatching { lobster.engine.testFeed(url) }.getOrNull()
+            val aside = runCatching { lobster.engine.readFeedNow(url) }.getOrNull()
             val last = lobster.store.value.feedLog[url]?.lastOrNull()
             _feedTest.value = url to when {
                 last == null || !last.ok -> "Couldn't read it just now"

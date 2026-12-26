@@ -1278,8 +1278,11 @@ class Engine(private val lobster: Lobster) {
         store.update { s -> s.copy(feedAside = s.feedAside - url, feedLog = s.feedLog - url) }
     }
 
-    /** (1.40) A feed read now, for the Feed health page: its fetch kept and judged as in a paper. */
-    suspend fun testFeed(url: String): FeedHealth.Aside? {
+    /**
+     * (1.40) A feed read now, for the Feed health page: its fetch kept and judged as in a paper.
+     * (Not [testFeed], the feed-test order for SlothLlama's sources page, which keeps nothing.)
+     */
+    suspend fun readFeedNow(url: String): FeedHealth.Aside? {
         val fetch = try {
             val page = Web.get(url)
             val feed = Feeds.parse(page.text, Web.site(page.url))
