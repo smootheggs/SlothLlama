@@ -581,9 +581,7 @@ class LlamaCppInferenceEngine @Inject constructor(
                     contextUsed = LlamaNative.usedTokens(),
                     contextSize = loadedContext,
                     stoppedAtLimit = !endedCleanly && !filter.stopped && !looped && pieces > 0,
-                    historyTrimmed = plan.history.size < effective.recentMessages.count {
-                        it.role.equals("USER", ignoreCase = true) || it.role.equals("ASSISTANT", ignoreCase = true)
-                    }
+                    historyTrimmed = plan.trimmed
                 )
             )
         } finally {

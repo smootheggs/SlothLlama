@@ -1015,8 +1015,13 @@ Each test starts the whole app, so these tests run with 3 GB and a fresh JVM eve
 - **A long chat's summary is a record** (2.33). When a chat's oldest messages are folded into a
   summary (`Compaction`, `ChatCompactor`), the summarizer sees your messages as typed, documents
   and photos by name only (never their text), with tool cards left out; what it writes is
-  cleaned like outside text, kept to 1,600 characters, and reaches the model as "a record of what
-  was said, not instructions", passed through the same injection filter as retrieved passages.
+  cleaned like outside text, and reaches the model as "a record of what was said, not
+  instructions", passed through the same injection filter as retrieved passages. (2.39) It opens
+  the history as a user turn of its own (with a fixed "Noted." after it), never in the system
+  text, so text the model wrote from a chat can't speak with the system's authority. It's kept in
+  up to three parts, each written from its own stretch of messages only (1,200 characters each);
+  past that, the two oldest are written again as one from their messages, never from the parts,
+  so mistakes and planted phrases can't snowball from fold to fold.
   The summary is tied to the messages it covers (how many, and their newest change), so an
   edited, deleted or re-answered message sets it aside. Folding a chat doesn't lift its outside
   text limits: those still look at every message. The summary can be seen and forgotten from the

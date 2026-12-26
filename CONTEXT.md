@@ -35,7 +35,10 @@ Details live elsewhere: `android-project/README.md` (what each part does), `docs
   2.30) the chats list is beside the chat only from 1,000 dp, foldable with the panel button;
   narrower, it's the slide-over drawer; (Llama 2.32) a new place that attaches text to a chat
   says `textDocument(…, own = true)` only for the user's own words or the app's own card of their
-  things; anything else is outside text (no remembering, no web offers in that chat); (Llama 2.38) a GPU load names its backend
+  things; anything else is outside text (no remembering, no web offers in that chat); (Llama 2.39) the summary is a `⟦fold v2⟧` of parts and
+  goes in as an opening user turn (`SecurePromptAssembler.planChat`), never system text; a summary
+  is only ever written from messages (`Compaction.prompt(turns)`), never from another summary;
+  (Llama 2.38) a GPU load names its backend
   (`LlamaNative.setGpuBackend`, "OpenCL" or "Vulkan"; `GpuSettings.backendFor`), and native code
   gives llama.cpp that one GPU, never "every GPU"; Vulkan is opened only by `loadVulkan`, under its
   crash guard; (Llama 2.35, Lobster 1.34) a new

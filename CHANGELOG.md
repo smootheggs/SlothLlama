@@ -4,6 +4,18 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 2.39.0 — 2026-12-25
+
+**A long chat's summary, kept in its place**
+
+- The summary of a long chat's oldest messages is now given to the model as the opening of the
+  conversation, not alongside the persona's own instructions, so nothing it holds can pass for an
+  instruction to the model.
+- It's kept in parts, each written from its own messages only. When there are three, the two
+  oldest are written again as one, from the messages themselves rather than from the earlier
+  summaries, so small mistakes can't build up over a very long chat. A summary from 2.33 keeps
+  working as the first part.
+
 ## SlothLlama 2.38.0 — 2026-12-25
 
 **The Vulkan experiment**

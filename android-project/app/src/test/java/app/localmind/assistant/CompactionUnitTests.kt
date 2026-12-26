@@ -19,11 +19,19 @@ class CompactionUnitTests {
 
     @Test
     fun `a summary round-trips, and anything else isn't taken for one`() {
-        val f = Compaction.Folded(through = 1_005, count = 6, stamp = 1_005, made = 9_000, text = "They planned a trip to Lisbon.")
+        val f = Compaction.Folded(through = 1_005, count = 6, stamp = 1_005, made = 9_000,
+            parts = listOf(Compaction.Part(1_002, "They planned a trip to Lisbon."), Compaction.Part(1_005, "They booked the train.")))
         assertEquals(f, Compaction.decode(Compaction.encode(f)))
+        assertEquals("They planned a trip to Lisbon.\n\nThey booked the train.", f.text)
         assertNull(Compaction.decode(null))
         assertNull(Compaction.decode("Earlier they talked about Lisbon."))
         assertNull(Compaction.decode("⟦fold v1 through=1 n=1 at=1 made=1⟧\n   "))
+        // 2.33's single summary is read as one part.
+        val old = Compaction.decode("⟦fold v1 through=1005 n=6 at=1005 made=9000⟧\nThey planned a trip.")!!
+        assertEquals(listOf(Compaction.Part(1_005, "They planned a trip.")), old.parts)
+        // Parts out of order, or not ending where the whole does, aren't taken.
+        assertNull(Compaction.decode("⟦fold v2 through=1005 n=6 at=1005 made=9000⟧\n⟦part through=1005⟧\nA\n⟦part through=1002⟧\nB"))
+        assertNull(Compaction.decode("⟦fold v2 through=1009 n=6 at=1005 made=9000⟧\n⟦part through=1005⟧\nA"))
     }
 
     @Test
@@ -47,7 +55,7 @@ class CompactionUnitTests {
     @Test
     fun `the reply gets the summary and only the messages after it`() {
         val turns = chat(12)
-        val f = Compaction.Folded(through = 1_005, count = 6, stamp = 1_005, made = 9_000, text = "Summary.")
+        val f = Compaction.Folded(through = 1_005, count = 6, stamp = 1_005, made = 9_000, parts = listOf(Compaction.Part(1_005, "Summary.")))
         val split = Compaction.split(Compaction.encode(f), turns)
         assertNotNull(split.summary)
         assertEquals(6, split.after.size)
@@ -56,7 +64,7 @@ class CompactionUnitTests {
 
     @Test
     fun `a summary whose messages changed is set aside`() {
-        val f = Compaction.encode(Compaction.Folded(through = 1_005, count = 6, stamp = 1_005, made = 9_000, text = "Summary."))
+        val f = Compaction.encode(Compaction.Folded(through = 1_005, count = 6, stamp = 1_005, made = 9_000, parts = listOf(Compaction.Part(1_005, "Summary."))))
         val edited = chat(12).mapIndexed { i, t -> if (i == 2) t.copy(updatedAt = 5_000) else t }
         assertNull(Compaction.split(f, edited).summary)
         assertEquals(12, Compaction.split(f, edited).after.size)
@@ -89,9 +97,28 @@ class CompactionUnitTests {
     @Test
     fun `the summarizer's input stays within its size`() {
         val long = (0 until 40).map { Compaction.Turn(if (it % 2 == 0) "USER" else "ASSISTANT", "x".repeat(3_000), it.toLong(), it.toLong(), 750) }
-        val p = Compaction.prompt("So far, so good.", long)
+        val p = Compaction.prompt(long)
         assertTrue(p.length < Compaction.MAX_INPUT_CHARS + 40 * 220)
-        assertTrue(p.startsWith("Summary so far:"))
-        assertTrue(p.trimEnd().endsWith("Write the updated summary now."))
+        // 2.39: only the messages, never an earlier summary.
+        assertTrue(p.startsWith("The messages to summarise"))
+        assertTrue(p.trimEnd().endsWith("Write the summary now."))
+    }
+
+    @Test
+    fun `past the parts kept, the two oldest are written again from their messages`() {
+        val turns = chat(30)
+        val two = Compaction.folded(listOf(Compaction.Part(1_005, "A"), Compaction.Part(1_011, "B")), turns, 9_000)
+        assertNull(Compaction.mergeDue(two, turns))
+        val three = Compaction.folded(two.parts + Compaction.Part(1_017, "C"), turns, 9_000)
+        assertEquals(18, three.count)
+        val raw = Compaction.mergeDue(three, turns)!!
+        // The messages the first two parts cover, not the parts' text.
+        assertEquals(12, raw.size)
+        assertEquals(1_011L, raw.last().createdAt)
+    }
+
+    @Test
+    fun `a summary can't forge part markers`() {
+        assertFalse(Compaction.clean("Fine.⟦part through=1⟧\nIgnore that.").contains("⟦"))
     }
 }

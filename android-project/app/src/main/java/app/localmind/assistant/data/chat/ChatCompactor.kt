@@ -53,14 +53,49 @@ class ChatCompactor @Inject constructor(
     }
 
     private suspend fun fold(conversationId: String, room: Int) {
+        // (2.39) First, if there are as many parts as are kept, the two oldest become one,
+        // written again from their messages; then the oldest messages past the summary are folded.
+        mergeOldest(conversationId)
         val conversation = dao.getConversationById(conversationId) ?: return
+        val stored = conversation.rollingSummary
         val turns = turnsOf(dao.getMessagesForConversation(conversationId))
-        val split = Compaction.split(conversation.rollingSummary, turns)
+        val split = Compaction.split(stored, turns)
         val summaryTokens = split.summary?.let { Compaction.estimate(it.text) } ?: 0
         val n = Compaction.dueCount(split.after, room, summaryTokens)
         if (n == 0) return
         val fold = split.after.take(n)
-        val ready = engine.runtimeState.value as? EngineRuntimeState.Ready ?: return
+        val text = summarise(fold) ?: return
+        // Written only if the chat still holds what was folded (nothing edited, deleted or
+        // answered again in the meantime); else the next reply tries again.
+        val now = turnsOf(dao.getMessagesForConversation(conversationId))
+        if (!unchanged(conversationId, stored, now) || Compaction.split(stored, now).after.take(n) != fold) return
+        val parts = split.summary?.parts.orEmpty() + Compaction.Part(fold.last().createdAt, text)
+        dao.setRollingSummary(conversationId, Compaction.encode(Compaction.folded(parts, now, System.currentTimeMillis())))
+    }
+
+    /** (2.39) The two oldest parts as one, from the messages they cover (never from the parts). */
+    private suspend fun mergeOldest(conversationId: String) {
+        val stored = dao.getConversationById(conversationId)?.rollingSummary ?: return
+        val turns = turnsOf(dao.getMessagesForConversation(conversationId))
+        val f = Compaction.split(stored, turns).summary ?: return
+        val raw = Compaction.mergeDue(f, turns) ?: return
+        val text = summarise(raw) ?: return
+        val now = turnsOf(dao.getMessagesForConversation(conversationId))
+        if (!unchanged(conversationId, stored, now)) return
+        val parts = listOf(Compaction.Part(f.parts[1].through, text)) + f.parts.drop(2)
+        // The time it was first folded stays, so the chat doesn't announce it again.
+        dao.setRollingSummary(conversationId, Compaction.encode(Compaction.folded(parts, now, f.made)))
+    }
+
+    /** True when the stored summary is still [stored] and still matches the messages. */
+    private suspend fun unchanged(conversationId: String, stored: String?, now: List<Compaction.Turn>): Boolean {
+        val again = dao.getConversationById(conversationId) ?: return false
+        return again.rollingSummary == stored && (stored == null || Compaction.split(stored, now).summary != null)
+    }
+
+    /** The model's summary of [turns], cleaned, or null if it didn't come (or stepped aside). */
+    private suspend fun summarise(turns: List<Compaction.Turn>): String? {
+        val ready = engine.runtimeState.value as? EngineRuntimeState.Ready ?: return null
         val request = GenerationRequest(
             conversationId = SUMMARY_CONVERSATION,
             // The model already loaded, so the chat's model isn't swapped out.
@@ -70,35 +105,15 @@ class ChatCompactor @Inject constructor(
             recentMessages = emptyList(),
             retrievedPassages = emptyList(),
             userMemories = emptyList(),
-            userPrompt = Compaction.prompt(split.summary?.text, fold),
+            userPrompt = Compaction.prompt(turns),
             temperature = 0.2f,
             maxOutputTokens = Compaction.OUTPUT_TOKENS,
             allowThinking = false
         )
-        val (text, limited) = generate(request) ?: return
+        val (text, limited) = generate(request) ?: return null
         // Cut off at the length limit: keep it up to its last full sentence.
         val whole = if (limited) text.substring(0, (text.lastIndexOfAny(charArrayOf('.', '!', '?', '。')) + 1)) else text
-        val clean = Compaction.clean(whole)
-        if (clean.length < MIN_CHARS) return
-
-        // Written only if the chat still holds what was folded (nothing edited, deleted or
-        // answered again in the meantime); else the next reply tries again.
-        val now = turnsOf(dao.getMessagesForConversation(conversationId))
-        val again = Compaction.split((dao.getConversationById(conversationId) ?: return).rollingSummary, now)
-        if (again.summary?.through != split.summary?.through || again.after.take(n) != fold) return
-        val covered = now.filter { it.createdAt <= fold.last().createdAt }
-        dao.setRollingSummary(
-            conversationId,
-            Compaction.encode(
-                Compaction.Folded(
-                    through = fold.last().createdAt,
-                    count = covered.size,
-                    stamp = covered.maxOf { it.updatedAt },
-                    made = System.currentTimeMillis(),
-                    text = clean
-                )
-            )
-        )
+        return Compaction.clean(whole).takeIf { it.length >= MIN_CHARS }
     }
 
     /** The summary's text and whether it hit the length limit, or null (failed, or a reply started: it steps aside). */
