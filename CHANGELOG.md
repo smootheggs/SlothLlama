@@ -4,6 +4,23 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 2.68.0 — 2026-12-26
+
+**Fairer coverage, a skew tilt, steadier positioning, sturdier files**
+
+- Language corner coverage now leaves out grammar words (的, 嘅, le, de and the like), which
+  are in every line and made every story look mostly known. **Count grammar words** puts
+  them back in the share; they are never listed as new words.
+- A flashcard counts as known only while you'd still recall it today, not just once it
+  lasted three weeks: one you haven't seen in months no longer counts.
+- Structures: a **skew tilt** beside the grid's vol moves, from −2 to +2 vol points per 10%
+  from the forward, for what a risk reversal or collar does when the smile steepens.
+- SlothDesk › Markets: the three-year percentile is now of net as a share of open interest,
+  so a market that grew doesn't look extreme just for being bigger; a week whose numbers
+  don't add up (a group bigger than the whole open interest) is dropped.
+- Every file the app keeps for itself is flushed to storage before it replaces the old one,
+  so a crash or a power cut can't leave it half written.
+
 ## SlothLobster 1.44.1 — 2026-12-26
 
 **Sturdier files and CFTC rows**

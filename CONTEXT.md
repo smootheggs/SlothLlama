@@ -58,6 +58,10 @@ Details live elsewhere: `android-project/README.md` (what each part does), `docs
   `FlashcardsViewModel.extras` (pitch, examples, forms per card);
   (Llama 2.65) `Structures` (legs, presets, grid, payoff, breakevens), `Pitch` + `pitchOf`
   (Kanjium pitch table in japanese.db), `Reading` (coverage, examples): tested, not wired;
+  (Llama 2.68) `data/files/Durable` (tmp, fsync, rename) for every JSON store and covers;
+  `GrammarWords` + `Reading.coverage(grammar=)`, `Coverage.withGrammar/share()`, `Reading.isKnown`
+  (S ≥ 21 and R ≥ 0.8); `EditionViewModel.countGrammar` (prefs corner_reading); `Markets.Position.shareOfOi`,
+  percentile on share; weeks with a group above OI dropped; `Structures` `skew` (ln(K/F)/0.10), `st.skew`;
   (Lobster 1.44.1) `core/Durable` (tmp, fsync, rename) for Store and Shelf; `Macro.boundedLines`
   (16 KB per line, longer ones skipped as they stream); rows with a group above open interest dropped;
   (Lobster 1.44) `Macro` scheduled: OrderKind.MARKETS, `request`/`positionsDue`/`gather`,

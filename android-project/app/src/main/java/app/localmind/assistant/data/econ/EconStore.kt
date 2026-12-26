@@ -2,6 +2,7 @@ package app.localmind.assistant.data.econ
 
 import android.content.Context
 import android.util.Log
+import app.localmind.assistant.data.files.Durable
 import app.localmind.assistant.data.files.readAtMost
 import app.localmind.assistant.domain.econ.Dataset
 import app.localmind.assistant.domain.econ.EconData
@@ -118,14 +119,11 @@ class EconStore @Inject constructor(@ApplicationContext context: Context) {
 
     /** Writes to a temporary file, then puts it in place, so a half-written file never replaces a good one. */
     private inline fun replace(target: File, write: (java.io.Writer) -> Unit) {
-        val tmp = File(dir, target.name + ".tmp")
-        try {
-            tmp.bufferedWriter(Charsets.UTF_8).use(write)
-        } catch (e: Throwable) {
-            tmp.delete()
-            throw e
+        Durable.writeStream(target) { out ->
+            val w = out.writer(Charsets.UTF_8)
+            write(w)
+            w.flush()
         }
-        if (!tmp.renameTo(target)) { target.delete(); tmp.renameTo(target) }
     }
 
     private class TooLarge : Exception()

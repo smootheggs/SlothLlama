@@ -2,6 +2,7 @@ package app.localmind.assistant.data.study
 
 import android.content.Context
 import android.util.Log
+import app.localmind.assistant.data.files.Durable
 import app.localmind.assistant.domain.study.ReverseSide
 import app.localmind.assistant.domain.study.Study
 import app.localmind.assistant.domain.study.StudySettings
@@ -53,12 +54,7 @@ class StudyBook @Inject constructor(@ApplicationContext context: Context) {
             if (next == _state.value) return@withLock
             _state.value = next
             withContext(Dispatchers.IO) {
-                val tmp = File(dir, file.name + ".tmp")
-                tmp.writeText(Study.encode(next))
-                if (!tmp.renameTo(file)) {
-                    file.delete()
-                    check(tmp.renameTo(file)) { "Couldn't save the review settings" }
-                }
+                Durable.writeText(file, Study.encode(next), "the review settings")
             }
         }
     }

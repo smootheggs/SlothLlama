@@ -6,6 +6,7 @@ import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.graphics.pdf.PdfRenderer
 import android.net.Uri
+import app.localmind.assistant.data.files.Durable
 import dagger.hilt.android.qualifiers.ApplicationContext
 import org.xml.sax.Attributes
 import org.xml.sax.helpers.DefaultHandler
@@ -170,10 +171,7 @@ class CoverStore @Inject constructor(@ApplicationContext private val context: Co
     private fun write(name: String, bmp: Bitmap): String {
         val out = ByteArrayOutputStream()
         bmp.compress(Bitmap.CompressFormat.JPEG, 85, out)
-        val tmp = File(dir, "$name.tmp")
-        tmp.writeBytes(out.toByteArray())
-        val f = File(dir, name)
-        if (!tmp.renameTo(f)) { f.delete(); tmp.renameTo(f) }
+        Durable.write(File(dir, name), out.toByteArray(), "the cover")
         return name
     }
 

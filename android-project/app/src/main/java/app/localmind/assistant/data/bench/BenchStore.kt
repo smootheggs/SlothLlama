@@ -4,6 +4,7 @@ import android.app.ActivityManager
 import android.content.Context
 import android.os.Build
 import android.provider.Settings
+import app.localmind.assistant.data.files.Durable
 import app.localmind.assistant.domain.bench.Bench
 import app.localmind.assistant.domain.bench.BenchRun
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -49,9 +50,7 @@ class BenchStore @Inject constructor(@ApplicationContext private val context: Co
     suspend fun add(run: BenchRun) = withContext(Dispatchers.IO) {
         synchronized(lock) {
             val updated = (listOf(run) + _runs.value).take(Bench.MAX_KEPT)
-            val tmp = File(file.parentFile, "bench.json.tmp")
-            tmp.writeText(json.encodeToString(ListSerializer(BenchRun.serializer()), updated))
-            if (!tmp.renameTo(file)) { file.writeText(tmp.readText()); tmp.delete() }
+            Durable.writeText(file, json.encodeToString(ListSerializer(BenchRun.serializer()), updated), "the benchmarks")
             _runs.value = updated
         }
     }

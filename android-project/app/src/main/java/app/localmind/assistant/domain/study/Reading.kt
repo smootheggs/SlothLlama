@@ -9,24 +9,44 @@ object Reading {
     /** A word found in a text: its dictionary form and where it was met. */
     data class Found(val term: String, val at: Int, val length: Int)
 
-    /** A text's coverage: the share of its words (by occurrence) you know, and the new ones, most frequent first. */
-    data class Coverage(val known: Double, val words: Int, val newWords: List<Pair<String, Int>>)
+    /**
+     * A text's coverage: the share of its words (by occurrence) you know, and the new ones, most
+     * frequent first. (2.68) [known] and [words] leave grammar words out; [withGrammar] is the
+     * share counting them as well. Grammar words are never in [newWords].
+     */
+    data class Coverage(
+        val known: Double,
+        val words: Int,
+        val newWords: List<Pair<String, Int>>,
+        val withGrammar: Double = known,
+        val grammarWords: Int = 0
+    ) {
+        fun share(countGrammar: Boolean): Double = if (countGrammar) withGrammar else known
+    }
 
-    /** A flashcard counts as known once FSRS expects it to last this long (days at 90% recall). */
+    /** A flashcard counts as known once FSRS expects it to last this long (days at 90% recall)… */
     const val KNOWN_STABILITY_DAYS = 21.0
+
+    /** (2.68) …and you'd still recall it today with at least this chance: a card long unreviewed has faded. */
+    const val KNOWN_RECALL = 0.8
+
+    fun isKnown(stability: Double, recallToday: Double): Boolean =
+        stability >= KNOWN_STABILITY_DAYS && recallToday >= KNOWN_RECALL
 
     /**
      * Coverage of [found] against [known] (dictionary forms you know: mature cards, words marked
      * known). Single kana are left out (particles and okurigana aren't vocabulary); so is anything
-     * in [ignore]. Null with fewer than [MIN_WORDS] words.
+     * in [ignore]. [grammar] words are counted only in [Coverage.withGrammar]. Null with fewer than
+     * [MIN_WORDS] words other than grammar words.
      */
-    fun coverage(found: List<Found>, known: Set<String>, ignore: Set<String> = emptySet()): Coverage? {
-        val words = found.map { it.term }.filter { counts(it) && it !in ignore }
+    fun coverage(found: List<Found>, known: Set<String>, ignore: Set<String> = emptySet(), grammar: Set<String> = emptySet()): Coverage? {
+        val all = found.map { it.term }.filter { counts(it) && it !in ignore }
+        val words = all.filter { it !in grammar }
         if (words.size < MIN_WORDS) return null
         val k = words.count { it in known }
         val fresh = words.filter { it !in known }.groupingBy { it }.eachCount().entries
             .sortedWith(compareByDescending<Map.Entry<String, Int>> { it.value }.thenBy { it.key }).map { it.key to it.value }
-        return Coverage(k.toDouble() / words.size, words.size, fresh)
+        return Coverage(k.toDouble() / words.size, words.size, fresh, all.count { it in known }.toDouble() / all.size, all.size - words.size)
     }
 
     private fun counts(term: String): Boolean = term.isNotBlank() && !(term.length == 1 && term[0].isKana())

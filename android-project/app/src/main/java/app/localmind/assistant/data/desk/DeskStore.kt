@@ -1,6 +1,7 @@
 package app.localmind.assistant.data.desk
 
 import android.content.Context
+import app.localmind.assistant.data.files.Durable
 import dagger.hilt.android.qualifiers.ApplicationContext
 import app.localmind.assistant.domain.desk.RuleFiles
 import kotlinx.coroutines.Dispatchers
@@ -203,14 +204,7 @@ class DeskStore @Inject constructor(@ApplicationContext context: Context) {
         }
     }
 
-    private fun writeAtomic(file: File, text: String) {
-        val tmp = File(file.parentFile, file.name + ".tmp")
-        tmp.writeText(text)
-        if (!tmp.renameTo(file)) {
-            file.delete()
-            check(tmp.renameTo(file)) { "Couldn't save ${file.name}" }
-        }
-    }
+    private fun writeAtomic(file: File, text: String) = Durable.writeText(file, text)
 
     companion object {
         private val DATE = Regex("^\\d{4}-\\d{2}-\\d{2}$")

@@ -1,6 +1,7 @@
 package app.localmind.assistant.data.edition
 
 import android.util.Log
+import app.localmind.assistant.data.files.Durable
 import app.localmind.assistant.domain.edition.Brief
 import app.localmind.assistant.domain.edition.DeskNote
 import kotlinx.serialization.Serializable
@@ -74,12 +75,7 @@ internal class PendingMarks(private val file: File) {
     fun save() {
         if (!dirty) return
         runCatching {
-            val tmp = File(file.parentFile, file.name + ".tmp")
-            tmp.writeText(json.encodeToString(Doc.serializer(), doc))
-            if (!tmp.renameTo(file)) {
-                file.delete()
-                tmp.renameTo(file)
-            }
+            Durable.writeText(file, json.encodeToString(Doc.serializer(), doc))
             dirty = false
         }.onFailure { Log.w(TAG, "Couldn't keep the waiting marks", it) }
     }

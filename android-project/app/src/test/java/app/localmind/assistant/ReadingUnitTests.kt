@@ -22,6 +22,26 @@ class ReadingUnitTests {
     }
 
     @Test
+    fun `grammar words are left out of the share unless counted, and never listed as new`() {
+        // 20 content words (15 known) and 20 grammar words, of which only 的 is known.
+        val words = found(*Array(15) { "经济" }, *Array(5) { "利率" }, *Array(10) { "的" }, *Array(10) { "了" })
+        val c = Reading.coverage(words, setOf("经济", "的"), grammar = setOf("的", "了"))!!
+        assertEquals(20, c.words)
+        assertEquals(20, c.grammarWords)
+        assertEquals(0.75, c.share(countGrammar = false), 1e-12)
+        assertEquals(25.0 / 40, c.share(countGrammar = true), 1e-12)
+        assertEquals(listOf("利率" to 5), c.newWords)
+    }
+
+    @Test
+    fun `a card is known when it lasts three weeks and would still be recalled today`() {
+        assertTrue(Reading.isKnown(30.0, 0.95))
+        // Unreviewed for a long time: still "stable", but faded below 80% recall.
+        assertTrue(!Reading.isKnown(30.0, 0.6))
+        assertTrue(!Reading.isKnown(14.0, 1.0))
+    }
+
+    @Test
     fun `examples are the shortest whole sentence per source, newest first`() {
         val s1 = Reading.Source("NHK", "昨日は寿司を食べました。今日は家で晩ご飯を食べる予定です。", 2)
         val s2 = Reading.Source("Book", "彼は何も食べなかった。", 1)

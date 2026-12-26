@@ -230,6 +230,16 @@ Each test starts the whole app, so these tests run with 3 GB and a fresh JVM eve
   share of open interest, every group's history). From the Lobster's `markets` catches
   (SlothLobster 1.44): three years once, then daily; checked row by row on the way in and kept
   four years in desk/markets.json (not backed up: it's fetched again).
+  (2.68) The percentile is of net **as a share of open interest**, so a market that has grown
+  or shrunk is compared fairly; a week where a group exceeds the open interest is dropped.
+- **Files written whole** (2.68, `data/files/Durable`): the app's own JSON and covers (desk,
+  markets, ideas, calculators, review settings, reading list, shelves, editions, benchmarks,
+  econometrics) go to a `.tmp`, are flushed to storage (fsync), then renamed into place.
+- **Grammar words and fading cards** (2.68): coverage leaves out each corner language's grammar
+  words (`GrammarWords`: particles, pronouns, articles, the copula; both Chinese scripts) unless
+  **Count grammar words** is on (remembered); they are never listed as new. A card counts as
+  known only if FSRS stability is 21 days or more **and** you'd still recall it today with 80%
+  or better (`Reading.isKnown`, `Scheduler.retrievability`).
 - **Reading coverage and real examples** (2.66 on screen): language corners in Mandarin,
   Cantonese and French show "x% known · n new" (`EditionViewModel.measure`; Chinese words from
   the dictionary's segmentation, names left out; French words by their Core words dictionary
@@ -572,6 +582,8 @@ Each test starts the whole app, so these tests run with 3 GB and a fresh JVM eve
   your own legs (stored one per input, `st.leg0`…), cost and net Greeks, a P&L grid with a time
   switch (today, +7d, +30d, first expiry; signed numbers, colour only repeats the sign; each cell
   read aloud), the payoff curve (the Econometrics plot) with breakevens; Ask sends the grid too.
+  (2.68) A **skew tilt** (−2 to +2 vol points per 10% of log-moneyness from each leg's forward,
+  `st.skew`) moves the smile with the grid's vol move; today's value stays at today's vols.
   (2.65) Groundwork, not on screen yet: `Structures` prices two to four legs (presets: risk
   reversal, strangle, straddle, collar, call and put spreads, calendar; strikes by delta), with
   net Greeks, a P&L grid across spot and vol moves at a chosen number of days on (a leg past

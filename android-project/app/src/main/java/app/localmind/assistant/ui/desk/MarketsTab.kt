@@ -218,6 +218,7 @@ private fun PositionRow(p: Markets.Position, selected: Boolean, compact: Boolean
             val bits = listOfNotNull(
                 p.change?.let { "${contracts(it)} this week" },
                 if (p.net >= 0) "net long" else "net short",
+                p.shareOfOi?.let { "${percentOf(it)} of open interest" },
                 p.percentile?.let { "${ordinal(it)} percentile of three years" }
             )
             Text(bits.joinToString(" · "), color = P.Faint, style = SlothType.Small)
@@ -226,7 +227,9 @@ private fun PositionRow(p: Markets.Position, selected: Boolean, compact: Boolean
     }
 }
 
-/** Where this week's net sits among three years' weeks: a mark on a bar, shortest to longest. */
+private fun percentOf(share: Double): String = "%.0f%%".format(Locale.US, share).replace('-', '−')
+
+/** Where this week's net (as a share of open interest) sits among three years' weeks: a mark on a bar, shortest to longest. */
 @Composable
 private fun Gauge(percentile: Int) {
     val accent = P.Accent
@@ -262,8 +265,8 @@ private fun PositionDetail(p: Markets.Position, onAsk: (String, String) -> Unit)
             "${p.contract.headline} long / short" to "${contracts(p.long, signed = false)} / ${contracts(p.short, signed = false)}",
             "Net" to contracts(p.net),
             p.change?.let { "This week" to contracts(it) },
-            p.percentile?.let { "Three-year percentile" to ordinal(it) },
-            "Net as a share of open interest" to (if (p.openInterest > 0) "%.0f%%".format(Locale.US, p.net * 100.0 / p.openInterest).replace('-', '−') else "none"),
+            "Net as a share of open interest" to (p.shareOfOi?.let(::percentOf) ?: "none"),
+            p.percentile?.let { "Three-year percentile, by share" to ordinal(it) },
             "Open interest" to contracts(p.openInterest, signed = false)
         ).forEach { (k, v) ->
             Row(Modifier.fillMaxWidth().heightIn(min = 36.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -275,7 +278,8 @@ private fun PositionDetail(p: Markets.Position, onAsk: (String, String) -> Unit)
     val text = buildString {
         appendLine("CFTC Commitments of Traders, futures only, ${p.contract.name}, as of ${p.date} (worked out by SlothLlama):")
         appendLine("- ${p.contract.headline}: long ${p.long}, short ${p.short}, net ${p.net}${p.change?.let { ", ${if (it >= 0) "+" else ""}$it on the week" } ?: ""}")
-        p.percentile?.let { appendLine("- Net at the ${ordinal(it)} percentile of the last three years' weeks") }
+        p.shareOfOi?.let { appendLine("- Net is ${"%.1f".format(Locale.US, it)}% of open interest") }
+        p.percentile?.let { appendLine("- Net as a share of open interest at the ${ordinal(it)} percentile of the last three years' weeks") }
         appendLine("- Open interest ${p.openInterest}")
         p.history.keys.filter { it != p.contract.headline }.forEach { g -> p.history[g]?.lastOrNull()?.let { appendLine("- $g net ${it.second}") } }
     }.trimEnd()

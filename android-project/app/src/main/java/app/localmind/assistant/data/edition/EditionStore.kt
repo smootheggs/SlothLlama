@@ -2,6 +2,7 @@ package app.localmind.assistant.data.edition
 
 import android.content.Context
 import android.util.Log
+import app.localmind.assistant.data.files.Durable
 import app.localmind.assistant.domain.edition.DeskNote
 import app.localmind.assistant.domain.edition.EdStory
 import app.localmind.assistant.domain.edition.EditionOut
@@ -183,9 +184,7 @@ class EditionStore @Inject constructor(@ApplicationContext context: Context) {
 
     private fun saveBreakingLocked() {
         runCatching {
-            val tmp = File(dir, "breaking.json.tmp")
-            tmp.writeText(Editions.json.encodeToString(BREAKING_LIST, _breaking.value))
-            if (!tmp.renameTo(breakingFile)) { breakingFile.delete(); tmp.renameTo(breakingFile) }
+            Durable.writeText(breakingFile, Editions.json.encodeToString(BREAKING_LIST, _breaking.value))
         }.onFailure { Log.w(TAG, "Couldn't keep the breaking stories", it) }
     }
 
@@ -629,14 +628,7 @@ class EditionStore @Inject constructor(@ApplicationContext context: Context) {
         }
     }
 
-    private fun write(file: File, text: String) {
-        val tmp = File(file.parentFile, file.name + ".tmp")
-        tmp.writeText(text)
-        if (!tmp.renameTo(file)) {
-            file.delete()
-            check(tmp.renameTo(file)) { "Couldn't save ${file.name}" }
-        }
-    }
+    private fun write(file: File, text: String) = Durable.writeText(file, text)
 
     companion object {
         /** (2.61) The papers whose summaries travel from the press: as many as its file carries. */

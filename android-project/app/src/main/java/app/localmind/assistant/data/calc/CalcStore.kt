@@ -2,6 +2,7 @@ package app.localmind.assistant.data.calc
 
 import android.content.Context
 import android.util.Log
+import app.localmind.assistant.data.files.Durable
 import app.localmind.assistant.domain.calc.Calc
 import app.localmind.assistant.domain.calc.CalcSaved
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -50,12 +51,7 @@ class CalcStore @Inject constructor(@ApplicationContext context: Context) {
             if (next == _saved.value) return@withLock
             _saved.value = next
             withContext(Dispatchers.IO) {
-                val tmp = File(dir, file.name + ".tmp")
-                tmp.writeText(Calc.encode(next))
-                if (!tmp.renameTo(file)) {
-                    file.delete()
-                    check(tmp.renameTo(file)) { "Couldn't save calc.json" }
-                }
+                Durable.writeText(file, Calc.encode(next), "calc.json")
             }
         }
     }

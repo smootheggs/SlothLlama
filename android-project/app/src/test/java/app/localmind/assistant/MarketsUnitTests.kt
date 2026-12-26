@@ -55,4 +55,21 @@ class MarketsUnitTests {
         val again = Markets.merge(data, Markets.parse(file("[]", "[$weeks]")), 2)
         assertEquals(40, again.positions.size)
     }
+
+    @Test
+    fun `the percentile is of net as a share of open interest, and out-of-line weeks are dropped`() {
+        // Net grows every week, but open interest grows faster: as a share, this week is the smallest.
+        val weeks = (0 until 30).joinToString(",") { i ->
+            val d = java.time.LocalDate.of(2026, 1, 6).plusWeeks(i.toLong())
+            val oi = if (i == 29) 2_000_000 else 400_000
+            """{"code":"088691","date":"$d","openInterest":$oi,"groups":{"Managed money":{"long":${100000 + i * 1000},"short":20000}}}"""
+        }
+        val shifted = """{"code":"088691","date":"2026-12-29","openInterest":50000,"groups":{"Managed money":{"long":210000,"short":20000}}}"""
+        val f = Markets.parse(file("[]", "[$weeks,$shifted]"))
+        assertEquals(30, f.positions.size)
+        val p = Markets.positions(Markets.merge(null, f, 1)).single()
+        assertEquals(109000L, p.net)
+        assertEquals(5.45, p.shareOfOi!!, 1e-9)
+        assertEquals(3, p.percentile)
+    }
 }

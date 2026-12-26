@@ -397,6 +397,16 @@ class EditionViewModel @Inject constructor(
     /** (2.66) How much of each corner story you know, by story key, once measured. */
     val coverage: StateFlow<Map<String, app.localmind.assistant.domain.study.Reading.Coverage>> = _coverage.asStateFlow()
 
+    private val readingPrefs = context.getSharedPreferences("corner_reading", android.content.Context.MODE_PRIVATE)
+    private val _countGrammar = MutableStateFlow(readingPrefs.getBoolean("count_grammar", false))
+    /** (2.68) Whether coverage counts grammar words (的, 嘅, le, de…); off unless you turn it on. Remembered. */
+    val countGrammar: StateFlow<Boolean> = _countGrammar.asStateFlow()
+
+    fun setCountGrammar(on: Boolean) {
+        _countGrammar.value = on
+        readingPrefs.edit().putBoolean("count_grammar", on).apply()
+    }
+
     /** (2.66) Measures a corner's stories (Mandarin, Cantonese, French) for their badges, once each. */
     fun measureCorner(corner: EdCorner) = viewModelScope.launch {
         val lang = CornerLanguage.of(corner.lang) ?: return@launch
@@ -418,8 +428,8 @@ class EditionViewModel @Inject constructor(
     )
 
     /**
-     * (2.66) Known means a flashcard FSRS expects to last three weeks or more, or a core word you
-     * marked known. Chinese words come from the dictionary's segmentation (names left out); French
+     * (2.66) Known means a flashcard FSRS expects to last three weeks or more (2.68: and that you'd
+     * still recall today with 80% or better), or a core word you marked known. Chinese words come from the dictionary's segmentation (names left out); French
      * words are matched to the Core words list's dictionary forms, so a plural or a tense counts as
      * the word.
      */
@@ -432,8 +442,11 @@ class EditionViewModel @Inject constructor(
             else -> return null
         }
         val cards = runCatching { flashcards.cards.first().filter { it.language == study } }.getOrDefault(emptyList())
+        val now = System.currentTimeMillis()
         val mature = cards.filter { c ->
-            (app.localmind.assistant.data.study.CardMemory.decode(c.memory)?.stability ?: 0.0) >= app.localmind.assistant.domain.study.Reading.KNOWN_STABILITY_DAYS
+            val m = app.localmind.assistant.data.study.CardMemory.decode(c.memory) ?: return@filter false
+            val days = ((now - m.lastReview) / 86_400_000.0).coerceAtLeast(0.0)
+            app.localmind.assistant.domain.study.Reading.isKnown(m.stability, app.localmind.assistant.data.study.Scheduler.retrievability(days, m.stability))
         }.map { it.term }
         if (lang.isChinese) {
             val speech = speech(lang)
@@ -447,7 +460,8 @@ class EditionViewModel @Inject constructor(
             val names = words.filter { it.reading?.firstOrNull()?.isUpperCase() == true }.map { it.text }.toSet()
             val found = words.mapIndexed { i, sg -> app.localmind.assistant.domain.study.Reading.Found(sg.text, i, sg.text.length) }
             val knownForms = known + words.filter { sg -> sg.traditional?.let { it in known } == true || sg.simplified?.let { it in known } == true }.map { it.text }
-            val cov = app.localmind.assistant.domain.study.Reading.coverage(found, knownForms, names)
+            val grammar = if (lang == CornerLanguage.MANDARIN) app.localmind.assistant.domain.study.GrammarWords.MANDARIN else app.localmind.assistant.domain.study.GrammarWords.CANTONESE
+            val cov = app.localmind.assistant.domain.study.Reading.coverage(found, knownForms, names, grammar)
             return Measured(cov, cov?.newWords?.map { it.first }?.toSet().orEmpty(), emptyList(), emptyList())
         }
         val list = runCatching { core.load(CoreLanguage.FRENCH) }.getOrNull() ?: return null
@@ -471,7 +485,8 @@ class EditionViewModel @Inject constructor(
         val all = titleTokens + paraTokens.flatten()
         val names = all.filter { it.third }.map { it.first }.toSet()
         val found = all.mapIndexed { i, t -> app.localmind.assistant.domain.study.Reading.Found(t.first, i, 1) }
-        val cov = app.localmind.assistant.domain.study.Reading.coverage(found, known, names)
+        val grammar = app.localmind.assistant.domain.study.GrammarWords.FRENCH.mapTo(HashSet()) { CoreWords.fold(it) }
+        val cov = app.localmind.assistant.domain.study.Reading.coverage(found, known, names, grammar)
         val fresh = cov?.newWords?.map { it.first }?.toSet().orEmpty()
         fun ranges(ts: List<Triple<String, IntRange, Boolean>>) = ts.filter { it.first in fresh }.map { it.second }
         return Measured(cov, fresh, paraTokens.map(::ranges), ranges(titleTokens))

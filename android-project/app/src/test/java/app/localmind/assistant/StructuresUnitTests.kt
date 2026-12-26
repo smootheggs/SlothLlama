@@ -56,4 +56,20 @@ class StructuresUnitTests {
         // An expired leg pays only its intrinsic value.
         assertEquals(50.0, Structures.totals(listOf(Leg(call, 1.0, 2600.0, 10.0, 0.2)), m, daysOn = 10.0).value, 1e-12)
     }
+
+    @Test
+    fun `a skew tilt moves the wings, not the forward`() {
+        val rr = Structures.preset(Structures.Preset.RISK_REVERSAL, m, 30.0, 0.16)
+        val flat = Structures.grid(rr, m, listOf(0.0), listOf(0.0), 0.0)[0][0].pnl
+        val up = Structures.grid(rr, m, listOf(0.0), listOf(0.0), 0.0, skew = 0.02)[0][0].pnl
+        val down = Structures.grid(rr, m, listOf(0.0), listOf(0.0), 0.0, skew = -0.02)[0][0].pnl
+        assertEquals(0.0, flat, 1e-9)
+        // Long the call above the forward, short the put below: a call-side tilt pays, a put-side one costs.
+        assertTrue(up > 0 && down < 0)
+        // A straddle at the forward barely notices.
+        val straddle = Structures.preset(Structures.Preset.STRADDLE, m, 30.0, 0.16)
+        assertEquals(0.0, Structures.grid(straddle, m, listOf(0.0), listOf(0.0), 0.0, skew = 0.02)[0][0].pnl, 1e-6)
+        // Vols never go below the floor, however steep the tilt.
+        assertTrue(Structures.totals(rr, m, skew = -5.0).value.isFinite())
+    }
 }

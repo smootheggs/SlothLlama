@@ -1,6 +1,7 @@
 package app.localmind.assistant.data.later
 
 import android.content.Context
+import app.localmind.assistant.data.files.Durable
 import app.localmind.assistant.data.lobster.LobsterCatch
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -174,12 +175,7 @@ class ReadingList @Inject constructor(@ApplicationContext context: Context) {
     }
 
     private fun save(list: List<LaterItem>) {
-        val tmp = File(dir, "index.json.tmp")
-        tmp.writeText(json.encodeToString(LIST, list))
-        if (!tmp.renameTo(index)) {
-            index.delete()
-            tmp.renameTo(index)
-        }
+        Durable.writeText(index, json.encodeToString(LIST, list), "the reading list")
         _items.value = list
     }
 

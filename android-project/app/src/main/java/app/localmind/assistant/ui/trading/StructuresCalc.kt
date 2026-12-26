@@ -111,7 +111,9 @@ internal fun StructuresCalc(inputs: CalcInputs, facts: DeskFacts?): Sheet? {
     val breakevens = Structures.breakevens(list, market, spots)
     val on = inputs.get("st.on", "7")
     val daysOn = when (on) { "0" -> 0.0; "30" -> 30.0; "exp" -> first; else -> 7.0 }
-    val grid = Structures.grid(list, market, SPOT_MOVES, VOL_MOVES, daysOn)
+    val skewKey = inputs.get("st.skew", "0").takeIf { it in SKEWS } ?: "0"
+    val skew = skewKey.toDouble() / 100
+    val grid = Structures.grid(list, market, SPOT_MOVES, VOL_MOVES, daysOn, skew)
 
     val inputsOut = mutableListOf(
         "Spot" to plain(market.spot), "Rate (continuous)" to pct(market.r), "Second rate (continuous)" to pct(market.q)
@@ -124,20 +126,24 @@ internal fun StructuresCalc(inputs: CalcInputs, facts: DeskFacts?): Sheet? {
         "Breakeven at first expiry" to (breakevens.joinToString(", ") { plain(it, 1) }.ifEmpty { "none from −30% to +30%" })
     )
     val gridNote = buildString {
-        appendLine("P&L ${onLabel(on, first)} against today's value (rows: vol move in points; columns: spot move):")
+        appendLine("P&L ${onLabel(on, first)} against today's value (rows: vol move in points; columns: spot move)" +
+            (if (skew != 0.0) ", with the smile tilted ${skewLabel(skewKey)} vol points per 10% above the forward (the same down below it):" else ":"))
         appendLine("vol \\ spot  " + SPOT_MOVES.joinToString("  ") { pctMove(it) })
         grid.forEachIndexed { r, row -> appendLine(volMove(VOL_MOVES[r]) + "  " + row.joinToString("  ") { whole(it.pnl) }) }
     }.trimEnd()
     return Sheet(
         "Option structure", inputsOut, results,
         note = "European legs, Garman–Kohlhagen; days / 365, rates continuous. An expired leg is worth what it pays.\n$gridNote",
-        extra = { wide -> StressAndPayoff(inputs, on, first, grid, list, market, spots, breakevens, wide) }
+        extra = { wide -> StressAndPayoff(inputs, on, skewKey, first, grid, list, market, spots, breakevens, wide) }
     )
 }
 
 private const val MAX_LEGS = 4
 private val SPOT_MOVES = listOf(-0.10, -0.05, -0.02, 0.0, 0.02, 0.05, 0.10)
 private val VOL_MOVES = listOf(0.05, 0.02, 0.0, -0.02, -0.05)
+/** (2.68) Skew tilts, vol points per 10% of log-moneyness from the forward. */
+private val SKEWS = listOf("-2", "-1", "0", "1", "2")
+private fun skewLabel(k: String) = if (k == "0") "0" else (if (k.startsWith("-")) "−" + k.drop(1) else "+$k")
 /** On a phone the grid keeps the middle five spot moves. */
 private val PHONE_COLUMNS = 1..5
 
@@ -255,7 +261,7 @@ private fun NumberField(key: String, label: String, value: String, onNumber: (Do
 
 @Composable
 private fun StressAndPayoff(
-    inputs: CalcInputs, on: String, first: Double, grid: List<List<Structures.Cell>>,
+    inputs: CalcInputs, on: String, skew: String, first: Double, grid: List<List<Structures.Cell>>,
     legs: List<Structures.Leg>, m: Structures.Market, spots: List<Double>, breakevens: List<Double>, wide: Boolean
 ) {
     SubLabel("P&L ${onLabel(on, first)}")
@@ -264,6 +270,11 @@ private fun StressAndPayoff(
         listOf("0" to "Today", "7" to "+7d", "30" to "+30d", "exp" to "Expiry").forEach { (k, label) ->
             Pill(label, selected = on == k, quiet = true, small = true) { inputs.set("st.on", k) }
         }
+    }
+    // (2.68) A skew move with the vol move: negative lifts the low strikes (puts in gold, say), positive the high ones.
+    Text("Skew tilt: vol points per 10% from the forward, up above it and down below (negative the other way).", color = P.Faint, style = SlothType.Small, modifier = Modifier.padding(top = 8.dp))
+    Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        SKEWS.forEach { k -> Pill(skewLabel(k), selected = skew == k, quiet = true, small = true) { inputs.set("st.skew", k) } }
     }
     val columns = if (wide) SPOT_MOVES.indices else PHONE_COLUMNS
     Column(Modifier.padding(top = 10.dp).fillMaxWidth()) {

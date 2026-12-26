@@ -1,6 +1,7 @@
 package app.localmind.assistant.data.trading
 
 import android.content.Context
+import app.localmind.assistant.data.files.Durable
 import app.localmind.assistant.domain.trading.Idea
 import app.localmind.assistant.domain.trading.IdeaDraft
 import app.localmind.assistant.domain.trading.IdeaNote
@@ -180,14 +181,7 @@ class IdeaBook @Inject constructor(@ApplicationContext context: Context) {
         }
     }
 
-    private fun writeAtomic(text: String) {
-        val tmp = File(file.parentFile, file.name + ".tmp")
-        tmp.writeText(text)
-        if (!tmp.renameTo(file)) {
-            file.delete()
-            check(tmp.renameTo(file)) { "Couldn't save the idea book" }
-        }
-    }
+    private fun writeAtomic(text: String) = Durable.writeText(file, text, "the idea book")
 
     companion object {
         /** The longest a written field is kept, and a kept rule card. */

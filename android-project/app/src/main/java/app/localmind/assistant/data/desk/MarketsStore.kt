@@ -1,6 +1,7 @@
 package app.localmind.assistant.data.desk
 
 import android.content.Context
+import app.localmind.assistant.data.files.Durable
 import app.localmind.assistant.domain.desk.Markets
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
@@ -67,12 +68,5 @@ class MarketsStore @Inject constructor(@ApplicationContext context: Context) {
         }
     }
 
-    private fun writeAtomic(target: File, text: String) {
-        val tmp = File(target.parentFile, target.name + ".tmp")
-        tmp.writeText(text)
-        if (!tmp.renameTo(target)) {
-            target.delete()
-            check(tmp.renameTo(target)) { "Couldn't save ${target.name}" }
-        }
-    }
+    private fun writeAtomic(target: File, text: String) = Durable.writeText(target, text)
 }

@@ -98,6 +98,9 @@ object Markets {
     private fun cleanWeek(w: PositionWeek): PositionWeek? {
         if (w.code !in BY_CODE || !validDate(w.date) || w.openInterest !in 0..100_000_000) return null
         val groups = w.groups.filter { (g, v) -> g in GROUPS && v.long in 0..100_000_000 && v.short in 0..100_000_000 }
+        // (2.68) A group's longs or shorts can't be more than the whole open interest: a week where
+        // one is has been read out of line, and is dropped rather than shown.
+        if (groups.values.any { it.long > w.openInterest || it.short > w.openInterest }) return null
         return if (groups.isEmpty()) null else PositionWeek(w.code, w.date, w.openInterest, groups)
     }
 
@@ -169,8 +172,14 @@ object Markets {
         val date: String,
         val net: Long,
         val change: Long?,
-        /** Share of the last three years' weeks (at least half a year of them) with a net at or below this one, 0–100. */
+        /**
+         * Share of the last three years' weeks (at least half a year of them) whose net, as a share
+         * of that week's open interest, is at or below this week's, 0–100. (2.68) Measured against
+         * open interest so a market that has grown or shrunk is compared with itself fairly.
+         */
         val percentile: Int?,
+        /** This week's net as a percentage of open interest; null when open interest is nil. */
+        val shareOfOi: Double?,
         val long: Long,
         val short: Long,
         val openInterest: Long,
@@ -178,19 +187,21 @@ object Markets {
         val history: Map<String, List<Pair<String, Long>>>
     )
 
+    private fun share(net: Long, openInterest: Long): Double? = if (openInterest > 0) net * 100.0 / openInterest else null
+
     fun positions(d: Data?): List<Position> {
         val all = d?.positions ?: return emptyList()
         return CONTRACTS.mapNotNull { c ->
             val weeks = all.filter { it.code == c.code }.sortedBy { it.date }
             val last = weeks.lastOrNull() ?: return@mapNotNull null
             val head = last.groups[c.headline] ?: return@mapNotNull null
-            val nets = weeks.mapNotNull { w -> w.groups[c.headline]?.net }
-            val window = nets.takeLast(156)
-            val pct = if (window.size >= 26) (window.count { it <= head.net } * 100 / window.size) else null
+            val share = share(head.net, last.openInterest)
+            val window = weeks.mapNotNull { w -> w.groups[c.headline]?.let { g -> share(g.net, w.openInterest) } }.takeLast(156)
+            val pct = if (share != null && window.size >= 26) (window.count { it <= share } * 100 / window.size) else null
             val before = weeks.getOrNull(weeks.size - 2)?.groups?.get(c.headline)?.net
             val groups = weeks.flatMap { it.groups.keys }.toSortedSet()
             Position(
-                c, last.date, head.net, before?.let { head.net - it }, pct, head.long, head.short, last.openInterest,
+                c, last.date, head.net, before?.let { head.net - it }, pct, share, head.long, head.short, last.openInterest,
                 groups.associateWith { g -> weeks.mapNotNull { w -> w.groups[g]?.let { w.date to it.net } } }
             )
         }

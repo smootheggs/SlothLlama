@@ -67,6 +67,7 @@ fun CornerStoryScreen(view: StoryView, vm: EditionViewModel, onBack: () -> Unit)
     var english by rememberSaveable(view.story.url) { mutableStateOf(false) }
     // (2.66) Underline the words you don't know yet (instead of the level underline).
     var showNew by rememberSaveable { mutableStateOf(false) }
+    val countGrammar by vm.countGrammar.collectAsStateWithLifecycle()
     val speaker = rememberTutorSpeaker()
     val lang = view.language
     val speech = when (lang) {
@@ -128,7 +129,7 @@ fun CornerStoryScreen(view: StoryView, vm: EditionViewModel, onBack: () -> Unit)
                             listOf(view.story.outlet, "read on the tablet").filter { it.isNotBlank() }.joinToString(" · "),
                             color = P.Faint, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp)
                         )
-                        view.coverage?.let { c -> CoverageLine(c, showNew) { showNew = !showNew } }
+                        view.coverage?.let { c -> CoverageLine(c, showNew, countGrammar, { showNew = !showNew }, { vm.setCountGrammar(!countGrammar) }) }
                     }
 
                     if (view.paras.isEmpty()) {
@@ -201,21 +202,30 @@ fun CornerStoryScreen(view: StoryView, vm: EditionViewModel, onBack: () -> Unit)
 
 /**
  * (2.66) "89% known · 6 new words", and the switch that underlines the new ones. Known: a
- * flashcard you'll remember for three weeks or more, or a core word you've marked known.
+ * flashcard you'll remember for three weeks or more and would still recall today, or a core word
+ * you've marked known. (2.68) Grammar words are left out of the share unless counted.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun CoverageLine(c: app.localmind.assistant.domain.study.Reading.Coverage, showNew: Boolean, onToggle: () -> Unit) {
+private fun CoverageLine(
+    c: app.localmind.assistant.domain.study.Reading.Coverage,
+    showNew: Boolean,
+    countGrammar: Boolean,
+    onToggle: () -> Unit,
+    onCountGrammar: () -> Unit
+) {
     val new = c.newWords.size
     FlowRow(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(
-            "${knownPercent(c.known)} known · $new new ${if (new == 1) "word" else "words"}",
+            "${knownPercent(c.share(countGrammar))} known · $new new ${if (new == 1) "word" else "words"}",
             color = P.Muted, style = app.localmind.assistant.ui.theme.SlothType.Small
         )
         if (new > 0) Pill("Show new words", selected = showNew, quiet = true, small = true, onClick = onToggle)
+        if (c.grammarWords > 0) Pill("Count grammar words", selected = countGrammar, quiet = true, small = true, onClick = onCountGrammar)
     }
     Text(
-        "Known: flashcards you'll remember for three weeks or more, and core words you've marked known.",
+        "Known: flashcards you'll remember for three weeks or more and would still recall today, and core words you've marked known." +
+            if (countGrammar) "" else " Grammar words (particles, articles, pronouns) aren't counted.",
         color = P.Faint, style = app.localmind.assistant.ui.theme.SlothType.Small, modifier = Modifier.padding(top = 4.dp)
     )
 }

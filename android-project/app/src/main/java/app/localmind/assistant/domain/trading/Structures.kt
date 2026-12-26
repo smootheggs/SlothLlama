@@ -1,6 +1,7 @@
 package app.localmind.assistant.domain.trading
 
 import kotlin.math.abs
+import kotlin.math.ln
 
 /**
  * (2.65) Option structures as a metals or FX desk trades them: two to four legs on one
@@ -22,8 +23,13 @@ object Structures {
     /** One cell of the grid: the spot and vol moves, the structure's value there, and its change from today. */
     data class Cell(val spotMove: Double, val volMove: Double, val value: Double, val pnl: Double)
 
-    /** [legs] valued at [m], [daysOn] days from now, with [volMove] added to every leg's vol (in vol points / 100). */
-    fun totals(legs: List<Leg>, m: Market, daysOn: Double = 0.0, volMove: Double = 0.0): Totals {
+    /**
+     * [legs] valued at [m], [daysOn] days from now, with [volMove] added to every leg's vol (in vol
+     * points / 100). (2.68) [skew] tilts the smile linearly in log-moneyness: each leg's vol also
+     * moves by skew × ln(K / F) / 0.10, F its forward at [m], so a skew of +0.01 lifts a strike 10%
+     * above the forward by a vol point and lowers one 10% below by one. Vols never go below 0.1%.
+     */
+    fun totals(legs: List<Leg>, m: Market, daysOn: Double = 0.0, volMove: Double = 0.0, skew: Double = 0.0): Totals {
         var v = 0.0; var d = 0.0; var g = 0.0; var ve = 0.0; var th = 0.0; var rh = 0.0
         for (l in legs) {
             val left = l.days - daysOn
@@ -33,7 +39,8 @@ object Structures {
                 d += l.qty * if (l.kind == OptionsMath.Kind.CALL) (if (m.spot > l.strike) 1.0 else 0.0) else (if (m.spot < l.strike) -1.0 else 0.0)
                 continue
             }
-            val p = OptionsMath.price(l.kind, m.spot, l.strike, left / 365.0, m.r, m.q, (l.vol + volMove).coerceAtLeast(MIN_VOL))
+            val tilt = if (skew == 0.0) 0.0 else skew * ln(l.strike / OptionsMath.forward(m.spot, left / 365.0, m.r, m.q)) / 0.10
+            val p = OptionsMath.price(l.kind, m.spot, l.strike, left / 365.0, m.r, m.q, (l.vol + volMove + tilt).coerceAtLeast(MIN_VOL))
             v += l.qty * p.price; d += l.qty * p.delta; g += l.qty * p.gamma; ve += l.qty * p.vega; th += l.qty * p.theta; rh += l.qty * p.rho
         }
         return Totals(v, d, g, ve, th, rh)
@@ -41,13 +48,14 @@ object Structures {
 
     /**
      * The stress grid: each of [spotMoves] (fractions: −0.10 for −10%) against each of
-     * [volMoves] (vol points / 100), [daysOn] days from now; P&L against today's value.
+     * [volMoves] (vol points / 100), [daysOn] days from now, with the smile tilted by [skew] (see
+     * [totals]); P&L against today's value at today's vols.
      */
-    fun grid(legs: List<Leg>, m: Market, spotMoves: List<Double>, volMoves: List<Double>, daysOn: Double): List<List<Cell>> {
+    fun grid(legs: List<Leg>, m: Market, spotMoves: List<Double>, volMoves: List<Double>, daysOn: Double, skew: Double = 0.0): List<List<Cell>> {
         val today = totals(legs, m).value
         return volMoves.map { dv ->
             spotMoves.map { ds ->
-                val v = totals(legs, m.copy(spot = m.spot * (1 + ds)), daysOn, dv).value
+                val v = totals(legs, m.copy(spot = m.spot * (1 + ds)), daysOn, dv, skew).value
                 Cell(ds, dv, v, v - today)
             }
         }

@@ -1102,6 +1102,7 @@ private fun Corners(
     val traditional by vm.traditional.collectAsStateWithLifecycle()
     // (2.66) How much of each story you know, measured in the background for the corner shown.
     val known by vm.coverage.collectAsStateWithLifecycle()
+    val countGrammar by vm.countGrammar.collectAsStateWithLifecycle()
     LaunchedEffect(corner.lang, corner.stories.size) { vm.measureCorner(corner) }
     SectionHead("Language corners", "the day's biggest stories in each", modifier = modifier)
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -1134,7 +1135,7 @@ private fun Corners(
             if (lang?.isChinese == true && segs != null) RubyText(segs, readings, traditional, 24.sp)
             else Text(st.title, color = P.Text, fontSize = 18.sp, lineHeight = 24.sp, fontFamily = SERIF)
             if (st.summary.isNotBlank()) Text(st.summary, color = P.Muted, fontSize = 14.sp, lineHeight = 20.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            val share = known[Editions.storyKey(st)]?.let { c -> "${knownPercent(c.known)} known · ${c.newWords.size} new" }
+            val share = known[Editions.storyKey(st)]?.let { c -> "${knownPercent(c.share(countGrammar))} known · ${c.newWords.size} new" }
             val small = listOfNotNull(Editions.smallPrint(st, now), share, if (st.paras.isNotEmpty()) "read it here ›" else "headline only").filter { it.isNotBlank() }.joinToString(" · ")
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(small, color = P.Faint, fontSize = 13.sp)

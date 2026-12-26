@@ -1,6 +1,7 @@
 package app.localmind.assistant.data.books
 
 import android.content.Context
+import app.localmind.assistant.data.files.Durable
 import app.localmind.assistant.domain.books.Book
 import app.localmind.assistant.domain.books.Gist
 import app.localmind.assistant.domain.books.Kinds
@@ -233,12 +234,5 @@ class BookShelf @Inject constructor(@ApplicationContext context: Context) {
         private const val MAX_SHELF_NAME = 40
     }
 
-    private fun writeAtomic(text: String) {
-        val tmp = File(file.parentFile, file.name + ".tmp")
-        tmp.writeText(text)
-        if (!tmp.renameTo(file)) {
-            file.delete()
-            check(tmp.renameTo(file)) { "Couldn't save the shelf" }
-        }
-    }
+    private fun writeAtomic(text: String) = Durable.writeText(file, text, "the shelf")
 }
