@@ -67,7 +67,14 @@ goes out on the web, and brings back what it finds for SlothLlama to read offlin
   aside is still read but brings nothing into the paper, with a note in it; a spike comes back
   after two clean reads, a move or markers only when you let it back in (which starts its record
   again). Test now reads it at once (not when offline or paused). Feeds are added and removed in
-  SlothLlama.
+  SlothLlama. (1.42) Which part of a host a site owns comes from the **Public Suffix List**
+  (publicsuffix.org, MPL-2.0, its private section included: a blogspot.com or github.io site is
+  its own), bundled as `assets/psl` at a commit and SHA-256 in `PINNED` (a unit test checks the
+  file against it; `scripts/update-psl.sh <commit>` refreshes both). A feed has also *moved*
+  when its stories, which used to link mostly to one site, now mostly link to one none of its
+  earlier fetches did (aggregators, whose links vary, aren't judged this way). A move's button
+  names the site you're accepting ("Accept the new site: …"), a marked feed's is "Clear the
+  warning and resume", a spike's "Let it back in".
   Since 1.26 a story keeps **every outlet's own article** (not just their names): up to 24 for a
   top story, 8 for a section's. Each top story is **searched for by its own words** in Google News
   to find who else carried it, and with the time left after the paper is read clean, up to three
@@ -137,6 +144,11 @@ New in 1.15:
   (`ModelUpdates`). A changed SHA-256 for your file, or a .gguf the repo didn't have, is told
   once, as a `model-update` catch that SlothLlama shows at the top of its Models page; nothing
   is downloaded until you tap Fetch it there, which sends an ordinary model order.
+  (1.42) **Pinned to a commit**: an order reads the repository's latest commit on main first and
+  then the file list and the files at that commit (`/tree/<commit>`, `/resolve/<commit>/…`), so
+  what was checked is what's fetched. A notice carries its commit, author, date and title, and
+  Fetch it orders exactly that commit (a `"revision"` in the order; only `main` or 40 hex is ever
+  put in a URL). A repository whose latest commit is the one you brought isn't read further.
 
 New in 1.13.1:
 
@@ -259,6 +271,10 @@ stories that went up to the top (`inTop`), so they reach Later too.
   words meant only for a model don't travel. A request follows at most five redirects, each
   checked for a public address. Searches built from headlines take plain words only (no dots,
   no operators, no exclusions, nothing over 24 characters), and only ever go to Google News.
+  (1.42) Also text hidden by the page's own stylesheet: a class that a `<style>` rule hides
+  (`display: none`, `font-size: 0`, clipped to nothing…; plain class selectors only, read as
+  text and never applied) and the usual screen-reader classes (`sr-only`, `visually-hidden`…).
+  HTML comments never reach a clean copy (only text nodes are read).
 - The radio (1.21) plays only HTTPS streams, through the same connection as everything else
   (public addresses only, redirects stay on HTTPS), with Media3's own players. Its service isn't
   exported; the notification, lock screen and headphones may only press its buttons, and it

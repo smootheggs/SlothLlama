@@ -1219,7 +1219,10 @@ class Engine(private val lobster: Lobster) {
                     val name = org.jsoup.Jsoup.parse(page.text).title().substringBefore(" - ").substringBefore(" | ").trim().take(60)
                     name.ifBlank { Web.site(page.url) } to Editions.listing(page.text, page.url, want * 3)
                 }
-                if (url in tracked) fetch = FeedHealth.Fetch(System.currentTimeMillis(), true, result.second.size, FeedHealth.hostOf(page.url), FeedHealth.markersIn(page.text))
+                if (url in tracked) {
+                    val (top, share) = FeedHealth.linkTopOf(result.second.map { it.link })
+                    fetch = FeedHealth.Fetch(System.currentTimeMillis(), true, result.second.size, FeedHealth.hostOf(page.url), FeedHealth.markersIn(page.text), top, share)
+                }
                 result
             } catch (e: CancellationException) {
                 throw e
@@ -1286,8 +1289,9 @@ class Engine(private val lobster: Lobster) {
         val fetch = try {
             val page = Web.get(url)
             val feed = Feeds.parse(page.text, Web.site(page.url))
-            val items = if (feed.items.isNotEmpty() || !page.isHtml) feed.items.size else Editions.listing(page.text, page.url, 60).size
-            FeedHealth.Fetch(System.currentTimeMillis(), true, items, FeedHealth.hostOf(page.url), FeedHealth.markersIn(page.text))
+            val items = if (feed.items.isNotEmpty() || !page.isHtml) feed.items else Editions.listing(page.text, page.url, 60)
+            val (top, share) = FeedHealth.linkTopOf(items.map { it.link })
+            FeedHealth.Fetch(System.currentTimeMillis(), true, items.size, FeedHealth.hostOf(page.url), FeedHealth.markersIn(page.text), top, share)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -1799,7 +1803,12 @@ class Engine(private val lobster: Lobster) {
         val ask = ModelFetch.parse(job.text)
             ?: throw WebException("Name a Hugging Face repository, then the .gguf file: owner/repo file.gguf")
         if (!mailbox.isReady()) throw WebException("Models go to SlothLlama through the mailbox: pair the two apps first")
-        val tree = ModelFetch.parseTree(Web.get(ModelFetch.treeUrl(ask.repo), asBrowser = false, maxBytes = 8L * 1024 * 1024).text)
+        // (1.42) One commit for the list and the files: the one the order names, else main's latest.
+        val commit = ask.revision?.takeIf { it != "main" } ?: runCatching {
+            ModelFetch.parseLatestCommit(Web.get(ModelFetch.commitsUrl(ask.repo), asBrowser = false, maxBytes = 2L * 1024 * 1024).text)?.id
+        }.getOrNull().also { if (it == null) store.log("model", "Fetching at main", "${ask.repo}: Hugging Face didn't give its latest commit") }
+        val rev = commit ?: "main"
+        val tree = ModelFetch.parseTree(Web.get(ModelFetch.treeUrl(ask.repo, rev), asBrowser = false, maxBytes = 8L * 1024 * 1024).text)
         if (tree.isEmpty()) throw WebException("Hugging Face lists no files for ${ask.repo} (is it public, and spelled right?)")
         if (ask.file == null) {
             val files = ModelFetch.ggufs(tree)
@@ -1838,7 +1847,7 @@ class Engine(private val lobster: Lobster) {
                 var lastBeat = 0L
                 val result = try {
                     mailbox.openModelPart(f.name, append = from > 0).use { out ->
-                        Web.download(ModelFetch.fileUrl(ask.repo, f.path), from, maxBytes = f.size, sink = { b, n ->
+                        Web.download(ModelFetch.fileUrl(ask.repo, f.path, rev), from, maxBytes = f.size, sink = { b, n ->
                             out.write(b, 0, n)
                             from += n
                             val now = System.currentTimeMillis()
@@ -1888,8 +1897,8 @@ class Engine(private val lobster: Lobster) {
         // (1.40) Remembered for the weekly look for a newer file, with the files the repository has now.
         val main0 = entries.first()
         val seenNow = tree.map { it.path }.filter(ModelFetch::validPath).toSet()
-        store.update { s -> s.copy(brought = ModelUpdates.remember(s.brought, ModelUpdates.Brought(ask.repo, main0.path, main0.sha256, seenNow))) }
-        val ready = ModelFetch.Ready(ask.repo, entries)
+        store.update { s -> s.copy(brought = ModelUpdates.remember(s.brought, ModelUpdates.Brought(ask.repo, main0.path, main0.sha256, seenNow, commit.orEmpty()))) }
+        val ready = ModelFetch.Ready(ask.repo, entries, commit.orEmpty())
         val main = entries.first()
         val text = "${main.name} (${ModelFetch.progress(main.size, 0)}) from ${ask.repo} is in the mailbox's models folder, " +
             "and its SHA-256 matches the one Hugging Face publishes." +
@@ -1919,8 +1928,14 @@ class Engine(private val lobster: Lobster) {
         val seenNow = HashMap<String, Set<String>>()
         for (repo in s.brought.map { it.repo }.distinct().take(ModelUpdates.MAX_REPOS)) {
             if (lobster.isPaused()) return
+            // (1.42) The latest commit first: unchanged since we brought it, nothing to read; else
+            // the list at that commit, and its author, date and title go on the card.
+            val latest = runCatching {
+                ModelFetch.parseLatestCommit(Web.get(ModelFetch.commitsUrl(repo), asBrowser = false, maxBytes = 2L * 1024 * 1024).text)
+            }.getOrNull()
+            if (latest != null && s.brought.filter { it.repo == repo }.all { it.commit == latest.id }) continue
             val tree = try {
-                ModelFetch.parseTree(Web.get(ModelFetch.treeUrl(repo), asBrowser = false, maxBytes = 8L * 1024 * 1024).text)
+                ModelFetch.parseTree(Web.get(ModelFetch.treeUrl(repo, latest?.id ?: "main"), asBrowser = false, maxBytes = 8L * 1024 * 1024).text)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -1931,6 +1946,7 @@ class Engine(private val lobster: Lobster) {
             seenNow[repo] = tree.map { it.path }.filter(ModelFetch::validPath).toSet()
             s.brought.filter { it.repo == repo }.forEach { b ->
                 updates += ModelUpdates.check(b, tree).filter { ModelUpdates.key(it) !in told }
+                    .map { u -> if (latest == null) u else u.copy(commit = latest.id, by = latest.by, at = latest.at, title = latest.title) }
             }
         }
         val fresh = updates.distinctBy(ModelUpdates::key)

@@ -104,4 +104,21 @@ class FeedHealthTests {
         assertEquals(listOf("bb"), again.map { it.sha256 })
         assertTrue(ModelUpdates.encode(ModelUpdates.Notice(1, u)).contains("\"kind\":\"NEW\""))
     }
+
+    @Test
+    fun `orders and checks are pinned to one commit (1_42)`() {
+        val c = "0123456789abcdef0123456789abcdef01234567"
+        assertEquals("https://huggingface.co/a/b/resolve/$c/m.gguf", ModelFetch.fileUrl("a/b", "m.gguf", c))
+        // Anything but main or a full commit id never reaches a URL.
+        assertEquals("https://huggingface.co/a/b/resolve/main/m.gguf", ModelFetch.fileUrl("a/b", "m.gguf", "../../x"))
+        assertEquals(c, ModelFetch.parse("{\"repo\":\"a/b\",\"file\":\"m.gguf\",\"revision\":\"$c\"}")!!.revision)
+        assertNull(ModelFetch.parse("{\"repo\":\"a/b\",\"file\":\"m.gguf\",\"revision\":\"abc\"}"))
+        val commit = ModelFetch.parseLatestCommit(
+            "[{\"id\":\"$c\",\"title\":\"Upload\\u202e new\\nweights\",\"authors\":[{\"user\":\"someone\"}],\"date\":\"2026-12-20T10:00:00.000Z\"},{\"id\":\"x\"}]"
+        )!!
+        assertEquals(c, commit.id)
+        assertEquals("someone", commit.by)
+        assertEquals("Upload new weights", commit.title)
+        assertNull(ModelFetch.parseLatestCommit("[{\"id\":\"not-a-commit\"}]"))
+    }
 }

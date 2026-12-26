@@ -37,9 +37,14 @@ object Readable {
         val title = doc.select("meta[property=og:title]").attr("content").ifBlank { doc.title() }.trim()
             .ifBlank { doc.selectFirst("h1")?.text().orEmpty() }
             .ifBlank { Web.site(baseUrl) }
+        // (1.42) Classes the page's own stylesheets hide (.sr-only, font-size: 0…), read before the
+        // <style> blocks go with the rest of the junk. HTML comments never reach a clean copy:
+        // only text nodes are read.
+        val hiddenClasses = HIDDEN_CLASS_NAMES + doc.select("style").flatMap { hiddenClassesIn(it.data()) }
         doc.select(JUNK).remove()
         // (1.38) Text a reader can't see is never kept: a page can hide words meant for a model.
         doc.select("[style]").filter { hiddenByStyle(it.attr("style")) }.forEach { it.remove() }
+        hiddenClasses.distinct().take(MAX_HIDDEN_CLASSES).forEach { c -> doc.getElementsByClass(c).remove() }
         val root = mainPart(doc)
         val (lines, asides) = blocks(root)
         return ReadablePage(title, lines, asides)
@@ -51,7 +56,33 @@ object Readable {
     )
 
     /** (1.38) Whether an inline [style] hides its element: display none, visibility hidden, opacity 0, or no size of text. */
-    fun hiddenByStyle(style: String): Boolean = HIDDEN_STYLE.containsMatchIn(style)
+    fun hiddenByStyle(style: String): Boolean = HIDDEN_STYLE.containsMatchIn(style) || clipped(style)
+
+    /** (1.42) The "screen reader only" pattern: clipped to nothing, or a 1 px box. */
+    private fun clipped(style: String): Boolean {
+        val s = style.lowercase().replace(Regex("\\s+"), "")
+        if ("clip:rect(0" in s || "clip:rect(1px,1px,1px,1px)" in s || "clip-path:inset(50%)" in s) return true
+        return Regex("(?:^|;)width:(?:0|1px)(?:!important)?(?:;|$)").containsMatchIn(s) &&
+            Regex("(?:^|;)height:(?:0|1px)(?:!important)?(?:;|$)").containsMatchIn(s) && "overflow:hidden" in s
+    }
+
+    /** (1.42) Class names that hide text by convention, whatever the stylesheet says. */
+    private val HIDDEN_CLASS_NAMES = listOf("sr-only", "visually-hidden", "visuallyhidden", "screen-reader-text", "a11y-hidden", "u-hidden", "is-hidden", "d-none")
+    private const val MAX_HIDDEN_CLASSES = 200
+    private val SAFE_CLASS = Regex("[A-Za-z_][A-Za-z0-9_-]{0,63}")
+    private val RULE = Regex("([^{}]{1,500})\\{([^{}]{0,2000})}")
+
+    /**
+     * (1.42) The classes a stylesheet hides: rules whose selector is a single class (".x",
+     * "span.x", ".a, .b") and whose declarations hide it as [hiddenByStyle] would inline. Read as
+     * text, never applied; anything more involved than a plain class is left alone.
+     */
+    fun hiddenClassesIn(css: String): List<String> =
+        RULE.findAll(css.take(200_000)).filter { hiddenByStyle(it.groupValues[2]) }.flatMap { m ->
+            m.groupValues[1].split(',').mapNotNull { sel ->
+                Regex("^\\s*[a-z]*\\.([A-Za-z0-9_-]+)\\s*$").find(sel)?.groupValues?.get(1)?.takeIf { SAFE_CLASS.matches(it) }
+            }
+        }.toList()
 
     /** The part of the page with the most paragraph text: the article itself. */
     private fun mainPart(doc: Document): Element {

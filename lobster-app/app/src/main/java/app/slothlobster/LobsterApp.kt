@@ -23,5 +23,10 @@ class LobsterApp : Application(), Configuration.Provider {
         Notifier.channels(this)
         app.slothlobster.radio.RadioAlarm.channel(this)
         LobsterWorker.schedule(this)
+        // (1.42) The Public Suffix List, read once off the main thread (FeedHealth falls back to a
+        // short built-in list until it's in).
+        Thread {
+            runCatching { assets.open("psl/public_suffix_list.dat").bufferedReader().use { app.slothlobster.jobs.Psl.install(it.readText()) } }
+        }.apply { name = "psl"; isDaemon = true }.start()
     }
 }

@@ -16,14 +16,19 @@ import kotlinx.serialization.json.longOrNull
 object ModelFetch {
 
     /** What an order asks for: a repository, and a model file and a vision file (either may be missing). */
-    data class Ask(val repo: String, val file: String?, val vision: String?)
+    /** (1.42) [revision]: the commit to fetch at (40 hex), when the order names one (a newer-file notice's Fetch it). */
+    data class Ask(val repo: String, val file: String?, val vision: String?, val revision: String? = null)
+
+    /** (1.42) A commit on Hugging Face: its id, who made it, when (ISO date as given), and its title. */
+    @Serializable
+    data class Commit(val id: String, val by: String = "", val at: String = "", val title: String = "")
 
     /** A file Hugging Face lists, with the SHA-256 it publishes (its LFS id). */
     data class Entry(val path: String, val size: Long, val sha256: String?)
 
     /** What SlothLlama is sent: model.json in a "model" catch (and "model-list" for a listing). */
     @Serializable
-    data class Ready(val repo: String, val files: List<ReadyFile>)
+    data class Ready(val repo: String, val files: List<ReadyFile>, val commit: String = "")
 
     @Serializable
     data class ReadyFile(val name: String, val path: String, val size: Long, val sha256: String, val role: String)
@@ -63,7 +68,7 @@ object ModelFetch {
         val ask = if (t.startsWith("{")) {
             val o = runCatching { json.parseToJsonElement(t) as JsonObject }.getOrNull() ?: return null
             fun s(k: String) = (o[k] as? JsonPrimitive)?.contentOrNull?.trim()?.takeIf { it.isNotEmpty() }
-            Ask(s("repo") ?: return null, s("file"), s("vision"))
+            Ask(s("repo") ?: return null, s("file"), s("vision"), s("revision"))
         } else {
             val words = t.split(Regex("\\s+")).filter { it.isNotEmpty() }
             val first = words.firstOrNull() ?: return null
@@ -75,6 +80,7 @@ object ModelFetch {
         if (ask.file != null && !validPath(ask.file)) return null
         if (ask.vision != null && !validPath(ask.vision)) return null
         if (ask.file != null && ask.vision != null && localName(ask.file) == localName(ask.vision)) return null
+        if (ask.revision != null && !validRevision(ask.revision)) return null
         return ask
     }
 
@@ -84,8 +90,30 @@ object ModelFetch {
         return h == "huggingface.co" || h.endsWith(".huggingface.co") || h == "hf.co" || h.endsWith(".hf.co")
     }
 
-    fun treeUrl(repo: String) = "https://huggingface.co/api/models/$repo/tree/main?recursive=true"
-    fun fileUrl(repo: String, path: String) = "https://huggingface.co/$repo/resolve/main/$path"
+    /** (1.42) "main", or a full commit id: nothing else is put in a URL. */
+    fun validRevision(rev: String) = rev == "main" || COMMIT.matches(rev)
+    private val COMMIT = Regex("^[0-9a-f]{40}$")
+
+    /**
+     * (1.42) The file list and the files are read at one commit, so what was checked is what's
+     * fetched: a repository changed in between can't swap a file under the order.
+     */
+    fun treeUrl(repo: String, rev: String = "main") = "https://huggingface.co/api/models/$repo/tree/${rev.takeIf(::validRevision) ?: "main"}?recursive=true"
+    fun fileUrl(repo: String, path: String, rev: String = "main") = "https://huggingface.co/$repo/resolve/${rev.takeIf(::validRevision) ?: "main"}/$path"
+    /** (1.42) The repository's latest commits on main, newest first. */
+    fun commitsUrl(repo: String) = "https://huggingface.co/api/models/$repo/commits/main"
+
+    /** (1.42) The newest commit in a commits answer, its text fields cut short and kept to plain characters; null if there's none. */
+    fun parseLatestCommit(body: String): Commit? {
+        val list = runCatching { json.parseToJsonElement(body) as JsonArray }.getOrNull() ?: return null
+        val o = list.firstOrNull() as? JsonObject ?: return null
+        val id = (o["id"] as? JsonPrimitive)?.contentOrNull?.lowercase()?.takeIf { COMMIT.matches(it) } ?: return null
+        fun plain(s: String?, max: Int) = s.orEmpty().replace(Regex("[\\p{Cntrl}\\p{Cf}]+"), " ").replace(Regex("\\s+"), " ").trim().take(max)
+        val by = (o["authors"] as? JsonArray)?.mapNotNull { a -> ((a as? JsonObject)?.get("user") as? JsonPrimitive)?.contentOrNull }
+            ?.joinToString(", ")
+        val at = (o["date"] as? JsonPrimitive)?.contentOrNull?.takeIf { Regex("^\\d{4}-\\d{2}-\\d{2}[T ][0-9:.]+Z?$").matches(it) }
+        return Commit(id, plain(by, 80), at.orEmpty(), plain((o["title"] as? JsonPrimitive)?.contentOrNull, 120))
+    }
 
     /** Hugging Face's file list (the tree API): files only, with the LFS SHA-256 where there is one. */
     fun parseTree(body: String): List<Entry> {

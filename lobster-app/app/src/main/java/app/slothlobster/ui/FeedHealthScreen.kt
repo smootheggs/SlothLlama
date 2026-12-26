@@ -191,9 +191,23 @@ private fun Actions(r: Row3, test: Pair<String, String?>?, onTest: (String) -> U
     val testing = mine != null && mine.second == null
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         PrimaryButton(if (testing) "Reading…" else "Test now", onClick = { onTest(r.url) }, enabled = !testing)
-        if (r.aside != null) GhostButton("Let it back in", onClick = { onRelease(r.url) })
+        // (1.42) A security quarantine says what you're accepting: the new site, or text that tried
+        // to steer an AI. A spike only needs letting back in.
+        when (r.aside?.why) {
+            FeedHealth.Why.MOVED -> GhostButton("Accept the new site: ${newSite(r)}", onClick = { onRelease(r.url) })
+            FeedHealth.Why.MARKED -> GhostButton("Clear the warning and resume", onClick = { onRelease(r.url) })
+            FeedHealth.Why.SPIKED -> GhostButton("Let it back in", onClick = { onRelease(r.url) })
+            null -> Unit
+        }
     }
     mine?.second?.let { Text(it, style = LobsterType.Small, color = Sea.Muted) }
+}
+
+/** (1.42) Where a moved feed now goes: where its last fetch ended, or where its stories now link. */
+private fun newSite(r: Row3): String {
+    val last = r.log.lastOrNull { it.ok }
+    val host = last?.host.orEmpty()
+    return (if (last != null && last.linkTop.isNotBlank() && r.aside?.detail?.contains(last.linkTop) == true) last.linkTop else host).ifBlank { "unknown" }.take(60)
 }
 
 /** The last 14 days, a cell each: read, failed, or not fetched (oldest on the left). */

@@ -4,6 +4,21 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLobster 1.42.0 — 2026-12-26
+
+**Pinned model fetches, sharper feed health, cleaner copies**
+
+- A model is now fetched at one exact commit on Hugging Face, so the file that was checked is
+  the file that arrives. A newer-file notice says who made the change, when and how they
+  described it, and Fetch it brings exactly that commit.
+- Feed health knows which part of a web address a site owns from the Public Suffix List, and
+  also flags a feed whose stories suddenly link to a new site. Accepting a moved or flagged feed
+  now says exactly what you're accepting.
+- Clean copies also leave out text a page hides with its own stylesheet or screen-reader
+  classes.
+- Pickups that rewrite a wire story's headline and first paragraph are recognised as the same
+  report.
+
 ## Build checks — 2026-12-25
 
 **A refused download is no longer called a crash**

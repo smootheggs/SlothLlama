@@ -19,7 +19,19 @@ package app.slothlobster.jobs
 object FeedHealth {
     /** One fetch of a feed: when, whether it worked, how many stories, the host it ended at, and chat markers found in it. */
     @kotlinx.serialization.Serializable
-    data class Fetch(val at: Long, val ok: Boolean, val items: Int = 0, val host: String = "", val markers: Int = 0)
+    data class Fetch(
+        val at: Long, val ok: Boolean, val items: Int = 0, val host: String = "", val markers: Int = 0,
+        /** (1.42) The site most of its stories link to (registrable), and what share of them do. */
+        val linkTop: String = "", val linkShare: Float = 0f
+    )
+
+    /** (1.42) Where most of [links] point (registrable) and what share do; ("", 0) for none. */
+    fun linkTopOf(links: List<String>): Pair<String, Float> {
+        val sites = links.map { registrable(hostOf(it)) }.filter { it.isNotBlank() }
+        if (sites.isEmpty()) return "" to 0f
+        val top = sites.groupingBy { it }.eachCount().maxBy { it.value }
+        return top.key to top.value.toFloat() / sites.size
+    }
 
     /** (1.40) A feed set aside: why, what was seen, since when, and the clean reads since. */
     @kotlinx.serialization.Serializable
@@ -80,6 +92,8 @@ object FeedHealth {
     const val SPIKE_LEAST = 15
     const val MIN_FOR_SPIKE = 5
     const val MIN_FOR_MOVED = 3
+    /** (1.42) "Most" of a fetch's story links. */
+    const val LINK_MOSTLY = 0.5f
 
     fun assess(feedUrl: String, log: List<Fetch>, now: Long): Health {
         val recent = log.filter { now - it.at in 0..WINDOW_MS }.sortedBy { it.at }
@@ -95,16 +109,24 @@ object FeedHealth {
         val home = earlierHosts.groupingBy { it }.eachCount().maxByOrNull { it.value }?.key?.takeIf { earlierHosts.size >= MIN_FOR_MOVED }
         val feedHome = registrable(hostOf(feedUrl))
         val moved = latest?.takeIf { home != null && it.host.isNotBlank() && registrable(it.host).let { r -> r != home && r != feedHome } }
+        // (1.42) Or the feed stays put but its stories now mostly link somewhere new: a feed whose
+        // earlier fetches each sent most links to one site (not an aggregator, whose links vary),
+        // now sending most to a site none of them did.
+        val steady = worked.dropLast(1).filter { it.linkTop.isNotBlank() && it.linkShare > LINK_MOSTLY }
+        val drifted = latest?.takeIf { l ->
+            moved == null && steady.size >= MIN_FOR_MOVED && steady.size * 2 >= worked.size - 1 && l.linkShare > LINK_MOSTLY &&
+                l.linkTop.isNotBlank() && steady.none { it.linkTop == l.linkTop } && l.linkTop != feedHome && l.linkTop != registrable(l.host)
+        }
         val spiked = latest != null && before.size >= MIN_FOR_SPIKE && latest.items >= SPIKE_LEAST && latest.items > SPIKE_TIMES * maxOf(usual, 1)
         val marked = recent.firstOrNull { it.markers > 0 }
         val why = when {
-            moved != null -> Why.MOVED
+            moved != null || drifted != null -> Why.MOVED
             marked != null -> Why.MARKED
             spiked -> Why.SPIKED
             else -> null
         }
         val detail = when (why) {
-            Why.MOVED -> "It now sends the Lobster to ${moved!!.host.take(60)}"
+            Why.MOVED -> if (moved != null) "It now sends the Lobster to ${moved.host.take(60)}" else "Its stories now link to ${drifted!!.linkTop.take(60)}"
             Why.MARKED -> "${marked!!.markers} model marker${if (marked.markers == 1) "" else "s"} found in its text"
             Why.SPIKED -> "${latest!!.items} stories at once, against a usual $usual"
             null -> if (failing) "$failures of ${recent.size} fetches failed" else ""
@@ -116,8 +138,13 @@ object FeedHealth {
     fun hostOf(url: String): String =
         url.substringAfter("://", "").substringBefore('/').substringBefore('?').substringBefore(':').lowercase().removePrefix("www.")
 
-    /** The part of a host that a site owns: "news.bbc.co.uk" is "bbc.co.uk", "feeds.reuters.com" is "reuters.com". */
+    /**
+     * The part of a host that a site owns: "news.bbc.co.uk" is "bbc.co.uk", "feeds.reuters.com"
+     * is "reuters.com". (1.42) By the Public Suffix List ([Psl]) once loaded; until then (and in
+     * tests) by the short list below.
+     */
     fun registrable(host: String): String {
+        if (Psl.isLoaded) Psl.registrable(host)?.let { return it }
         val labels = host.lowercase().trim('.').split('.').filter { it.isNotEmpty() }
         if (labels.size <= 2) return labels.joinToString(".")
         val lastTwo = labels.takeLast(2).joinToString(".")

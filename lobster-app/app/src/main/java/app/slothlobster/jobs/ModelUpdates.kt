@@ -9,14 +9,18 @@ package app.slothlobster.jobs
 object ModelUpdates {
     /** A model the Lobster brought: its repository, file and SHA-256, and the files the repository had then. */
     @kotlinx.serialization.Serializable
-    data class Brought(val repo: String, val path: String, val sha256: String, val seen: Set<String> = emptySet())
+    data class Brought(val repo: String, val path: String, val sha256: String, val seen: Set<String> = emptySet(), val commit: String = "")
 
     @kotlinx.serialization.Serializable
     enum class Kind { CHANGED, NEW }
 
     /** [yours]: the file you have from that repository. */
     @kotlinx.serialization.Serializable
-    data class Update(val repo: String, val path: String, val kind: Kind, val size: Long, val sha256: String?, val yours: String = "")
+    data class Update(
+        val repo: String, val path: String, val kind: Kind, val size: Long, val sha256: String?, val yours: String = "",
+        /** (1.42) The commit it's in, and who made it, when, and its title: shown on the card before you approve. */
+        val commit: String = "", val by: String = "", val at: String = "", val title: String = ""
+    )
 
     /** model-update.json in a "model-update" catch. */
     @kotlinx.serialization.Serializable

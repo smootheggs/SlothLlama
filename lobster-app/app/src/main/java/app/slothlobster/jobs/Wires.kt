@@ -9,7 +9,10 @@ package app.slothlobster.jobs
  *
  * Articles are one report when they share an agency (by the outlet's own name, or a dateline or
  * byline near the start: "(Reuters)", "AFP —", "By Associated Press"), the same long headline
- * word for word, or the same opening. Plain matching of words: nothing is run.
+ * word for word, the same opening, or (2.64 / 1.42) mostly the same text: a pickup that rewrites
+ * its first paragraph and headline but keeps the rest shares most of its five-word runs
+ * ([sameText]). A generic byline ("Staff", "News Desk") joins nothing. Plain matching of words:
+ * nothing is run.
  */
 object Wires {
     /** One article: who published it, its headline, and the start of its text (or summary). */
@@ -41,6 +44,25 @@ object Wires {
     private const val SAME_TITLE_WORDS = 6
     /** Openings this long (in characters), the same, are one report. */
     private const val SAME_LEAD_CHARS = 160
+    /** (2.64 / 1.42) How much text is compared run by run, the run's length in words, and the share of runs in common that makes one report. */
+    const val TEXT_CHARS = 1_500
+    private const val RUN_WORDS = 5
+    private const val SAME_RUNS = 0.40
+    /** Fewer runs than this (a short summary) and texts aren't compared this way. */
+    private const val MIN_RUNS = 20
+
+    /** (2.64 / 1.42) The five-word runs of [text]'s first [TEXT_CHARS] characters. */
+    fun runsOf(text: String): Set<String> {
+        val w = plain(text.take(TEXT_CHARS)).split(' ').filter { it.isNotEmpty() }
+        return if (w.size < RUN_WORDS) emptySet() else (0..w.size - RUN_WORDS).map { w.subList(it, it + RUN_WORDS).joinToString(" ") }.toSet()
+    }
+
+    /** (2.64 / 1.42) Whether two texts are mostly the same: Jaccard of their five-word runs at least [SAME_RUNS]. */
+    fun sameText(a: Set<String>, b: Set<String>): Boolean {
+        if (a.size < MIN_RUNS || b.size < MIN_RUNS) return false
+        val common = a.count { it in b }
+        return common.toDouble() / (a.size + b.size - common) >= SAME_RUNS
+    }
 
     /** The agency [p] came from, by its outlet's name or a dateline or byline near its start; null if none. */
     fun agencyOf(p: Piece): String? {
@@ -74,6 +96,11 @@ object Wires {
                 add("outlet:" + p.outlet.trim().lowercase())
             }
             for (k in keys) byKey[k]?.let { join(it, i) } ?: run { byKey[k] = i }
+        }
+        // (2.64 / 1.42) Rewritten top, same body: compared pair by pair (a story has a few dozen articles at most).
+        val runs = pieces.map { runsOf(it.lead) }
+        for (i in pieces.indices) for (j in i + 1 until pieces.size) {
+            if (find(i) != find(j) && sameText(runs[i], runs[j])) join(i, j)
         }
         return IntArray(pieces.size) { find(it) }
     }

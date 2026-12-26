@@ -42,4 +42,14 @@ class WiresTests {
         val two = wireOnly + ("Financial Times" to FeedItem("Gold hits record high on Fed rate-cut bets", "https://example.org/ft", "Our reporters", 2))
         assertEquals(1, Editions.topStories(two, 3).size)
     }
+
+    @Test
+    fun `a pickup with its own top and headline but the same body is one report (2_64)`() {
+        val a = Piece("Local Times", "Record central-bank gold buying", "A local paper's own top. Central banks bought a record amount of bullion in the third quarter as reserve managers diversified away from the dollar, the World Gold Council said on Tuesday, citing purchases by Poland, Turkey and India that together made up more than half of the total. Demand from exchange-traded funds also rose for a second straight quarter as investors sought a hedge against slowing growth and a softer dollar, while jewellery demand fell sharply on high prices in China and India.")
+        val b = Piece("Metals Daily", "Reserve managers pile into bullion", "Wire copy rewritten. Central banks bought a record amount of bullion in the third quarter as reserve managers diversified away from the dollar, the World Gold Council said on Tuesday, citing purchases by Poland, Turkey and India that together made up more than half of the total. Demand from exchange-traded funds also rose for a second straight quarter as investors sought a hedge against slowing growth and a softer dollar, while jewellery demand fell sharply on high prices in China and India.")
+        val c = Piece("Silver News", "Silver at a twelve-year high", "Silver prices jumped to a twelve-year high on Thursday after solar panel makers in China raised orders, traders said, while platinum slipped on weaker car sales in Europe and analysts at several banks cut their forecasts for the rest of the year, citing a surplus that has grown for three quarters in a row and a slowdown in demand from carmakers.")
+        assertEquals(2, Wires.independent(listOf(a, b, c)))
+        // A short summary isn't compared this way.
+        assertEquals(2, Wires.independent(listOf(Piece("A", "x", "Gold rose."), Piece("B", "y", "Gold rose."))))
+    }
 }
