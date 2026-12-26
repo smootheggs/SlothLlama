@@ -13,6 +13,7 @@ on:
       - "android-project/**"
       - ".gitmodules"
       - ".github/workflows/android.yml"
+      - ".github/scripts/apk_check.py"
   workflow_dispatch:
     inputs:
       # (2.27) The way out if the screen check itself is ever wrong: run the workflow by hand from
@@ -163,6 +164,11 @@ jobs:
             exit 1
           fi
           echo "No network permissions: SlothLlama stays offline."
+
+      # (2.48) Everything the app holds, against the lists in .github/scripts/apk_check.py: shown
+      # here, before you approve the signing, and enforced again in the sign job.
+      - name: Check the APK against its allowlists
+        run: python3 -I .github/scripts/apk_check.py "$RUNNER_TEMP/out/SlothLlama.apk" slothllama "$ANDROID_HOME/build-tools/35.0.0/aapt2" report
 
       - name: Read the version
         id: version
@@ -454,7 +460,8 @@ jobs:
   # signing key, and one that waits for your approval (Settings → Environments → release →
   # Required reviewers). It runs no build tools and none of the repository's code: it downloads
   # the unsigned APK, checks again that it's SlothLlama and can't go online, and signs it with the
-  # SDK's own apksigner.
+  # SDK's own apksigner. (2.48) It also runs one small stdlib-only script, apk_check.py, in a step
+  # of its own that holds no secrets, before the key is ever read.
   sign:
     needs: [build, screens]
     if: >-
@@ -481,6 +488,34 @@ jobs:
         with:
           name: slothllama-trial-unsigned-apk
           path: in-trial
+
+      # Only the checker, at this exact commit, without the token kept for later steps.
+      - name: Get the checker
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          path: checker
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+          sparse-checkout-cone-mode: false
+
+      # Strict once you set the release environment's variable SLOTH_STRICT_CHECKS to true (after a
+      # run or two of reading the lists in the build's summary). Until then, anything off the lists
+      # is a warning; the network, debuggable, backup, cleartext and hidden-code rules always stop it.
+      - name: Check every APK against its allowlists (no secrets here)
+        env:
+          STRICT: ${{ vars.SLOTH_STRICT_CHECKS }}
+        run: |
+          SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          BT="$SDK/build-tools/35.0.0"
+          if [ ! -x "$BT/aapt2" ]; then
+            yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" --install "build-tools;35.0.0" > /dev/null
+          fi
+          mode=report; [ "$STRICT" = "true" ] && mode=strict
+          python3 -I checker/.github/scripts/apk_check.py in/SlothLlama.apk slothllama "$BT/aapt2" "$mode"
+          if [ -f in-trial/SlothLlama-trial.apk ]; then
+            python3 -I checker/.github/scripts/apk_check.py in-trial/SlothLlama-trial.apk slothllama "$BT/aapt2" "$mode" || { echo "::warning::The trial APK failed its check; it won't be signed"; rm -f in-trial/SlothLlama-trial.apk; }
+          fi
+          rm -rf checker
 
       - name: Check it again, here, and sign it
         id: sign

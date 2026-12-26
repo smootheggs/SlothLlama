@@ -10,6 +10,7 @@ on:
     paths:
       - "lobster-app/**"
       - ".github/workflows/lobster.yml"
+      - ".github/scripts/apk_check.py"
   workflow_dispatch:
     inputs:
       # (2.27) The way out if the screen check itself is ever wrong: run the workflow by hand from
@@ -107,6 +108,11 @@ jobs:
             fi
           done
           echo "Only network, notifications, staying awake, the edition's alarm (yours to allow) and the hand-off with SlothLlama: as intended."
+
+      # (1.36) Everything the Lobster holds, against the lists in .github/scripts/apk_check.py:
+      # shown here, before you approve the signing, and enforced again in the sign job.
+      - name: Check the APK against its allowlists
+        run: python3 -I .github/scripts/apk_check.py "$RUNNER_TEMP/out/SlothLobster.apk" lobster "$ANDROID_HOME/build-tools/35.0.0/aapt2" report
 
       - name: Read the version
         id: version
@@ -230,6 +236,8 @@ jobs:
   # (Lobster 1.35) Signs the build in the protected "release" environment, the only job that can
   # read the key, after your approval. It runs none of the repository's code: it checks the
   # unsigned APK is the Lobster and asks for nothing it shouldn't, then signs it with apksigner.
+  # (1.36) It also runs one small stdlib-only script, apk_check.py, in a step of its own that holds
+  # no secrets, before the key is ever read.
   sign:
     needs: [build, screens]
     if: >-
@@ -249,6 +257,30 @@ jobs:
         with:
           name: slothlobster-unsigned-apk
           path: in
+
+      # Only the checker, at this exact commit, without the token kept for later steps.
+      - name: Get the checker
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          path: checker
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+          sparse-checkout-cone-mode: false
+
+      # Strict once the release environment's variable SLOTH_STRICT_CHECKS is true; until then,
+      # anything off the lists is a warning (debuggable, backup, cleartext and hidden code always stop it).
+      - name: Check the APK against its allowlists (no secrets here)
+        env:
+          STRICT: ${{ vars.SLOTH_STRICT_CHECKS }}
+        run: |
+          SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          BT="$SDK/build-tools/35.0.0"
+          if [ ! -x "$BT/aapt2" ]; then
+            yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" --install "build-tools;35.0.0" > /dev/null
+          fi
+          mode=report; [ "$STRICT" = "true" ] && mode=strict
+          python3 -I checker/.github/scripts/apk_check.py in/SlothLobster.apk lobster "$BT/aapt2" "$mode"
+          rm -rf checker
 
       - name: Check it again, here, and sign it
         id: sign

@@ -984,6 +984,34 @@ Each test starts the whole app, so these tests run with 3 GB and a fresh JVM eve
   Each release then waits at "sign" for **Review deployments → Approve** (the GitHub app has it
   too). Approve only runs of commits you pushed. Use two-factor sign-in on GitHub: someone who can
   sign in as you can still change the environment's rules.
+- **Allowlists, checked twice** (2.48, Lobster 1.36). `.github/scripts/apk_check.py` reads each
+  finished APK and checks it against what the app is meant to hold: every permission, every part
+  of the app other apps can open without a permission, and every native library, each on a list
+  in that file. Some rules always stop a release: SlothLlama asking for any network permission;
+  a debuggable build; backups allowed; cleartext traffic; a copy of the tablet's OpenCL or Vulkan
+  driver; or code tucked away where Android wouldn't normally load it (a .dex, .jar or .apk under
+  assets/ or res/). The build job shows its findings in the run's summary, so you can read them
+  before approving; the sign job runs the same check again, in a step that holds no secrets,
+  before the key is read. Anything off the lists is a warning at first. Once a run or two has
+  shown the lists are right, set the variable `SLOTH_STRICT_CHECKS` to `true` in the `release`
+  environment (Environments → release → Environment variables), and from then on anything new
+  stops the signing until it's added to the list on purpose.
+- **Signed commits** (2.48). So that a commit pushed with a stolen token, or made on a machine
+  that isn't yours, can't reach `sloth-terminal` at all, require every commit there to carry
+  your signature. One-time setup:
+  1. In Termux: `pkg install openssh`, then
+     `ssh-keygen -t ed25519 -f ~/.ssh/sloth_signing -C "signing"` (give it a passphrase).
+  2. Tell git to sign with it:
+     `git config --global gpg.format ssh`,
+     `git config --global user.signingkey ~/.ssh/sloth_signing.pub`,
+     `git config --global commit.gpgsign true`.
+  3. On GitHub: Settings → SSH and GPG keys → New SSH key, **Key type: Signing Key**, and paste
+     `~/.ssh/sloth_signing.pub`. The email in your git config must be one of your verified
+     emails for GitHub to show the commits as Verified.
+  4. In the repository: Settings → Rules → Rulesets → New branch ruleset, target
+     `sloth-terminal`, tick **Require signed commits** (and **Block force pushes**).
+  Patches applied with `git am` are then signed as they land (`git am -S` does the same
+  explicitly). A push with an unsigned commit is refused.
 - **Model files are the main untrusted input.** GGUF headers are sanity-checked before they
   reach llama.cpp, and Models → fingerprint shows each file's SHA-256 to compare with
   Hugging Face. Only use models from publishers you trust, and keep llama.cpp up to date.

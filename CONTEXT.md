@@ -40,6 +40,9 @@ Details live elsewhere: `android-project/README.md` (what each part does), `docs
   the VAD model is an asset fetched by fetch-sherpa-onnx.sh; (Llama 2.43, Lobster 1.35) CI builds release APKs unsigned;
   only the `sign` job, in the protected `release` environment, reads the key and signs (after
   checking package and permissions again); never put signing secrets back in a build step;
+  (Llama 2.48, Lobster 1.36) `.github/scripts/apk_check.py` allowlists permissions, exported
+  components and native libs (report mode until the release variable `SLOTH_STRICT_CHECKS` is true;
+  a new permission, export or library must be added to its list there on purpose);
   (Llama 2.42) a Vulkan result is stored with a setup stamp
   (Build.FINGERPRINT plus native library sizes) and stops counting when it changes;
   (Llama 2.46) every prompt passes a marker count check in

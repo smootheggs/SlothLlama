@@ -4,6 +4,21 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 2.48.0 and SlothLobster 1.36.0 — 2026-12-25
+
+**Each build checked against what it's allowed to hold**
+
+- Before a release is signed, each app is now checked against a list of what it's meant to
+  hold: the permissions it asks for, the parts of it other apps can open, and its native
+  libraries. You can read the findings in the build's summary before you approve the signing,
+  and the signing step checks again. Anything new is a warning for now; once you switch the
+  check to strict, it stops the release until the list is changed on purpose.
+- Some things always stop a release: SlothLlama able to go online, a debug build, backups
+  allowed, unencrypted web traffic, a copy of the tablet's graphics driver, or code hidden
+  among the app's files.
+- The README now explains how to require signed commits on the branch, so a commit that
+  doesn't carry your signature can't be pushed there.
+
 ## SlothLlama 2.47.0 — 2026-12-25
 
 **A long chat's summary, set apart more carefully**
