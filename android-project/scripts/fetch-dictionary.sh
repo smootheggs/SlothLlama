@@ -16,6 +16,8 @@ SCRIPT="$PROJECT/scripts/build_dictionary.py"
 # (1.93) The stroke-order data is built in the same step (pinned and checked the same way), so
 # the workflow needn't change.
 "$PROJECT/scripts/fetch-strokes.sh"
+# (2.63) And the Japanese dictionary and stroke data, pinned and checked the same way.
+"$PROJECT/scripts/fetch-japanese.sh"
 OUT="$PROJECT/app/src/main/assets/dictionary"
 STAMP="$OUT/PINNED"
 WANT="$CEDICT_SHA256 $JYUTPING_SHA256 $(sha256sum "$SCRIPT" | cut -d' ' -f1)"

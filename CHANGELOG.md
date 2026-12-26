@@ -14,6 +14,20 @@ newest five releases of each app).
   when a model you brought has a newer file on Hugging Face, so you can choose to fetch it.
   Nothing downloads by itself.
 
+## SlothLlama 2.62.0 — 2026-12-25
+
+**Japanese words, and groundwork for three more**
+
+- A Japanese dictionary is now built into the app: JMdict's 219,000 words and KANJIDIC2's
+  kanji, fetched at pinned checksums like the Chinese one. Words are found as you meet them:
+  食べました, 書いている and 高くなかった all find their dictionary forms. Its screen comes next;
+  Settings › Japanese sources credits the data. The app is about 23 MB bigger to download.
+- Stroke order now covers hiragana and katakana too, from KanjiVG.
+- Tested groundwork, not yet on screen: the option Greeks (Garman–Kohlhagen, so FX and metals
+  too) for SlothDesk, a cash-flow worksheet (NPV and IRR) to sit beside the calculator's existing
+  time-value-of-money tool, and a check that each line of a library answer holds in the passage
+  it cites.
+
 ## SlothLlama 2.61.0 — 2026-12-25
 
 **Summaries written once, on the press**

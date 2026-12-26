@@ -39,6 +39,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import app.localmind.assistant.data.dictionary.ChineseDictionary
+import app.localmind.assistant.data.japanese.JapaneseDictionary
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Check
@@ -137,6 +138,7 @@ fun SettingsScreen(
     val context = LocalContext.current
     var dictionarySources by remember { mutableStateOf<String?>(null) }
     val dictionaryLicense = remember { ChineseDictionary.licenseText(context) }
+    val japaneseLicense = remember { JapaneseDictionary.licenseText(context) }
     val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         vm.setReviewReminder(granted)
     }
@@ -538,6 +540,9 @@ fun SettingsScreen(
                     )
                     dictionaryLicense?.let { text ->
                         LinkRow("Dictionary sources", "CC-CEDICT (CC BY-SA 4.0) and ToJyutping") { dictionarySources = text }
+                    }
+                    japaneseLicense?.let { text ->
+                        LinkRow("Japanese sources", "JMdict, KANJIDIC2 (EDRDG, CC BY-SA 4.0) and KanjiVG") { dictionarySources = text }
                     }
                     LinkRow(
                         "Diagnostics",

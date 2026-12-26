@@ -44,6 +44,12 @@ object Strokes {
     private fun String.codePointAtOrNull(): Int? = if (isEmpty()) null else codePointAt(0)
 
     /** Whether [c] is a character that could have strokes (a CJK ideograph). */
+    /** (2.63) Hiragana or katakana: their strokes come from KanjiVG (assets/strokes-ja). */
+    fun isKana(c: String): Boolean {
+        val cp = c.codePointAtOrNull() ?: return false
+        return cp in 0x3041..0x30FA
+    }
+
     fun isHan(c: String): Boolean {
         val cp = c.codePointAtOrNull() ?: return false
         return Character.UnicodeScript.of(cp) == Character.UnicodeScript.HAN

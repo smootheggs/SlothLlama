@@ -20,6 +20,9 @@ android-project/third_party/vulkan/
 android-project/app/src/main/assets/dictionary/
 # (1.93) Built in CI from pinned, checksum-verified data (scripts/fetch-strokes.sh).
 android-project/app/src/main/assets/strokes/
+# (2.63) Built in CI from pinned, checksum-verified data (scripts/fetch-japanese.sh).
+android-project/app/src/main/assets/japanese/
+android-project/app/src/main/assets/strokes-ja/
 
 # Core words build sources (see android-project/scripts/core_words/SOURCES.md)
 android-project/scripts/core_words/sources/

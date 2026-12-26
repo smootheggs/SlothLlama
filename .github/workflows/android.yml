@@ -93,10 +93,14 @@ jobs:
       - name: Reuse the dictionary from an earlier build
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
-          path: android-project/app/src/main/assets/dictionary
-          key: dictionary-${{ hashFiles('android-project/scripts/fetch-dictionary.sh', 'android-project/scripts/build_dictionary.py') }}
+          # (2.63) With the Japanese dictionary and its stroke data, built in the same step.
+          path: |
+            android-project/app/src/main/assets/dictionary
+            android-project/app/src/main/assets/japanese
+            android-project/app/src/main/assets/strokes-ja
+          key: dictionary-${{ hashFiles('android-project/scripts/fetch-dictionary.sh', 'android-project/scripts/build_dictionary.py', 'android-project/scripts/fetch-japanese.sh', 'android-project/scripts/build_japanese.py', 'android-project/scripts/build_kanjivg.py') }}
 
-      - name: Build the offline dictionary (CC-CEDICT + Jyutping, checksum-verified)
+      - name: Build the offline dictionaries (CC-CEDICT + Jyutping, JMdict + KANJIDIC2 + KanjiVG, checksum-verified)
         run: android-project/scripts/fetch-dictionary.sh
 
       # llama.cpp's C++ is most of the build time. ccache keeps compiled files between builds, so
@@ -148,6 +152,9 @@ jobs:
           fi
           if unzip -l "$APK" | grep -q 'lib/arm64-v8a/libggml-vulkan.so'; then echo "::error::the Vulkan backend must be named libsloth-vk.so"; exit 1; fi
           unzip -l "$APK" | grep -q 'assets/dictionary/dictionary.db' || { echo "::error::The dictionary is missing from the APK"; exit 1; }
+          # (2.63) The Japanese dictionary and stroke data.
+          unzip -l "$APK" | grep -q 'assets/japanese/japanese.db' || { echo "::error::The Japanese dictionary is missing from the APK"; exit 1; }
+          unzip -l "$APK" | grep -q 'assets/strokes-ja/COPYING' || { echo "::error::The Japanese stroke data is missing from the APK"; exit 1; }
           # (2.44) The VAD model long recordings are cut with.
           unzip -l "$APK" | grep -q 'assets/vad/silero_vad.onnx' || { echo "::error::The VAD model is missing from the APK"; exit 1; }
           for list in fr zh yue; do unzip -l "$APK" | grep -q "assets/core/$list.json" || { echo "::error::The Core words list $list.json is missing from the APK"; exit 1; }; done

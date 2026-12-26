@@ -46,6 +46,9 @@ Details live elsewhere: `android-project/README.md` (what each part does), `docs
   2.56: a 0.85 s pause ends a piece of 4.5 s+); (Llama 2.43, Lobster 1.35) CI builds release APKs unsigned;
   only the `sign` job, in the protected `release` environment, reads the key and signs (after
   checking package and permissions again); never put signing secrets back in a build step;
+  (Llama 2.62) Japanese: `JapaneseDictionary` (assets/japanese, JMdict/KANJIDIC2 CC BY-SA 4.0) +
+  `Deinflect` (rules carry word kinds; suru-verbs by their noun); kana strokes from KanjiVG
+  (assets/strokes-ja); `OptionsMath`/`CashFlows` (TVM stays `Tools.tvm`) and `CitedLines` are tested but not wired yet;
   (Lobster 1.40) `FeedHealth` and `ModelUpdates` are tested but not wired yet; a model update is a
   notice, never a download;
   (Llama 2.61) briefs travel in ExpressKind ("b:" records, newest 4 papers; PendingMarks keeps

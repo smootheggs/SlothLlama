@@ -21,23 +21,42 @@ class StrokeData private constructor(private val context: Context) {
     /** False in a build made without the stroke data (it's fetched by CI). */
     val isAvailable: Boolean by lazy { runCatching { context.assets.open("$DIR/ARPHICPL.TXT").close() }.isSuccess }
 
-    suspend fun of(char: String): CharStrokes? {
-        if (!isAvailable || !Strokes.isHan(char)) return null
-        synchronized(cache) { if (cache.containsKey(char)) return cache[char] }
+    /** (2.63) Whether this build has KanjiVG's Japanese strokes (assets/strokes-ja). */
+    val hasJapanese: Boolean by lazy { runCatching { context.assets.open("$JA_DIR/COPYING").close() }.isSuccess }
+
+    /**
+     * [char]'s strokes. (2.63) Kana come from KanjiVG; for a kanji, [japanese] prefers KanjiVG's
+     * Japanese form (stroke order differs for some), else Make Me a Hanzi's, each falling back to
+     * the other.
+     */
+    suspend fun of(char: String, japanese: Boolean = false): CharStrokes? {
+        val kana = Strokes.isKana(char)
+        if (!kana && !Strokes.isHan(char)) return null
+        val dirs = when {
+            kana -> listOf(JA_DIR)
+            japanese -> listOf(JA_DIR, DIR)
+            else -> listOf(DIR, JA_DIR)
+        }.filter { if (it == JA_DIR) hasJapanese else isAvailable }
+        if (dirs.isEmpty()) return null
+        val key = dirs.first() + ":" + char
+        synchronized(cache) { if (cache.containsKey(key)) return cache[key] }
         val found = withContext(Dispatchers.IO) {
             val shard = Strokes.shardOf(char) ?: return@withContext null
-            runCatching {
-                context.assets.open("$DIR/$shard.txt").bufferedReader(Charsets.UTF_8).useLines { lines ->
-                    lines.firstOrNull { it.startsWith(char + "\t") }?.let { Strokes.parseLine(it, char) }
-                }
-            }.getOrNull()
+            dirs.firstNotNullOfOrNull { dir ->
+                runCatching {
+                    context.assets.open("$dir/$shard.txt").bufferedReader(Charsets.UTF_8).useLines { lines ->
+                        lines.firstOrNull { it.startsWith(char + "\t") }?.let { Strokes.parseLine(it, char) }
+                    }
+                }.getOrNull()
+            }
         }
-        synchronized(cache) { cache[char] = found }
+        synchronized(cache) { cache[key] = found }
         return found
     }
 
     companion object {
         private const val DIR = "strokes"
+        private const val JA_DIR = "strokes-ja"
         @Volatile private var instance: StrokeData? = null
 
         fun get(context: Context): StrokeData =

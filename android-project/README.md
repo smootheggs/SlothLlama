@@ -213,13 +213,28 @@ Each test starts the whole app, so these tests run with 3 GB and a fresh JVM eve
   save it as a flashcard. Drawer → Dictionary searches by characters, pinyin (`nihao`,
   `ni3 hao3`) or English. Built from CC-CEDICT (CC BY-SA 4.0) with Jyutping from ToJyutping;
   CI fetches both at pinned checksums (`scripts/fetch-dictionary.sh`).
+- **Japanese** (2.62). JMdict (about 219,000 words, English glosses) and KANJIDIC2 (readings,
+  meanings, grade and stroke count for 10,384 kanji) from the EDRDG under **CC BY-SA 4.0**, in
+  jmdict-simplified's JSON: `scripts/fetch-japanese.sh` takes its release at a pinned tag and
+  SHA-256 and `scripts/build_japanese.py` (run with `python3 -I`, read as data only) stores it as
+  SQLite (`assets/japanese`, with the notice). `JapaneseDictionary` copies it out once, opens it
+  read-only, and finds the longest word at a tap; `Deinflect` takes endings back one rule at a
+  time (polite, past, te, progressive, negative, want, potential, passive, causative,
+  volitional, conditional, i-adjectives), each rule naming the kind of word it leaves, and keeps
+  an entry only if JMdict lists it as that kind (a suru-verb by its noun). 行った finds both 行く
+  and 行う; all are kept, most usual first. The entry sheet is still to come.
 - **Stroke order** (1.93). **How to write it** on any word's entry (Dictionary, the bubble's Look
   up, a photo's word) draws each character's strokes in order on a practice grid, the brush
   following each stroke's line, with Replay. About 9,500 simplified and traditional characters
   from Make Me a Hanzi, whose shapes come from Arphic's free fonts under the **Arphic Public
   License**: `scripts/fetch-strokes.sh` takes its `graphics.txt` at a pinned commit, checks its
   SHA-256, and `scripts/build_strokes.py` splits it by Unicode block (a note in each file says
-  how it was changed, as the licence asks), with the licence text kept unaltered beside it
+  how it was changed, as the licence asks), with the licence text kept unaltered beside it.
+  (2.62) Kana, and Japanese forms of the 2,136 jōyō kanji, come from **KanjiVG** (CC BY-SA 3.0)
+  at a pinned commit whose files are each checked against a pinned manifest;
+  `scripts/build_kanjivg.py` turns its SVG paths into the same outline-and-median lines
+  (`assets/strokes-ja`, COPYING beside them). `StrokeData.of(char, japanese)` reads kana from it,
+  and a kanji from it first when asked for the Japanese form
   (`assets/strokes/ARPHICPL.TXT`). The data is read as text; paths are parsed with a strict
   reader (`Strokes`, tested in StrokesUnitTests) and anything else is refused. (1.94) **Write**
   beside Watch: draw each stroke with a finger, in order. A stroke in the right place and the
@@ -496,6 +511,13 @@ Each test starts the whole app, so these tests run with 3 GB and a fresh JVM eve
   Lobster for up to three to choose from, use a photo of your own copy, or go back to the made
   cover. Photos you chose and covers from a book's own file are never replaced. Every picture is
   re-drawn on the tablet before it's kept; covers stay on the tablet and aren't in backups.
+- (2.62, groundwork) `OptionsMath`: Garman–Kohlhagen price and Greeks (delta, gamma, vega and rho
+  per point, theta per day, foreign rho), implied volatility by bisection; `CashFlows`: NPV, IRR
+  and effective rates, beside the Calculator's existing BA II Plus solver (`Tools.tvm`, Tools ›
+  Finance), which the same tests check against textbook values. The screens that use them are
+  still to come. `CitedLines` checks
+  each line of a library answer against the passages it cites (words, figures and the
+  `Briefs.holdsTogether` rules); not yet shown in chats.
 - **SlothDesk: Ideas and Calculators.** SlothDesk has three tabs: Strategies, Ideas, Calculators.
   **Ideas:** write an idea before it
   plays out (instrument, direction, entry, stop, target, horizon, thesis, what would prove it

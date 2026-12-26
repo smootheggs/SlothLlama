@@ -186,7 +186,11 @@ private fun StrokeCanvas(char: String, data: StrokeData, size: Dp) {
                 Text(if (shown < s.count) "Stroke ${shown + 1} of ${s.count}" else "Done", style = SlothType.Small, color = P.Muted)
                 SlothLink("Replay") { replay++ }
             }
-            Text("Stroke data: Make Me a Hanzi, from Arphic's fonts (Arphic Public License)", style = SlothType.Small, color = P.Faint)
+            Text(
+                if (Strokes.isKana(char)) "Stroke data: KanjiVG (CC BY-SA 3.0)"
+                else "Stroke data: Make Me a Hanzi, from Arphic's fonts (Arphic Public License)",
+                style = SlothType.Small, color = P.Faint
+            )
         }
     }
 }
