@@ -361,7 +361,13 @@ Each test starts the whole app, so these tests run with 3 GB and a fresh JVM eve
   3.4%"); words in quotation marks must be in the source word for word; and a line that drops a
   denial or a hedge its source sentence has ("ruled out", "denied", "allegedly", "reportedly")
   is taken out. Swapped roles ("A sold to B" for "B sold to A") still need a reader: the check
-  says the sources contain the words and figures, not that the line reads them right. Written on the tablet while it's charging or the Express is
+  says the sources contain the words and figures, not that the line reads them right.
+  (2.61) **Written once, on the press.** When one device is the press, it writes the summaries
+  and they travel to your other devices with devices in step (with the paper, or kept until the
+  paper comes); another device writes its own only if none have come three hours after the
+  paper did. Writing waits while Android says the tablet is warm, reads one source per
+  independent report before more pickups of the same one, and takes at most about 400 words
+  of each source. Written on the tablet while it's charging or the Express is
   open, after the paper is joined across languages, with the chat model already loaded; a chat
   always comes first. Kept beside the paper, citing sources by their link.
   **Context, timeline and impact** (2.10): the summary also gives background, dated events (each

@@ -290,7 +290,7 @@ class EditionStore @Inject constructor(@ApplicationContext context: Context) {
             val (paper, pics) = keepPictures(edition, name)
             val waiting = pending.take(edition.id)
             val saved = SavedEdition(paper, received = System.currentTimeMillis(), pics = pics, from = from.take(40))
-                .let { s -> if (waiting == null) s else s.copy(read = (s.read + waiting.reads.keys).distinct(), readAt = s.readAt + waiting.reads, desk = waiting.desk) }
+                .let { s -> if (waiting == null) s else s.copy(read = (s.read + waiting.reads.keys).distinct(), readAt = s.readAt + waiting.reads, desk = waiting.desk, briefs = waiting.briefs.map(app.localmind.assistant.domain.edition.Briefs::clean)) }
             write(File(dir, name), Editions.encodeSaved(saved))
             prune()
             refresh()
@@ -480,6 +480,42 @@ class EditionStore @Inject constructor(@ApplicationContext context: Context) {
         change(id) { it.copy(joins = joins) }
     }
 
+    /** (2.61) The summaries in the newest [papers] papers (paper id, summary), for the press to send to your other devices. */
+    fun briefsBlocking(papers: Int = PRESS_BRIEF_PAPERS): List<Pair<String, app.localmind.assistant.domain.edition.Brief>> {
+        loadBlocking()
+        synchronized(lock) {
+            return _entries.value.sortedByDescending { it.made }.take(papers).flatMap { e ->
+                read(File(dir, e.file))?.let { s -> s.briefs.filter { it.lines.isNotEmpty() }.map { e.id to it } }.orEmpty()
+            }
+        }
+    }
+
+    /**
+     * (2.61) Summaries the press wrote, from devices in step: each put beside its paper unless this
+     * device has a newer one for the story; for a paper not here yet, kept until it comes.
+     */
+    fun applyBriefsBlocking(briefs: List<Pair<String, app.localmind.assistant.domain.edition.Brief>>) {
+        if (briefs.isEmpty()) return
+        loadBlocking()
+        synchronized(lock) {
+            for ((id, list) in briefs.groupBy({ it.first }, { app.localmind.assistant.domain.edition.Briefs.clean(it.second) })) {
+                val entry = _entries.value.firstOrNull { it.id == id }
+                if (entry == null) {
+                    pending.putBriefs(id, list)
+                    continue
+                }
+                val f = File(dir, entry.file)
+                val saved = read(f) ?: continue
+                val mine = saved.briefs.associateBy { it.key }
+                val take = list.filter { b -> (mine[b.key]?.at ?: -1L) < b.at }
+                if (take.isEmpty()) continue
+                write(f, Editions.encodeSaved(saved.copy(briefs = saved.briefs.filterNot { m -> take.any { it.key == m.key } } + take)))
+            }
+            pending.save()
+            refresh()
+        }
+    }
+
     /** (2.9) A story's checked summary, kept beside the paper (replacing an earlier one for the story). */
     suspend fun setBrief(id: String, brief: app.localmind.assistant.domain.edition.Brief): SavedEdition? = withContext(Dispatchers.IO) {
         val b = app.localmind.assistant.domain.edition.Briefs.clean(brief)
@@ -576,6 +612,8 @@ class EditionStore @Inject constructor(@ApplicationContext context: Context) {
     }
 
     companion object {
+        /** (2.61) The papers whose summaries travel from the press: as many as its file carries. */
+        const val PRESS_BRIEF_PAPERS = 4
         private const val TAG = "EditionStore"
         private val BREAKING_LIST = kotlinx.serialization.builtins.ListSerializer(BreakingKept.serializer())
         /** (2.6) Two papers a day for 90 days, at most. */

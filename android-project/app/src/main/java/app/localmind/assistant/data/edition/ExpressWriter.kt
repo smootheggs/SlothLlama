@@ -58,7 +58,9 @@ class ExpressWriter @Inject constructor(
     private val store: EditionStore,
     private val engine: LocalInferenceEngine,
     private val grouping: ExpressGrouping,
-    private val meaning: MeaningModel
+    private val meaning: MeaningModel,
+    /** (2.61) Which device this is, so one that isn't the press waits for the press's summaries. */
+    private val devices: app.localmind.assistant.data.sync.DeviceSync
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val _state = MutableStateFlow<WriterState>(WriterState.Waiting())
@@ -105,6 +107,13 @@ class ExpressWriter @Inject constructor(
         }
     }
 
+    /** (2.61) Android says the tablet is warm (moderate or above). */
+    private fun warm(): Boolean = android.os.Build.VERSION.SDK_INT >= 29 && runCatching {
+        (context.getSystemService(Context.POWER_SERVICE) as? android.os.PowerManager)?.currentThermalStatus?.let {
+            it >= android.os.PowerManager.THERMAL_STATUS_MODERATE
+        } ?: false
+    }.getOrDefault(false)
+
     private fun charging(): Boolean =
         runCatching { (context.getSystemService(Context.BATTERY_SERVICE) as? BatteryManager)?.isCharging == true }.getOrDefault(false)
 
@@ -138,6 +147,14 @@ class ExpressWriter @Inject constructor(
         val joinsDue = modelReady && (p.joins == null || p.joins.level != setup.group) && g !is GroupingState.Failed
         if (joinsDue) return wait("after the stories are joined across languages")
         if (!_visible.value && !charging()) return wait("when the tablet is charging, or the Express is open")
+        // (2.61) Another device is the press: its summaries come with devices in step. Written here
+        // only if they haven't come a while after the paper did (the press may be off).
+        val me = devices.state.value.deviceId
+        if (setup.press.isNotBlank() && !app.localmind.assistant.domain.edition.OneExpress.pressing(setup, me) &&
+            System.currentTimeMillis() - p.received < PRESS_WAIT_MS
+        ) return wait("on the press device: its summaries come here")
+        // (2.61) A warm tablet waits to cool, so writing never makes it throttle a chat.
+        if (warm()) return wait("once the tablet has cooled")
         return Triple(p, todo.first(), todo.size - 1)
     }
 
@@ -227,5 +244,7 @@ class ExpressWriter @Inject constructor(
         /** Tokens kept for the instructions, the story's line and the answer. */
         const val RESERVED = 1_400
         const val MAX_TRIES = 2
+        /** (2.61) How long a device that isn't the press waits for the press's summaries. */
+        const val PRESS_WAIT_MS = 3L * 60 * 60 * 1000
     }
 }

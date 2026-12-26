@@ -1,6 +1,7 @@
 package app.localmind.assistant.data.edition
 
 import android.util.Log
+import app.localmind.assistant.domain.edition.Brief
 import app.localmind.assistant.domain.edition.DeskNote
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -15,13 +16,19 @@ import java.io.File
 internal class PendingMarks(private val file: File) {
 
     @Serializable
-    private data class Waiting(val at: Long, val reads: Map<String, Long> = emptyMap(), val desk: List<DeskNote> = emptyList())
+    private data class Waiting(
+        val at: Long,
+        val reads: Map<String, Long> = emptyMap(),
+        val desk: List<DeskNote> = emptyList(),
+        /** (2.61) Summaries the press wrote for the paper. */
+        val briefs: List<Brief> = emptyList()
+    )
 
     @Serializable
     private data class Doc(val papers: Map<String, Waiting> = emptyMap())
 
-    /** What a paper had waiting: read marks (story key to when) and desk notes. */
-    class Marks(val reads: Map<String, Long>, val desk: List<DeskNote>)
+    /** What a paper had waiting: read marks (story key to when), desk notes and (2.61) the press's summaries. */
+    class Marks(val reads: Map<String, Long>, val desk: List<DeskNote>, val briefs: List<Brief> = emptyList())
 
     private val json = Json { ignoreUnknownKeys = true }
     private var doc: Doc = runCatching { json.decodeFromString(Doc.serializer(), file.readText()) }
@@ -35,7 +42,7 @@ internal class PendingMarks(private val file: File) {
         doc = doc.copy(papers = doc.papers - paperId)
         dirty = true
         save()
-        return Marks(w.reads, w.desk)
+        return Marks(w.reads, w.desk, w.briefs)
     }
 
     fun put(paperId: String, add: Map<String, Long>, take: Set<String>, notes: List<DeskNote>, drop: Set<String>) {
@@ -46,6 +53,16 @@ internal class PendingMarks(private val file: File) {
             desk = (w.desk.filterNot { d -> d.personaId in drop || notes.any { it.personaId == d.personaId } } + notes).take(MAX_DESK)
         )
         val papers = (doc.papers + (paperId to next)).filterValues { now - it.at < KEEP_MS }
+        doc = Doc(papers.entries.sortedByDescending { it.value.at }.take(MAX_PAPERS).associate { it.key to it.value })
+        dirty = true
+    }
+
+    /** (2.61) The press's summaries for a paper not here yet; the newest for each story is kept. */
+    fun putBriefs(paperId: String, briefs: List<Brief>) {
+        val now = System.currentTimeMillis()
+        val w = doc.papers[paperId] ?: Waiting(now)
+        val merged = (w.briefs + briefs).groupBy { it.key }.values.map { same -> same.maxBy { it.at } }.take(MAX_BRIEFS)
+        val papers = (doc.papers + (paperId to w.copy(briefs = merged))).filterValues { now - it.at < KEEP_MS }
         doc = Doc(papers.entries.sortedByDescending { it.value.at }.take(MAX_PAPERS).associate { it.key to it.value })
         dirty = true
     }
@@ -73,5 +90,6 @@ internal class PendingMarks(private val file: File) {
         const val MAX_PAPERS = 60
         const val MAX_KEYS = 200
         const val MAX_DESK = 8
+        const val MAX_BRIEFS = 40
     }
 }

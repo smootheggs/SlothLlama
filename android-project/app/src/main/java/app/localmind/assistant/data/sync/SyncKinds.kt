@@ -192,6 +192,10 @@ private data class ReadOut(val p: String, val k: String)
 @Serializable
 private data class DeskOut(val p: String, val n: app.localmind.assistant.domain.edition.DeskNote)
 
+/** (2.61) A story's summary as the press wrote it, with its paper. */
+@Serializable
+private data class BriefOut(val p: String, val b: app.localmind.assistant.domain.edition.Brief)
+
 /**
  * The Sloth Express's settings (the later change wins, so every device has the same sections and
  * the same press), what you've read in each paper (one record a story, so reading on two devices
@@ -200,6 +204,11 @@ private data class DeskOut(val p: String, val n: app.localmind.assistant.domain.
  */
 internal class ExpressKind(private val store: app.localmind.assistant.data.edition.EditionStore) : SyncKind {
     override val name = "express"
+
+    private companion object {
+        /** (2.61) A summary is a few lines: anything much bigger isn't one. */
+        const val MAX_BRIEF_CHARS = 24_000
+    }
 
     /** The read marks and desk notes as last listed, so a removal (an id only) can be found again. */
     private var reads: Map<String, Pair<String, String>> = emptyMap()
@@ -215,6 +224,8 @@ internal class ExpressKind(private val store: app.localmind.assistant.data.editi
         val desk = store.deskNotesBlocking()
         notes = desk.associate { (p, n) -> OneExpress.deskId(p, n.personaId) to (p to n.personaId) }
         desk.forEach { (p, n) -> out += SyncRec(OneExpress.deskId(p, n.personaId), n.at, json.encodeToString(DeskOut.serializer(), DeskOut(p, n))) }
+        // (2.61) Summaries written here, for the newest papers: each device then needn't write its own.
+        store.briefsBlocking().forEach { (p, b) -> out += SyncRec(briefId(p, b.key), b.at, json.encodeToString(BriefOut.serializer(), BriefOut(p, b))) }
         return out.distinctBy { it.id }
     }
 
@@ -232,12 +243,21 @@ internal class ExpressKind(private val store: app.localmind.assistant.data.editi
             if (OneExpress.deskId(o.p, o.n.personaId) != r.id) return@mapNotNull null
             o.p to o.n.copy(text = o.n.text.take(2_000), personaId = o.n.personaId.take(80))
         }
+        val briefUps = upserts.filter { it.id.startsWith("b:") }.mapNotNull { r ->
+            if (r.body.length > MAX_BRIEF_CHARS) return@mapNotNull null
+            val o = runCatching { json.decodeFromString(BriefOut.serializer(), r.body) }.getOrNull() ?: return@mapNotNull null
+            if (briefId(o.p, o.b.key) != r.id) return@mapNotNull null
+            o.p to o.b
+        }
+        store.applyBriefsBlocking(briefUps)
         val unreads = removals.mapNotNull { reads[it] }
         val dropped = removals.mapNotNull { notes[it] }
         if (readUps.isNotEmpty() || deskUps.isNotEmpty() || unreads.isNotEmpty() || dropped.isNotEmpty()) {
             store.applyMarksBlocking(readUps, unreads, deskUps, dropped)
         }
     }
+
+    private fun briefId(paper: String, key: String) = "b:" + SyncRules.hash(paper + "\u0000" + key)
 
     /** Settings from another device within the same bounds as this device's own. */
     private fun sane(s: app.localmind.assistant.domain.edition.EditionSetup) =

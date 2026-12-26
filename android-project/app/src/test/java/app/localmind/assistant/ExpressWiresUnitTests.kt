@@ -42,6 +42,19 @@ class ExpressWiresUnitTests {
     }
 
     @Test
+    fun `a summary reads each independent report before more pickups, and at most about 400 words of each`() {
+        val pickups = (1..7).map { art("Pickup $it") }
+        val ft = art("Financial Times", "Bullion's surge tests central banks", "Central banks have been buying. " + "More detail here. ".repeat(400))
+        val scmp = art("SCMP", "Hong Kong dealers see queues", "Queues formed in Central as buyers lined up.")
+        val story = art("Reuters").copy(articles = pickups + ft + scmp, outlets = 10)
+        val picked = Briefs.sourcesFor(story, EditionSetup(), budget = 6_000)
+        assertEquals(Briefs.MAX_SOURCES, picked.size)
+        assertTrue(picked.any { it.outlet == "Financial Times" } && picked.any { it.outlet == "SCMP" })
+        val long = picked.first { it.outlet == "Financial Times" }.text
+        assertTrue(long.length < Briefs.SOURCE_TOKENS * 4 + 10)
+    }
+
+    @Test
     fun `the 2019 ratings are off unless you switch them on`() {
         assertFalse(SpectrumSetup().useBuiltIn)
         // Saved before 2.59 with it on, without anyone choosing: still off.

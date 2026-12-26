@@ -82,6 +82,8 @@ object Briefs {
     private const val MAX_LINE_CHARS = 280
     /** Sources given to the model, at most, and the text a source may take of the budget. */
     const val MAX_SOURCES = 6
+    /** (2.61) The most of one source the summary reads, in tokens (about 400 words). */
+    const val SOURCE_TOKENS = 520
     /** Hours: a story whose newest source is this fresh, and not yet widely carried, is developing. */
     const val DEVELOPING_HOURS = 6
 
@@ -122,10 +124,17 @@ object Briefs {
      */
     fun sourcesFor(story: EdStory, setup: EditionSetup, budget: Int): List<BriefSource> {
         val all = Coverages.sources(story).mapIndexed { i, s -> i + 1 to s }
-        val picked = (all.filter { Editions.hasClean(it.second) } + all.filter { !Editions.hasClean(it.second) && it.second.summary.isNotBlank() })
+        // (2.61) One source per independent report first, so pickups of one dispatch don't fill the room.
+        val reports = Coverages.reportsOf(all.map { it.second })
+        val firstOfReport = all.indices.filter { i -> (0 until i).none { reports[it] == reports[i] } }.map { all[it].first }.toSet()
+        val usable = all.filter { Editions.hasClean(it.second) || it.second.summary.isNotBlank() }
+        val picked = (usable.filter { it.first in firstOfReport && Editions.hasClean(it.second) } +
+            usable.filter { it.first in firstOfReport } +
+            usable.filter { Editions.hasClean(it.second) } + usable)
             .distinctBy { it.first }.take(MAX_SOURCES)
         if (picked.isEmpty()) return emptyList()
-        val each = (budget / picked.size).coerceAtLeast(120)
+        // (2.61) And at most about 400 words each: the facts are near the top, and a shorter read is quicker and cooler.
+        val each = (budget / picked.size).coerceIn(120, SOURCE_TOKENS)
         return picked.sortedBy { it.first }.map { (n, s) ->
             val note = Outlets.of(setup, s.outlet)
             val body = Editions.cleanText(s, asides = false).ifBlank { s.summary }
@@ -461,7 +470,7 @@ object Briefs {
         if (brief.differ.isNotEmpty()) return DIFFER
         // (2.59) Each line must rest on two independent reports, not two pickups of one dispatch.
         val sources = Coverages.sources(story)
-        val reports = Wires.reports(sources.map { s -> Wires.Piece(s.outlet.ifBlank { Editions.storyKey(s) }, s.title, if (Editions.hasClean(s)) Editions.cleanText(s, asides = false).take(400) else s.summary) })
+        val reports = Coverages.reportsOf(sources)
         val reportOf = sources.withIndex().associate { (i, s) -> Editions.storyKey(s) to reports[i] }
         val single = brief.lines.any { l -> l.cites.mapNotNull { reportOf[it] }.distinct().size < 2 }
         if (single) return SINGLE

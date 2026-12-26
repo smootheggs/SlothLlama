@@ -4,6 +4,16 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 2.61.0 — 2026-12-25
+
+**Summaries written once, on the press**
+
+- When one of your devices makes the paper for all of them, it now writes the stories'
+  summaries too, and they come to your other devices with the rest of the Express. Another
+  device writes its own only if none have come three hours after the paper.
+- Summaries wait while the tablet is warm, read each independent report before more copies of
+  the same one, and read at most about 400 words of each source: quicker, and cooler.
+
 ## SlothLlama 2.60.0 — 2026-12-25
 
 **A stricter check on summaries**
