@@ -65,6 +65,8 @@ fun CornerStoryScreen(view: StoryView, vm: EditionViewModel, onBack: () -> Unit)
     val message by vm.message.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     var english by rememberSaveable(view.story.url) { mutableStateOf(false) }
+    // (2.66) Underline the words you don't know yet (instead of the level underline).
+    var showNew by rememberSaveable { mutableStateOf(false) }
     val speaker = rememberTutorSpeaker()
     val lang = view.language
     val speech = when (lang) {
@@ -115,9 +117,9 @@ fun CornerStoryScreen(view: StoryView, vm: EditionViewModel, onBack: () -> Unit)
                 ) {
                     Column(Modifier.widthIn(max = 820.dp)) {
                         if (chinese) {
-                            RubyText(view.title, readings, traditional, 32.sp, view.hard) { vm.lookUp(it) }
+                            RubyText(view.title, readings, traditional, 32.sp, if (showNew) view.newWords else view.hard) { vm.lookUp(it) }
                         } else {
-                            Text(view.story.title, color = P.Text, fontSize = 28.sp, lineHeight = 34.sp, fontFamily = SERIF)
+                            Text(underlined(view.story.title, if (showNew) view.newInTitle else emptyList()), color = P.Text, fontSize = 28.sp, lineHeight = 34.sp, fontFamily = SERIF)
                         }
                         if (view.story.summary.isNotBlank() && view.story.paras.isNotEmpty()) {
                             Text(view.story.summary, color = P.Muted, fontSize = 16.sp, lineHeight = 22.sp, modifier = Modifier.padding(top = 6.dp))
@@ -126,6 +128,7 @@ fun CornerStoryScreen(view: StoryView, vm: EditionViewModel, onBack: () -> Unit)
                             listOf(view.story.outlet, "read on the tablet").filter { it.isNotBlank() }.joinToString(" · "),
                             color = P.Faint, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp)
                         )
+                        view.coverage?.let { c -> CoverageLine(c, showNew) { showNew = !showNew } }
                     }
 
                     if (view.paras.isEmpty()) {
@@ -136,8 +139,11 @@ fun CornerStoryScreen(view: StoryView, vm: EditionViewModel, onBack: () -> Unit)
                     }
                     view.paras.forEachIndexed { i, para ->
                         Column(Modifier.widthIn(max = 820.dp)) {
-                            if (chinese) RubyText(para, readings, traditional, 22.sp, view.hard) { vm.lookUp(it) }
-                            else Text(para.firstOrNull()?.text.orEmpty(), color = P.Text, fontSize = 18.sp, lineHeight = 27.sp, fontFamily = SERIF)
+                            if (chinese) RubyText(para, readings, traditional, 22.sp, if (showNew) view.newWords else view.hard) { vm.lookUp(it) }
+                            else Text(
+                                underlined(para.firstOrNull()?.text.orEmpty(), if (showNew) view.newRanges.getOrNull(i).orEmpty() else emptyList()),
+                                color = P.Text, fontSize = 18.sp, lineHeight = 27.sp, fontFamily = SERIF
+                            )
                             val en = view.english.getOrNull(i).orEmpty()
                             if (english && en.isNotBlank()) Text(en, color = P.Muted, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(top = 4.dp))
                         }
@@ -190,6 +196,42 @@ fun CornerStoryScreen(view: StoryView, vm: EditionViewModel, onBack: () -> Unit)
             onSave = { entry -> vm.saveEntry(entry, cantonese = lang == CornerLanguage.CANTONESE) },
             onDismiss = vm::dismissLookup
         )
+    }
+}
+
+/**
+ * (2.66) "89% known · 6 new words", and the switch that underlines the new ones. Known: a
+ * flashcard you'll remember for three weeks or more, or a core word you've marked known.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun CoverageLine(c: app.localmind.assistant.domain.study.Reading.Coverage, showNew: Boolean, onToggle: () -> Unit) {
+    val new = c.newWords.size
+    FlowRow(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(
+            "${knownPercent(c.known)} known · $new new ${if (new == 1) "word" else "words"}",
+            color = P.Muted, style = app.localmind.assistant.ui.theme.SlothType.Small
+        )
+        if (new > 0) Pill("Show new words", selected = showNew, quiet = true, small = true, onClick = onToggle)
+    }
+    Text(
+        "Known: flashcards you'll remember for three weeks or more, and core words you've marked known.",
+        color = P.Faint, style = app.localmind.assistant.ui.theme.SlothType.Small, modifier = Modifier.padding(top = 4.dp)
+    )
+}
+
+/** 0.894 → "89%", never 100% while a word is new. */
+internal fun knownPercent(share: Double): String = "${kotlin.math.floor(share * 100).toInt().coerceIn(0, 100)}%"
+
+/** [text] with [ranges] underlined in the accent. */
+@Composable
+private fun underlined(text: String, ranges: List<IntRange>): androidx.compose.ui.text.AnnotatedString {
+    val accent = P.Accent
+    return androidx.compose.ui.text.buildAnnotatedString {
+        append(text)
+        ranges.filter { it.first >= 0 && it.last < text.length }.forEach { r ->
+            addStyle(androidx.compose.ui.text.SpanStyle(textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline, color = accent), r.first, r.last + 1)
+        }
     }
 }
 

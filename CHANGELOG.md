@@ -4,6 +4,25 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 2.66.0 — 2026-12-26
+
+**Option structures on the desk, pitch accent, and how much of a story you know**
+
+- SlothDesk › Calculators › **Structures**: start from a risk reversal, strangle, straddle,
+  collar, call or put spread or calendar, or build up to four legs yourself. You see the cost
+  and the net Greeks, a P&L grid across spot and vol moves today, a week on, a month on or at
+  expiry, and the payoff at the first expiry with its breakevens. Ask sends it all to the
+  Trader. Sideways, the grid shows −10% to +10%; upright, −5% to +5%.
+- Japanese words show their **pitch accent** on the word sheet and on flashcards, each mora
+  high or low and the particle after it, with its name (heiban, atamadaka, nakadaka, odaka).
+- Mandarin, Cantonese and French **language corner** stories say how much of them you know
+  ("89% known · 6 new"), in the list and in the story, and "Show new words" underlines the
+  ones you don't. Known means a flashcard you'll remember for three weeks or more, or a core
+  word you've marked known.
+- **Flashcards** show "Seen in the wild": up to three fresh sentences with the word in them
+  from the last two weeks of language corners, newest first, with where each came from. A
+  French verb is found in its other tenses and a noun in its plural.
+
 ## Build checks — 2026-12-26 (after SlothLlama 2.65.1)
 
 **The screen checks get both Android jars they need**

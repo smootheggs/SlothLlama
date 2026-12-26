@@ -47,13 +47,21 @@ object Reading {
      * Fresh sentences that use [forms] (the word as you study it and any form it took, e.g. 食べる
      * and 食べました), from [sources], newest first: the shortest whole sentence in each source
      * between [MIN_CHARS] and [MAX_CHARS] characters, one per source, at most [max].
+     * A form in a spaced language must stand as a whole word, in any case.
      */
     fun examples(forms: Set<String>, sources: List<Source>, max: Int = 3): List<Example> {
         val wanted = forms.filter { it.isNotBlank() }
         if (wanted.isEmpty()) return emptyList()
+        // A word in a spaced language matches whole words only (rat isn't in ratifier); Chinese and
+        // Japanese, written without spaces, match where the characters appear.
+        val matchers = wanted.map { f ->
+            if (f.any { it.isLetter() && it.code < 0x2E80 }) Regex("(?<![\\p{L}\\p{M}])" + Regex.escape(f) + "(?![\\p{L}\\p{M}])", RegexOption.IGNORE_CASE)
+            else null
+        }
+        fun uses(sentence: String) = wanted.indices.any { i -> matchers[i]?.containsMatchIn(sentence) ?: (wanted[i] in sentence) }
         return sources.sortedByDescending { it.at }.mapNotNull { s ->
             s.text.split(SENTENCE).asSequence().map { it.trim() }
-                .filter { it.length in MIN_CHARS..MAX_CHARS && wanted.any { f -> f in it } }
+                .filter { it.length in MIN_CHARS..MAX_CHARS && uses(it) }
                 .minByOrNull { it.length }?.let { Example(it, s.title.take(80), s.at) }
         }.distinctBy { it.sentence }.take(max)
     }

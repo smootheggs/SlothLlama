@@ -23,7 +23,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChangedBy
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -71,8 +74,22 @@ data class FlashcardsUiState(
 @HiltViewModel
 class FlashcardsViewModel @Inject constructor(
     private val repository: FlashcardRepository,
-    private val study: StudyBook
+    private val study: StudyBook,
+    private val japanese: app.localmind.assistant.data.japanese.JapaneseDictionary,
+    private val editions: app.localmind.assistant.data.edition.EditionStore,
+    private val core: app.localmind.assistant.data.core.CoreWordsRepository
 ) : ViewModel() {
+
+    /**
+     * (2.66) What the card on screen adds: its pitch (a Japanese card, from Kanjium) and fresh
+     * sentences that use its word, from the last two weeks of language corners. Worked out once
+     * per card, off the main thread.
+     */
+    data class CardExtras(val cardId: String, val pitch: String? = null, val examples: List<app.localmind.assistant.domain.study.Reading.Example> = emptyList(), val forms: Set<String> = emptySet())
+
+    private val _extras = MutableStateFlow<CardExtras?>(null)
+    val extras: StateFlow<CardExtras?> = _extras.asStateFlow()
+    private val sources = HashMap<String, List<app.localmind.assistant.domain.study.Reading.Source>>()
 
     /** What one answer changed, to put back. */
     private class Undo(val before: Session, val card: Flashcard?, val reverseId: String?, val reverse: ReverseSide?, val countedNew: Boolean)
@@ -101,6 +118,38 @@ class FlashcardsViewModel @Inject constructor(
 
     private fun today(): String = LocalDate.now().toString()
 
+    private suspend fun extrasFor(card: Flashcard): CardExtras {
+        val pitch = if (card.language == StudyLanguage.JAPANESE && card.pronunciation.isNotBlank())
+            japanese.pitchOf(card.term, card.pronunciation) else null
+        val forms = formsOf(card)
+        val texts = sources[card.language.code] ?: editions.cornerTexts(card.language.code).also { sources[card.language.code] = it }
+        val examples = app.localmind.assistant.domain.study.Reading.examples(forms, texts)
+            .filter { it.sentence.trim() != card.example.trim() }
+        return CardExtras(card.id, pitch, examples, forms)
+    }
+
+    /** The word as it may appear: a French noun without its article, a French verb in its tenses. */
+    private suspend fun formsOf(card: Flashcard): Set<String> {
+        val term = card.term.trim()
+        if (card.language != StudyLanguage.FRENCH) return setOf(term)
+        val bare = listOf("le/la ", "le ", "la ", "les ", "l'", "l’").firstOrNull { term.startsWith(it) }?.let { term.removePrefix(it) } ?: term
+        val out = linkedSetOf(bare)
+        val list = runCatching { core.load(app.localmind.assistant.domain.core.CoreLanguage.FRENCH) }.getOrNull()
+        val word = list?.index?.get(app.localmind.assistant.domain.core.CoreWords.fold(bare))?.firstOrNull()?.let { list.words[it] }
+        when (word?.mainPos) {
+            app.localmind.assistant.domain.core.CorePos.VERB -> app.localmind.assistant.domain.core.FrenchConjugator.conjugate(word.word)?.let { c ->
+                val t = c.tables
+                (t.present + t.imparfait + t.passeSimple + t.futur + t.conditionnel + t.subjonctif + t.imperatif + c.participles + t.ppr)
+                    .map { it.substringAfterLast(' ').substringAfterLast('\'').substringAfterLast('’') }
+                    .filter { it.length >= 2 && it != "-" }
+                    .forEach { out += it }
+            }
+            app.localmind.assistant.domain.core.CorePos.NOUN -> word.plural?.let { out += it }
+            else -> {}
+        }
+        return out
+    }
+
     val uiState: StateFlow<FlashcardsUiState> = combine(repository.cards, study.state, live, clock) { cards, st, l, now ->
         val plan = Study.plan(cards, st, now, today())
         val all = Study.plan(cards, st.copy(settings = st.settings.copy(languages = emptyList())), now, today())
@@ -121,6 +170,13 @@ class FlashcardsViewModel @Inject constructor(
 
     init {
         viewModelScope.launch { study.load() }
+        viewModelScope.launch {
+            uiState.map { it.review?.card }.distinctUntilChangedBy { it?.id }.collectLatest { card ->
+                _extras.value = card?.let {
+                    runCatching { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { extrasFor(it) } }.getOrNull() ?: CardExtras(it.id)
+                }
+            }
+        }
         viewModelScope.launch {
             while (true) {
                 delay(30_000)

@@ -452,6 +452,27 @@ class EditionStore @Inject constructor(@ApplicationContext context: Context) {
         null
     }
 
+    /**
+     * (2.66) The language corners' stories in [lang] ("fr", "ja"…) from the papers of the last
+     * [days] days (at most [maxPapers]), newest first: text to find a flashcard's word in. Each
+     * is outside text, shown as a quotation with where it came from.
+     */
+    suspend fun cornerTexts(lang: String, days: Int = 14, maxPapers: Int = 20): List<app.localmind.assistant.domain.study.Reading.Source> = withContext(Dispatchers.IO) {
+        loadBlocking()
+        val since = System.currentTimeMillis() - days * 86_400_000L
+        paperFiles().take(maxPapers).mapNotNull { read(it) }.filter { it.edition.made >= since }.flatMap { s ->
+            s.edition.corners.filter { it.lang == lang }.flatMap { c ->
+                c.stories.map { st ->
+                    app.localmind.assistant.domain.study.Reading.Source(
+                        listOf(c.source.ifBlank { c.name }, "Language corner").filter { it.isNotBlank() }.joinToString(" · "),
+                        (listOf(st.title) + st.paras.map { it.t }).joinToString("\n"),
+                        st.at.takeIf { it > 0 } ?: s.edition.made
+                    )
+                }
+            }
+        }
+    }
+
     suspend fun paper(file: String): SavedEdition? = withContext(Dispatchers.IO) {
         loadBlocking()
         // (2.12) The breaking stories, as a paper, so their clean text opens in the reader.

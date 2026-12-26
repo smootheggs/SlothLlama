@@ -72,7 +72,7 @@ fun JapaneseWordSheet(
             if (wide) {
                 Row(pad, horizontalArrangement = Arrangement.spacedBy(28.dp)) {
                     Column(Modifier.weight(1.1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Entry(word.lookup.met, hit)
+                        Entry(word.lookup.met, hit, word.pitch[hit.entry.id])
                         Others(word.lookup.hits, chosen) { chosen = it }
                     }
                     Column(Modifier.weight(0.9f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -85,7 +85,7 @@ fun JapaneseWordSheet(
                 }
             } else {
                 Column(pad.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Entry(word.lookup.met, hit)
+                    Entry(word.lookup.met, hit, word.pitch[hit.entry.id])
                     KanjiCards(kanji)
                     Actions(hit.entry, writing = writing, onWriting = { writing = !writing }, onSpeak = onSpeak, onSave = onSave)
                     if (writing) StrokeOrder(hit.entry.headword, japanese = true)
@@ -99,7 +99,7 @@ fun JapaneseWordSheet(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Entry(met: String, hit: JaHit) {
+private fun Entry(met: String, hit: JaHit, pitch: String?) {
     val e = hit.entry
     val reading = e.kana.firstOrNull()
     Row(verticalAlignment = Alignment.Top) {
@@ -116,6 +116,11 @@ private fun Entry(met: String, hit: JaHit) {
             Text(met, style = SlothType.Body, color = P.Text)
             if (hit.reasons.isNotEmpty()) Text(JaWords.reasonsLine(hit.reasons), style = SlothType.Small, color = P.Muted)
         }
+    }
+    // (2.66) The pitch, from Kanjium, when it has this word with this reading.
+    if (reading != null && pitch != null) {
+        SectionLabel("Pitch", Modifier.padding(top = 6.dp))
+        PitchLines(reading, pitch)
     }
     val others = e.kanji.drop(1).take(3) + e.kana.drop(1).take(2)
     if (others.isNotEmpty()) Text("Also written " + others.joinToString(", "), style = SlothType.Small, color = P.Faint)
@@ -195,5 +200,5 @@ private fun Others(hits: List<JaHit>, chosen: Int, onPick: (Int) -> Unit) {
 
 @Composable
 private fun Credit() {
-    Text("JMdict and KANJIDIC2 (EDRDG, CC BY-SA 4.0)", style = SlothType.Small, color = P.Faint, modifier = Modifier.padding(top = 10.dp))
+    Text("JMdict and KANJIDIC2 (EDRDG, CC BY-SA 4.0) · pitch: Kanjium (CC BY-SA 4.0)", style = SlothType.Small, color = P.Faint, modifier = Modifier.padding(top = 10.dp))
 }

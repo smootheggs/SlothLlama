@@ -32,11 +32,18 @@ import java.util.Locale
 
 private enum class Calc(val label: String) {
     FORWARD("Forward"), CURRENCY("Other currency"), LOCAL("Local vs London"), WEIGHTS("Weights"), POSITION("Position"),
-    OPTIONS("Options")
+    OPTIONS("Options"), STRUCTURES("Structures")
 }
 
 /** A calculator's inputs and results as label → value, for the screen and for the Trader. */
-private class Sheet(val title: String, val inputs: List<Pair<String, String>>, val results: List<Pair<String, String>>, val note: String = "") {
+internal class Sheet(
+    val title: String,
+    val inputs: List<Pair<String, String>>,
+    val results: List<Pair<String, String>>,
+    val note: String = "",
+    /** (2.66) More to show under the results (the structures' grid and payoff); wide when side by side. */
+    val extra: (@Composable (wide: Boolean) -> Unit)? = null
+) {
     fun text(): String = buildString {
         appendLine(title)
         appendLine("Inputs:")
@@ -89,6 +96,7 @@ private fun calcInputs(calc: Calc, inputs: CalcInputs, facts: DeskFacts?): Sheet
     Calc.WEIGHTS -> WeightsCalc(inputs)
     Calc.POSITION -> PositionCalc(inputs)
     Calc.OPTIONS -> OptionsCalc(inputs, facts)
+    Calc.STRUCTURES -> StructuresCalc(inputs, facts)
 }
 
 /**
@@ -221,7 +229,8 @@ private fun Results(sheet: Sheet?, onAsk: (String, String) -> Unit, first: Boole
         return
     }
     sheet.results.forEach { (k, v) -> ResultRow(k, v) }
-    if (sheet.note.isNotBlank()) Text(sheet.note, color = P.Faint, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(top = 10.dp))
+    sheet.extra?.invoke(first)
+    if (sheet.note.isNotBlank() && sheet.extra == null) Text(sheet.note, color = P.Faint, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(top = 10.dp))
     Row(Modifier.padding(top = 10.dp)) { QuietButton("Ask") { onAsk(sheet.title, sheet.text()) } }
 }
 
@@ -234,7 +243,7 @@ private fun ResultRow(label: String, value: String) {
 }
 
 @Composable
-private fun TwoFields(content1: @Composable () -> Unit, content2: @Composable () -> Unit) {
+internal fun TwoFields(content1: @Composable () -> Unit, content2: @Composable () -> Unit) {
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Box(Modifier.weight(1f)) { content1() }
         Box(Modifier.weight(1f)) { content2() }
@@ -242,25 +251,25 @@ private fun TwoFields(content1: @Composable () -> Unit, content2: @Composable ()
 }
 
 @Composable
-private fun About(text: String) {
+internal fun About(text: String) {
     Text(text, color = P.Faint, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(top = 12.dp))
 }
 
 private fun money(v: Double) = "%,.2f".format(Locale.US, v)
-private fun signed(v: Double) = "%+,.2f".format(Locale.US, v)
-private fun pct(v: Double) = "%.3f%%".format(Locale.US, v * 100)
+internal fun signed(v: Double) = "%+,.2f".format(Locale.US, v)
+internal fun pct(v: Double) = "%.3f%%".format(Locale.US, v * 100)
 private fun fx(v: Double, ccy: String) = if (ccy == "JPY") "%.3f".format(Locale.US, v) else "%.5f".format(Locale.US, v)
-private fun plain(v: Double, dp: Int = 4) = "%,.${dp}f".format(Locale.US, v)
+internal fun plain(v: Double, dp: Int = 4) = "%,.${dp}f".format(Locale.US, v)
 
 /** "4.5" (percent, as typed) → 0.045. */
-private fun String.rate(): Double? = num()?.div(100)
+internal fun String.rate(): Double? = num()?.div(100)
 
 /**
  * A field that can start from a SlothDesk number. Until you type, it shows the borrowed value
  * and says where it came from; once you type, yours is kept.
  */
 @Composable
-private fun BorrowedField(label: String, inputs: CalcInputs, key: String, borrowed: String?, from: String?) {
+internal fun BorrowedField(label: String, inputs: CalcInputs, key: String, borrowed: String?, from: String?) {
     val mine = inputs.has(key)
     Field(label, if (mine) inputs.get(key) else borrowed.orEmpty(), "", number = true) { inputs.set(key, it) }
     if (!mine && borrowed != null && from != null) {
@@ -291,7 +300,7 @@ private fun BasisChips(basis: String, onPick: (String) -> Unit) {
     }
 }
 
-private fun rateFrom(f: DeskFact?): String? = f?.let { "%.3f".format(Locale.US, it.value * 100) }
+internal fun rateFrom(f: DeskFact?): String? = f?.let { "%.3f".format(Locale.US, it.value * 100) }
 
 @Composable
 private fun ForwardCalc(inputs: CalcInputs, facts: DeskFacts?): Sheet? {

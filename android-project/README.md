@@ -223,6 +223,13 @@ Each test starts the whole app, so these tests run with 3 GB and a fresh JVM eve
   save it as a flashcard. Drawer → Dictionary searches by characters, pinyin (`nihao`,
   `ni3 hao3`) or English. Built from CC-CEDICT (CC BY-SA 4.0) with Jyutping from ToJyutping;
   CI fetches both at pinned checksums (`scripts/fetch-dictionary.sh`).
+- **Reading coverage and real examples** (2.66 on screen): language corners in Mandarin,
+  Cantonese and French show "x% known · n new" (`EditionViewModel.measure`; Chinese words from
+  the dictionary's segmentation, names left out; French words by their Core words dictionary
+  form) and "Show new words" underlines them; Japanese and the other corners aren't measured yet.
+  Flashcards show "Seen in the wild" (`EditionStore.cornerTexts`, the last 14 days' corners;
+  whole-word matching in spaced languages; French verbs in their tenses, nouns in their plural).
+  The Japanese word sheet and Japanese flashcards draw the pitch (`PitchLines`).
 - **Reading coverage and real examples** (2.65, groundwork; `Reading`): how much of a text you
   know (by occurrence, against mature cards, FSRS stability of 21 days or more, and words marked
   known; single kana aren't counted), its new words by frequency, and the shortest whole
@@ -554,6 +561,10 @@ Each test starts the whole app, so these tests run with 3 GB and a fresh JVM eve
   payback; a warning when the flows change sign more than once, as there can be several IRRs).
   (2.64) Every IRR is listed (scanned finely from −50% to +100%), with "judge them by the NPV" when
   there's more than one and "No real IRR" when there's none; payback simple and discounted.
+  (2.66) On screen as **SlothDesk › Calculators › Structures** (`StructuresCalc`): presets or
+  your own legs (stored one per input, `st.leg0`…), cost and net Greeks, a P&L grid with a time
+  switch (today, +7d, +30d, first expiry; signed numbers, colour only repeats the sign; each cell
+  read aloud), the payoff curve (the Econometrics plot) with breakevens; Ask sends the grid too.
   (2.65) Groundwork, not on screen yet: `Structures` prices two to four legs (presets: risk
   reversal, strangle, straddle, collar, call and put spreads, calendar; strikes by delta), with
   net Greeks, a P&L grid across spot and vol moves at a chosen number of days on (a leg past

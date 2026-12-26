@@ -73,6 +73,7 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -420,6 +421,8 @@ private fun CardFace(r: ReviewView, showReading: Boolean, typed: Boolean, big: B
     val c = r.card
     val askWord = r.item.ask == Ask.WORD
     val termSize = if (big) 88.sp else 64.sp
+    val shown by vm.extras.collectAsStateWithLifecycle()
+    val extras = shown?.takeIf { it.cardId == c.id }
     // Centred while it fits, scrolling when a long example doesn't.
     Box(
         modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(P.Card).border(1.dp, P.BorderStrong, RoundedCornerShape(24.dp))
@@ -441,6 +444,8 @@ private fun CardFace(r: ReviewView, showReading: Boolean, typed: Boolean, big: B
         }
         if (c.pronunciation.isNotBlank() && (r.revealed || (askWord && showReading))) {
             Text(c.pronunciation, color = P.Accent, lineHeight = 24.sp, fontSize = 22.sp, textAlign = TextAlign.Center)
+            // (2.66) A Japanese word's pitch, beside its reading.
+            extras?.pitch?.let { app.localmind.assistant.ui.dictionary.PitchLines(c.pronunciation, it, small = true) }
         }
         if (!r.revealed && typed) {
             OutlinedTextField(
@@ -464,6 +469,8 @@ private fun CardFace(r: ReviewView, showReading: Boolean, typed: Boolean, big: B
                 Box(Modifier.width(48.dp).height(1.dp).background(P.BorderStrong))
                 Text(c.example, color = P.Muted, fontSize = 15.sp, lineHeight = 22.sp, textAlign = TextAlign.Center)
             }
+            // (2.66) Fresh sentences with the word in them, from the last two weeks of language corners.
+            if (extras != null && extras.examples.isNotEmpty()) SeenInTheWild(extras)
             if (r.leech) {
                 Text(
                     "Keeps slipping: missed ${Study.lapses(c)} times. Rewrite it, add an example, or split it in two.",
@@ -474,6 +481,56 @@ private fun CardFace(r: ReviewView, showReading: Boolean, typed: Boolean, big: B
     }
     }
 }
+
+/**
+ * (2.66) Up to three sentences from what you've read that use the card's word, newest first, the
+ * word picked out, each with where it came from. Outside text, shown as quoted: nothing is sent.
+ */
+@Composable
+private fun SeenInTheWild(extras: FlashcardsViewModel.CardExtras) {
+    val accent = P.Accent
+    Column(Modifier.fillMaxWidth().padding(top = 6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("Seen in the wild", color = P.Muted, style = app.localmind.assistant.ui.theme.SlothType.Section, modifier = Modifier.semantics { heading() })
+        extras.examples.forEach { ex ->
+            Column(
+                Modifier.fillMaxWidth().clip(app.localmind.assistant.ui.theme.SlothShapes.Row).background(P.Elevated).padding(horizontal = 12.dp, vertical = 8.dp)
+            ) {
+                Text(picked(ex.sentence, extras.forms, accent), color = P.Text, style = app.localmind.assistant.ui.theme.SlothType.Body)
+                Text(ex.source + " · " + seenOn(ex.at), color = P.Faint, style = app.localmind.assistant.ui.theme.SlothType.Small)
+            }
+        }
+    }
+}
+
+/** [sentence] with each of [forms] picked out (whole words in a spaced language). */
+private fun picked(sentence: String, forms: Set<String>, color: Color): AnnotatedString {
+    val marks = ArrayList<IntRange>()
+    for (f in forms.sortedByDescending { it.length }) {
+        if (f.isBlank()) continue
+        val spaced = f.any { it.isLetter() && it.code < 0x2E80 }
+        var from = 0
+        while (true) {
+            val at = sentence.indexOf(f, from, ignoreCase = spaced)
+            if (at < 0) break
+            val end = at + f.length
+            val whole = !spaced || ((at == 0 || !sentence[at - 1].isLetter()) && (end == sentence.length || !sentence[end].isLetter()))
+            if (whole && marks.none { it.first < end && at <= it.last }) marks += at until end
+            from = at + 1
+        }
+    }
+    return buildAnnotatedString {
+        var i = 0
+        for (m in marks.sortedBy { it.first }) {
+            append(sentence.substring(i, m.first))
+            withStyle(SpanStyle(color = color, fontWeight = FontWeight.Medium)) { append(sentence.substring(m.first, m.last + 1)) }
+            i = m.last + 1
+        }
+        append(sentence.substring(i))
+    }
+}
+
+private fun seenOn(at: Long): String =
+    java.time.Instant.ofEpochMilli(at).atZone(java.time.ZoneId.systemDefault()).format(java.time.format.DateTimeFormatter.ofPattern("d MMM", java.util.Locale.getDefault()))
 
 /** How close a typed answer came, with the characters you got wrong underlined. */
 @Composable

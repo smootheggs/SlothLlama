@@ -34,8 +34,11 @@ data class JaHit(val term: String, val reasons: List<String>, val entry: JaEntry
 /** (2.62) What a tap found: the text as met and every entry it may be, most usual first. */
 data class JaLookup(val met: String, val hits: List<JaHit>)
 
-/** (2.62) A word for its sheet: the lookup and the kanji its entries are written in. */
-data class JaWord(val lookup: JaLookup, val kanji: List<JaKanji>)
+/**
+ * (2.62) A word for its sheet: the lookup and the kanji its entries are written in. (2.66)
+ * [pitch]: Kanjium's accent field for each entry's headword and first reading, by entry id.
+ */
+data class JaWord(val lookup: JaLookup, val kanji: List<JaKanji>, val pitch: Map<Long, String> = emptyMap())
 
 /**
  * (2.62) The offline Japanese dictionary (assets/japanese/japanese.db, built at build time from
@@ -93,7 +96,11 @@ class JapaneseDictionary @Inject constructor(@ApplicationContext private val con
     /** (2.62) The word at [offset] with its kanji, for a sheet or a card. */
     suspend fun wordAt(text: String, offset: Int): JaWord? {
         val found = lookupAt(text, offset) ?: return null
-        return JaWord(found, kanjiOf(found.hits.joinToString("") { it.entry.headword }))
+        val pitch = found.hits.map { it.entry }.distinctBy { it.id }.mapNotNull { e ->
+            val reading = e.kana.firstOrNull() ?: return@mapNotNull null
+            pitchOf(e.headword, reading)?.let { e.id to it }
+        }.toMap()
+        return JaWord(found, kanjiOf(found.hits.joinToString("") { it.entry.headword }), pitch)
     }
 
     /** [word] as met, or what its endings undo to. */

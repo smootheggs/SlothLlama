@@ -31,4 +31,13 @@ class ReadingUnitTests {
         assertEquals("NHK", ex[0].source)
         assertTrue(Reading.examples(emptySet(), listOf(s1)).isEmpty())
     }
+
+    @Test
+    fun `in a spaced language a form matches whole words only, in any case`() {
+        val fr = Reading.Source("Le Monde", "Le Sénat va ratifier le traité. Un rat traverse la rue.", 1)
+        assertEquals(listOf("Un rat traverse la rue."), Reading.examples(setOf("rat"), listOf(fr)).map { it.sentence })
+        val up = Reading.Source("RFI", "Taux: la Banque centrale décide.", 1)
+        assertEquals(1, Reading.examples(setOf("banque"), listOf(up)).size)
+        assertTrue(Reading.examples(setOf("anque"), listOf(up)).isEmpty())
+    }
 }

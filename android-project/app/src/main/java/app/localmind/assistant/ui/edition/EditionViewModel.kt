@@ -68,10 +68,20 @@ data class StoryView(
     /** "Words above HSK 2 are underlined: your level in Settings → Tutors." */
     val levelNote: String,
     /** Words above your level, to underline faintly. */
-    val hard: Set<String>
+    val hard: Set<String>,
+    /** (2.66) How much of it you know (Mandarin, Cantonese, French); null where it can't be told. */
+    val coverage: app.localmind.assistant.domain.study.Reading.Coverage? = null,
+    /** (2.66) The words you don't know yet, as written (Chinese: to underline on request). */
+    val newWords: Set<String> = emptySet(),
+    /** (2.66) Where those words are in each paragraph and the title (French), to underline on request. */
+    val newRanges: List<List<IntRange>> = emptyList(),
+    val newInTitle: List<IntRange> = emptyList()
 )
 
 /** The edition: the paper, the desk, the language corners, the archive and the settings sent to the Lobster. */
+/** (2.66) A French word as written, apostrophes and hyphens included ("l'enfant", "peut-être"). */
+private val FRENCH_WORD = Regex("[\\p{L}'’-]+")
+
 @HiltViewModel
 class EditionViewModel @Inject constructor(
     private val store: EditionStore,
@@ -383,6 +393,90 @@ class EditionViewModel @Inject constructor(
         dismissLookup()
     }
 
+    private val _coverage = MutableStateFlow<Map<String, app.localmind.assistant.domain.study.Reading.Coverage>>(emptyMap())
+    /** (2.66) How much of each corner story you know, by story key, once measured. */
+    val coverage: StateFlow<Map<String, app.localmind.assistant.domain.study.Reading.Coverage>> = _coverage.asStateFlow()
+
+    /** (2.66) Measures a corner's stories (Mandarin, Cantonese, French) for their badges, once each. */
+    fun measureCorner(corner: EdCorner) = viewModelScope.launch {
+        val lang = CornerLanguage.of(corner.lang) ?: return@launch
+        if (!lang.isChinese && lang != CornerLanguage.FRENCH) return@launch
+        for (st in corner.stories) {
+            val key = Editions.storyKey(st)
+            if (key in _coverage.value) continue
+            val m = runCatching { measure(st, lang) }.getOrNull() ?: continue
+            m.coverage?.let { c -> _coverage.value = _coverage.value + (key to c) }
+        }
+    }
+
+    /** What [measure] finds: the coverage, the new words as written, and (French) where they are. */
+    private class Measured(
+        val coverage: app.localmind.assistant.domain.study.Reading.Coverage?,
+        val newWords: Set<String>,
+        val ranges: List<List<IntRange>>,
+        val titleRanges: List<IntRange>
+    )
+
+    /**
+     * (2.66) Known means a flashcard FSRS expects to last three weeks or more, or a core word you
+     * marked known. Chinese words come from the dictionary's segmentation (names left out); French
+     * words are matched to the Core words list's dictionary forms, so a plural or a tense counts as
+     * the word.
+     */
+    private suspend fun measure(story: EdStory, lang: CornerLanguage): Measured? {
+        val paras = story.paras.map { it.t }.ifEmpty { listOf(story.summary) }.filter { it.isNotBlank() }
+        val study = when (lang) {
+            CornerLanguage.MANDARIN -> StudyLanguage.MANDARIN
+            CornerLanguage.CANTONESE -> StudyLanguage.CANTONESE
+            CornerLanguage.FRENCH -> StudyLanguage.FRENCH
+            else -> return null
+        }
+        val cards = runCatching { flashcards.cards.first().filter { it.language == study } }.getOrDefault(emptyList())
+        val mature = cards.filter { c ->
+            (app.localmind.assistant.data.study.CardMemory.decode(c.memory)?.stability ?: 0.0) >= app.localmind.assistant.domain.study.Reading.KNOWN_STABILITY_DAYS
+        }.map { it.term }
+        if (lang.isChinese) {
+            val speech = speech(lang)
+            val list = runCatching { core.load(if (lang == CornerLanguage.MANDARIN) CoreLanguage.MANDARIN else CoreLanguage.CANTONESE) }.getOrNull()
+            val known = HashSet<String>(mature)
+            list?.words?.forEach { w ->
+                if (core.markOf(list.language, w) == app.localmind.assistant.domain.core.CoreMark.KNOWN) { known += w.word; w.traditional?.let { known += it } }
+            }
+            val segs = (listOf(story.title) + paras).flatMap { dictionary.segment(it, speech) }
+            val words = segs.filter { it.reading != null }
+            val names = words.filter { it.reading?.firstOrNull()?.isUpperCase() == true }.map { it.text }.toSet()
+            val found = words.mapIndexed { i, sg -> app.localmind.assistant.domain.study.Reading.Found(sg.text, i, sg.text.length) }
+            val knownForms = known + words.filter { sg -> sg.traditional?.let { it in known } == true || sg.simplified?.let { it in known } == true }.map { it.text }
+            val cov = app.localmind.assistant.domain.study.Reading.coverage(found, knownForms, names)
+            return Measured(cov, cov?.newWords?.map { it.first }?.toSet().orEmpty(), emptyList(), emptyList())
+        }
+        val list = runCatching { core.load(CoreLanguage.FRENCH) }.getOrNull() ?: return null
+        fun bare(t: String) = listOf("le/la ", "le ", "la ", "les ", "l'", "l’").firstOrNull { t.startsWith(it) }?.let { t.removePrefix(it) } ?: t
+        val known = HashSet<String>()
+        mature.forEach { known += CoreWords.fold(bare(it.trim())) }
+        list.words.forEach { w -> if (core.markOf(list.language, w) == app.localmind.assistant.domain.core.CoreMark.KNOWN) known += CoreWords.fold(w.word) }
+        // Each word's dictionary form (folded); a capitalised word the list doesn't have is a name.
+        fun tokens(text: String): List<Triple<String, IntRange, Boolean>> = FRENCH_WORD.findAll(text).mapNotNull { m ->
+            val raw = m.value.replace('’', '\'')
+            val cut = raw.lastIndexOf('\'').let { if (it >= 0) it + 1 else 0 }
+            val w = raw.substring(cut).trim('-')
+            if (w.length < 3) return@mapNotNull null
+            val start = m.range.first + cut + raw.substring(cut).indexOf(w)
+            val entry = list.index[CoreWords.fold(w)]?.firstOrNull()?.let { list.words[it] }
+            val name = entry == null && w[0].isUpperCase()
+            Triple(CoreWords.fold(entry?.word ?: w), start until start + w.length, name)
+        }.toList()
+        val titleTokens = tokens(story.title)
+        val paraTokens = paras.map(::tokens)
+        val all = titleTokens + paraTokens.flatten()
+        val names = all.filter { it.third }.map { it.first }.toSet()
+        val found = all.mapIndexed { i, t -> app.localmind.assistant.domain.study.Reading.Found(t.first, i, 1) }
+        val cov = app.localmind.assistant.domain.study.Reading.coverage(found, known, names)
+        val fresh = cov?.newWords?.map { it.first }?.toSet().orEmpty()
+        fun ranges(ts: List<Triple<String, IntRange, Boolean>>) = ts.filter { it.first in fresh }.map { it.second }
+        return Measured(cov, fresh, paraTokens.map(::ranges), ranges(titleTokens))
+    }
+
     private suspend fun known(language: StudyLanguage): Set<String> =
         runCatching { flashcards.cards.first().filter { it.language == language }.map { it.term }.toSet() }.getOrDefault(emptySet())
 
@@ -411,13 +505,17 @@ class EditionViewModel @Inject constructor(
             val hard = if (lang == CornerLanguage.MANDARIN) words.filter { it.first.length >= 2 && (hsk[it.first] ?: 99) > cutoff && it.second.firstOrNull()?.isUpperCase() != true }.map { it.first }.toSet() else emptySet()
             val note = if (lang == CornerLanguage.MANDARIN) "Words above HSK $cutoff are underlined faintly: your level is set in Settings → Tutors. Readings and meanings: CC-CEDICT."
             else "Jyutping and meanings: CC-CEDICT and its Cantonese readings."
-            return StoryView(corner, story, lang, title, body, english, keys, idiom, note, hard)
+            val m = runCatching { measure(story, lang) }.getOrNull()
+            m?.coverage?.let { c -> _coverage.value = _coverage.value + (Editions.storyKey(story) to c) }
+            return StoryView(corner, story, lang, title, body, english, keys, idiom, note, hard, m?.coverage, m?.newWords.orEmpty())
         }
         val title = listOf(Segment(story.title, null, null))
         val body = paras.map { listOf(Segment(it.t, null, null)) }
         val keys = if (lang == CornerLanguage.FRENCH) frenchKeyWords(paras.joinToString(" ") { it.t } + " " + story.title, level?.name ?: "ELEMENTARY") else emptyList()
         val note = if (lang == CornerLanguage.FRENCH) "Key words: beyond the commonest words for your level (Settings → Tutors), from the Core words list." else ""
-        return StoryView(corner, story, lang, title, body, english, keys, null, note, emptySet())
+        val m = if (lang == CornerLanguage.FRENCH) runCatching { measure(story, lang) }.getOrNull() else null
+        m?.coverage?.let { c -> _coverage.value = _coverage.value + (Editions.storyKey(story) to c) }
+        return StoryView(corner, story, lang, title, body, english, keys, null, note, emptySet(), m?.coverage, m?.newWords.orEmpty(), m?.ranges.orEmpty(), m?.titleRanges.orEmpty())
     }
 
     private suspend fun frenchKeyWords(text: String, level: String): List<KeyWord> {

@@ -52,6 +52,10 @@ Details live elsewhere: `android-project/README.md` (what each part does), `docs
   (Llama 2.64) `GgufCheck` walks every GGUF (import and load) and reads its chat template
   (`ModelLibrary.templateChanged`); `ModelOrder.pinnedText` for notices; `Briefs.boundTo` on synced
   briefs; `CitedLines.SUPPORT` 0.30; Deinflect depth 7 with `asMet` stem rules and `ADJ_NA`;
+  (Llama 2.66) on screen: `StructuresCalc` (Calc.STRUCTURES; `Sheet.extra` draws under the
+  results), `PitchLines` (word sheet, flashcards; `JaWord.pitch` by entry id), corner coverage
+  (`StoryView.coverage/newWords/newRanges`, `EditionViewModel.coverage` by story key),
+  `FlashcardsViewModel.extras` (pitch, examples, forms per card);
   (Llama 2.65) `Structures` (legs, presets, grid, payoff, breakevens), `Pitch` + `pitchOf`
   (Kanjium pitch table in japanese.db), `Reading` (coverage, examples): tested, not wired;
   (Lobster 1.43) `Macro` (Treasury and CFTC parsers, contract codes): tested, not scheduled;
