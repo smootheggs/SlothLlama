@@ -16,8 +16,8 @@ android {
         applicationId = "app.localmind.assistant"
         minSdk = 33 // required by the llama.cpp module
         targetSdk = 35
-        versionCode = 185
-        versionName = "2.42.0"
+        versionCode = 186
+        versionName = "2.43.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -89,7 +89,12 @@ android {
             versionNameSuffix = "-trial"
             manifestPlaceholders["appLabel"] = "SlothLlama Trial"
             matchingFallbacks += listOf("release")
-            signingConfig = if (releaseKeystore != null) signingConfigs.getByName("release") else signingConfigs.getByName("debug")
+            // (2.43) CI builds it unsigned (-PunsignedTrial); the protected sign job signs it.
+            signingConfig = when {
+                releaseKeystore != null -> signingConfigs.getByName("release")
+                providers.gradleProperty("unsignedTrial").isPresent -> null
+                else -> signingConfigs.getByName("debug")
+            }
         }
         debug {
             isMinifyEnabled = false

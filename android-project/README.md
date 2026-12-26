@@ -958,9 +958,23 @@ Each test starts the whole app, so these tests run with 3 GB and a fresh JVM eve
 - **No network.** The app has no internet permission, so Android refuses any connection it
   tries to make. Models come in through **Models → Import**. Settings → Privacy shows the status.
 - **Private signing key.** Release builds are signed with your own key, kept only in GitHub
-  Secrets (`SLOTH_KEYSTORE_B64`, `SLOTH_KEYSTORE_PASSWORD`) and in your Termux home. Without
-  those secrets, CI builds the debug app ("SlothLlama Dev"), which is debuggable and signed
-  with the public debug key, so use it only for development.
+  and in your Termux home. (2.43) In GitHub, the key (`SLOTH_KEYSTORE_B64`,
+  `SLOTH_KEYSTORE_PASSWORD`) lives in a protected **Environment** named `release`, never in the
+  repository's own secrets: the build makes the APK unsigned and never sees the key, and only the
+  `sign` job (both apps' workflows) can read it, after you approve it. That job runs none of the
+  repository's code: it checks the unsigned APK again (the right package; for SlothLlama, no network
+  permission; for the Lobster, nothing it shouldn't ask for) and signs it with the SDK's apksigner.
+  So a push to the repository that you didn't make, or a changed build step, can't put a signed
+  update on your tablet without your tap. One-time setup in the repository's Settings:
+  1. **Environments → New environment** `release`. Tick **Required reviewers** and add yourself;
+     under **Deployment branches**, allow only `sloth-terminal`.
+  2. In that environment, add the secrets `SLOTH_KEYSTORE_B64` and `SLOTH_KEYSTORE_PASSWORD`
+     (and `SLOTH_KEY_ALIAS` if yours isn't `slothllama`).
+  3. **Secrets and variables → Actions**: delete the repository-level copies of those secrets,
+     since any workflow could read those.
+  Each release then waits at "sign" for **Review deployments → Approve** (the GitHub app has it
+  too). Approve only runs of commits you pushed. Use two-factor sign-in on GitHub: someone who can
+  sign in as you can still change the environment's rules.
 - **Model files are the main untrusted input.** GGUF headers are sanity-checked before they
   reach llama.cpp, and Models → fingerprint shows each file's SHA-256 to compare with
   Hugging Face. Only use models from publishers you trust, and keep llama.cpp up to date.

@@ -4,6 +4,23 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 2.43.0 — 2026-12-25
+
+**Releases need your approval**
+
+- The build no longer sees the signing key: it makes the app unsigned, and a separate step, in a
+  protected GitHub environment, checks it again (still SlothLlama, still no network access) and
+  signs it only after you approve. A push you didn't make can't reach your tablet without that tap.
+- Needs a one-time setup in the repository's settings (README → Security model → Private
+  signing key). Until then, builds finish but nothing is released.
+
+## SlothLobster 1.35.0 — 2026-12-25
+
+**Releases need your approval**
+
+- Signed the same way as SlothLlama 2.43: built unsigned, then checked (still the Lobster, asking
+  for nothing it shouldn't) and signed in the protected environment once you approve.
+
 ## SlothLlama 2.42.0 — 2026-12-25
 
 **A stricter Vulkan test**

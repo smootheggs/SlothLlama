@@ -1,6 +1,9 @@
 # Builds SlothLlama on GitHub's servers, so no computer is needed.
-# With the SLOTH_KEYSTORE_B64 / SLOTH_KEYSTORE_PASSWORD secrets set, it builds the release APK
-# signed with your private key (not debuggable). Without them, it builds the debug APK.
+# (2.43) The build itself never sees the signing key: it makes the release APK unsigned. A separate
+# job, "sign", runs in the protected "release" environment, which holds the SLOTH_KEYSTORE_B64 /
+# SLOTH_KEYSTORE_PASSWORD secrets and waits for your approval: it checks the APK again (no network
+# permissions), signs it, and only then can it be released. A push you didn't make can't reach
+# your tablet without that approval.
 # Triggered by any push that touches the Android project, or by hand from the Actions tab.
 name: Build SlothLlama APK
 
@@ -117,27 +120,14 @@ jobs:
           key: ccache-${{ github.sha }}
           restore-keys: ccache-
 
-      - name: Build APK
+      # (2.43) Unsigned: the key lives only in the protected "release" environment (the sign job).
+      - name: Build APK (release, unsigned)
         id: apk
         working-directory: android-project
-        env:
-          SLOTH_KEYSTORE_B64: ${{ secrets.SLOTH_KEYSTORE_B64 }}
-          SLOTH_KEYSTORE_PASSWORD: ${{ secrets.SLOTH_KEYSTORE_PASSWORD }}
         run: |
           mkdir -p "$RUNNER_TEMP/out"
-          if [ -n "$SLOTH_KEYSTORE_B64" ] && [ -n "$SLOTH_KEYSTORE_PASSWORD" ]; then
-            echo "Building the release APK, signed with your private key"
-            echo "$SLOTH_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.p12"
-            export SLOTH_KEYSTORE="$RUNNER_TEMP/release.p12"
-            gradle :app:assembleRelease --stacktrace
-            rm -f "$RUNNER_TEMP/release.p12"
-            cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/out/SlothLlama.apk"
-            echo "signed=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "::warning::No release key in GitHub Secrets, so this is the debug build (debuggable, public debug key)."
-            gradle :app:assembleDebug --stacktrace
-            cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/out/SlothLlama.apk"
-          fi
+          gradle :app:assembleRelease --stacktrace
+          cp app/build/outputs/apk/release/app-release-unsigned.apk "$RUNNER_TEMP/out/SlothLlama.apk"
 
       - name: Compile cache statistics
         if: always()
@@ -181,10 +171,10 @@ jobs:
           [ -n "$VERSION" ] || { echo "::error::Couldn't read the version"; exit 1; }
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
-      - name: Upload APK
+      - name: Upload the unsigned APK
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: slothllama-apk
+          name: slothllama-unsigned-apk
           path: ${{ runner.temp }}/out/SlothLlama.apk
           if-no-files-found: error
 
@@ -195,31 +185,23 @@ jobs:
         id: trial
         continue-on-error: true
         working-directory: android-project
-        env:
-          SLOTH_KEYSTORE_B64: ${{ secrets.SLOTH_KEYSTORE_B64 }}
-          SLOTH_KEYSTORE_PASSWORD: ${{ secrets.SLOTH_KEYSTORE_PASSWORD }}
         run: |
-          if [ -n "$SLOTH_KEYSTORE_B64" ] && [ -n "$SLOTH_KEYSTORE_PASSWORD" ]; then
-            echo "$SLOTH_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.p12"
-            export SLOTH_KEYSTORE="$RUNNER_TEMP/release.p12"
-          fi
           status=0
-          gradle :app:assembleTrial --stacktrace || status=$?
-          rm -f "$RUNNER_TEMP/release.p12"
+          gradle :app:assembleTrial -PunsignedTrial --stacktrace || status=$?
           [ "$status" -eq 0 ] || { echo "### ⚠️ The trial build failed (the APK above is unaffected)" >> "$GITHUB_STEP_SUMMARY"; exit "$status"; }
-          APK=app/build/outputs/apk/trial/app-trial.apk
+          APK=app/build/outputs/apk/trial/app-trial-unsigned.apk
           PERMS=$("$ANDROID_HOME"/build-tools/35.0.0/aapt2 dump permissions "$APK")
           if echo "$PERMS" | grep -E -q "android.permission.(INTERNET|ACCESS_NETWORK_STATE|ACCESS_WIFI_STATE|CHANGE_NETWORK_STATE)'"; then
             echo "::error::The trial APK asks for network access."; exit 1
           fi
           cp "$APK" "$RUNNER_TEMP/out/SlothLlama-trial.apk"
-          echo "### ✅ Trial build ready: SlothLlama Trial (R8, newer Compose), in the slothllama-trial-apk artifact" >> "$GITHUB_STEP_SUMMARY"
+          echo "### ✅ Trial build ready: SlothLlama Trial (R8, newer Compose); signed in the slothllama-trial-apk artifact once you approve the sign job" >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Upload the trial APK
+      - name: Upload the unsigned trial APK
         if: steps.trial.outcome == 'success'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: slothllama-trial-apk
+          name: slothllama-trial-unsigned-apk
           path: ${{ runner.temp }}/out/SlothLlama-trial.apk
           if-no-files-found: error
 
@@ -466,19 +448,103 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
+  # (2.43) Signs the build, in the protected "release" environment: the only job that can read the
+  # signing key, and one that waits for your approval (Settings → Environments → release →
+  # Required reviewers). It runs no build tools and none of the repository's code: it downloads
+  # the unsigned APK, checks again that it's SlothLlama and can't go online, and signs it with the
+  # SDK's own apksigner.
+  sign:
+    needs: [build, screens]
+    if: >-
+      always() && needs.build.result == 'success' &&
+      github.ref == 'refs/heads/sloth-terminal' &&
+      (needs.screens.result == 'success' || (github.event_name == 'workflow_dispatch' && inputs.release_without_screen_check))
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: release
+    permissions:
+      contents: read
+    outputs:
+      signed: ${{ steps.sign.outputs.signed }}
+    steps:
+      - name: Get the unsigned APK
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: slothllama-unsigned-apk
+          path: in
+
+      - name: Get the unsigned trial APK (if it was built)
+        continue-on-error: true
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: slothllama-trial-unsigned-apk
+          path: in-trial
+
+      - name: Check it again, here, and sign it
+        id: sign
+        env:
+          SLOTH_KEYSTORE_B64: ${{ secrets.SLOTH_KEYSTORE_B64 }}
+          SLOTH_KEYSTORE_PASSWORD: ${{ secrets.SLOTH_KEYSTORE_PASSWORD }}
+          SLOTH_KEY_ALIAS: ${{ secrets.SLOTH_KEY_ALIAS }}
+        run: |
+          SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          BT="$SDK/build-tools/35.0.0"
+          if [ ! -x "$BT/apksigner" ]; then
+            yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" --install "build-tools;35.0.0" > /dev/null
+          fi
+          [ -n "$SLOTH_KEYSTORE_B64" ] && [ -n "$SLOTH_KEYSTORE_PASSWORD" ] || { echo "::error::The release environment has no signing key (SLOTH_KEYSTORE_B64, SLOTH_KEYSTORE_PASSWORD)"; exit 1; }
+          check() { # <apk> <package>
+            local badging perms
+            badging=$("$BT/aapt2" dump badging "$1" | head -1)
+            echo "$badging" | grep -q "package: name='$2'" || { echo "::error::$1 isn't $2"; exit 1; }
+            perms=$("$BT/aapt2" dump permissions "$1")
+            if echo "$perms" | grep -E -q "android.permission.(INTERNET|ACCESS_NETWORK_STATE|ACCESS_WIFI_STATE|CHANGE_NETWORK_STATE)'"; then
+              echo "::error::$1 asks for network access. Not signing it."; exit 1
+            fi
+          }
+          check in/SlothLlama.apk app.localmind.assistant
+          umask 077
+          echo "$SLOTH_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.p12"
+          mkdir -p out
+          sign() { # <in> <out>
+            "$BT/apksigner" sign --ks "$RUNNER_TEMP/release.p12" --ks-type PKCS12 --ks-pass env:SLOTH_KEYSTORE_PASSWORD \
+              --key-pass env:SLOTH_KEYSTORE_PASSWORD --ks-key-alias "${SLOTH_KEY_ALIAS:-slothllama}" --out "$2" "$1"
+            "$BT/apksigner" verify --print-certs "$2" | grep -i "SHA-256"
+          }
+          status=0
+          sign in/SlothLlama.apk out/SlothLlama.apk || status=$?
+          if [ "$status" -eq 0 ] && [ -f in-trial/SlothLlama-trial.apk ]; then
+            ( check in-trial/SlothLlama-trial.apk app.localmind.assistant.trial && sign in-trial/SlothLlama-trial.apk out/SlothLlama-trial.apk ) || echo "::warning::The trial APK wasn't signed"
+          fi
+          rm -f "$RUNNER_TEMP/release.p12"
+          [ "$status" -eq 0 ] || exit "$status"
+          echo "signed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Upload the signed APK
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: slothllama-apk
+          path: out/SlothLlama.apk
+          if-no-files-found: error
+
+      - name: Upload the signed trial APK
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: slothllama-trial-apk
+          path: out/SlothLlama-trial.apk
+          if-no-files-found: ignore
+
   # Publishes each signed build of sloth-terminal as a GitHub release, so Obtainium on the tablet
   # can notice and install updates. Only this job can write to the repository, and it runs no
   # build tools: just the pinned download and checkout steps (the changelog, as text) and GitHub's own gh
   # command. Debug builds are
   # never published. The newest 5 SlothLlama releases are kept.
   release:
-    needs: [build, screens]
-    # always() so a failed screen check still reaches this line, which then decides: release only
-    # when the check passed, or when it was waived by hand (workflow_dispatch, above).
+    # (2.43) Only what the protected sign job signed is released; the screen check was decided there.
+    needs: [build, sign]
     if: >-
-      always() && needs.build.result == 'success' && needs.build.outputs.signed == 'true' &&
-      github.ref == 'refs/heads/sloth-terminal' &&
-      (needs.screens.result == 'success' || (github.event_name == 'workflow_dispatch' && inputs.release_without_screen_check))
+      always() && needs.sign.result == 'success' && needs.sign.outputs.signed == 'true' &&
+      github.ref == 'refs/heads/sloth-terminal'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

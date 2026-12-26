@@ -35,7 +35,10 @@ Details live elsewhere: `android-project/README.md` (what each part does), `docs
   2.30) the chats list is beside the chat only from 1,000 dp, foldable with the panel button;
   narrower, it's the slide-over drawer; (Llama 2.32) a new place that attaches text to a chat
   says `textDocument(…, own = true)` only for the user's own words or the app's own card of their
-  things; anything else is outside text (no remembering, no web offers in that chat); (Llama 2.42) a Vulkan result is stored with a setup stamp
+  things; anything else is outside text (no remembering, no web offers in that chat); (Llama 2.43, Lobster 1.35) CI builds release APKs unsigned;
+  only the `sign` job, in the protected `release` environment, reads the key and signs (after
+  checking package and permissions again); never put signing secrets back in a build step;
+  (Llama 2.42) a Vulkan result is stored with a setup stamp
   (Build.FINGERPRINT plus native library sizes) and stops counting when it changes;
   (Llama 2.41) synced memories that are long or come many
   at once wait in `MemoryInbox` for Settings → Memory, never straight into prompts;

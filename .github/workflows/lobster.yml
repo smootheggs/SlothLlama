@@ -1,6 +1,8 @@
 # Builds the SlothLobster, SlothLlama's sister app (lobster-app/), on GitHub's servers.
-# Signed with the same private key as SlothLlama when the SLOTH_KEYSTORE_* secrets are set;
-# otherwise it's the debug build. Its unit tests run first, in the same job.
+# Signed with the same private key as SlothLlama. (2.43, Lobster 1.35) The build never sees the
+# key: it makes the release APK unsigned, and the "sign" job, in the protected "release"
+# environment that holds the SLOTH_KEYSTORE_* secrets and waits for your approval, checks and
+# signs it. Its unit tests run first, in the build job.
 name: Build SlothLobster APK
 
 on:
@@ -84,27 +86,14 @@ jobs:
             exit 1
           fi
 
-      - name: Build APK
+      # (Lobster 1.35) Unsigned: the key lives only in the protected "release" environment.
+      - name: Build APK (release, unsigned)
         id: apk
         working-directory: lobster-app
-        env:
-          SLOTH_KEYSTORE_B64: ${{ secrets.SLOTH_KEYSTORE_B64 }}
-          SLOTH_KEYSTORE_PASSWORD: ${{ secrets.SLOTH_KEYSTORE_PASSWORD }}
         run: |
           mkdir -p "$RUNNER_TEMP/out"
-          if [ -n "$SLOTH_KEYSTORE_B64" ] && [ -n "$SLOTH_KEYSTORE_PASSWORD" ]; then
-            echo "Building the release APK, signed with your private key"
-            echo "$SLOTH_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.p12"
-            export SLOTH_KEYSTORE="$RUNNER_TEMP/release.p12"
-            gradle :app:assembleRelease --stacktrace
-            rm -f "$RUNNER_TEMP/release.p12"
-            cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/out/SlothLobster.apk"
-            echo "signed=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "::warning::No release key in GitHub Secrets, so this is the debug build (debuggable, public debug key)."
-            gradle :app:assembleDebug --stacktrace
-            cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/out/SlothLobster.apk"
-          fi
+          gradle :app:assembleRelease --stacktrace
+          cp app/build/outputs/apk/release/app-release-unsigned.apk "$RUNNER_TEMP/out/SlothLobster.apk"
 
       # The Lobster is the one that goes online; make sure it asks only for what it needs.
       - name: Check the APK's permissions
@@ -128,10 +117,10 @@ jobs:
           [ -n "$VERSION" ] || { echo "::error::Couldn't read the version"; exit 1; }
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
-      - name: Upload APK
+      - name: Upload the unsigned APK
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: slothlobster-apk
+          name: slothlobster-unsigned-apk
           path: ${{ runner.temp }}/out/SlothLobster.apk
           if-no-files-found: error
 
@@ -238,19 +227,79 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
+  # (Lobster 1.35) Signs the build in the protected "release" environment, the only job that can
+  # read the key, after your approval. It runs none of the repository's code: it checks the
+  # unsigned APK is the Lobster and asks for nothing it shouldn't, then signs it with apksigner.
+  sign:
+    needs: [build, screens]
+    if: >-
+      always() && needs.build.result == 'success' &&
+      github.ref == 'refs/heads/sloth-terminal' &&
+      (needs.screens.result == 'success' || (github.event_name == 'workflow_dispatch' && inputs.release_without_screen_check))
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: release
+    permissions:
+      contents: read
+    outputs:
+      signed: ${{ steps.sign.outputs.signed }}
+    steps:
+      - name: Get the unsigned APK
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: slothlobster-unsigned-apk
+          path: in
+
+      - name: Check it again, here, and sign it
+        id: sign
+        env:
+          SLOTH_KEYSTORE_B64: ${{ secrets.SLOTH_KEYSTORE_B64 }}
+          SLOTH_KEYSTORE_PASSWORD: ${{ secrets.SLOTH_KEYSTORE_PASSWORD }}
+          SLOTH_KEY_ALIAS: ${{ secrets.SLOTH_KEY_ALIAS }}
+        run: |
+          SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          BT="$SDK/build-tools/35.0.0"
+          if [ ! -x "$BT/apksigner" ]; then
+            yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" --install "build-tools;35.0.0" > /dev/null
+          fi
+          [ -n "$SLOTH_KEYSTORE_B64" ] && [ -n "$SLOTH_KEYSTORE_PASSWORD" ] || { echo "::error::The release environment has no signing key (SLOTH_KEYSTORE_B64, SLOTH_KEYSTORE_PASSWORD)"; exit 1; }
+          APK=in/SlothLobster.apk
+          "$BT/aapt2" dump badging "$APK" | head -1 | grep -q "package: name='app.slothlobster'" || { echo "::error::This isn't the Lobster"; exit 1; }
+          PERMS=$("$BT/aapt2" dump permissions "$APK")
+          for bad in READ_CONTACTS READ_SMS SEND_SMS CAMERA RECORD_AUDIO ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION READ_EXTERNAL_STORAGE MANAGE_EXTERNAL_STORAGE READ_CALENDAR USE_EXACT_ALARM; do
+            if echo "$PERMS" | grep -q "android.permission.$bad'"; then
+              echo "::error::The Lobster asks for $bad, which it should never need. Not signing it."; exit 1
+            fi
+          done
+          umask 077
+          echo "$SLOTH_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.p12"
+          mkdir -p out
+          status=0
+          "$BT/apksigner" sign --ks "$RUNNER_TEMP/release.p12" --ks-type PKCS12 --ks-pass env:SLOTH_KEYSTORE_PASSWORD \
+            --key-pass env:SLOTH_KEYSTORE_PASSWORD --ks-key-alias "${SLOTH_KEY_ALIAS:-slothllama}" --out out/SlothLobster.apk "$APK" || status=$?
+          rm -f "$RUNNER_TEMP/release.p12"
+          [ "$status" -eq 0 ] || exit "$status"
+          "$BT/apksigner" verify --print-certs out/SlothLobster.apk | grep -i "SHA-256"
+          echo "signed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Upload the signed APK
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: slothlobster-apk
+          path: out/SlothLobster.apk
+          if-no-files-found: error
+
   # Publishes each signed build of sloth-terminal as a GitHub release, so Obtainium on the tablet
   # can notice and install updates. Only this job can write to the repository, and it runs no
   # build tools: just the pinned download and checkout steps (the changelog, as text) and GitHub's own gh
   # command. Debug builds are
   # never published. The newest 5 SlothLobster releases are kept.
   release:
-    needs: [build, screens]
-    # always() so a failed screen check still reaches this line, which then decides: release only
-    # when the check passed, or when it was waived by hand (workflow_dispatch, above).
+    # (Lobster 1.35) Only what the protected sign job signed is released.
+    needs: [build, sign]
     if: >-
-      always() && needs.build.result == 'success' && needs.build.outputs.signed == 'true' &&
-      github.ref == 'refs/heads/sloth-terminal' &&
-      (needs.screens.result == 'success' || (github.event_name == 'workflow_dispatch' && inputs.release_without_screen_check))
+      always() && needs.sign.result == 'success' && needs.sign.outputs.signed == 'true' &&
+      github.ref == 'refs/heads/sloth-terminal'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
