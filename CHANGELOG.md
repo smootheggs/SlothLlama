@@ -4,6 +4,18 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 2.50.0 — 2026-12-25
+
+**Long recordings written down more completely**
+
+- Each piece of a long recording now keeps a moment of sound before and after the speech, so the
+  first and last sounds of a word aren't clipped, without any sound being written down twice.
+- Short bursts of speech that follow each other are joined into pieces of about 12 seconds,
+  which gives the voice model enough to tell the language and the words apart.
+- With SenseVoice (Mandarin, Cantonese, English, Japanese, Korean), pieces are kept to 16
+  seconds, since it starts dropping words on longer ones. Long unbroken speech is cut at its
+  quietest moments rather than wherever a time limit falls.
+
 ## SlothLlama 2.49.0 — 2026-12-25
 
 **A Vulkan result stays tied to exactly what was measured**

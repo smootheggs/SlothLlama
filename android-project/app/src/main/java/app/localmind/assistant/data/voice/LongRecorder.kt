@@ -7,7 +7,9 @@ import android.media.AudioRecord
 import android.media.MediaRecorder
 import android.util.Log
 import app.localmind.assistant.data.tools.NotesStore
+import app.localmind.assistant.domain.voice.PieceCutter
 import app.localmind.assistant.domain.voice.Recordings
+import app.localmind.assistant.domain.voice.SoundRing
 import com.k2fsa.sherpa.onnx.SileroVadModelConfig
 import com.k2fsa.sherpa.onnx.Vad
 import com.k2fsa.sherpa.onnx.VadModelConfig
@@ -216,6 +218,25 @@ class LongRecorder @Inject constructor(
         val chunk = ShortArray(WINDOW * 4)
         val window = FloatArray(WINDOW)
         var filled = 0
+        // (2.50) Pieces sized for the voice model, with a little sound either side from [ring].
+        val cutter = PieceCutter(RATE, transcriber.pieceSecondsFor(meta.language))
+        val ring = SoundRing(RING_SECONDS * RATE)
+        fun hand(ranges: List<LongRange>) {
+            for (range in ranges) {
+                val sound = ring.copy(range)
+                if (sound.isEmpty()) continue
+                for (part in cutter.split(sound)) {
+                    onPiece((range.first + part.first) * 1000L / RATE, sound.copyOfRange(part.first, part.last + 1))
+                }
+            }
+        }
+        fun drain(v: Vad) {
+            while (!v.empty()) {
+                val seg = v.front()
+                hand(cutter.speech(seg.start.toLong(), seg.samples.size, ring.total))
+                v.pop()
+            }
+        }
         // Without the VAD model: a growing buffer, cut at its quietest moments.
         var buffer = FloatArray(0)
         var bufferStart = 0L
@@ -227,6 +248,7 @@ class LongRecorder @Inject constructor(
                 var sumSquares = 0.0
                 val floats = FloatArray(n) { i -> (chunk[i] / 32768f).also { sumSquares += it * it } }
                 total += n
+                ring.append(floats)
                 _state.update { it.copy(seconds = (total / RATE).toInt(), level = (sqrt(sumSquares / n).toFloat() * 6).coerceIn(0f, 1f)) }
                 if (vad != null) {
                     for (v in floats) {
@@ -234,16 +256,13 @@ class LongRecorder @Inject constructor(
                         if (filled == WINDOW) {
                             vad.acceptWaveform(window.copyOf())
                             filled = 0
-                            while (!vad.empty()) {
-                                val seg = vad.front()
-                                onPiece(seg.start * 1000L / RATE, seg.samples)
-                                vad.pop()
-                            }
+                            drain(vad)
                         }
                     }
+                    hand(cutter.tick(ring.total))
                 } else {
                     buffer += floats
-                    val cuts = Recordings.cutsWithoutVad(buffer, RATE)
+                    val cuts = Recordings.cutsWithoutVad(buffer, RATE, cutter.capSeconds)
                     for (range in cuts) {
                         onPiece(bufferStart + range.first * 1000L / RATE, buffer.copyOfRange(range.first, range.last + 1))
                     }
@@ -261,15 +280,14 @@ class LongRecorder @Inject constructor(
             if (vad != null) {
                 runCatching {
                     vad.flush()
-                    while (!vad.empty()) {
-                        val seg = vad.front()
-                        onPiece(seg.start * 1000L / RATE, seg.samples)
-                        vad.pop()
-                    }
+                    drain(vad)
+                    hand(cutter.finish(ring.total))
                 }
                 vad.release()
             } else if (buffer.size > RATE / 3) {
-                onPiece(bufferStart, buffer)
+                for (part in cutter.split(buffer)) {
+                    onPiece(bufferStart + part.first * 1000L / RATE, buffer.copyOfRange(part.first, part.last + 1))
+                }
             }
         }
     }
@@ -280,10 +298,12 @@ class LongRecorder @Inject constructor(
             sileroVadModelConfig = SileroVadModelConfig(
                 model = VAD_ASSET,
                 threshold = 0.5f,
-                minSilenceDuration = 0.5f,
+                // (2.50) Shorter pauses count, so pieces end near the speaker's own breaks; they're
+                // joined again by [PieceCutter] up to about 12 s.
+                minSilenceDuration = 0.35f,
                 minSpeechDuration = 0.25f,
                 windowSize = WINDOW,
-                maxSpeechDuration = Recordings.MAX_PIECE_SECONDS.toFloat()
+                maxSpeechDuration = Recordings.VAD_MAX_SPEECH_SECONDS.toFloat()
             ),
             sampleRate = RATE,
             numThreads = 1,
@@ -300,5 +320,7 @@ class LongRecorder @Inject constructor(
         /** Silero's window at 16 kHz. */
         const val WINDOW = 512
         const val VAD_ASSET = "vad/silero_vad.onnx"
+        /** (2.50) Sound kept for a piece's edges: the VAD's longest stretch, with room to spare. */
+        const val RING_SECONDS = 64
     }
 }

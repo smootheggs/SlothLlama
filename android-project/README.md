@@ -929,11 +929,17 @@ Each test starts the whole app, so these tests run with 3 GB and a fresh JVM eve
   meeting) in the language you pick (or Guess), with the screen off if you like: a microphone
   foreground service (`RecordingService`) with a notification showing the time and Stop. Speech is
   cut where the speaker pauses by Silero VAD (sherpa-onnx's, fetched and checksum-checked with the
-  library; without it, at the quietest moments), pieces at most 25 seconds, and each piece is
+  library; without it, at the quietest moments), and each piece is
   written down while the recording goes on (`LongRecorder`) and shown with its time. Stop writes
   down what's left and saves a note with each piece on a line after its time ("[12:34] …"), in
   parts if it's longer than a note holds. If Android closes the app mid-way, Notes offers to
   finish the recording from what was kept.
+  (2.50) Pieces are sized for the voice model (`PieceCutter`): the VAD counts pauses from 0.35 s,
+  stretches close together are joined to about 12 s, each piece keeps 300 ms of sound before and
+  250 ms after from the recorder's own 64-second buffer (`SoundRing`, never overlapping the piece
+  before), a waiting piece goes after 1.5 s of quiet, and anything longer than the model's limit
+  (16 s for SenseVoice, which drops words on long clips; 25 s for Whisper) is cut at its quietest
+  moments.
 - **Highlights that come back** (1.66). Press and hold a passage in the Reader (a Library
   document, Later, an Express story, a catch) and choose **Highlight**. Three days later it comes
   back in the morning paper under **From your reading** (at most three a morning), with

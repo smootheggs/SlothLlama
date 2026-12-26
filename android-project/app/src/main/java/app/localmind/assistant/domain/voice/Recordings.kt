@@ -11,8 +11,15 @@ import kotlinx.serialization.json.Json
  */
 object Recordings {
     const val MAX_MINUTES = 60
-    /** A piece is cut at most this long, where the speaker pauses if they do. */
+    /** A piece is cut at most this long, where the speaker pauses if they do (Whisper reads 30 s). */
     const val MAX_PIECE_SECONDS = 25
+    /**
+     * (2.50) SenseVoice's pieces are kept shorter: it was trained on short clips, and over about
+     * 20 seconds it starts dropping words. 16 s leaves room for a piece's edges.
+     */
+    const val SENSE_VOICE_PIECE_SECONDS = 16
+    /** (2.50) The VAD's own limit on one stretch of speech; longer ones are cut at their quietest. */
+    const val VAD_MAX_SPEECH_SECONDS = 30
     /** A note's room for a recording, with a margin under the note's own limit. */
     const val NOTE_CHARS = 95_000
 
@@ -84,12 +91,12 @@ object Recordings {
     }
 
     /**
-     * Without the VAD model: where to cut a buffer of [samples] that has reached
-     * [MAX_PIECE_SECONDS]: the pieces to write down now (all but the last, which keeps growing).
+     * Without the VAD model: where to cut a buffer of [samples] that has reached [capSeconds]:
+     * the pieces to write down now (all but the last, which keeps growing).
      */
-    fun cutsWithoutVad(samples: FloatArray, rate: Int): List<IntRange> {
-        if (samples.size < MAX_PIECE_SECONDS * rate) return emptyList()
-        val pieces = SpeechSegments.split(samples, rate)
+    fun cutsWithoutVad(samples: FloatArray, rate: Int, capSeconds: Int = MAX_PIECE_SECONDS): List<IntRange> {
+        if (samples.size < capSeconds * rate) return emptyList()
+        val pieces = SpeechSegments.split(samples, rate, maxSeconds = capSeconds, minSeconds = (capSeconds / 2).coerceAtLeast(1))
         return if (pieces.size > 1) pieces.dropLast(1) else pieces
     }
 }

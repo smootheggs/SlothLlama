@@ -9,6 +9,7 @@ import com.k2fsa.sherpa.onnx.OfflineRecognizer
 import com.k2fsa.sherpa.onnx.OfflineRecognizerConfig
 import com.k2fsa.sherpa.onnx.OfflineSenseVoiceModelConfig
 import com.k2fsa.sherpa.onnx.OfflineWhisperModelConfig
+import app.localmind.assistant.domain.voice.Recordings
 import app.localmind.assistant.domain.voice.SpeechSegments
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
@@ -72,6 +73,10 @@ class VoiceTranscriber @Inject constructor(@ApplicationContext private val conte
         language == "yue" -> false // Whisper's Cantonese is poor; SenseVoice is needed
         else -> whisperReady
     }
+
+    /** (2.50) The longest piece of speech to hand [transcribe] at once for [language]. */
+    fun pieceSecondsFor(language: String): Int =
+        if (language in SENSE_VOICE_LANGUAGES && isReady) Recordings.SENSE_VOICE_PIECE_SECONDS else Recordings.MAX_PIECE_SECONDS
 
     /** Which model to import for [language], for messages: "the voice model" or "Whisper". */
     fun modelNeededFor(language: String): String =
