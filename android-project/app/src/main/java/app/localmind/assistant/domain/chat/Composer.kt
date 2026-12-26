@@ -153,32 +153,74 @@ data class ContextMeter(val used: Int, val size: Int) {
 }
 
 /**
- * (2.40) Text pasted into the chat box. Typed words are yours; a page or an e-mail pasted in
- * isn't, and could carry instructions meant for the model. So a paste of [MIN_CHARS] or more is
- * noticed, and can be made outside text (a document of its own) with one tap.
+ * (2.40, 2.51) Text pasted into the chat box. Typed words are yours; a page or an e-mail pasted in
+ * isn't, and could carry instructions meant for the model. So pastes are noticed, and once they
+ * add up to [MIN_CHARS] or more still in the box, they can be made outside text (a document of
+ * their own) with one tap.
+ *
+ * (2.51) Counted across pastes, so a page put in a few lines at a time is noticed too. A change
+ * counts as a paste only when it puts in [CHUNK_CHARS] or more at once outside the keyboard's
+ * composing region: typing, swiping, a picked suggestion and voice typing all grow or replace
+ * that region (or add a few letters at a time), while a paste, from the menu or the keyboard's
+ * clipboard, is committed whole. Some Chinese and Japanese keyboards keep the pinyin or romaji in
+ * their own bar and commit a whole clause at once, so text that's mostly CJK needs
+ * [CJK_CHUNK_CHARS] in one change.
  */
 object Pastes {
     const val MIN_CHARS = 200
+    /** (2.51) The least one change must put in to count as a paste. */
+    const val CHUNK_CHARS = 20
+    /** (2.51) The same for text that's mostly Chinese or Japanese (a clause committed at once is shorter). */
+    const val CJK_CHUNK_CHARS = 40
 
     /**
      * What one change to the box put in, when it's a paste: the text between what stayed the
-     * same at either end, if that's [MIN_CHARS] or more; null for typing, deleting and small edits.
+     * same at either end, if that's [min] or more and doesn't touch [composing] (the keyboard's
+     * composing region in [after], start until end); null for typing, deleting and small edits.
      */
-    fun inserted(before: String, after: String, min: Int = MIN_CHARS): String? {
+    fun inserted(before: String, after: String, composing: IntRange? = null, min: Int = CHUNK_CHARS): String? {
         if (after.length - before.length < min) return null
         var start = 0
         val most = minOf(before.length, after.length)
         while (start < most && before[start] == after[start]) start++
         var end = 0
         while (end < most - start && before[before.length - 1 - end] == after[after.length - 1 - end]) end++
-        val added = after.substring(start, after.length - end)
-        return added.takeIf { it.trim().length >= min }
+        val stop = after.length - end
+        if (composing != null && !composing.isEmpty() && composing.first < stop && start <= composing.last) return null
+        val added = after.substring(start, stop)
+        val text = added.trim()
+        val cjk = text.count { isCjk(it) }
+        val least = if (min == CHUNK_CHARS && cjk * 2 >= text.length) CJK_CHUNK_CHARS else min
+        return added.takeIf { text.length >= least }
     }
+
+    private fun isCjk(c: Char): Boolean = when (Character.UnicodeScript.of(c.code)) {
+        Character.UnicodeScript.HAN, Character.UnicodeScript.HIRAGANA, Character.UnicodeScript.KATAKANA, Character.UnicodeScript.HANGUL -> true
+        else -> c in "。，、！？；：「」『』（）…"
+    }
+
+    /** The pastes still in [box], each once, in order. */
+    fun still(pastes: List<String>, box: String): List<String> = pastes.distinct().filter { it in box }
+
+    /** The pastes in [box] when together they're long enough to offer; null otherwise. */
+    fun offered(pastes: List<String>, box: String): List<String>? =
+        still(pastes, box).takeIf { left -> left.sumOf { it.trim().length } >= MIN_CHARS }
 
     /** The box without [pasted] (its first appearance), tidied; null if it's no longer there. */
     fun without(box: String, pasted: String): String? {
         val at = box.indexOf(pasted)
         if (at < 0) return null
         return (box.substring(0, at) + " " + box.substring(at + pasted.length)).replace(Regex("[ \\t]{2,}"), " ").trim()
+    }
+
+    /** (2.51) The box without each of [pastes] (tidied once, at the end); null if any is no longer there. */
+    fun withoutAll(box: String, pastes: List<String>): String? {
+        var rest = box
+        for (p in pastes) {
+            val at = rest.indexOf(p)
+            if (at < 0) return null
+            rest = rest.substring(0, at) + " " + rest.substring(at + p.length)
+        }
+        return rest.replace(Regex("[ \\t]{2,}"), " ").trim()
     }
 }

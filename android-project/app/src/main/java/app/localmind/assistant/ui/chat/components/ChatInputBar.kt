@@ -48,6 +48,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -58,7 +59,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -95,6 +98,8 @@ val ChatColumnMaxWidth = 760.dp
 fun ChatInputBar(
     inputText: String,
     onInputTextChanged: (String) -> Unit,
+    /** (2.51) Your own edits, with the keyboard's composing region (start until end), so a paste can be told from typing. */
+    onInputEdited: (String, IntRange?) -> Unit = { text, _ -> onInputTextChanged(text) },
     onSendMessage: () -> Unit,
     onStopGeneration: () -> Unit,
     isGenerating: Boolean,
@@ -253,9 +258,18 @@ fun ChatInputBar(
                     activePersona.speech == null -> "Ask anything, or / for your prompts"
                     else -> "Message ${activePersona.name}"
                 }
+                // (2.51) Kept as a TextFieldValue so the keyboard's composing region is known; when
+                // the app sets the box itself (a prompt, after sending) the field follows it, with
+                // the cursor at the end.
+                var field by remember { mutableStateOf(TextFieldValue(inputText, TextRange(inputText.length))) }
+                val shown = if (field.text == inputText) field else TextFieldValue(inputText, TextRange(inputText.length))
+                LaunchedEffect(inputText) { if (field.text != inputText) field = TextFieldValue(inputText, TextRange(inputText.length)) }
                 BasicTextField(
-                    value = inputText,
-                    onValueChange = onInputTextChanged,
+                    value = shown,
+                    onValueChange = { v ->
+                        field = v
+                        if (v.text != inputText) onInputEdited(v.text, v.composition?.let { it.min until it.max })
+                    },
                     textStyle = SlothType.Writing.copy(color = P.Text),
                     cursorBrush = SolidColor(P.Accent),
                     maxLines = 8,

@@ -49,7 +49,8 @@ Details live elsewhere: `android-project/README.md` (what each part does), `docs
   counting when any part changes;
   (Llama 2.46) every prompt passes a marker count check in
   native code before it's read (result 5 = refused); (Llama 2.41, 2.45) every new synced memory waits in `MemoryInbox` for Settings → Memory, never straight into prompts;
-  (Llama 2.40) a long paste (200+ characters) offers
+  (Llama 2.40, 2.51) pastes (20+ chars per change, outside the IME composing region; app-set
+  text doesn't count) that add up to 200+ still in the box offer
   "Treat as outside text" (`Pastes`, `ChatViewModel.pasteAsOutside`): it becomes a non-own document;
   (Llama 2.39, 2.47) the summary is a `⟦fold v2⟧` of parts and
   goes in as tagged reference text in the first kept user message (`SecurePromptAssembler.planChat`),

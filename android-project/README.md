@@ -1088,6 +1088,13 @@ Each test starts the whole app, so these tests run with 3 GB and a fresh JVM eve
   pasted into the chat box isn't. A paste of 200 characters or more (`Pastes.inserted`) offers
   **Treat as outside text**: it leaves the box and goes with the message as a document of its own,
   not marked as yours, so the chat gets outside text's limits. **It's mine** keeps it as typed.
+  (2.51) Pastes add up: every change that puts in 20 or more characters at once outside the
+  keyboard's composing region counts (the field keeps a `TextFieldValue` to know that region),
+  and the offer appears once the pastes still in the box reach 200 together, so a page pasted a
+  few lines at a time is noticed. Typing, swiping, picked suggestions and voice typing grow the
+  composing region and aren't counted; text the app puts in the box (a prompt, a starter) isn't
+  either. Text that's mostly Chinese or Japanese needs 40 characters in one change, since some
+  pinyin and romaji keyboards commit a whole clause at once.
 - **A long chat's summary is a record** (2.33). When a chat's oldest messages are folded into a
   summary (`Compaction`, `ChatCompactor`), the summarizer sees your messages as typed, documents
   and photos by name only (never their text), with tool cards left out; what it writes is

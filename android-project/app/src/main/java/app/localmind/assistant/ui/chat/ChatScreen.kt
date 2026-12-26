@@ -397,6 +397,7 @@ fun ChatScreen(
                     ChatInputBar(
                         inputText = uiState.inputText,
                         onInputTextChanged = viewModel::onInputTextChanged,
+                        onInputEdited = viewModel::onInputEdited,
                         onSendMessage = viewModel::sendMessage,
                         onStopGeneration = viewModel::stopGeneration,
                         isGenerating = uiState.isGenerating,

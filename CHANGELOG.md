@@ -4,6 +4,17 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 2.51.0 — 2026-12-25
+
+**Pastes add up**
+
+- Text pasted into the chat box in a few smaller pieces is now noticed together: once the
+  pastes still in the box add up to 200 characters, **Treat as outside text** is offered for all
+  of them at once.
+- Typing, swiping, the keyboard's suggestions and voice typing never count as pasting, however
+  fast the words arrive, and neither does text the app puts in the box itself. A Chinese or
+  Japanese keyboard committing a whole clause at once doesn't either.
+
 ## SlothLlama 2.50.0 — 2026-12-25
 
 **Long recordings written down more completely**

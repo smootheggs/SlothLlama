@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.localmind.assistant.data.attachments.AttachmentStore
 import app.localmind.assistant.data.bubble.BadgeColors
+import app.localmind.assistant.domain.chat.Pastes
 import app.localmind.assistant.domain.bubble.BubbleOutcome
 import app.localmind.assistant.domain.bubble.BubbleRules
 import app.localmind.assistant.data.bubble.ChatBubbles
@@ -375,32 +376,42 @@ class ChatViewModel @Inject constructor(
         _startersAgain.update { it + 1 }
     }
 
+    /** The app sets the box (a starter, a saved prompt, after sending): not a paste. */
     fun onInputTextChanged(text: String) {
+        _inputText.value = text
+        _pastes.update { Pastes.still(it, text) }
+    }
+
+    /**
+     * (2.51) The box as you edit it, with the keyboard's composing region ([composing], start
+     * until end, or null): pastes are counted here, and offered once they add up.
+     */
+    fun onInputEdited(text: String, composing: IntRange?) {
         val before = _inputText.value
         _inputText.value = text
-        // (2.40) A long paste is offered as outside text, while it's still in the box.
-        val pasted = app.localmind.assistant.domain.chat.Pastes.inserted(before, text)
-        _pasted.value = pasted ?: _pasted.value?.takeIf { it in text }
+        val pasted = Pastes.inserted(before, text, composing)
+        _pastes.update { Pastes.still(if (pasted != null) it + pasted else it, text) }
     }
 
-    // (2.40) A long paste in the box, which can be made outside text.
-    private val _pasted = MutableStateFlow<String?>(null)
-    /** Only while it's still in the box (sending, or deleting it, ends the offer). */
-    val pasted: StateFlow<String?> = combine(_pasted, _inputText) { p, box -> p?.takeIf { it in box } }
+    // (2.40, 2.51) Pastes in the box, which can together be made outside text.
+    private val _pastes = MutableStateFlow<List<String>>(emptyList())
+    /** Only while they're still in the box and add up (sending, or deleting them, ends the offer). */
+    val pasted: StateFlow<String?> = combine(_pastes, _inputText) { p, box -> Pastes.offered(p, box)?.joinToString("\n\n") }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
-    /** The paste becomes a document of its own, not your words: outside text, with what that limits. */
+    /** The pastes become a document of their own, not your words: outside text, with what that limits. */
     fun pasteAsOutside() {
-        val p = _pasted.value ?: return
+        val box = _inputText.value
+        val pastes = Pastes.offered(_pastes.value, box) ?: return
         if (_attachments.value.document != null || _attachments.value.busy) return
-        val rest = app.localmind.assistant.domain.chat.Pastes.without(_inputText.value, p) ?: run { _pasted.value = null; return }
-        _pasted.value = null
+        val rest = Pastes.withoutAll(box, pastes) ?: run { _pastes.value = emptyList(); return }
+        _pastes.value = emptyList()
         _inputText.value = rest
-        _attachments.update { it.copy(document = attachmentStore.textDocument("Pasted text", p, own = false)) }
+        _attachments.update { it.copy(document = attachmentStore.textDocument("Pasted text", pastes.joinToString("\n\n"), own = false)) }
     }
 
-    /** It's yours after all: the offer goes. */
-    fun keepPasteAsMine() { _pasted.value = null }
+    /** They're yours after all: the offer goes, and counting starts again. */
+    fun keepPasteAsMine() { _pastes.value = emptyList() }
 
     // (2.24) Saved prompts and reply length.
 
