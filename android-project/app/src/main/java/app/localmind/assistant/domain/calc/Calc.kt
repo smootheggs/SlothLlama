@@ -47,6 +47,12 @@ data class CalcEntry(val pieces: List<String> = emptyList(), val fresh: Boolean 
 }
 
 object Calc {
+    /**
+     * (2.44.2) A keypad key's height: what [fits] in the room given (in dp), no taller than
+     * [most], no shorter than [least] (below that the keypad scrolls instead).
+     */
+    fun keyHeight(fits: Float, most: Float, least: Float): Float = fits.coerceAtMost(most).coerceAtLeast(least)
+
     const val MAX_HISTORY = 100
     /** Under the engine's own 2,000: a typed sum this long is a stuck key, not a sum. */
     const val MAX_PIECES = 400

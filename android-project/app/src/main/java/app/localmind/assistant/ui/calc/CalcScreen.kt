@@ -164,6 +164,8 @@ fun CalcScreen(
             val display = @Composable { m: Modifier ->
                 Display(entry, preview, error, last, asDecimal, mode, viewModel::toggleDecimal, m)
             }
+            // (2.44.2) The keypad sizes its keys to the room it's actually given (up to keyHeight),
+            // so the last row is never cut off below a display that grew (an answer with Copy, a hint).
             val pad = @Composable { m: Modifier ->
                 Keypad(rows, inverse, keyHeight, gap, viewModel::press, m)
             }
@@ -174,7 +176,7 @@ fun CalcScreen(
                         display(Modifier.fillMaxWidth())
                     }
                     Box(Modifier.weight(if (mode == CalcMode.SIMPLE) 1.2f else 1.6f).fillMaxHeight(), contentAlignment = Alignment.BottomCenter) {
-                        pad(Modifier.fillMaxWidth())
+                        pad(Modifier.fillMaxSize())
                     }
                 }
             } else if (wide) {
@@ -182,7 +184,8 @@ fun CalcScreen(
                     History(saved.history, viewModel::use, viewModel::clearHistory, Modifier.weight(1f).fillMaxHeight())
                     Column(Modifier.width(if (mode == CalcMode.SIMPLE) 440.dp else 520.dp).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.Bottom)) {
                         display(Modifier.fillMaxWidth())
-                        pad(Modifier.fillMaxWidth())
+                        // What's left under the display, measured, not guessed.
+                        pad(Modifier.fillMaxWidth().weight(1f))
                     }
                 }
             } else {
@@ -361,19 +364,35 @@ private fun SmallAction(label: String, onClick: () -> Unit) {
     }
 }
 
+/**
+ * The keys, [keyHeight] tall at most. (2.44.2) When the room it's given is less than that, the
+ * keys get shorter to fit, down to [MIN_KEY]; below that (a very short window) the keys scroll
+ * instead of being cut off. Sits at the bottom of its room.
+ */
 @Composable
 private fun Keypad(rows: List<List<String>>, inverse: Boolean, keyHeight: Dp, gap: Dp, onKey: (String) -> Unit, modifier: Modifier) {
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(gap)) {
-        rows.forEach { row ->
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap)) {
-                row.forEach { k ->
-                    val label = if (inverse) INVERSE_LABEL[k] ?: k else k
-                    CalcKey(label, kindOf(k), on = k == "inv" && inverse, height = keyHeight, spoken = SPOKEN[k], modifier = Modifier.weight(1f)) { onKey(k) }
+    BoxWithConstraints(modifier, contentAlignment = Alignment.BottomCenter) {
+        val fit = if (constraints.hasBoundedHeight) (maxHeight - gap * (rows.size - 1)) / rows.size else keyHeight
+        val height = app.localmind.assistant.domain.calc.Calc.keyHeight(fit.value, keyHeight.value, MIN_KEY.value).dp
+        val scrolls = fit < MIN_KEY
+        Column(
+            Modifier.fillMaxWidth().then(if (scrolls) Modifier.verticalScroll(rememberScrollState()) else Modifier),
+            verticalArrangement = Arrangement.spacedBy(gap)
+        ) {
+            rows.forEach { row ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap)) {
+                    row.forEach { k ->
+                        val label = if (inverse) INVERSE_LABEL[k] ?: k else k
+                        CalcKey(label, kindOf(k), on = k == "inv" && inverse, height = height, spoken = SPOKEN[k], modifier = Modifier.weight(1f)) { onKey(k) }
+                    }
                 }
             }
         }
     }
 }
+
+/** (2.44.2) Shorter keys than this would be hard to hit; the keypad scrolls instead. */
+private val MIN_KEY = 36.dp
 
 @Composable
 private fun CalcKey(label: String, kind: KeyKind, on: Boolean, height: Dp, spoken: String?, modifier: Modifier, onClick: () -> Unit) {

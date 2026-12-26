@@ -4,6 +4,14 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 2.44.2 — 2026-12-25
+
+**The calculator's keys all fit**
+
+- On the tablet sideways, the Scientific keypad's bottom row (0, ., ×10ˣ, ans, C, =) was cut off
+  under the display once an answer showed with Copy. The keys now size themselves to the room left
+  under the display, so every row shows; on a very short window they scroll instead of being cut off.
+
 ## SlothLlama 2.44.1 — 2026-12-25
 
 **The build works again**
