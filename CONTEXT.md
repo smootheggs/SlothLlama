@@ -58,6 +58,8 @@ Details live elsewhere: `android-project/README.md` (what each part does), `docs
   `FlashcardsViewModel.extras` (pitch, examples, forms per card);
   (Llama 2.65) `Structures` (legs, presets, grid, payoff, breakevens), `Pitch` + `pitchOf`
   (Kanjium pitch table in japanese.db), `Reading` (coverage, examples): tested, not wired;
+  (Lobster 1.44.1) `core/Durable` (tmp, fsync, rename) for Store and Shelf; `Macro.boundedLines`
+  (16 KB per line, longer ones skipped as they stream); rows with a group above open interest dropped;
   (Lobster 1.44) `Macro` scheduled: OrderKind.MARKETS, `request`/`positionsDue`/`gather`,
   `positionsFromZip` (in memory, one plain entry, `Capped` 96 MB), `parsePositionLines` streams;
   catch kind "markets", file slothmacro.json; (Llama 2.67) DeskTab.MARKETS → `MarketsTab`;

@@ -9,6 +9,8 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.ByteArrayInputStream
 import java.io.InputStream
+import java.io.Reader
+import java.io.StringReader
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.util.zip.ZipInputStream
@@ -86,11 +88,43 @@ object Macro {
 
     /** A CFTC yearly file's rows for [codes], each week's open interest and long/short by group. */
     fun parsePositions(csv: String, report: Report, codes: Set<String> = CONTRACTS.filterValues { it.second == report }.keys): List<PositionWeek> =
-        parsePositionLines(csv.lineSequence(), report, codes)
+        parsePositionLines(boundedLines(StringReader(csv)), report, codes)
+
+    /** A CFTC row is some 2 KB, its header about 6; a line longer than this isn't one of theirs. */
+    const val MAX_LINE_CHARS = 16 * 1024
+
+    /**
+     * (1.44.1) The lines of [reader], each at most [max] characters: a longer line is passed over
+     * whole as it streams by, never held in memory, so one enormous line can't take the phone's.
+     */
+    fun boundedLines(reader: Reader, max: Int = MAX_LINE_CHARS): Sequence<String> = sequence {
+        val line = StringBuilder()
+        var over = false
+        val buf = CharArray(8 * 1024)
+        while (true) {
+            val n = reader.read(buf)
+            if (n < 0) break
+            for (i in 0 until n) {
+                val c = buf[i]
+                when {
+                    c == '\n' -> {
+                        if (!over) yield(line.toString().removeSuffix("\r"))
+                        line.setLength(0)
+                        over = false
+                    }
+                    over -> {}
+                    line.length >= max -> { over = true; line.setLength(0) }
+                    else -> line.append(c)
+                }
+            }
+        }
+        if (!over && line.isNotEmpty()) yield(line.toString().removeSuffix("\r"))
+    }
 
     /**
      * (1.44) The same from lines read one at a time (a yearly file runs to some 20,000 rows of
      * nearly 200 columns): only the rows for [codes] are kept, at most [MAX_ROWS] * 5 lines read.
+     * (1.44.1) A row whose group is longer or shorter than the whole open interest is dropped.
      */
     fun parsePositionLines(lines: Sequence<String>, report: Report, codes: Set<String> = CONTRACTS.filterValues { it.second == report }.keys): List<PositionWeek> {
         val rows = lines.filter { it.isNotBlank() }.take(MAX_ROWS * 5 + 1).iterator()
@@ -118,6 +152,9 @@ object Macro {
                 val short = count(f.getOrNull(sh)) ?: return@mapNotNull null
                 name to Groups(long, short)
             }.toMap()
+            // (1.44.1) Every group's longs and shorts are part of the open interest: a row where one
+            // is bigger has been read out of line, and is left out rather than shown.
+            if (groups.values.any { g -> g.long > oi || g.short > oi }) continue
             if (groups.isNotEmpty()) out += PositionWeek(code, date, oi, groups)
         }
         return out.sortedWith(compareBy({ w -> w.code }, { w -> w.date })).distinctBy { w -> w.code + w.date }
@@ -219,7 +256,7 @@ object Macro {
                 val plain = !e.isDirectory && '/' !in name && '\\' !in name && ".." !in name &&
                     (name.endsWith(".txt", ignoreCase = true) || name.endsWith(".csv", ignoreCase = true))
                 if (!plain) continue
-                return Capped(zip, MAX_TEXT_BYTES).bufferedReader(Charsets.ISO_8859_1).useLines { lines -> parsePositionLines(lines, report) }
+                return parsePositionLines(boundedLines(Capped(zip, MAX_TEXT_BYTES).reader(Charsets.ISO_8859_1)), report)
             }
         }
         throw WebException("The CFTC file had no text table in it")

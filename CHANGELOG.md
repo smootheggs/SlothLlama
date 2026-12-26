@@ -4,6 +4,16 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLobster 1.44.1 — 2026-12-26
+
+**Sturdier files and CFTC rows**
+
+- The Lobster's saved state and kept catches are now flushed to storage before they replace
+  the old copy, so a crash or a power cut can't leave either half written.
+- The CFTC reader passes over any line longer than 16 KB as it streams by, and drops a row
+  whose group holds more longs or shorts than the whole open interest (a sign it was read out
+  of line). Nothing changes for good files.
+
 ## Build checks — 2026-12-26 (after SlothLlama 2.67.0)
 
 **Robolectric's Android jars come from Maven Central once, not once per job**

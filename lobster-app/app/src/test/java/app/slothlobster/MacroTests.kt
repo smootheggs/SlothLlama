@@ -93,4 +93,17 @@ class MacroTests {
         assertTrue(refused.isFailure)
         assertTrue(runCatching { Macro.positionsFromZip(zip("x/f_year.txt" to head + row), Macro.Report.DISAGG) }.isFailure)
     }
+
+    @Test
+    fun `an overlong line is passed over, and a row bigger than its open interest is dropped`() {
+        val lines = Macro.boundedLines(java.io.StringReader("a,b\r\n" + "x".repeat(40) + "\nc,d\nlast"), max = 10).toList()
+        assertEquals(listOf("a,b", "c,d", "last"), lines)
+        val head = "\"Market_and_Exchange_Names\",\"Report_Date_as_YYYY-MM-DD\",\"CFTC_Contract_Market_Code\",\"Open_Interest_All\"," +
+            "\"M_Money_Positions_Long_All\",\"M_Money_Positions_Short_All\"\n"
+        val good = "\"GOLD\",2026-12-15,\"088691\",520000,210000,20000\n"
+        val shifted = "\"GOLD\",2026-12-22,\"088691\",52000,210000,20000\n"
+        val huge = "\"GOLD\",2026-12-29,\"088691\",520000,210000,20000," + "9".repeat(Macro.MAX_LINE_CHARS) + "\n"
+        val weeks = Macro.positionsFromZip(zip("f_year.txt" to head + good + shifted + huge), Macro.Report.DISAGG)
+        assertEquals(listOf("2026-12-15"), weeks.map { it.date })
+    }
 }

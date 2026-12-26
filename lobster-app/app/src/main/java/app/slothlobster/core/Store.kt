@@ -67,12 +67,7 @@ class Store(private val file: File) {
 
     private fun save(s: Saved) {
         runCatching {
-            val tmp = File(file.parentFile, file.name + ".tmp")
-            tmp.writeText(json.encodeToString(Saved.serializer(), s))
-            if (!tmp.renameTo(file)) {
-                file.delete()
-                tmp.renameTo(file)
-            }
+            Durable.writeText(file, json.encodeToString(Saved.serializer(), s))
         }.onFailure { Log.w(TAG, "Couldn't save", it) }
     }
 

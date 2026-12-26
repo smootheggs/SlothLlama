@@ -40,7 +40,7 @@ class Shelf(private val dir: File) {
                 createdAt = catch.createdAt,
                 fileName = catch.fileName
             )
-            file(catch.id).writeText(json.encodeToString(KeptCatch.serializer(), kept))
+            Durable.writeText(file(catch.id), json.encodeToString(KeptCatch.serializer(), kept))
         }.onFailure { Log.w(TAG, "Couldn't keep a catch", it) }
     }
 

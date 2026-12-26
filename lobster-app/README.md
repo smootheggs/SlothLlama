@@ -150,6 +150,15 @@ New in 1.15:
   Fetch it orders exactly that commit (a `"revision"` in the order; only `main` or 40 hex is ever
   put in a URL). A repository whose latest commit is the one you brought isn't read further.
 
+New in 1.44.1:
+
+- **Files kept whole**: the Lobster's saved state and kept catches are written to a `.tmp`,
+  flushed to storage (fsync), then renamed into place (`core/Durable`), so a crash or power cut
+  leaves the old file or the new one, never half of either.
+- **CFTC rows checked harder**: lines over 16 KB are passed over as they stream by, never held
+  (`Macro.boundedLines`); a row where a group's longs or shorts exceed the open interest has been
+  read out of line and is dropped.
+
 New in 1.44:
 
 - **Markets for SlothDesk**: a `markets` order from SlothDesk › Markets fetches the Treasury's
