@@ -118,7 +118,7 @@ class EconStore @Inject constructor(@ApplicationContext context: Context) {
     }
 
     /** Writes to a temporary file, then puts it in place, so a half-written file never replaces a good one. */
-    private inline fun replace(target: File, write: (java.io.Writer) -> Unit) {
+    private fun replace(target: File, write: (java.io.Writer) -> Unit) {
         Durable.writeStream(target) { out ->
             val w = out.writer(Charsets.UTF_8)
             write(w)

@@ -89,7 +89,10 @@ Details live elsewhere: `android-project/README.md` (what each part does), `docs
   tests' SDK (34) and Robolectric's newest (35, read as the compile SDK), one configuration each;
   bump `robolectricSdkVersions` with Robolectric's, and the `robolectric-jars-…` cache key in both
   workflows with it (`-ProbolectricJarDir`, .robolectric-jars, restored before and saved after the
-  check, only as a full set);
+  check, only as a full set); each jar's SHA-256 is pinned (`robolectricSha256`, both apps): a kept
+  copy that differs is deleted and fetched again, a fetched one that differs stops the build before
+  it's kept, so a wrong jar never reaches the cache; bump the pins with the versions;
+  an inline function's lambda can't be called inside a non-inline lambda (EconStore.replace is plain);
   a lint suppression is per element with a comment saying why, never a baseline;
   the one whole-app exception: ProduceStateDoesNotAssignValue, off in both lint blocks until AGP ≥ 8.8
   (a toolchain false positive on every produceState); French core-word gender "mf" = either (`CoreText.genderName`);

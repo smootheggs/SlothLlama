@@ -370,7 +370,7 @@ with the same key as SlothLlama. It is a separate Gradle build, so SlothLlama's 
 any of its network code. The mark is `art/sloth-lobster.svg`.
 
 (1.33) **The screen check** (`app/src/screens/java/.../ScreenCheck.kt`, the `screens` job) starts
-the real Lobster on the JVM (Robolectric) with no data, opens each tab, Settings and Search
+the real Lobster on the JVM (Robolectric, its two Android jars checked against pinned SHA-256s) with no data, opens each tab, Settings and Search
 everything, sideways and upright, and types into a labelled field in both themes. A crash fails
 the job and the release waits for it (the APK artifact is still built); the pages are kept as
 pictures in the lobster-screen-check artifact. Pages open through a debug-only intent

@@ -4,6 +4,18 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## Build checks — 2026-12-26 (after SlothLlama 2.69.0)
+
+**A compile fix, and Robolectric's jars pinned**
+
+- 2.68.0 didn't compile: the econometrics store's save step handed its writer to the new
+  durable-file helper from inside an inline function, which Kotlin refuses. It's a plain
+  function now; nothing changes in what it saves. 2.68.0 and 2.69.0 arrive together in the
+  next build.
+- Robolectric's two Android jars (for the screen checks and previews) are now checked against
+  the SHA-256s from the last run before any test uses them. A bad copy in the shared cache is
+  set aside and fetched again; a download that doesn't match stops the build and is never kept.
+
 ## SlothLlama 2.69.0 — 2026-12-26
 
 **Japanese coverage, overnight rates and gold's ratios**

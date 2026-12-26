@@ -269,6 +269,13 @@ if (project.hasProperty("devicePreviews")) {
     // The tests are told each jar's exact path (robolectric-deps.properties: coordinates = file);
     // both are checked here, before any test starts, and printed. Bump them with Robolectric.
     val robolectricSdkVersions = listOf("14-robolectric-10818077-i7", "15-robolectric-12650502-i7")
+    // (CI) Each jar's SHA-256, pinned from the run that first printed them (2026-12-26). A jar
+    // that doesn't match is never handed to the tests: a bad copy in the shared folder is set
+    // aside and fetched again, and one that still doesn't match stops the build.
+    val robolectricSha256 = mapOf(
+        "14-robolectric-10818077-i7" to "3fdac2d463f431c6b8d83b9d0ca739e795de75fffedee648c6761bd4bd864701",
+        "15-robolectric-12650502-i7" to "33c2d7cc4186d4605269d5d411fa1818972c5b30a9f70bfbbd3d430b076af52f"
+    )
     // One configuration per jar: in one, Gradle would keep only the newer version of the same module.
     val robolectricSdks = robolectricSdkVersions.associateWith { version ->
         configurations.create("robolectricSdk" + version.substringBefore('-')) { isTransitive = false }.also {
@@ -288,11 +295,28 @@ if (project.hasProperty("devicePreviews")) {
         outputs.file(out)
         // Cheap, and it must look at the folder every time.
         outputs.upToDateWhen { false }
+        val pins = robolectricSha256
         doLast {
+            fun sha256(f: File): String {
+                val digest = MessageDigest.getInstance("SHA-256")
+                f.inputStream().use { input ->
+                    val buf = ByteArray(1 shl 20)
+                    while (true) { val n = input.read(buf); if (n < 0) break; digest.update(buf, 0, n) }
+                }
+                return digest.digest().joinToString("") { "%02x".format(it) }
+            }
             val props = Properties()
             for (version in robolectricSdkVersions) {
                 val name = "android-all-instrumented-$version.jar"
-                val kept = keep?.let { File(it, name) }?.takeIf { it.isFile && it.length() > 1_000_000 }
+                val want = pins.getValue(version)
+                val kept = keep?.let { File(it, name) }?.takeIf { it.isFile && it.length() > 1_000_000 }?.takeIf { f ->
+                    (sha256(f) == want).also { ok ->
+                        if (!ok) {
+                            logger.warn("Robolectric's Android jar $version in the shared folder isn't the pinned one: set aside, fetching it again")
+                            f.delete()
+                        }
+                    }
+                }
                 val jar = kept ?: run {
                     // Only now is Maven Central asked, and only for a jar the folder doesn't hold.
                     val artifacts = resolved.getValue(version)
@@ -304,6 +328,12 @@ if (project.hasProperty("devicePreviews")) {
                     check(fetched != null && fetched.isFile && fetched.length() > 0) {
                         "Robolectric's Android jar $version didn't resolve as one file: " + artifacts.get().map { "${it.id} -> ${it.file}" }
                     }
+                    // Checked before it's kept, so a wrong jar never reaches the shared cache.
+                    val sha = sha256(fetched)
+                    check(sha == want) {
+                        "Robolectric's Android jar $version has SHA-256 $sha, not the pinned $want: not used. " +
+                            "If Robolectric was bumped, pin the new jar's hash; otherwise the download was changed or damaged."
+                    }
                     keep?.let { dir ->
                         dir.mkdirs()
                         fetched.copyTo(File(dir, name), overwrite = true)
@@ -311,14 +341,9 @@ if (project.hasProperty("devicePreviews")) {
                     }
                     fetched
                 }
+                // Both ways here, the jar has just been checked against [want].
                 props.setProperty("org.robolectric:android-all-instrumented:$version", jar.absolutePath)
-                val digest = MessageDigest.getInstance("SHA-256")
-                jar.inputStream().use { input ->
-                    val buf = ByteArray(1 shl 20)
-                    while (true) { val n = input.read(buf); if (n < 0) break; digest.update(buf, 0, n) }
-                }
-                val sha = digest.digest().joinToString("") { "%02x".format(it) }
-                logger.lifecycle("Robolectric's Android jar: ${jar.absolutePath} (${jar.length() / 1_000_000} MB, SHA-256 $sha)")
+                logger.lifecycle("Robolectric's Android jar: ${jar.absolutePath} (${jar.length() / 1_000_000} MB, SHA-256 $want, as pinned)")
             }
             val file = out.get().asFile
             file.parentFile.mkdirs()

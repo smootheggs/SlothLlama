@@ -149,7 +149,9 @@ build has no such way in. If the check itself is ever wrong, run the workflow by
 "Release even if the screen check fails" ticked. The screen check and the previews run through
 `.github/scripts/gradle-check.sh`, which tries again when only a download failed (Maven Central's
 "429 Too Many Requests"), never when the check ran and failed, and says which it was; both jobs
-keep their own Gradle cache, as Robolectric's libraries are needed nowhere else. Locally:
+keep their own Gradle cache, as Robolectric's libraries are needed nowhere else. Robolectric's two
+Android jars (about 350 MB) come from one cache that every job shares, each checked against its
+pinned SHA-256 before a test sees it. Locally:
 `gradle :app:testDebugUnitTest -PdevicePreviews --tests 'app.localmind.assistant.ScreenCheck*'`.
 Each test starts the whole app, so these tests run with 3 GB and a fresh JVM every 15.
 
