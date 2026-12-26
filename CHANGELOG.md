@@ -4,6 +4,15 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 2.54.0 — 2026-12-25
+
+**The marker check can't block an ordinary message**
+
+- The check on the model's markers no longer counts the stand-in a model uses for characters it
+  doesn't know, so a rare character can't stop a reply on a model without them.
+- It also allows for chats with an empty reply in them, photo messages, and messages that
+  mention /think or /no_think, each of which some models' layouts treat differently.
+
 ## SlothLlama 2.53.0 — 2026-12-25
 
 **Library and Wikipedia text counts as outside text**

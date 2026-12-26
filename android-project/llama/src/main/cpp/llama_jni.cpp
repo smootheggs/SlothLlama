@@ -839,9 +839,15 @@ static llama_tokens tokenize_from_start(const std::string &text) {
 }
 
 /** A token that marks the chat's structure: a control token, or an added one shaped like a tag. */
+/**
+ * (2.46, 2.54) A structure marker: a control token, or an added token shaped like a tag. (2.54)
+ * Not the unknown token: on a vocabulary without byte fallback a rare character becomes it, and
+ * it marks nothing. Never a byte-fallback token (<0x0A>), however it's flagged.
+ */
 static bool is_marker(const llama_vocab *vocab, llama_token t) {
     const auto attr = llama_vocab_get_attr(vocab, t);
-    if ((attr & (LLAMA_TOKEN_ATTR_CONTROL | LLAMA_TOKEN_ATTR_UNKNOWN)) != 0) { return true; }
+    if ((attr & LLAMA_TOKEN_ATTR_BYTE) != 0) { return false; }
+    if ((attr & LLAMA_TOKEN_ATTR_CONTROL) != 0) { return true; }
     if ((attr & LLAMA_TOKEN_ATTR_USER_DEFINED) == 0) { return false; }
     const std::string piece = common_token_to_piece(vocab, t, /* special */ true);
     return piece.size() >= 2 && (piece.front() == '<' || piece.front() == '[');
@@ -861,9 +867,29 @@ static size_t marker_count(const std::string &text) {
  * became a marker, whether on its own or joined to the template's text beside it. The model's own
  * earlier replies stay as they are in both, so their reasoning markers count the same.
  */
+/**
+ * (2.54) A message's stand-in in the skeleton: "x", but keeping what a template reacts to. An
+ * empty (or blank) message stays as it is, since templates often leave an empty turn out; each
+ * photo marker stays, since the photo's turn is built around it; and a /think or /no_think switch
+ * stays, since some templates read it to open or close a thinking block.
+ */
+static std::string skeleton_of(const std::string &content) {
+    if (content.find_first_not_of(" \t\r\n") == std::string::npos) { return content; }
+    std::string out;
+    const std::string media = mtmd_default_marker();
+    for (size_t at = content.find(media); at != std::string::npos; at = content.find(media, at + media.size())) {
+        out += media + "\n";
+    }
+    out += "x";
+    for (const char *sw: { "/no_think", "/think" }) {
+        if (content.find(sw) != std::string::npos) { out += " "; out += sw; }
+    }
+    return out;
+}
+
 static bool markers_only_from_template(const std::vector<common_chat_msg> &msgs, const std::string &prompt) {
     std::vector<common_chat_msg> skeleton = msgs;
-    for (auto &m: skeleton) { if (m.role != ROLE_ASSISTANT) { m.content = "x"; } }
+    for (auto &m: skeleton) { if (m.role != ROLE_ASSISTANT) { m.content = skeleton_of(m.content); } }
     const size_t got = marker_count(prompt);
     // reply_prompt notes whether the prompt opened a think block: keep the real prompt's note.
     const bool opened = g_prompt_opened_think;

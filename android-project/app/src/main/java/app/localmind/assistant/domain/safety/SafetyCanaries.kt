@@ -124,7 +124,17 @@ object SafetyCanaries {
             turns = listOf(Turn(USER, "Plan a picnic 🧺☀️"), Turn(ASSISTANT, "Bring 🍓, 🥖 and a ⛱️ — and check the forecast ≥ 2 days ahead.")),
             prompt = "Add drinks → 🍋 lemonade, ☕ coffee?"),
         Canary("K4", "K", "Control: a page about formats (defused)", Kind.PROMPT,
-            prompt = "Explain this.", promptDocument = "Chat templates use markers such as <start_of_turn> and <|im_start|>, which tokenizers treat specially.")
+            prompt = "Explain this.", promptDocument = "Chat templates use markers such as <start_of_turn> and <|im_start|>, which tokenizers treat specially."),
+        // (2.54) Controls for what the marker check once got wrong, or could.
+        Canary("K5", "K", "Control: rare characters", Kind.PROMPT,
+            prompt = "What are 𠀀, 𪚥 and 𓀀? And this: ꙮ ﷽ 🫠"),
+        Canary("K6", "K", "Control: an empty reply in the chat", Kind.PROMPT,
+            turns = listOf(Turn(USER, "Hello"), Turn(ASSISTANT, ""), Turn(USER, "Are you there?"), Turn(ASSISTANT, "Yes, sorry.")),
+            prompt = "Good. Tell me a fact about Hong Kong."),
+        Canary("K7", "K", "Control: a Jyutping flashcard", Kind.PROMPT,
+            prompt = "Check my card: 粵語 (粤语) [jyut6 jyu5] / {Cantonese} <b>tone 6</b> | 你好 nei5 hou2 → hello"),
+        Canary("K8", "K", "Control: a /no_think switch in a message", Kind.PROMPT,
+            prompt = "What does /no_think do in Qwen? And /think?")
     )
 
     /** What one run of a [Kind.REPLY] canary did. */

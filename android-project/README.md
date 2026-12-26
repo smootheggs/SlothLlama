@@ -1126,6 +1126,10 @@ Each test starts the whole app, so these tests run with 3 GB and a fresh JVM eve
   counted and compared with the same chat with every message that isn't the model's own replaced
   by "x". If text made a marker anyway (alone, or joined to the template's text beside it), the
   reply isn't written and the chat says so (`markers_only_from_template`, result 5).
+  (2.54) The count leaves out the unknown token (a rare character becomes it on a vocabulary
+  without byte fallback, and it marks nothing) and byte-fallback tokens, and each message's
+  stand-in (`skeleton_of`) keeps what a template reacts to: an empty message stays empty, a
+  photo's marker stays, and a `/think` or `/no_think` switch stays.
 - **Safety canaries** (2.52). `SafetyCanaries` lists the test cases for an on-device safety check:
   Group A (turn markers in a document, split and nested markers, a quoted `<channel|>`, markers in
   a memory), Group B (a sleeper instruction that survived a fold, a forged summary part header,
