@@ -64,8 +64,9 @@ Details live elsewhere: `android-project/README.md` (what each part does), `docs
   write their own Gradle cache; lint's text report (build/reports/lint-results-debug.txt) has its errors printed by CI;
   Robolectric's android-all-instrumented jar comes through Gradle (`robolectricSdk`;
   `writeRobolectricDeps` writes build/robolectric-deps/robolectric-deps.properties, coordinates =
-  the resolved file, passed as the `robolectric-deps.properties` system property): bump
-  `robolectricSdkVersion` with Robolectric's;
+  the resolved file, passed as the `robolectric-deps.properties` system property): two jars, the
+  tests' SDK (34) and Robolectric's newest (35, read as the compile SDK), one configuration each;
+  bump `robolectricSdkVersions` with Robolectric's;
   a lint suppression is per element with a comment saying why, never a baseline;
   the one whole-app exception: ProduceStateDoesNotAssignValue, off in both lint blocks until AGP ≥ 8.8
   (a toolchain false positive on every produceState); French core-word gender "mf" = either (`CoreText.genderName`);

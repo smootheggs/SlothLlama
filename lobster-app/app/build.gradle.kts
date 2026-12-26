@@ -126,37 +126,46 @@ dependencies {
 // tests never compile or download any of this.
 if (project.hasProperty("screenCheck")) {
     android.sourceSets.getByName("test").java.srcDir("src/screens/java")
-    // (CI) Robolectric's Android 14 jar comes through Gradle, which caches it (and retries), instead of
-    // Robolectric fetching it from Maven Central inside every test run, where a refused download
-    // (429) failed all the pages as if they had crashed. Every test here is @Config(sdk = [34]); the
-    // version must match Robolectric's (4.14.1: Android 14, build 10818077, instrumented i7).
-    // (1.43.2) The tests are told the jar's exact path, as Robolectric's robolectric-deps.properties
-    // (coordinates = file), rather than a folder it searches by file name: the folder (1.43.1)
-    // came up empty-handed on CI. The path is checked here, before any test starts, and printed.
-    val robolectricSdkVersion = "14-robolectric-10818077-i7"
-    val robolectricSdk = configurations.create("robolectricSdk") { isTransitive = false }
-    dependencies { robolectricSdk("org.robolectric:android-all-instrumented:$robolectricSdkVersion") }
+    // (CI) Robolectric's Android jars come through Gradle, which caches them (and retries), instead of
+    // Robolectric fetching them from Maven Central inside every test run, where a refused download
+    // (429) failed all the pages as if they had crashed. It needs two (Robolectric 4.14.1, instrumented
+    // i7): the SDK each test runs on (every test here is @Config(sdk = [34]), Android 14, build
+    // 10818077), and (1.43.3) the newest SDK it supports, whose framework resources it always reads
+    // as the "compile SDK" (Android 15, build 12650502; AndroidTestEnvironment.loadAppPackage). With
+    // only the first, every test stopped at "no artifacts found for ... 15-robolectric-12650502-i7".
+    // The tests are told each jar's exact path (robolectric-deps.properties: coordinates = file);
+    // both are checked here, before any test starts, and printed. Bump them with Robolectric.
+    val robolectricSdkVersions = listOf("14-robolectric-10818077-i7", "15-robolectric-12650502-i7")
+    // One configuration per jar: in one, Gradle would keep only the newer version of the same module.
+    val robolectricSdks = robolectricSdkVersions.associateWith { version ->
+        configurations.create("robolectricSdk" + version.substringBefore('-')) { isTransitive = false }.also {
+            dependencies.add(it.name, "org.robolectric:android-all-instrumented:$version")
+        }
+    }
     val robolectricDeps = layout.buildDirectory.file("robolectric-deps/robolectric-deps.properties")
     val writeRobolectricDeps = tasks.register("writeRobolectricDeps") {
-        val artifacts = robolectricSdk.incoming.artifacts.resolvedArtifacts
+        val resolved = robolectricSdks.mapValues { it.value.incoming.artifacts.resolvedArtifacts }
         val out = robolectricDeps
-        inputs.files(robolectricSdk)
+        robolectricSdks.values.forEach { inputs.files(it) }
         outputs.file(out)
         doLast {
-            val found = artifacts.get().filter {
-                val id = it.id.componentIdentifier as? org.gradle.api.artifacts.component.ModuleComponentIdentifier
-                id?.group == "org.robolectric" && id.module == "android-all-instrumented" && id.version == robolectricSdkVersion
-            }
-            val jar = found.singleOrNull()?.file
-            check(jar != null && jar.isFile && jar.length() > 0) {
-                "Robolectric's Android jar didn't resolve as one file: " + artifacts.get().map { "${it.id} -> ${it.file}" }
-            }
             val props = Properties()
-            props.setProperty("org.robolectric:android-all-instrumented:$robolectricSdkVersion", jar.absolutePath)
+            for (version in robolectricSdkVersions) {
+                val artifacts = resolved.getValue(version)
+                val found = artifacts.get().filter {
+                    val id = it.id.componentIdentifier as? org.gradle.api.artifacts.component.ModuleComponentIdentifier
+                    id?.group == "org.robolectric" && id.module == "android-all-instrumented" && id.version == version
+                }
+                val jar = found.singleOrNull()?.file
+                check(jar != null && jar.isFile && jar.length() > 0) {
+                    "Robolectric's Android jar $version didn't resolve as one file: " + artifacts.get().map { "${it.id} -> ${it.file}" }
+                }
+                props.setProperty("org.robolectric:android-all-instrumented:$version", jar.absolutePath)
+                logger.lifecycle("Robolectric's Android jar: ${jar.absolutePath} (${jar.length() / 1_000_000} MB)")
+            }
             val file = out.get().asFile
             file.parentFile.mkdirs()
             file.writer().use { props.store(it, null) }
-            logger.lifecycle("Robolectric's Android jar: ${jar.absolutePath} (${jar.length() / 1_000_000} MB)")
         }
     }
     android.testOptions.unitTests.isIncludeAndroidResources = true

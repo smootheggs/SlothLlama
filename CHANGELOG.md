@@ -4,6 +4,16 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## Build checks — 2026-12-26 (after SlothLlama 2.65.1)
+
+**The screen checks get both Android jars they need**
+
+- No change to either app. Robolectric needs two Android jars, not one: the Android 14 one the
+  pages are drawn on, and the Android 15 one it always reads its framework resources from. The
+  build only fetched the first, so every page stopped before drawing; the last run's log named
+  the missing jar exactly. Both now come through Gradle, each checked before the tests start, in
+  the Lobster's screen check and in SlothLlama's screen check and device previews.
+
 ## SlothLlama 2.65.1 — 2026-12-26
 
 **French nouns of either gender, and a clean lint**
