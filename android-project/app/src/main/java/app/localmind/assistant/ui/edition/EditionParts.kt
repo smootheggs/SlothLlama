@@ -72,13 +72,13 @@ internal fun Masthead(line: String, compact: Boolean) {
             Editions.MOTTO, color = P.Muted, lineHeight = 24.sp, fontSize = if (compact) 14.sp else 15.sp, fontFamily = SERIF, fontStyle = FontStyle.Italic,
             textAlign = TextAlign.Center, modifier = Modifier.padding(top = 2.dp)
         )
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(8.dp))
         HorizontalDivider(color = P.BorderStrong)
         Spacer(Modifier.height(2.dp))
         HorizontalDivider(color = P.BorderStrong)
         Text(
             line, color = P.Faint, fontSize = 11.sp, letterSpacing = 1.6.sp, textAlign = TextAlign.Center,
-            modifier = Modifier.padding(vertical = 7.dp)
+            modifier = Modifier.padding(vertical = 5.dp)
         )
         HorizontalDivider(color = P.BorderStrong)
     }
@@ -87,7 +87,8 @@ internal fun Masthead(line: String, compact: Boolean) {
 /** A section's head: a rule, its name in small capitals, a note and whatever goes on the right. */
 @Composable
 internal fun SectionHead(name: String, note: String? = null, modifier: Modifier = Modifier, right: @Composable () -> Unit = {}) {
-    Column(modifier.fillMaxWidth().padding(top = 22.dp, bottom = 4.dp)) {
+    // (2.37) A little tighter: less air above a section, none to spare below its name.
+    Column(modifier.fillMaxWidth().padding(top = 16.dp, bottom = 2.dp)) {
         HorizontalDivider(color = P.BorderStrong)
         Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(name.uppercase(), color = P.Muted, fontSize = 12.sp, letterSpacing = 1.6.sp, fontWeight = FontWeight.Medium)
@@ -143,10 +144,10 @@ internal fun StoryRow(
                     onClick = onOpen,
                     onLongClick = onMenu
                 )
-                .padding(vertical = if (big) 12.dp else 10.dp),
+                .padding(vertical = if (big) 10.dp else 8.dp),
             verticalAlignment = Alignment.Top
         ) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(
                     story.title, color = if (read) P.Faint else P.Text, fontFamily = SERIF,
                     fontSize = if (big) 23.sp else 17.sp, lineHeight = if (big) 29.sp else 23.sp
@@ -165,10 +166,11 @@ internal fun StoryRow(
                     if (place != null) PlaceLink(place, onPlace)
                 }
                 if (coverage != null) {
-                    // (2.19) The whole line, bar and words, is one 48 dp target, so a thumb aimed at
-                    // the outlets doesn't open the story instead.
+                    // (2.19) The whole line, bar and words, is one target, so a thumb aimed at the
+                    // outlets doesn't open the story instead. (2.37) 44 dp, as the app's other
+                    // small buttons (the bookmark beside it included), so it takes less of the row.
                     Row(
-                        Modifier.heightIn(min = 48.dp).clip(SlothShapes.Row)
+                        Modifier.heightIn(min = 44.dp).clip(SlothShapes.Row)
                             .clickable(role = Role.Button, onClickLabel = "See every outlet's article", onClick = onCoverage)
                             .padding(end = 8.dp),
                         verticalAlignment = Alignment.CenterVertically

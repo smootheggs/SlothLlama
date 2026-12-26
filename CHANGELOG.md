@@ -4,6 +4,16 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 2.37.0 — 2026-12-25
+
+**A tighter Sloth Express**
+
+- Stories sit closer together: a little less space above and below each one and between its
+  lines, and the outlets line under a story is a shorter (still easy to tap) row, so more of the
+  paper fits on a screen, upright and sideways.
+- Less space above each section's head, and a slimmer masthead (the rules and the dateline
+  closer together). The type is unchanged.
+
 ## SlothLlama 2.36.0 — 2026-12-25
 
 **The bubble from the home screen**

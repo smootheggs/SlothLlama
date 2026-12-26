@@ -759,16 +759,16 @@ private fun Paper(
             // (2.6) A strip you've emptied in the settings isn't shown.
             add(PaperEntry("strip", "strip") {
                 Column {
-                    Spacer(Modifier.height(14.dp))
+                    Spacer(Modifier.height(10.dp))
                     if (setup.strip.isNotEmpty()) MarketStrip(tiles)
                 }
             })
             if (!wide) {
                 // Upright, the desk sits after the news: a line near the top says it's there (1.53).
                 if (deskPersona != null) add(PaperEntry("deskjump", "deskjump") {
-                    DeskJump(deskPersona, has = s.desk.any { it.personaId == deskPersona.id }, modifier = Modifier.padding(top = 12.dp)) { jumpTo("desk") }
+                    DeskJump(deskPersona, has = s.desk.any { it.personaId == deskPersona.id }, modifier = Modifier.padding(top = 8.dp)) { jumpTo("desk") }
                 })
-                add(PaperEntry("reading", "reading") { app.localmind.assistant.ui.reading.FromYourReading(Modifier.padding(top = 14.dp)) })
+                add(PaperEntry("reading", "reading") { app.localmind.assistant.ui.reading.FromYourReading(Modifier.padding(top = 10.dp)) })
             }
             if (top.isNotEmpty()) block("top", "Top stories", top, true)
             if (setup.tickerPart) add(PaperEntry("tickers", "tickers", "tickers") { TickersInNews(tickerNews, onStory = { actions.tap(it) }) })
@@ -1124,8 +1124,8 @@ private fun Corners(
         if (i > 0) HorizontalDivider(color = P.Border)
         Column(
             Modifier.fillMaxWidth().clip(SlothShapes.Field).clickable(role = Role.Button, onClickLabel = "Read the story") { vm.openStory(corner, st) }
-                .padding(vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
+                .padding(vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(3.dp)
         ) {
             val segs = heads[Editions.storyKey(st)]
             if (lang?.isChinese == true && segs != null) RubyText(segs, readings, traditional, 24.sp)
