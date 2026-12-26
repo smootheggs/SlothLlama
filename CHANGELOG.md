@@ -4,6 +4,14 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 2.45.0 — 2026-12-25
+
+**Every synced memory waits for a look**
+
+- Every new memory from another device now waits in Settings → Memory, however short, and an edit
+  made on another device waits too (it arrives as a new memory). A few words are enough to steer
+  a model, and memories change rarely, so a look is worth the tap. Deletions still apply at once.
+
 ## SlothLlama 2.44.2 — 2026-12-25
 
 **The calculator's keys all fit**

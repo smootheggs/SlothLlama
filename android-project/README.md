@@ -895,8 +895,8 @@ Each test starts the whole app, so these tests run with 3 GB and a fresh JVM eve
   (2.35) **Memory and handwriting travel too.** Memory (what you asked SlothLlama to remember) is
   matched by its words, case aside; an edit is the old words gone and the new ones added. What
   comes in goes into chats as your own words, so it's cleaned like outside text and kept to
-  memory's own length, 500 at most. (2.41) A new one longer than 200 characters, or all of a sync's
-  new ones when it brings more than ten, wait in Settings → Memory (`MemoryInbox`,
+  memory's own length, 500 at most. (2.41, 2.45) Every new one (an edit arrives as a new one) waits in
+  Settings → Memory (`MemoryInbox`,
   `MemoryReview`) with a tick each, Keep all / Keep ticked and Decline all; declined ones don't come
   back; a note says when some begin waiting. Handwritten notes' pages go in a sealed file of their own
   (`<device>.ink.sync`, bound to being an ink file of that device, like the press's): every page

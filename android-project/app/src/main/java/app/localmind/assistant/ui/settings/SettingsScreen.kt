@@ -437,7 +437,7 @@ fun SettingsScreen(
                         HorizontalDivider(color = P.Border)
                         LinkRow(
                             if (waitingMemories.size == 1) "1 memory from another device" else "${waitingMemories.size} memories from other devices",
-                            "Waiting for a look before chats use them"
+                            "Each new one waits for a look before chats use it"
                         ) { reviewOpen = true }
                     }
                 }

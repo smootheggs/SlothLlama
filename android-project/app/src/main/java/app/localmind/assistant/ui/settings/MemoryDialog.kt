@@ -143,7 +143,7 @@ fun MemoryReviewDialog(
         text = {
             Column {
                 Text(
-                    "These came with Devices in step and wait because there were many at once, or they're long. " +
+                    "These came with Devices in step. Every new one waits for a look here first. " +
                         "Kept ones go with each message as things you've said about yourself, so keep only what you recognise; the others are declined.",
                     color = P.Muted, style = app.localmind.assistant.ui.theme.SlothType.Small
                 )

@@ -42,8 +42,7 @@ Details live elsewhere: `android-project/README.md` (what each part does), `docs
   checking package and permissions again); never put signing secrets back in a build step;
   (Llama 2.42) a Vulkan result is stored with a setup stamp
   (Build.FINGERPRINT plus native library sizes) and stops counting when it changes;
-  (Llama 2.41) synced memories that are long or come many
-  at once wait in `MemoryInbox` for Settings → Memory, never straight into prompts;
+  (Llama 2.41, 2.45) every new synced memory waits in `MemoryInbox` for Settings → Memory, never straight into prompts;
   (Llama 2.40) a long paste (200+ characters) offers
   "Treat as outside text" (`Pastes`, `ChatViewModel.pasteAsOutside`): it becomes a non-own document;
   (Llama 2.39) the summary is a `⟦fold v2⟧` of parts and
