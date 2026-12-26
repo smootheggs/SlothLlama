@@ -74,3 +74,11 @@ Your solution is your code, so it's run, but carefully.
 
 These run on a small pack made inside the tests, so no Exercism code runs on a developer
 machine. CI also runs `slothcode verify-pack`.
+
+## Lessons (2.71)
+
+    python3 -I tools/slothcode/build_lessons.py           write learn-code/python/LESSONS.json
+    python3 -I tools/slothcode/build_lessons.py --check   CI: it matches, and every claim holds
+
+The lessons are written in `lessons_python.py` (data only). Building them runs each snippet,
+from this repository only, with a 2-second limit each, to prove what the lesson says about it.

@@ -37,6 +37,11 @@ jobs:
       - name: The pack is the pinned one, and its code keeps to the policy
         run: python3 -I tools/slothcode/build_pack.py --check
 
+      # (2.71) Every lesson snippet is run: examples and predictions print what the lesson says,
+      # every accepted order of the lines passes, distractors and bugs fail, fixes pass.
+      - name: The lessons say only what's true
+        run: python3 -I tools/slothcode/build_lessons.py --check
+
       - name: The runner's own tests
         run: python3 -I tools/slothcode/tests/test_slothcode.py -v
 

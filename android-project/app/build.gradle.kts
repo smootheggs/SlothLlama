@@ -21,8 +21,8 @@ android {
         applicationId = "app.localmind.assistant"
         minSdk = 33 // required by the llama.cpp module
         targetSdk = 35
-        versionCode = 216
-        versionName = "2.70.0"
+        versionCode = 217
+        versionName = "2.71.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -279,7 +279,7 @@ abstract class BundleCodePacks : DefaultTask() {
         }
         fs.sync {
             from(packs) {
-                include("*/PACK.json", "*/LICENSE-*.txt", "*/*/*.py", "*/*/*.md")
+                include("*/PACK.json", "*/LESSONS.json", "*/LICENSE-*.txt", "*/*/*.py", "*/*/*.md")
             }
             into(out.dir("code"))
         }

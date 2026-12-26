@@ -231,5 +231,29 @@ class RunnerTests(unittest.TestCase):
         self.assertIn("python pack: 1 exercises", out)
 
 
+class LessonCheckTests(unittest.TestCase):
+    """(2.71) build_lessons.py's own tools: the checks that keep the lessons honest."""
+
+    def setUp(self):
+        import build_lessons
+        self.b = build_lessons
+
+    def test_a_loop_that_never_ends_is_stopped(self):
+        started = time.monotonic()
+        _, err = self.b.run("while True:\n    pass\n")
+        self.assertIsInstance(err, self.b.Slow)
+        self.assertLess(time.monotonic() - started, self.b.LIMIT_S + 2)
+
+    def test_printed_text_and_failures(self):
+        self.assertEqual(self.b.run("print(1, 2)")[0], "1 2\n")
+        self.assertTrue(self.b.passes("def f():\n    return 1", "assert f() == 1"))
+        self.assertFalse(self.b.passes("def f():\n    return 2", "assert f() == 1"))
+        self.assertFalse(self.b.passes("def f(:", "assert True"))
+
+    def test_lines_keep_their_indent(self):
+        lines = [{"text": "def f():", "indent": 0}, {"text": "return 3", "indent": 1}]
+        self.assertEqual(self.b.lines_of(lines), "def f():\n    return 3")
+
+
 if __name__ == "__main__":
     unittest.main()

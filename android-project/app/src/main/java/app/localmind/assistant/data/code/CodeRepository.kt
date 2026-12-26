@@ -7,6 +7,11 @@ import android.provider.DocumentsContract
 import androidx.documentfile.provider.DocumentFile
 import app.localmind.assistant.data.files.Durable
 import app.localmind.assistant.data.files.readAtMost
+import app.localmind.assistant.data.study.Flashcard
+import app.localmind.assistant.data.study.Grade
+import app.localmind.assistant.data.study.Scheduler
+import app.localmind.assistant.data.study.StudyLanguage
+import app.localmind.assistant.domain.code.CodeLessons
 import app.localmind.assistant.domain.code.CodePack
 import app.localmind.assistant.domain.code.CodeResult
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -20,6 +25,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer
@@ -31,8 +37,42 @@ import javax.inject.Singleton
 
 /** How far an exercise has got: [passedSha] is the version of your file that passed every test. */
 @Serializable
-data class CodeProgress(val started: Boolean = false, val passedSha: String = "", val bestPassed: Int = 0, val total: Int = 0) {
+data class CodeProgress(
+    val started: Boolean = false,
+    val passedSha: String = "",
+    val bestPassed: Int = 0,
+    val total: Int = 0,
+    /** (2.71) You asked to see one way to write it before solving it. */
+    val peeked: Boolean = false
+) {
     val solved: Boolean get() = passedSha.isNotEmpty()
+}
+
+/** (2.71) A concept's lesson: the steps done ([STEPS]), or proven (you showed you know it already). */
+@Serializable
+data class LessonProgress(val steps: List<String> = emptyList(), val proven: Boolean = false) {
+    val done: Boolean get() = proven || steps.containsAll(STEPS)
+    val count: Int get() = if (proven) STEPS.size else STEPS.count { it in steps }
+
+    companion object {
+        val STEPS = listOf("example", "predict", "order", "diagnose")
+    }
+}
+
+/**
+ * (2.71) A code card's schedule: the same FSRS-5 the flashcards use (Scheduler), kept here, in
+ * Learn › Code's own files, not in the flashcards' table (whose cards are words in a language).
+ */
+@Serializable
+data class CardState(val dueAt: Long = 0, val intervalDays: Int = 0, val ease: Float = 2.5f, val memory: String = "") {
+    fun isDue(now: Long = System.currentTimeMillis()) = dueAt <= now
+
+    private fun asFlashcard() = Flashcard("", StudyLanguage.MANDARIN, "", "", "", "", ease, intervalDays, dueAt, memory)
+
+    fun next(grade: Grade, now: Long = System.currentTimeMillis()): Scheduler.Next = Scheduler.next(asFlashcard(), grade, now)
+
+    fun after(grade: Grade, now: Long = System.currentTimeMillis()): CardState =
+        next(grade, now).let { CardState(it.dueAt, it.intervalDays, it.ease, it.memory) }
 }
 
 /**
@@ -56,8 +96,7 @@ class CodeRepository @Inject constructor(@ApplicationContext private val context
     val folder: StateFlow<Uri?> = _folder.asStateFlow()
 
     /** Each track's progress, by exercise. */
-    private val _progress = MutableStateFlow<Map<String, Map<String, CodeProgress>>>(emptyMap())
-    val progress: StateFlow<Map<String, Map<String, CodeProgress>>> = _progress.asStateFlow()
+    val progress: StateFlow<Map<String, Map<String, CodeProgress>>> get() = exercises.flow
 
     /** The track's pack, read once. Throws if the APK's copy is damaged. */
     suspend fun pack(track: String): CodePack.Pack = withContext(Dispatchers.IO) {
@@ -86,7 +125,7 @@ class CodeRepository @Inject constructor(@ApplicationContext private val context
         val bytes = text.toByteArray(Charsets.UTF_8)
         require(bytes.size <= CodeLimits.SOLUTION_MAX) { "The file is over ${CodeLimits.SOLUTION_MAX / 1024} KB" }
         Durable.write(draftFile(track, e), bytes)
-        if (_progress.value[track]?.get(e.slug)?.started != true) update(track, e.slug) { it.copy(started = true) }
+        if (exercises.flow.value[track]?.get(e.slug)?.started != true) update(track, e.slug) { it.copy(started = true) }
     }
 
     /** [saveDraft], not tied to the screen: the last edit is kept when you leave. */
@@ -198,28 +237,81 @@ class CodeRepository @Inject constructor(@ApplicationContext private val context
         }
     }
 
-    // --- progress ------------------------------------------------------------------------------
+    // --- progress, lessons, cards ----------------------------------------------------------------
 
-    private val progressSerializer = MapSerializer(String.serializer(), CodeProgress.serializer())
+    /**
+     * One small JSON file per track (files/code/<track>/[name]), a map by key, read once and
+     * written whole on each change.
+     */
+    private inner class TrackStore<T>(private val name: String, serializer: KSerializer<T>, private val empty: T) {
+        private val map = MapSerializer(String.serializer(), serializer)
+        private val mutex = Mutex()
+        val flow = MutableStateFlow<Map<String, Map<String, T>>>(emptyMap())
 
-    private fun progressFile(track: String) = File(trackDir(track), "progress.json")
+        fun load(track: String) {
+            val f = File(trackDir(track), name)
+            val read = runCatching {
+                f.takeIf { it.isFile }?.inputStream()?.use { it.readAtMost(MAX_STORE) }?.let { json.decodeFromString(map, it.toString(Charsets.UTF_8)) }
+            }.getOrNull().orEmpty()
+            flow.value = flow.value + (track to read)
+        }
 
-    private fun loadProgress(track: String) {
-        val f = progressFile(track)
-        val read = runCatching {
-            f.takeIf { it.isFile }?.inputStream()?.use { it.readAtMost(MAX_PROGRESS) }?.let { json.decodeFromString(progressSerializer, it.toString(Charsets.UTF_8)) }
-        }.getOrNull().orEmpty()
-        _progress.value = _progress.value + (track to read)
-    }
-
-    private suspend fun update(track: String, slug: String, change: (CodeProgress) -> CodeProgress) {
-        lock.withLock {
-            val mine = _progress.value[track].orEmpty()
-            val next = mine.toMutableMap().apply { put(slug, change(get(slug) ?: CodeProgress())) }
-            Durable.writeText(progressFile(track), json.encodeToString(progressSerializer, next))
-            _progress.value = _progress.value + (track to next)
+        suspend fun update(track: String, keys: Collection<String>, change: (String, T) -> T) = mutex.withLock {
+            val next = flow.value[track].orEmpty().toMutableMap()
+            for (k in keys) next[k] = change(k, next[k] ?: empty)
+            Durable.writeText(File(trackDir(track), name), json.encodeToString(map, next))
+            flow.value = flow.value + (track to next)
         }
     }
+
+    private val exercises = TrackStore("progress.json", CodeProgress.serializer(), CodeProgress())
+    private val lessonStore = TrackStore("lessons.json", LessonProgress.serializer(), LessonProgress())
+    private val cardStore = TrackStore("cards.json", CardState.serializer(), CardState())
+
+    private fun loadProgress(track: String) {
+        exercises.load(track)
+        lessonStore.load(track)
+        cardStore.load(track)
+    }
+
+    private suspend fun update(track: String, slug: String, change: (CodeProgress) -> CodeProgress) =
+        exercises.update(track, listOf(slug)) { _, p -> change(p) }
+
+    /** Each track's lessons, by concept: the steps done. */
+    val lessonProgress: StateFlow<Map<String, Map<String, LessonProgress>>> get() = lessonStore.flow
+
+    /** Each track's code cards you've collected, by card id. */
+    val cards: StateFlow<Map<String, Map<String, CardState>>> get() = cardStore.flow
+
+    suspend fun markStep(track: String, concept: String, step: String) =
+        lessonStore.update(track, listOf(concept)) { _, l -> if (step in l.steps) l else l.copy(steps = l.steps + step) }
+
+    suspend fun markProven(track: String, concept: String) =
+        lessonStore.update(track, listOf(concept)) { _, l -> l.copy(proven = true) }
+
+    /** Cards into your deck, due now; ones already there keep their schedule. */
+    suspend fun addCards(track: String, ids: List<String>) {
+        val have = cardStore.flow.value[track].orEmpty()
+        val now = System.currentTimeMillis()
+        val new = ids.filter { it !in have }
+        if (new.isNotEmpty()) cardStore.update(track, new) { _, _ -> CardState(dueAt = now) }
+    }
+
+    suspend fun review(track: String, id: String, grade: Grade) =
+        cardStore.update(track, listOf(id)) { _, c -> c.after(grade) }
+
+    suspend fun markPeeked(track: String, slug: String) = update(track, slug) { it.copy(peeked = true) }
+
+    /** The lessons for [track], read once and checked against the pack's concepts. */
+    suspend fun lessons(track: String): CodeLessons.Lessons = withContext(Dispatchers.IO) {
+        val p = pack(track)
+        lock.withLock {
+            lessonsRead[track] ?: CodeLessons.parse(asset("$track/LESSONS.json", MAX_PACK * 2).toString(Charsets.UTF_8), track, p.concepts.map { it.id })
+                .also { lessonsRead[track] = it }
+        }
+    }
+
+    private val lessonsRead = HashMap<String, CodeLessons.Lessons>()
 
     private fun asset(path: String, max: Int): ByteArray =
         context.assets.open("code/$path").use { it.readAtMost(max) } ?: error("$path is too big")
@@ -228,7 +320,7 @@ class CodeRepository @Inject constructor(@ApplicationContext private val context
         private const val PREFS = "learn_code"
         private const val KEY_FOLDER = "shared_folder"
         private const val MAX_PACK = 512 * 1024
-        private const val MAX_PROGRESS = 256 * 1024
+        private const val MAX_STORE = 256 * 1024
 
         /** Where the picker starts: Documents/SlothCode on the tablet's own storage, as slothcode expects it. */
         val SUGGESTED_FOLDER: Uri = DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:Documents/SlothCode")

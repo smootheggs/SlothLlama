@@ -4,6 +4,33 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 2.71.0 — 2026-12-26
+
+**Learn › Code: lessons, hints that climb, and code cards**
+
+- **A lesson for each concept,** before its exercises:
+  1. A worked example, step by step. Tap a step to see its lines.
+  2. Predict what three snippets print, in your head: nothing is run. A wrong guess becomes a
+     card, to see again.
+  3. Put a function's lines in order, indentation included. A line or two don't belong.
+  4. Find the bug: tap the wrong line and see the fix.
+  5. Then on to the exercises.
+- **Prove it:** if you know a concept already, get its predictions and its bug right first time,
+  and the lesson counts as done.
+- **Every lesson was checked by running it.** Each example prints what it says, each prediction's
+  answer is what the code really prints, every right order of the lines is accepted (every
+  possible order was tried), and each wrong line and bug really fails. CI checks this again on
+  every change.
+- **Hints, on a ladder:** a nudge, then the idea, then the steps, then the line. The model you've
+  loaded writes them, offline. The ladder is kept by the app, not the model: a hint with code in
+  it too early, or one that gives away the example answer, is refused and a plain hint stands
+  in. With no model loaded, the plain hints come from the lesson and the failing test. One way to
+  write it is there too, but only when you ask for it outright, and the exercise remembers.
+- **Code cards:** each finished lesson adds four recall cards (predict, spot the bug, write it,
+  remember), scheduled like your flashcards (FSRS). They're reviewed from the Code page, and
+  kept in Learn › Code's own files, apart from your language flashcards.
+- Your code, progress and cards aren't in backups yet.
+
 ## SlothLlama 2.70.0 — 2026-12-26
 
 **Learn › Code: Python exercises to write, tested in Termux**

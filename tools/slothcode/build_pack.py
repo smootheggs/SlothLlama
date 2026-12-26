@@ -149,7 +149,8 @@ def check_committed() -> None:
     pack = json.load(open(os.path.join(OUT, "PACK.json"), encoding="utf-8"))
     if pack.get("format") != "slothcode-pack" or pack["source"]["commit"] != TRACK_COMMIT:
         sys.exit("PACK.json isn't the pinned pack")
-    named = {"PACK.json", "LICENSE-exercism.txt"}
+    # LESSONS.json is ours, not Exercism's: build_lessons.py writes and checks it.
+    named = {"PACK.json", "LICENSE-exercism.txt", "LESSONS.json"}
     for e in pack["exercises"]:
         d = os.path.join(OUT, e["slug"])
         for name, want in e["sha256"].items():

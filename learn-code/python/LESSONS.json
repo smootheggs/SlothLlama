@@ -1,0 +1,1370 @@
+{
+ "format": "slothcode-lessons",
+ "lessons": [
+  {
+   "cards": [
+    {
+     "back": "`None`.",
+     "front": "What does a function give back when it ends without a `return`?",
+     "id": "py-fn-1",
+     "kind": "recall"
+    },
+    {
+     "back": "`6 9`: the default is used only when `y` is left out.",
+     "code": "def f(x, y=2):\n    return x * y\n\nprint(f(3), f(3, 3))",
+     "front": "What does this print?",
+     "id": "py-fn-2",
+     "kind": "predict"
+    },
+    {
+     "back": "The `return` is inside the loop. Dedent it so it runs after the loop.",
+     "code": "for n in numbers:\n    total += n\n    return total / len(numbers)",
+     "front": "Why does this give back after the first number?",
+     "id": "py-fn-3",
+     "kind": "bug"
+    },
+    {
+     "back": "`def greet(name, greeting=\"Hello\"):`",
+     "front": "Write the first line of `greet`, taking `name` and an optional `greeting` that defaults to \"Hello\".",
+     "id": "py-fn-4",
+     "kind": "produce"
+    }
+   ],
+   "concept": "functions",
+   "diagnose": {
+    "check": "assert average([2, 4, 6]) == 4",
+    "code": "def average(numbers):\n    total = 0\n    for n in numbers:\n        total += n\n        return total / len(numbers)",
+    "fix": "    return total / len(numbers)",
+    "line": 5,
+    "task": "`average` should give the mean of a list of numbers. Tap the line that's wrong.",
+    "why": "The `return` is indented into the loop, so the function hands back after the first number. One level less and it runs once the loop has finished."
+   },
+   "example": {
+    "code": "def tip(bill, pct=15):\n    amount = bill * pct / 100\n    return round(amount, 2)\n\nprint(tip(80))\nprint(tip(80, 20))",
+    "output": "12.0\n16.0",
+    "steps": [
+     {
+      "label": "Name it and list what it takes",
+      "lines": [
+       1
+      ],
+      "note": "`pct=15` is a default: used when the caller leaves it out."
+     },
+     {
+      "label": "Work out the answer",
+      "lines": [
+       2
+      ],
+      "note": "`amount` is local: it exists only while the call runs."
+     },
+     {
+      "label": "Hand it back",
+      "lines": [
+       3
+      ],
+      "note": "Without `return`, the call would give back `None`."
+     },
+     {
+      "label": "Call it",
+      "lines": [
+       5,
+       6
+      ],
+      "note": "`tip(80)` uses the default; `tip(80, 20)` passes its own percentage."
+     }
+    ]
+   },
+   "idea": "A function takes inputs (its parameters), does some work and hands back one value with `return`. A parameter can have a default, used when the caller leaves it out. A function that ends without `return` gives back `None`.",
+   "parsons": {
+    "check": "assert grade(95) == \"A\" and grade(90) == \"A\"\nassert grade(85) == \"B\" and grade(80) == \"B\"\nassert grade(50) == \"C\"",
+    "distractors": [
+     {
+      "indent": 1,
+      "instead_of": 1,
+      "text": "if score > 90:",
+      "why": "`>` leaves out 90 itself, which should be an A."
+     }
+    ],
+    "lines": [
+     {
+      "indent": 0,
+      "text": "def grade(score):"
+     },
+     {
+      "indent": 1,
+      "text": "if score >= 90:"
+     },
+     {
+      "indent": 2,
+      "text": "return \"A\""
+     },
+     {
+      "indent": 1,
+      "text": "if score >= 80:"
+     },
+     {
+      "indent": 2,
+      "text": "return \"B\""
+     },
+     {
+      "indent": 1,
+      "text": "return \"C\""
+     }
+    ],
+    "orders": [
+     [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+     ]
+    ],
+    "task": "Write `grade(score)`: \"A\" from 90, \"B\" from 80, otherwise \"C\".",
+    "why": "The highest bar is checked first: a score of 95 is also >= 80, so the order of the checks matters."
+   },
+   "predict": [
+    {
+     "code": "def tip(bill, pct=15):\n    return round(bill * pct / 100, 2)\n\nprint(tip(pct=10, bill=50))",
+     "output": "5.0",
+     "why": "Arguments passed by name can come in any order."
+    },
+    {
+     "code": "def shout(word):\n    print(word.upper())\n\nresult = shout(\"hi\")\nprint(result)",
+     "output": "HI\nNone",
+     "why": "`shout` prints, but it never returns anything, so `result` is `None`."
+    },
+    {
+     "code": "def sign(n):\n    if n > 0:\n        return \"positive\"\n    elif n < 0:\n        return \"negative\"\n    return \"zero\"\n\nprint(sign(-3), sign(0))",
+     "output": "negative zero",
+     "why": "The first `return` reached ends the call; `print` puts a space between its values."
+    }
+   ]
+  },
+  {
+   "cards": [
+    {
+     "back": "`'cba'`",
+     "code": "\"abc\"[::-1]",
+     "front": "What does this give?",
+     "id": "py-str-1",
+     "kind": "predict"
+    },
+    {
+     "back": "`hi`: strings don't change. Keep the result: `s = s.upper()`.",
+     "code": "s = \"hi\"\ns.upper()\nprint(s)",
+     "front": "What does this print?",
+     "id": "py-str-2",
+     "kind": "predict"
+    },
+    {
+     "back": "`s[-3:]`",
+     "front": "Write the last three characters of a string `s`.",
+     "id": "py-str-3",
+     "kind": "produce"
+    },
+    {
+     "back": "`result + ch` builds a new string and drops it. Use `result += ch`.",
+     "code": "for ch in text:\n    result + ch",
+     "front": "Why does `result` stay empty?",
+     "id": "py-str-4",
+     "kind": "bug"
+    }
+   ],
+   "concept": "strings",
+   "diagnose": {
+    "check": "assert initials(\"grace brewster hopper\") == \"GBH\"",
+    "code": "def initials(name):\n    result = \"\"\n    for part in name.split():\n        result + part[0].upper()\n    return result",
+    "fix": "        result += part[0].upper()",
+    "line": 4,
+    "task": "`initials` should give \"GBH\" for \"grace brewster hopper\". Tap the line that's wrong.",
+    "why": "`result + ...` makes a new string and throws it away. `+=` keeps it in `result`."
+   },
+   "example": {
+    "code": "word = \"Python\"\nprint(word[0], word[-1])\nprint(word[1:4])\nprint(word[::-1])\nprint(word.lower().count(\"o\"))",
+    "output": "P n\nyth\nnohtyP\n1",
+    "steps": [
+     {
+      "label": "Name a string",
+      "lines": [
+       1
+      ],
+      "note": "Quotes make a string; `word` names it."
+     },
+     {
+      "label": "Index it",
+      "lines": [
+       2
+      ],
+      "note": "From 0 at the start, or from -1 at the end."
+     },
+     {
+      "label": "Slice it",
+      "lines": [
+       3
+      ],
+      "note": "From the start index up to, not including, the stop."
+     },
+     {
+      "label": "Step backwards",
+      "lines": [
+       4
+      ],
+      "note": "A step of -1 walks the string in reverse."
+     },
+     {
+      "label": "Chain methods",
+      "lines": [
+       5
+      ],
+      "note": "Each method gives a new string, so you can call the next on it."
+     }
+    ]
+   },
+   "idea": "A string is a sequence of characters: you can index it, slice it and loop over it. Strings never change: methods like `.upper()` give back a new string, which you keep by assigning it.",
+   "parsons": {
+    "check": "assert is_palindrome(\"Never odd or even\")\nassert is_palindrome(\"A man, a plan, a canal: Panama\")\nassert not is_palindrome(\"Python\")",
+    "distractors": [
+     {
+      "indent": 3,
+      "instead_of": 4,
+      "text": "letters = ch",
+      "why": "That keeps only the last letter. `+=` adds each one to what's there."
+     }
+    ],
+    "lines": [
+     {
+      "indent": 0,
+      "text": "def is_palindrome(text):"
+     },
+     {
+      "indent": 1,
+      "text": "letters = \"\""
+     },
+     {
+      "indent": 1,
+      "text": "for ch in text.lower():"
+     },
+     {
+      "indent": 2,
+      "text": "if ch.isalpha():"
+     },
+     {
+      "indent": 3,
+      "text": "letters += ch"
+     },
+     {
+      "indent": 1,
+      "text": "return letters == letters[::-1]"
+     }
+    ],
+    "orders": [
+     [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+     ]
+    ],
+    "task": "Write `is_palindrome(text)`: True when its letters read the same both ways, ignoring case, spaces and punctuation.",
+    "why": "Build the cleaned-up string first, then compare it with its reverse."
+   },
+   "predict": [
+    {
+     "code": "s = \"banana\"\nprint(s.find(\"an\"), s.count(\"a\"))",
+     "output": "1 3",
+     "why": "`find` gives the index of the first match; `count` counts them all."
+    },
+    {
+     "code": "name = \"ada\"\nname.upper()\nprint(name)",
+     "output": "ada",
+     "why": "Strings never change. `upper()` made a new string, and nothing kept it."
+    },
+    {
+     "code": "print(\"-\".join([\"a\", \"b\", \"c\"]))\nprint(\"a,b,,c\".split(\",\"))",
+     "output": "a-b-c\n['a', 'b', '', 'c']",
+     "why": "`join` glues a list with the string between; `split` keeps the empty piece between two commas."
+    }
+   ]
+  },
+  {
+   "cards": [
+    {
+     "back": "`[1, 2]`: `a` and `b` name the same list. Copy with `b = a.copy()`.",
+     "code": "a = [1]\nb = a\nb.append(2)",
+     "front": "What is `a` now?",
+     "id": "py-list-1",
+     "kind": "predict"
+    },
+    {
+     "back": "`None`: it sorts `nums` in place. `sorted(nums)` returns a new list.",
+     "front": "What does `nums.sort()` return?",
+     "id": "py-list-2",
+     "kind": "recall"
+    },
+    {
+     "back": "`[n * n for n in range(5)]`",
+     "front": "Write the squares of 0 to 4 as a list, in one expression.",
+     "id": "py-list-3",
+     "kind": "produce"
+    },
+    {
+     "back": "`/` gives a float. Use `//` for an int index.",
+     "code": "items[len(items) / 2]",
+     "front": "Why does this raise TypeError?",
+     "id": "py-list-4",
+     "kind": "bug"
+    }
+   ],
+   "concept": "lists",
+   "diagnose": {
+    "check": "assert middle([1, 2, 3]) == 2 and middle([\"a\"]) == \"a\"",
+    "code": "def middle(items):\n    mid = len(items) / 2\n    return items[mid]",
+    "fix": "    mid = len(items) // 2",
+    "line": 2,
+    "task": "`middle` should give the middle item of a list with an odd length. Tap the line that's wrong.",
+    "why": "`/` always gives a float, and a list index must be an int. `//` divides and rounds down."
+   },
+   "example": {
+    "code": "scores = [70, 85, 90]\nscores.append(60)\nprint(len(scores), scores[-1])\nbest = sorted(scores, reverse=True)[:2]\nprint(best)\nprint([s for s in scores if s >= 80])",
+    "output": "4 60\n[90, 85]\n[85, 90]",
+    "steps": [
+     {
+      "label": "Make a list",
+      "lines": [
+       1
+      ],
+      "note": "Square brackets, items in order."
+     },
+     {
+      "label": "Change it in place",
+      "lines": [
+       2
+      ],
+      "note": "`append` adds to the end of this same list."
+     },
+     {
+      "label": "Measure and index",
+      "lines": [
+       3
+      ],
+      "note": "`len` counts the items; -1 is the last."
+     },
+     {
+      "label": "A sorted copy, sliced",
+      "lines": [
+       4,
+       5
+      ],
+      "note": "`sorted` gives a new list; `[:2]` keeps the first two."
+     },
+     {
+      "label": "Filter with a comprehension",
+      "lines": [
+       6
+      ],
+      "note": "A new list of the items that pass the `if`."
+     }
+    ]
+   },
+   "idea": "A list holds items in order and can change: append, index, slice and loop over it. Two names can point at the same list, so a change through one shows through the other.",
+   "parsons": {
+    "check": "assert running_totals([1, 2, 3]) == [1, 3, 6]\nassert running_totals([]) == []\nassert running_totals([5]) == [5]",
+    "distractors": [
+     {
+      "indent": 2,
+      "instead_of": 5,
+      "text": "totals.append(n)",
+      "why": "That copies the numbers. The running total is `total`."
+     }
+    ],
+    "lines": [
+     {
+      "indent": 0,
+      "text": "def running_totals(numbers):"
+     },
+     {
+      "indent": 1,
+      "text": "totals = []"
+     },
+     {
+      "indent": 1,
+      "text": "total = 0"
+     },
+     {
+      "indent": 1,
+      "text": "for n in numbers:"
+     },
+     {
+      "indent": 2,
+      "text": "total += n"
+     },
+     {
+      "indent": 2,
+      "text": "totals.append(total)"
+     },
+     {
+      "indent": 1,
+      "text": "return totals"
+     }
+    ],
+    "orders": [
+     [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+     ],
+     [
+      0,
+      2,
+      1,
+      3,
+      4,
+      5,
+      6
+     ]
+    ],
+    "task": "Write `running_totals(numbers)`: [1, 2, 3] gives [1, 3, 6].",
+    "why": "Set up both names before the loop; inside it, add first, then record."
+   },
+   "predict": [
+    {
+     "code": "a = [1, 2, 3]\nb = a\nb.append(4)\nprint(a)",
+     "output": "[1, 2, 3, 4]",
+     "why": "`b = a` doesn't copy: both names point at one list."
+    },
+    {
+     "code": "nums = [3, 1, 2]\nprint(nums.sort())\nprint(nums)",
+     "output": "None\n[1, 2, 3]",
+     "why": "`sort()` sorts the list in place and returns `None`."
+    },
+    {
+     "code": "print([n * n for n in range(1, 5) if n % 2 == 0])",
+     "output": "[4, 16]",
+     "why": "`range(1, 5)` is 1 to 4; only 2 and 4 are even, squared."
+    }
+   ]
+  },
+  {
+   "cards": [
+    {
+     "back": "`False`: `in` checks keys. Use `1 in d.values()`.",
+     "code": "d = {\"x\": 1}\nprint(1 in d)",
+     "front": "What does this print?",
+     "id": "py-dict-1",
+     "kind": "predict"
+    },
+    {
+     "back": "`counts[w] = counts.get(w, 0) + 1`",
+     "front": "Inside a loop over `words`, write the line that counts each word in `counts`.",
+     "id": "py-dict-2",
+     "kind": "produce"
+    },
+    {
+     "back": "A set finds an item in about the same time however big it is; a list checks item by item.",
+     "front": "Why use a set to check membership in a big collection?",
+     "id": "py-dict-3",
+     "kind": "recall"
+    },
+    {
+     "back": "It raises KeyError. `d.get(\"missing\", default)` gives the default instead.",
+     "front": "What does `d[\"missing\"]` do, and what's the safe way?",
+     "id": "py-dict-4",
+     "kind": "recall"
+    }
+   ],
+   "concept": "dicts",
+   "diagnose": {
+    "check": "assert total_price([\"tea\", \"jam\"], {\"tea\": 2, \"jam\": 3}) == 5",
+    "code": "def total_price(cart, prices):\n    total = 0\n    for item in cart:\n        total += prices[cart]\n    return total",
+    "fix": "        total += prices[item]",
+    "line": 4,
+    "task": "`total_price` should add up the price of each item in the cart. Tap the line that's wrong.",
+    "why": "It looks up the whole cart (a list) instead of the item. A list can't be a dict key, so it raises TypeError."
+   },
+   "example": {
+    "code": "stock = {\"apple\": 3, \"pear\": 0}\nstock[\"fig\"] = 5\nstock[\"apple\"] += 1\nprint(stock.get(\"kiwi\", 0))\nfor fruit, count in stock.items():\n    if count:\n        print(fruit, count)\nprint(len(set(\"mississippi\")))",
+    "output": "0\napple 4\nfig 5\n4",
+    "steps": [
+     {
+      "label": "Make a dict",
+      "lines": [
+       1
+      ],
+      "note": "Each key, a colon, its value."
+     },
+     {
+      "label": "Add and change",
+      "lines": [
+       2,
+       3
+      ],
+      "note": "Assigning to a key adds it, or replaces its value."
+     },
+     {
+      "label": "Look up safely",
+      "lines": [
+       4
+      ],
+      "note": "`get` gives the default instead of raising KeyError."
+     },
+     {
+      "label": "Loop over pairs",
+      "lines": [
+       5,
+       6,
+       7
+      ],
+      "note": "`items()` gives (key, value); a count of 0 is false, so pear is skipped."
+     },
+     {
+      "label": "Unique items with a set",
+      "lines": [
+       8
+      ],
+      "note": "m, i, s and p: four different letters."
+     }
+    ]
+   },
+   "idea": "A dict maps keys to values: look one up by its key, add or change one with `d[key] = value`, and loop over `.items()` for both. A set holds each item once and answers \"is it in?\" fast.",
+   "parsons": {
+    "check": "assert group_by_length([\"hi\", \"yo\", \"hey\"]) == {2: [\"hi\", \"yo\"], 3: [\"hey\"]}\nassert group_by_length([]) == {}",
+    "distractors": [
+     {
+      "indent": 2,
+      "instead_of": 4,
+      "text": "groups[key] = [word]",
+      "why": "That replaces the list each time, so only the last word of each length is kept."
+     }
+    ],
+    "lines": [
+     {
+      "indent": 0,
+      "text": "def group_by_length(words):"
+     },
+     {
+      "indent": 1,
+      "text": "groups = {}"
+     },
+     {
+      "indent": 1,
+      "text": "for word in words:"
+     },
+     {
+      "indent": 2,
+      "text": "key = len(word)"
+     },
+     {
+      "indent": 2,
+      "text": "groups.setdefault(key, []).append(word)"
+     },
+     {
+      "indent": 1,
+      "text": "return groups"
+     }
+    ],
+    "orders": [
+     [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+     ]
+    ],
+    "task": "Write `group_by_length(words)`: [\"hi\", \"yo\", \"hey\"] gives {2: [\"hi\", \"yo\"], 3: [\"hey\"]}.",
+    "why": "`setdefault` gives the list already there, or puts an empty one in first."
+   },
+   "predict": [
+    {
+     "code": "counts = {}\nfor w in \"a b a c a\".split():\n    counts[w] = counts.get(w, 0) + 1\nprint(counts)",
+     "output": "{'a': 3, 'b': 1, 'c': 1}",
+     "why": "Each word starts from 0 with `get`; a dict keeps keys in the order they were added."
+    },
+    {
+     "code": "d = {\"x\": 1}\nprint(\"x\" in d, 1 in d)",
+     "output": "True False",
+     "why": "`in` looks at a dict's keys, not its values."
+    },
+    {
+     "code": "a = {1, 2, 3}\nb = {2, 3, 4}\nprint(sorted(a & b), sorted(a | b))",
+     "output": "[2, 3] [1, 2, 3, 4]",
+     "why": "`&` keeps what's in both; `|` what's in either."
+    }
+   ]
+  },
+  {
+   "cards": [
+    {
+     "back": "ValueError.",
+     "front": "Which error does `int(\"abc\")` raise?",
+     "id": "py-err-1",
+     "kind": "recall"
+    },
+    {
+     "back": "It also catches mistakes you didn't expect, even Ctrl-C, and hides bugs. Catch the specific error.",
+     "front": "Why not write a bare `except:`?",
+     "id": "py-err-2",
+     "kind": "recall"
+    },
+    {
+     "back": "`if n < 0:`\n`    raise ValueError(\"n must not be negative\")`",
+     "front": "Reject a negative `n` with a clear error.",
+     "id": "py-err-3",
+     "kind": "produce"
+    },
+    {
+     "back": "IndexError.",
+     "front": "Which error does `[][0]` raise?",
+     "id": "py-err-4",
+     "kind": "recall"
+    }
+   ],
+   "concept": "errors",
+   "diagnose": {
+    "check": "assert first_word(\"\") == \"\" and first_word(\"hi there\") == \"hi\"",
+    "code": "def first_word(text):\n    try:\n        return text.split()[0]\n    except KeyError:\n        return \"\"",
+    "fix": "    except IndexError:",
+    "line": 4,
+    "task": "`first_word` should give \"\" for an empty string. Tap the line that's wrong.",
+    "why": "Indexing an empty list raises IndexError, not KeyError, so the `except` never catches it."
+   },
+   "example": {
+    "code": "def parse_age(text):\n    if not text.strip().isdigit():\n        raise ValueError(f\"not a whole number: {text!r}\")\n    return int(text)\n\ntry:\n    parse_age(\"forty\")\nexcept ValueError as err:\n    print(\"refused:\", err)\nprint(parse_age(\" 42 \"))",
+    "output": "refused: not a whole number: 'forty'\n42",
+    "steps": [
+     {
+      "label": "Check, then raise",
+      "lines": [
+       2,
+       3
+      ],
+      "note": "A clear message names the bad input (`!r` shows it in quotes)."
+     },
+     {
+      "label": "The good path",
+      "lines": [
+       4
+      ],
+      "note": "Past the check, the input is known to be digits."
+     },
+     {
+      "label": "Catch what you expect",
+      "lines": [
+       6,
+       7,
+       8,
+       9
+      ],
+      "note": "Only ValueError: any other mistake still shows."
+     },
+     {
+      "label": "Good input goes through",
+      "lines": [
+       10
+      ],
+      "note": "`int` ignores the spaces around a number."
+     }
+    ]
+   },
+   "idea": "Bad input should fail loudly and clearly: check it and `raise ValueError` with a message that says what was wrong. Catch only the errors you expect, with `try` and `except`, where you can actually do something about them.",
+   "parsons": {
+    "check": "assert parse_score(\"70\") == 70\nfor bad, says in ((\"abc\", \"number\"), (\"150\", \"0 to 100\")):\n    try:\n        parse_score(bad)\n    except ValueError as e:\n        assert says in str(e)\n    else:\n        raise AssertionError(bad)",
+    "distractors": [
+     {
+      "indent": 2,
+      "instead_of": 4,
+      "text": "return 0",
+      "why": "That hides the problem: \"abc\" would quietly score 0."
+     }
+    ],
+    "lines": [
+     {
+      "indent": 0,
+      "text": "def parse_score(text):"
+     },
+     {
+      "indent": 1,
+      "text": "try:"
+     },
+     {
+      "indent": 2,
+      "text": "value = int(text)"
+     },
+     {
+      "indent": 1,
+      "text": "except ValueError:"
+     },
+     {
+      "indent": 2,
+      "text": "raise ValueError(\"score must be a number\") from None"
+     },
+     {
+      "indent": 1,
+      "text": "if not 0 <= value <= 100:"
+     },
+     {
+      "indent": 2,
+      "text": "raise ValueError(\"score must be 0 to 100\")"
+     },
+     {
+      "indent": 1,
+      "text": "return value"
+     }
+    ],
+    "orders": [
+     [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+     ]
+    ],
+    "task": "Write `parse_score(text)`: a whole number from 0 to 100, or a ValueError that says what's wrong.",
+    "why": "Turn the text into a number first (a clear error if it isn't one), then check its range."
+   },
+   "predict": [
+    {
+     "code": "try:\n    print(int(\"7\") + 1)\n    print(int(\"x\"))\n    print(\"after\")\nexcept ValueError:\n    print(\"caught\")",
+     "output": "8\ncaught",
+     "why": "The error jumps straight to `except`: the rest of the `try` doesn't run."
+    },
+    {
+     "code": "def check(n):\n    if n < 0:\n        raise ValueError(\"negative\")\n    return n\n\ntry:\n    check(-1)\nexcept ValueError as e:\n    print(e)\nfinally:\n    print(\"done\")",
+     "output": "negative\ndone",
+     "why": "Printing the error prints its message; `finally` runs either way."
+    },
+    {
+     "code": "nums = {\"a\": 1}\ntry:\n    nums[\"b\"]\nexcept KeyError as e:\n    print(\"missing\", e)",
+     "output": "missing 'b'",
+     "why": "A missing key raises KeyError, whose message is the key in quotes."
+    }
+   ]
+  },
+  {
+   "cards": [
+    {
+     "back": "The object the method was called on: `c.add()` passes `c` as `self`.",
+     "front": "What is `self` in a method?",
+     "id": "py-cls-1",
+     "kind": "recall"
+    },
+    {
+     "back": "The default `[]` is made once, for every call. Default to `None` and make a new list inside.",
+     "code": "def __init__(self, items=[]):\n    self.items = items",
+     "front": "Why do all the objects share one list?",
+     "id": "py-cls-2",
+     "kind": "bug"
+    },
+    {
+     "back": "`def __repr__(self):`\n`    return f\"Point({self.x}, {self.y})\"`",
+     "front": "Write `__repr__` for a class `Point` with `x` and `y`.",
+     "id": "py-cls-3",
+     "kind": "produce"
+    },
+    {
+     "back": "`==`: are they equal (`__eq__`)? `is`: are they the same object?",
+     "front": "`==` or `is` for two objects: what does each ask?",
+     "id": "py-cls-4",
+     "kind": "recall"
+    }
+   ],
+   "concept": "classes",
+   "diagnose": {
+    "check": "s = Stack()\ns.push(1)\ns.push(2)\nassert s.pop() == 2 and s.pop() == 1",
+    "code": "class Stack:\n    def __init__(self):\n        self.items = []\n\n    def push(self, item):\n        items.append(item)\n\n    def pop(self):\n        return self.items.pop()",
+    "fix": "        self.items.append(item)",
+    "line": 6,
+    "task": "`Stack.push` should add an item for `pop` to take back. Tap the line that's wrong.",
+    "why": "Inside a method, the object's attributes are reached through `self`. Plain `items` is a NameError."
+   },
+   "example": {
+    "code": "class Counter:\n    def __init__(self, start=0):\n        self.value = start\n\n    def add(self, n=1):\n        self.value += n\n        return self\n\n    def __repr__(self):\n        return f\"Counter({self.value})\"\n\nc = Counter()\nc.add().add(5)\nprint(c, c.value)",
+    "output": "Counter(6) 6",
+    "steps": [
+     {
+      "label": "Name the class",
+      "lines": [
+       1
+      ],
+      "note": "Its name is also how you make one: `Counter()`."
+     },
+     {
+      "label": "Set up each object",
+      "lines": [
+       2,
+       3
+      ],
+      "note": "`self.value` belongs to this object only."
+     },
+     {
+      "label": "A method",
+      "lines": [
+       5,
+       6,
+       7
+      ],
+      "note": "It changes `self`, and returns it so calls can be chained."
+     },
+     {
+      "label": "How it prints",
+      "lines": [
+       9,
+       10
+      ],
+      "note": "`print` uses `__repr__` when there's no `__str__`."
+     },
+     {
+      "label": "Use it",
+      "lines": [
+       12,
+       13,
+       14
+      ],
+      "note": "0, plus 1, plus 5."
+     }
+    ]
+   },
+   "idea": "A class bundles data with the functions that work on it. `__init__` sets up each new object's attributes on `self`; every method takes `self` first. `__repr__` decides how an object prints.",
+   "parsons": {
+    "check": "a = Account()\na.deposit(5)\na.deposit(2)\nassert a.balance == 7\nfor bad in (0, -3):\n    try:\n        a.deposit(bad)\n    except ValueError:\n        pass\n    else:\n        raise AssertionError(f\"{bad} accepted\")\nassert a.balance == 7, \"a refused deposit changed the balance\"",
+    "distractors": [
+     {
+      "indent": 2,
+      "instead_of": 6,
+      "text": "balance += amount",
+      "why": "Without `self.` it's a local name that doesn't exist yet: the object's balance never changes."
+     }
+    ],
+    "lines": [
+     {
+      "indent": 0,
+      "text": "class Account:"
+     },
+     {
+      "indent": 1,
+      "text": "def __init__(self):"
+     },
+     {
+      "indent": 2,
+      "text": "self.balance = 0"
+     },
+     {
+      "indent": 1,
+      "text": "def deposit(self, amount):"
+     },
+     {
+      "indent": 2,
+      "text": "if amount <= 0:"
+     },
+     {
+      "indent": 3,
+      "text": "raise ValueError(\"amount must be positive\")"
+     },
+     {
+      "indent": 2,
+      "text": "self.balance += amount"
+     }
+    ],
+    "orders": [
+     [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+     ],
+     [
+      0,
+      3,
+      4,
+      5,
+      6,
+      1,
+      2
+     ]
+    ],
+    "task": "Write `Account`: it starts at 0, and `deposit(amount)` adds a positive amount or raises ValueError.",
+    "why": "Methods sit one level inside the class; their bodies one more. The two methods can come in either order."
+   },
+   "predict": [
+    {
+     "code": "class Dog:\n    sound = \"woof\"\n\n    def speak(self):\n        return self.sound\n\na = Dog()\nb = Dog()\nb.sound = \"yip\"\nprint(a.speak(), b.speak())",
+     "output": "woof yip",
+     "why": "`sound` is shared by the class until `b` gets an attribute of its own."
+    },
+    {
+     "code": "class Box:\n    def __init__(self, items=None):\n        self.items = items if items is not None else []\n\nx = Box()\ny = Box()\nx.items.append(1)\nprint(y.items)",
+     "output": "[]",
+     "why": "Each Box makes its own new list, so `y` doesn't see `x`'s item."
+    },
+    {
+     "code": "class P:\n    def __init__(self, x):\n        self.x = x\n\n    def __eq__(self, other):\n        return self.x == other.x\n\nprint(P(1) == P(1), P(1) is P(1))",
+     "output": "True False",
+     "why": "`==` asks `__eq__`; `is` asks whether it's the very same object, and these are two."
+    }
+   ]
+  },
+  {
+   "cards": [
+    {
+     "back": "A base case that returns without recursing, and each call moving closer to it.",
+     "front": "What does every recursive function need?",
+     "id": "py-rec-1",
+     "kind": "recall"
+    },
+    {
+     "back": "Push each opener; on a closer, pop and check it's the right kind. Balanced if the stack ends empty.",
+     "front": "How does a stack check that brackets match?",
+     "id": "py-rec-2",
+     "kind": "recall"
+    },
+    {
+     "back": "`if not nums:`\n`    return 0`",
+     "front": "Write the base case for summing a list `nums` recursively.",
+     "id": "py-rec-3",
+     "kind": "produce"
+    },
+    {
+     "back": "It never reaches 1 and recurses until RecursionError. Use `n <= 1`.",
+     "code": "def factorial(n):\n    if n == 1:\n        return 1\n    return n * factorial(n - 1)",
+     "front": "What goes wrong with `factorial(0)`?",
+     "id": "py-rec-4",
+     "kind": "bug"
+    }
+   ],
+   "concept": "state",
+   "diagnose": {
+    "check": "assert factorial(0) == 1 and factorial(5) == 120",
+    "code": "def factorial(n):\n    if n == 1:\n        return 1\n    return n * factorial(n - 1)",
+    "fix": "    if n <= 1:",
+    "line": 2,
+    "task": "`factorial(0)` should be 1, like `factorial(1)`. Tap the line that's wrong.",
+    "why": "From 0 the calls go -1, -2… and never reach 1, until Python stops them with RecursionError."
+   },
+   "example": {
+    "code": "def depth(items):\n    if not isinstance(items, list):\n        return 0\n    if not items:\n        return 1\n    return 1 + max(depth(x) for x in items)\n\nprint(depth(5), depth([]), depth([1, [2, [3]]]))",
+    "output": "0 1 3",
+    "steps": [
+     {
+      "label": "Base case: not a list",
+      "lines": [
+       2,
+       3
+      ],
+      "note": "A plain value has no depth: stop here."
+     },
+     {
+      "label": "Base case: an empty list",
+      "lines": [
+       4,
+       5
+      ],
+      "note": "One level, nothing inside."
+     },
+     {
+      "label": "The smaller copies",
+      "lines": [
+       6
+      ],
+      "note": "This level, plus the deepest of the items inside."
+     },
+     {
+      "label": "Call it",
+      "lines": [
+       8
+      ],
+      "note": "[1, [2, [3]]]: three lists, one inside the next."
+     }
+    ]
+   },
+   "idea": "Recursion solves a problem by solving a smaller copy of it. Every recursive function needs a base case that stops, and each call must get closer to it. A stack (a list you push onto and pop from) keeps track of what's still open.",
+   "parsons": {
+    "check": "assert power(2, 10) == 1024\nassert power(3, 0) == 1\nassert power(5, 3) == 125",
+    "distractors": [
+     {
+      "indent": 1,
+      "instead_of": 3,
+      "text": "half = power(base, exp - 1)",
+      "why": "That's one less, not half: squaring it gives far too big a number."
+     }
+    ],
+    "lines": [
+     {
+      "indent": 0,
+      "text": "def power(base, exp):"
+     },
+     {
+      "indent": 1,
+      "text": "if exp == 0:"
+     },
+     {
+      "indent": 2,
+      "text": "return 1"
+     },
+     {
+      "indent": 1,
+      "text": "half = power(base, exp // 2)"
+     },
+     {
+      "indent": 1,
+      "text": "if exp % 2 == 0:"
+     },
+     {
+      "indent": 2,
+      "text": "return half * half"
+     },
+     {
+      "indent": 1,
+      "text": "return half * half * base"
+     }
+    ],
+    "orders": [
+     [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+     ]
+    ],
+    "task": "Write `power(base, exp)` for a whole `exp` of 0 or more, halving `exp` each call.",
+    "why": "The base case comes first, or the calls never stop."
+   },
+   "predict": [
+    {
+     "code": "def count_down(n):\n    if n == 0:\n        return \"go\"\n    return str(n) + \" \" + count_down(n - 1)\n\nprint(count_down(3))",
+     "output": "3 2 1 go",
+     "why": "Each call adds its number in front of what the smaller call gives back."
+    },
+    {
+     "code": "stack = []\nfor ch in \"(()\":\n    if ch == \"(\":\n        stack.append(ch)\n    else:\n        stack.pop()\nprint(len(stack))",
+     "output": "1",
+     "why": "Two opened, one closed: one is still open."
+    },
+    {
+     "code": "def total(nums):\n    if not nums:\n        return 0\n    return nums[0] + total(nums[1:])\n\nprint(total([4, 5, 6]))",
+     "output": "15",
+     "why": "4 + (5 + (6 + 0))."
+    }
+   ]
+  },
+  {
+   "cards": [
+    {
+     "back": "What the code does: the tests pass before, during and after.",
+     "front": "What must stay the same while you refactor?",
+     "id": "py-ref-1",
+     "kind": "recall"
+    },
+    {
+     "back": "`if not items:`\n`    raise ValueError(\"items must not be empty\")`",
+     "front": "Write a guard clause that refuses an empty list `items`.",
+     "id": "py-ref-2",
+     "kind": "produce"
+    },
+    {
+     "back": "`x = \"yes\" if ok else \"no\"`",
+     "code": "if ok:\n    x = \"yes\"\nelse:\n    x = \"no\"",
+     "front": "Write this as one line.",
+     "id": "py-ref-3",
+     "kind": "produce"
+    },
+    {
+     "back": "`__init__`, `__repr__` and `__eq__`, from the class's annotated fields.",
+     "front": "What does `@dataclass` write for you?",
+     "id": "py-ref-4",
+     "kind": "recall"
+    }
+   ],
+   "concept": "refactoring",
+   "diagnose": {
+    "check": "assert clamp(5, 0, 3) == 3 and clamp(-1, 0, 3) == 0 and clamp(2, 0, 3) == 2",
+    "code": "def clamp(value, low, high):\n    if value < low:\n        return low\n    if value > high:\n        return low\n    return value",
+    "fix": "        return high",
+    "line": 5,
+    "task": "`clamp` should keep `value` between `low` and `high`. A copy-paste slipped in. Tap the line that's wrong.",
+    "why": "The second check was copied from the first and kept its `low`."
+   },
+   "example": {
+    "before": "def shipping(w, e):\n    if w > 0:\n        if e:\n            return 12 + w * 2\n        else:\n            return 5 + w * 2\n    else:\n        raise ValueError(\"weight must be positive\")\n\nprint(shipping(3, False), shipping(3, True))",
+    "code": "def shipping(weight, express):\n    if weight <= 0:\n        raise ValueError(\"weight must be positive\")\n    rate = 12 if express else 5\n    return rate + weight * 2\n\nprint(shipping(3, False), shipping(3, True))",
+    "output": "11 18",
+    "steps": [
+     {
+      "label": "Names that say what they are",
+      "lines": [
+       1
+      ],
+      "note": "`weight` and `express`, not `w` and `e`."
+     },
+     {
+      "label": "A guard clause",
+      "lines": [
+       2,
+       3
+      ],
+      "note": "Bad input is refused first, so the rest needs no `else`."
+     },
+     {
+      "label": "Say the difference once",
+      "lines": [
+       4
+      ],
+      "note": "Only the rate differs; a conditional expression names it."
+     },
+     {
+      "label": "One formula",
+      "lines": [
+       5
+      ],
+      "note": "Not two copies that could drift apart."
+     },
+     {
+      "label": "Same answers",
+      "lines": [
+       7
+      ],
+      "note": "The code before the change printed exactly this too."
+     }
+    ]
+   },
+   "idea": "Refactoring changes how code is written without changing what it does: the tests stay green the whole time. Name things for what they mean, say a difference once instead of copying the code around it, and return early instead of nesting.",
+   "parsons": {
+    "check": "assert discount(100, True) == 90.0\nassert discount(100, False) == 100\ntry:\n    discount(-1, False)\nexcept ValueError:\n    pass\nelse:\n    raise AssertionError(\"negative price accepted\")",
+    "distractors": [
+     {
+      "indent": 1,
+      "instead_of": 3,
+      "text": "if member:",
+      "why": "That sends members out at full price."
+     }
+    ],
+    "lines": [
+     {
+      "indent": 0,
+      "text": "def discount(price, member):"
+     },
+     {
+      "indent": 1,
+      "text": "if price < 0:"
+     },
+     {
+      "indent": 2,
+      "text": "raise ValueError(\"price must not be negative\")"
+     },
+     {
+      "indent": 1,
+      "text": "if not member:"
+     },
+     {
+      "indent": 2,
+      "text": "return price"
+     },
+     {
+      "indent": 1,
+      "text": "return round(price * 0.9, 2)"
+     }
+    ],
+    "orders": [
+     [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+     ]
+    ],
+    "task": "Write `discount(price, member)` with guard clauses: refuse a negative price, members get 10% off.",
+    "why": "Refuse bad input before anything else, then handle the simple case and return early."
+   },
+   "predict": [
+    {
+     "code": "def label(n):\n    return \"even\" if n % 2 == 0 else \"odd\"\n\nprint([label(n) for n in range(3)])",
+     "output": "['even', 'odd', 'even']",
+     "why": "0, 1 and 2: a conditional expression picks one of two values."
+    },
+    {
+     "code": "def area(w, h=None):\n    h = w if h is None else h\n    return w * h\n\nprint(area(3), area(3, 4))",
+     "output": "9 12",
+     "why": "With no height, it's a square."
+    },
+    {
+     "code": "from dataclasses import dataclass\n\n@dataclass\nclass Point:\n    x: int\n    y: int = 0\n\nprint(Point(1), Point(1) == Point(1, 0))",
+     "output": "Point(x=1, y=0) True",
+     "why": "`@dataclass` writes `__init__`, `__repr__` and `__eq__` from the fields."
+    }
+   ]
+  },
+  {
+   "cards": [
+    {
+     "back": "`loads` turns JSON text into Python data; `dumps` turns data into JSON text.",
+     "front": "`json.loads` or `json.dumps`: which does what?",
+     "id": "py-prog-1",
+     "kind": "recall"
+    },
+    {
+     "back": "`'007'`: a width of 3, padded with zeros.",
+     "code": "f\"{7:03}\"",
+     "front": "What does this give?",
+     "id": "py-prog-2",
+     "kind": "predict"
+    },
+    {
+     "back": "Each part can be checked and tested on its own, and bad input is caught in one place.",
+     "front": "Why parse input into plain data before working on it?",
+     "id": "py-prog-3",
+     "kind": "recall"
+    },
+    {
+     "back": "TypeError: `points` is text. Convert it: `int(points)`.",
+     "code": "name, points = line.split(\",\")\ntotal += points",
+     "front": "Which error, and why?",
+     "id": "py-prog-4",
+     "kind": "bug"
+    }
+   ],
+   "concept": "programs",
+   "diagnose": {
+    "check": "assert total_points([\"a,2\", \"b,3\"]) == 5",
+    "code": "def total_points(lines):\n    total = 0\n    for line in lines:\n        name, points = line.split(\",\")\n        total += points\n    return total",
+    "fix": "        total += int(points)",
+    "line": 5,
+    "task": "`total_points` should add the points in lines like \"ada,2\". Tap the line that's wrong.",
+    "why": "What `split` gives back is text. Adding text to a number raises TypeError: convert it with `int` first."
+   },
+   "example": {
+    "code": "import json\n\nraw = '{\"name\": \"Ada\", \"scores\": [90, 85]}'\ndata = json.loads(raw)\naverage = sum(data[\"scores\"]) / len(data[\"scores\"])\nprint(f\"{data['name']:<6}|{average:>6.1f}\")\nprint(json.dumps({\"ok\": True}))",
+    "output": "Ada   |  87.5\n{\"ok\": true}",
+    "steps": [
+     {
+      "label": "Parse the input",
+      "lines": [
+       3,
+       4
+      ],
+      "note": "JSON text becomes dicts, lists, numbers and strings."
+     },
+     {
+      "label": "Compute on plain data",
+      "lines": [
+       5
+      ],
+      "note": "No text handling here, just numbers."
+     },
+     {
+      "label": "Format the output",
+      "lines": [
+       6
+      ],
+      "note": "`<6` pads to 6 on the right, `>6` on the left, `.1f` one decimal."
+     },
+     {
+      "label": "Back to text",
+      "lines": [
+       7
+      ],
+      "note": "`dumps` writes JSON: Python's True becomes true."
+     }
+    ]
+   },
+   "idea": "A program reads input, turns it into data, works on the data and formats the output. Keep those apart: parse into plain lists and dicts first, then compute, then print. Text from outside is never trusted: check it as you parse it.",
+   "parsons": {
+    "check": "assert parse(\"ada: 3\\n\\nbob:4\\n\") == {\"ada\": 3, \"bob\": 4}",
+    "distractors": [
+     {
+      "indent": 3,
+      "instead_of": 4,
+      "text": "break",
+      "why": "`break` stops at the first blank line; `continue` skips just that line."
+     }
+    ],
+    "lines": [
+     {
+      "indent": 0,
+      "text": "def parse(text):"
+     },
+     {
+      "indent": 1,
+      "text": "scores = {}"
+     },
+     {
+      "indent": 1,
+      "text": "for line in text.splitlines():"
+     },
+     {
+      "indent": 2,
+      "text": "if not line.strip():"
+     },
+     {
+      "indent": 3,
+      "text": "continue"
+     },
+     {
+      "indent": 2,
+      "text": "name, score = line.split(\":\")"
+     },
+     {
+      "indent": 2,
+      "text": "scores[name.strip()] = int(score)"
+     },
+     {
+      "indent": 1,
+      "text": "return scores"
+     }
+    ],
+    "orders": [
+     [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+     ]
+    ],
+    "task": "Write `parse(text)`: lines like \"ada: 3\" become {\"ada\": 3}; blank lines are skipped.",
+    "why": "Skip what isn't data, split each line into its parts, convert, store."
+   },
+   "predict": [
+    {
+     "code": "lines = \"b,2\\na,1\\n\".splitlines()\nrows = [line.split(\",\") for line in lines]\nrows.sort()\nprint(rows[0])",
+     "output": "['a', '1']",
+     "why": "Lists sort by their first item, then the next: \"a\" comes before \"b\"."
+    },
+    {
+     "code": "print(f\"{'x':>3}|{7:03}|{3.14159:.2f}\")",
+     "output": "  x|007|3.14",
+     "why": "`>3` right-aligns in 3, `03` pads with zeros, `.2f` keeps two decimals."
+    },
+    {
+     "code": "import json\nprint(json.loads(\"[1, 2.5, null, true]\"))",
+     "output": "[1, 2.5, None, True]",
+     "why": "JSON's null and true become Python's None and True."
+    }
+   ]
+  }
+ ],
+ "track": "python",
+ "v": 1
+}

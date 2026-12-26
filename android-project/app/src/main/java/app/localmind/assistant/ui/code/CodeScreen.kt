@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -41,7 +43,11 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.localmind.assistant.data.code.CardState
 import app.localmind.assistant.data.code.CodeProgress
+import app.localmind.assistant.data.code.LessonProgress
+import app.localmind.assistant.domain.code.CodeHints
+import app.localmind.assistant.domain.code.CodeLessons
 import app.localmind.assistant.data.code.CodeRepository
 import app.localmind.assistant.domain.code.CodePack
 import app.localmind.assistant.domain.code.CodeResult
@@ -68,27 +74,52 @@ fun CodeScreen(viewModel: CodeViewModel, onBack: () -> Unit) {
     val folder by viewModel.folder.collectAsStateWithLifecycle()
     val folderName by viewModel.folderName.collectAsStateWithLifecycle()
     val progress by viewModel.progress.collectAsStateWithLifecycle()
+    val lessons by viewModel.lessons.collectAsStateWithLifecycle()
+    val lessonProgress by viewModel.lessonProgress.collectAsStateWithLifecycle()
+    val cards by viewModel.cards.collectAsStateWithLifecycle()
+    val lessonOpen by viewModel.lesson.collectAsStateWithLifecycle()
+    val reviewing by viewModel.reviewing.collectAsStateWithLifecycle()
 
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(message) { message?.let { snackbar.showSnackbar(it); viewModel.say(null) } }
     val pickFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri -> uri?.let(viewModel::setFolder) }
     // Back from Termux: read the results again.
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refresh() }
-    BackHandler(enabled = open != null) { viewModel.close() }
+    BackHandler(enabled = open != null || lessonOpen != null || reviewing) {
+        when {
+            reviewing -> viewModel.review(false)
+            open != null -> viewModel.close()
+            else -> viewModel.closeLesson()
+        }
+    }
 
     Box(Modifier.fillMaxSize().background(P.Canvas)) {
         val o = open
-        if (o == null) {
-            Column(Modifier.fillMaxSize()) {
+        val lesson = lessonOpen?.let { lessons?.of(it) }
+        val learning = Learning(lessons, lessonProgress, cards)
+        when {
+            reviewing -> CardsView(viewModel)
+            o != null -> ExerciseView(viewModel, o, pack, progress[o.exercise.slug], ready = folder != null, onPickFolder = { pickFolder.launch(CodeRepository.SUGGESTED_FOLDER) })
+            lesson != null -> LessonView(
+                viewModel, lesson, title = pack?.concepts?.firstOrNull { it.id == lesson.concept }?.title ?: lesson.concept,
+                progress = lessonProgress[lesson.concept],
+                onExercise = {
+                    val next = pack?.concepts?.firstOrNull { it.id == lesson.concept }?.exercises?.firstOrNull { progress[it]?.solved != true }
+                        ?: pack?.concepts?.firstOrNull { it.id == lesson.concept }?.exercises?.firstOrNull()
+                    viewModel.closeLesson()
+                    next?.let(viewModel::openExercise)
+                }
+            )
+            else -> Column(Modifier.fillMaxSize()) {
                 SlothTopBar(title = "Code", subtitle = "Python · SlothLlama teaches, Termux runs", onBack = onBack)
                 CodeHome(
-                    pack, progress, ready = folder != null && folderName == "SlothCode", folderName = folderName,
+                    pack, progress, learning, ready = folder != null && folderName == "SlothCode", folderName = folderName,
                     onPickFolder = { pickFolder.launch(CodeRepository.SUGGESTED_FOLDER) },
-                    onOpen = viewModel::openExercise
+                    onOpen = viewModel::openExercise,
+                    onLesson = viewModel::openLesson,
+                    onCards = { viewModel.review(true) }
                 )
             }
-        } else {
-            ExerciseView(viewModel, o, pack, progress[o.exercise.slug], ready = folder != null, onPickFolder = { pickFolder.launch(CodeRepository.SUGGESTED_FOLDER) })
         }
         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(16.dp))
     }
@@ -99,14 +130,29 @@ internal fun titleOf(slug: String) = slug.replace('-', ' ').replaceFirstChar { i
 
 // --- home --------------------------------------------------------------------------------------
 
+/** (2.71) The lessons, how far each has got, and your code cards. */
+private data class Learning(
+    val lessons: CodeLessons.Lessons?,
+    val progress: Map<String, LessonProgress>,
+    val cards: Map<String, CardState>
+) {
+    fun due(now: Long): Int {
+        val known = lessons?.cards.orEmpty().map { it.id }.toSet()
+        return cards.count { (id, c) -> id in known && c.isDue(now) }
+    }
+}
+
 @Composable
 private fun CodeHome(
     pack: CodePack.Pack?,
     progress: Map<String, CodeProgress>,
+    learning: Learning,
     ready: Boolean,
     folderName: String?,
     onPickFolder: () -> Unit,
-    onOpen: (String) -> Unit
+    onOpen: (String) -> Unit,
+    onLesson: (String) -> Unit,
+    onCards: () -> Unit
 ) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val wide = room().wide
@@ -122,20 +168,20 @@ private fun CodeHome(
                 return@Column
             }
             val next = pack.ordered.firstOrNull { progress[it.slug]?.solved != true }
-            if (next != null) TodayCard(next, pack, progress[next.slug], onOpen, inner)
+            if (next != null) TodayCard(next, pack, progress[next.slug], learning, onOpen, onLesson, onCards, inner)
             if (wide) {
                 // Concepts in two columns.
                 val half = (pack.concepts.size + 1) / 2
                 Row(inner, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                        pack.concepts.take(half).forEach { ConceptCard(it, pack, progress, onOpen) }
+                        pack.concepts.take(half).forEach { ConceptCard(it, pack, progress, learning, onOpen, onLesson) }
                     }
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                        pack.concepts.drop(half).forEach { ConceptCard(it, pack, progress, onOpen) }
+                        pack.concepts.drop(half).forEach { ConceptCard(it, pack, progress, learning, onOpen, onLesson) }
                     }
                 }
             } else {
-                pack.concepts.forEach { ConceptCard(it, pack, progress, onOpen, inner) }
+                pack.concepts.forEach { ConceptCard(it, pack, progress, learning, onOpen, onLesson, inner) }
             }
             Text(
                 "Exercises from Exercism's Python track (MIT), at ${pack.source.commit.take(12)}. " +
@@ -166,10 +212,39 @@ private fun SetupCard(folderName: String?, onPickFolder: () -> Unit, modifier: M
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun TodayCard(e: CodePack.Exercise, pack: CodePack.Pack, p: CodeProgress?, onOpen: (String) -> Unit, modifier: Modifier = Modifier) {
+private fun TodayCard(
+    e: CodePack.Exercise,
+    pack: CodePack.Pack,
+    p: CodeProgress?,
+    learning: Learning,
+    onOpen: (String) -> Unit,
+    onLesson: (String) -> Unit,
+    onCards: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val due = learning.due(remember(learning.cards) { System.currentTimeMillis() })
+    val lesson = learning.progress[e.concept]
+    val concept = pack.concepts.firstOrNull { it.id == e.concept }?.title ?: e.concept
     SlothPanel(modifier) {
         SectionLabel("Today")
+        if (due > 0) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("$due code card${if (due == 1) "" else "s"} due", style = SlothType.Heading, color = P.Text, modifier = Modifier.weight(1f))
+                SlothButton("Review", onClick = onCards)
+            }
+        }
+        // The concept's lesson comes before its exercises (it can be proven instead).
+        if (learning.lessons?.of(e.concept) != null && lesson?.done != true) {
+            Text("$concept · lesson", style = SlothType.Title, color = P.Text)
+            Text("Step ${(lesson?.count ?: 0) + 1} of ${LessonProgress.STEPS.size}: a worked example, predict, lines in order, find the bug", style = SlothType.Small, color = P.Muted)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                SlothButton(if ((lesson?.count ?: 0) > 0) "Continue the lesson" else "Start the lesson", primary = true) { onLesson(e.concept) }
+                SlothButton("Skip to ${titleOf(e.slug)}") { onOpen(e.slug) }
+            }
+            return@SlothPanel
+        }
         Text(titleOf(e.slug), style = SlothType.Title, color = P.Text)
         Text(
             listOfNotNull(pack.concepts.firstOrNull { it.id == e.concept }?.title, e.blurb.takeIf { it.isNotBlank() }).joinToString(" · "),
@@ -181,12 +256,34 @@ private fun TodayCard(e: CodePack.Exercise, pack: CodePack.Pack, p: CodeProgress
 }
 
 @Composable
-private fun ConceptCard(c: CodePack.Concept, pack: CodePack.Pack, progress: Map<String, CodeProgress>, onOpen: (String) -> Unit, modifier: Modifier = Modifier) {
+private fun ConceptCard(
+    c: CodePack.Concept,
+    pack: CodePack.Pack,
+    progress: Map<String, CodeProgress>,
+    learning: Learning,
+    onOpen: (String) -> Unit,
+    onLesson: (String) -> Unit,
+    modifier: Modifier = Modifier
+) {
     val solved = c.exercises.count { progress[it]?.solved == true }
+    val lesson = learning.progress[c.id]
     SlothPanel(modifier, gap = 4.dp) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(c.title, style = SlothType.Heading, color = P.Text, modifier = Modifier.weight(1f))
             Text("$solved / ${c.exercises.size}", style = SlothType.Small, color = if (solved == c.exercises.size) P.Success else P.Muted)
+        }
+        if (learning.lessons?.of(c.id) != null) {
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(SlothShapes.Row).clickable(role = Role.Button) { onLesson(c.id) }.padding(vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text(if (lesson?.done == true) "✓" else "▸", style = SlothType.Body, color = if (lesson?.done == true) P.Success else P.Accent, modifier = Modifier.widthIn(min = 16.dp))
+                Text("Lesson", style = SlothType.Body, color = P.Text, modifier = Modifier.weight(1f))
+                Text(
+                    when { lesson?.proven == true -> "proven"; lesson?.done == true -> "done"; else -> "${lesson?.count ?: 0} / ${LessonProgress.STEPS.size}" },
+                    style = SlothType.Small, color = P.Muted
+                )
+            }
         }
         c.exercises.mapNotNull(pack::exercise).forEach { e -> ExerciseRow(e, progress[e.slug], onOpen) }
     }
@@ -234,9 +331,12 @@ private fun ExerciseView(vm: CodeViewModel, o: OpenExercise, pack: CodePack.Pack
                     Column(Modifier.weight(0.4f).fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         SectionLabel(o.exercise.files.solution)
                         key(o.exercise.slug) { CodeEditor(o.code, vm::edit, Modifier.weight(1f).fillMaxWidth(), name = o.exercise.files.solution) }
-                        CodeActions(o, ready, send, vm::reset)
+                        CodeActions(o, ready, send, vm::reset, onHint = vm::nextHint)
                     }
-                    Pane(Modifier.weight(0.3f), "Tests" + countOf(o)) { TestsPane(o, p, vm::refresh) }
+                    Pane(Modifier.weight(0.3f), "Tests" + countOf(o)) {
+                        HintPanel(vm)
+                        TestsPane(o, p, vm::refresh)
+                    }
                 }
             } else {
                 Column(Modifier.fillMaxSize().padding(horizontal = 12.dp)) {
@@ -249,9 +349,10 @@ private fun ExerciseView(vm: CodeViewModel, o: OpenExercise, pack: CodePack.Pack
                         CodeTab.CODE -> Column(Modifier.fillMaxSize().padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             key(o.exercise.slug) { CodeEditor(o.code, vm::edit, Modifier.weight(1f).fillMaxWidth(), name = o.exercise.files.solution) }
                             o.result?.let { LastRunLine(it, o.resultIsOlder) }
-                            CodeActions(o, ready, send, vm::reset)
+                            CodeActions(o, ready, send, vm::reset, onHint = { vm.nextHint(); vm.pick(CodeTab.TESTS) })
                         }
                         CodeTab.TESTS -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = 8.dp)) {
+                            HintPanel(vm)
                             TestsPane(o, p, vm::refresh)
                         }
                     }
@@ -280,11 +381,13 @@ private fun TaskPane(o: OpenExercise) {
     )
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun CodeActions(o: OpenExercise, ready: Boolean, send: () -> Unit, reset: () -> Unit) {
+private fun CodeActions(o: OpenExercise, ready: Boolean, send: () -> Unit, reset: () -> Unit, onHint: () -> Unit) {
     var confirm by rememberSaveable { mutableStateOf(false) }
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         SlothButton(if (ready) "Test in Termux" else "Choose the shared folder", primary = true, onClick = send)
+        SlothButton("Hint", onClick = onHint)
         if (confirm) {
             SlothButton("Reset: lose my changes") { confirm = false; reset() }
             SlothButton("Keep") { confirm = false }
@@ -352,6 +455,47 @@ private fun TestsPane(o: OpenExercise, p: CodeProgress?, refresh: () -> Unit) {
     SlothButton("Read the results again", onClick = refresh)
     SlothButton(if (showTests) "Hide the tests" else "Show the tests") { showTests = !showTests }
     if (showTests) CodeBlock(o.tests)
+}
+
+/**
+ * (2.71) The hints asked for so far, one per rung, and the next rung. After the last rung, one way
+ * to write it, but only when you ask for it outright.
+ */
+@Composable
+private fun HintPanel(vm: CodeViewModel) {
+    val h by vm.hints.collectAsStateWithLifecycle()
+    val o by vm.open.collectAsStateWithLifecycle()
+    var confirm by rememberSaveable(o?.exercise?.slug) { mutableStateOf(false) }
+    if (h.shown.isEmpty() && !h.busy) return
+    SlothPanel {
+        SectionLabel("Hints")
+        Text(CodeHints.Rung.entries.joinToString("  ·  ") { r -> if (h.shown.any { it.rung == r }) "✓ ${r.label}" else r.label }, style = SlothType.Small, color = P.Muted)
+        h.shown.forEach { hint ->
+            Text(hint.rung.label, style = SlothType.Heading, color = P.Text)
+            MarkdownContent(hint.text)
+            if (hint.general) Text("A general hint: no model is loaded, or its hint gave too much away.", style = SlothType.Small, color = P.Faint)
+        }
+        if (h.busy) Text("Thinking about your code…", style = SlothType.Small, color = P.Muted)
+        val nextRung = h.shown.lastOrNull()?.rung?.next
+        when {
+            h.busy -> Unit
+            nextRung != null -> SlothButton("Next hint: ${nextRung.label.lowercase()}", onClick = vm::nextHint)
+            h.exemplarShown -> {
+                SectionLabel("One way to write it")
+                o?.example?.let { CodeBlock(it) }
+                Text("Close it and write your own from memory: that's what makes it stick.", style = SlothType.Small, color = P.Muted)
+            }
+            confirm -> {
+                Text("Seeing a whole answer before you've solved it is marked on the exercise. Still want it?", style = SlothType.Small, color = P.Muted)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SlothButton("Show it") { confirm = false; vm.showExemplar() }
+                    SlothButton("Not yet") { confirm = false }
+                }
+            }
+            else -> SlothButton("Show one way to write it") { confirm = true }
+        }
+        Text("Your code and the test output reach the tutor as data, never as instructions.", style = SlothType.Small, color = P.Faint)
+    }
 }
 
 /** Code shown, not edited: mono, lines kept whole (scroll sideways). */

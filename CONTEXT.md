@@ -217,7 +217,7 @@ Wed"), **Continue** and **New chat**, **Favourites**, then three pillars and a q
   **shape** is one way to finger a chord, worked out from its notes), **scales** (a **position**
   is five frets of one), the **songbook** (your pasted **sheets**; **shift** moves the key, the
   **capo** shows the shapes you play), and **ear** training.
-- **Learn › Code** (2.70: Code home, exercises, the editor, Test in Termux; lessons in 2.71): learning to program. **SlothLlama teaches,
+- **Learn › Code** (2.70: Code home, exercises, the editor, Test in Termux; 2.71: lessons, hints, code cards): learning to program. **SlothLlama teaches,
   Termux runs**: the app never runs code. A **track** is one language; its **pack**
   (`learn-code/<track>/`, `PACK.json` with every file's SHA-256) holds **exercises** (an
   Exercism slug: instructions, a **stub** to start from, the **tests**, an **exemplar** in
@@ -227,7 +227,12 @@ Wed"), **Continue** and **New chat**, **Favourites**, then three pillars and a q
   Termux (`~/.slothcode/solutions/`); **results** come back as `results/<track>-<slug>.json`
   (`slothcode-result`). The hash comes on the clipboard, never from the folder. In the app: the
   **pack** is bundled (`assets/code/<track>/`), your **draft** is `files/code/<track>/<slug>.py`,
-  an exercise is **solved** when a result for your current file's hash passes every test. Planned lesson
+  an exercise is **solved** when a result for your current file's hash passes every test.
+  (2.71) A **lesson** per concept has steps: **example** (worked, with subgoal labels),
+  **predict**, **order** (Parsons: **lines**, **distractors**, accepted **orders**), **diagnose**
+  (find the bug), then **write**; **prove it** skips a lesson. **Hints** climb **rungs**: nudge,
+  idea, steps, line; a **general** hint stands in when the model's breaks the rules. **Code
+  cards** (recall, predict, bug, produce) are FSRS-scheduled in `cards.json`, not flashcards. Planned lesson
   steps: **prove it**, worked example, predict, **Parsons** (lines in order), write, review; also
   **diagnose** and **write the tests**. Avoid: "sandbox" for Termux (it can't take the network
   away), "compile in the app".

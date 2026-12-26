@@ -17,6 +17,14 @@ Each exercise folder holds:
 `PACK.json` lists the concepts in order and gives every file's SHA-256; `slothcode` checks a
 test's hash before it runs it.
 
+`LESSONS.json` (2.71) is ours, not Exercism's: one lesson per concept, written in
+`tools/slothcode/lessons_python.py`. Each has a worked example labelled by step, three
+predict-the-output questions, lines to put in order (with a line or two that don't belong), a
+bug to find, and recall cards. `tools/slothcode/build_lessons.py` writes it, and proves every
+claim by running the lesson's own snippets: an example prints what it says, each prediction's
+answer is what the code prints, every order of the lines is tried and each that passes is
+accepted, distractors and bugs fail, fixes pass. CI runs it with `--check`.
+
 | Module | Exercises |
 |---|---|
 | Functions and control flow | two-fer, leap, raindrops, darts, collatz-conjecture |
