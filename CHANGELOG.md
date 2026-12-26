@@ -14,6 +14,9 @@ newest five releases of each app).
   keep the libraries in their own cache so they aren't downloaded every run, and say plainly
   when a download failed rather than reporting a page crash. A check that ran and failed is
   never tried again. The release still waits until the check has really passed.
+- Lint no longer calls the Lobster's "Alarms & reminders" permission one only system apps get:
+  any app may ask for it since Android 12, and you grant it in Settings. Lint now lists every
+  finding in the job's log, not just the first.
 
 ## SlothLlama 2.63.0 — 2026-12-25
 

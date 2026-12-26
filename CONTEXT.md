@@ -51,7 +51,8 @@ Details live elsewhere: `android-project/README.md` (what each part does), `docs
   (assets/strokes-ja); `OptionsMath`/`CashFlows` (TVM stays `Tools.tvm`) and `CitedLines` are tested but not wired yet;
   (CI) Robolectric checks (both screen checks, the previews) run through `.github/scripts/gradle-check.sh`:
   exit 0 passed, 1 the check failed (never retried), 2 a download failed after three tries; those jobs
-  write their own Gradle cache;
+  write their own Gradle cache; lint prints every finding to the log (`textOutput = file("stdout")`);
+  a lint suppression is per element with a comment saying why, never a baseline;
   (Llama 2.63) taps pick Japanese by tutor or nearby kana (`DictionaryViewModel.lookUpEitherAt`);
   `JapaneseWordSheet`; `MarkdownContent(marked = …)` + `CitedNote` for library replies (passages from
   the question before, `MessageList.citedBy`); `ModelUpdateCards` on Models (muted repos in the

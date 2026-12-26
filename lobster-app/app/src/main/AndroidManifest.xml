@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <!-- The SlothLobster is the one that goes online, so SlothLlama never has to. -->
     <uses-permission android:name="android.permission.INTERNET" />
@@ -16,7 +17,11 @@
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- (1.14) The edition at its time. Off until you allow "Alarms & reminders" for the Lobster;
          without it the alarm is inexact and the paper can come a few minutes late. -->
-    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <!-- (1.42) Lint's ProtectedPermissions reads only "signature|privileged" in this permission's
+         protection level and misses "appop": since Android 12 any app may declare it and the user
+         grants it in Settings › Alarms & reminders (the Lobster's Settings links there, and
+         EditionAlarm checks canScheduleExactAlarms() first). So that one check is off here only. -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" tools:ignore="ProtectedPermissions" />
 
     <!-- The hand-off with SlothLlama (1.11): only an app signed with the same key can hold it, so
          only SlothLlama can ask the Lobster to open a story, and only the Lobster can answer. -->

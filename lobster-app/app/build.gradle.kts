@@ -70,6 +70,9 @@ android {
 
     lint {
         checkReleaseBuilds = false
+        // (1.42) Every finding in CI's log too, not only the first (the HTML report is the artifact).
+        textReport = true
+        textOutput = file("stdout")
     }
 
     packaging {

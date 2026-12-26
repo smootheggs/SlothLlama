@@ -123,6 +123,9 @@ android {
         // Release builds run "lint vital" by default; skip it so a lint rule can't block a
         // sideloaded build that CI can't preview. Lint still runs on demand (gradle :app:lint).
         checkReleaseBuilds = false
+        // (2.64) Every finding in CI's log too, not only the first (the HTML report is the artifact).
+        textReport = true
+        textOutput = file("stdout")
     }
 
     packaging {
