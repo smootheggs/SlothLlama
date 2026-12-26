@@ -100,7 +100,9 @@ class IdeaBook @Inject constructor(@ApplicationContext context: Context) {
             source = d.source,
             kind = if (d.kind == "rule") "rule" else "trade",
             why = d.why.trim().take(MAX_TEXT),
-            from = d.from.trim().take(300)
+            from = d.from.trim().take(300),
+            // (2.58) A story or a reply beside outside text started it.
+            outside = d.outside || d.from.isNotBlank()
         )
         change { listOf(idea) + it }
         return idea

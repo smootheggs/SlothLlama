@@ -33,7 +33,9 @@ data class ToolResult(
     /** One line for the chip, and for the model once the message is history ("5 mi = 8.047 km"). */
     val label: String,
     /** What the model reads with the question. */
-    val text: String
+    val text: String,
+    /** (2.58) What it read holds outside text (a note from a page, say): the chat counts as holding it. */
+    val outside: Boolean = false
 )
 
 /** What a message carries besides its text. */
@@ -72,7 +74,7 @@ object Attachments {
     private val LIBRARY = Regex("<library>\\n([\\s\\S]*?)\\n</library>\\n?")
     private val SOURCE = Regex("<source title=\"([^\"]*)\" where=\"([^\"]*)\">\\n([\\s\\S]*?)\\n</source>")
     private val TOOLS = Regex("<tools>\\n([\\s\\S]*?)\\n</tools>\\n?")
-    private val RESULT = Regex("<result tool=\"([^\"]*)\" label=\"([^\"]*)\">\\n([\\s\\S]*?)\\n</result>")
+    private val RESULT = Regex("<result tool=\"([^\"]*)\" label=\"([^\"]*)\"( outside=\"yes\")?>\\n([\\s\\S]*?)\\n</result>")
     private val PROPOSALS = Regex("<proposals>\\n([\\s\\S]*?)\\n</proposals>\\n?")
     private val PROPOSAL = Regex("<proposal id=\"([A-Za-z0-9-]{1,40})\" kind=\"([a-z]{1,20})\" state=\"([a-z]{1,12})\" label=\"([^\"]*)\">\\n([^\\n]*)\\n</proposal>")
     /** File names the app itself creates for photos. */
@@ -106,7 +108,9 @@ object Attachments {
         append("<tools>\n")
         results.forEachIndexed { i, r ->
             if (i > 0) append('\n')
-            append("<result tool=\"").append(attr(r.tool)).append("\" label=\"").append(attr(r.label)).append("\">\n")
+            append("<result tool=\"").append(attr(r.tool)).append("\" label=\"").append(attr(r.label)).append('"')
+            if (r.outside) append(" outside=\"yes\"")
+            append(">\n")
             append(r.text.replace("</result>", "</ result>").replace("</tools>", "</ tools>").trim())
             append("\n</result>")
         }
@@ -184,7 +188,7 @@ object Attachments {
         SOURCE.findAll(block).map { LibraryPassage(it.groupValues[1], it.groupValues[2], it.groupValues[3]) }.toList()
 
     private fun resultsIn(block: String): List<ToolResult> =
-        RESULT.findAll(block).map { ToolResult(it.groupValues[1], it.groupValues[2], it.groupValues[3]) }.toList()
+        RESULT.findAll(block).map { ToolResult(it.groupValues[1], it.groupValues[2], it.groupValues[4], outside = it.groupValues[3].isNotEmpty()) }.toList()
 
     fun hasAttachments(content: String): Boolean =
         PHOTO.containsMatchIn(content) || DOCUMENT.containsMatchIn(content) ||
@@ -263,7 +267,7 @@ object Attachments {
     fun hasOutsideText(content: String): Boolean =
         DOCUMENT.findAll(content).any { it.groupValues[4].isEmpty() } ||
             LIBRARY.containsMatchIn(content) ||
-            TOOLS.findAll(content).any { block -> resultsIn(block.groupValues[1]).any { it.tool in OUTSIDE_TOOLS } }
+            TOOLS.findAll(content).any { block -> resultsIn(block.groupValues[1]).any { it.tool in OUTSIDE_TOOLS || it.outside } }
 
     /** (2.53) Tools whose results are text from outside: the library and the offline Wikipedia both report as "library". */
     val OUTSIDE_TOOLS: Set<String> = setOf("library")

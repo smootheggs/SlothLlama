@@ -650,7 +650,9 @@ class ChatViewModel @Inject constructor(
         val who = uiState.value.activePersona.name
         notes.add(
             text.take(MAX_NOTE_CHARS),
-            source = app.localmind.assistant.domain.notes.NoteSource(app.localmind.assistant.domain.notes.SourceKind.CHAT, who)
+            source = app.localmind.assistant.domain.notes.NoteSource(app.localmind.assistant.domain.notes.SourceKind.CHAT, who),
+            // (2.58) A reply written beside outside text keeps that mark.
+            outside = uiState.value.messages.any { Attachments.hasOutsideText(it.content) }
         )
         _errorMessage.value = "Saved to Notes 📝"
     }

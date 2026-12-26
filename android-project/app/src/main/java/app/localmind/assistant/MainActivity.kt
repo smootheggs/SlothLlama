@@ -725,7 +725,13 @@ private fun SlothRoot(
                                 onOpenLibrary = { navigate(Destination.LIBRARY) },
                                 onOpenNotes = { navigate(Destination.NOTES) },
                                 onOpenLobster = openLobster,
-                                onSaveIdea = { reply -> if (trading.draftFrom(reply)) navigate(Destination.DESK) },
+                                onSaveIdea = { reply ->
+                                    // (2.58) An idea from a chat holding outside text keeps that mark.
+                                    val outside = chatViewModel.uiState.value.messages.any {
+                                        app.localmind.assistant.domain.attachments.Attachments.hasOutsideText(it.content)
+                                    }
+                                    if (trading.draftFrom(reply, outside)) navigate(Destination.DESK)
+                                },
                                 onSaveRule = { reply -> if (trading.offerRuleCard(reply)) navigate(Destination.DESK) },
                                 onSaveGist = { reply ->
                                     rootScope.launch {

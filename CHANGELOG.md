@@ -4,6 +4,16 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 2.58.0 — 2026-12-25
+
+**Outside text stays outside, even in your notes**
+
+- A note now remembers when some of its words came from outside: a page or a Lobster catch, a
+  photo's text, a long recording, or a reply or note made in a chat that held outside text.
+  Asking about such a note, or the model reading it, counts as outside text, so the chat can't
+  offer to remember things or ask the Lobster. The mark stays even if you edit the note.
+- Trader ideas saved from such a chat, or started from a story, are marked the same way.
+
 ## SlothLlama 2.57.0 — 2026-12-25
 
 **The safety check**

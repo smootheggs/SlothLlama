@@ -51,7 +51,13 @@ data class Note(
     val pinned: Boolean = false,
     val checklist: List<CheckItem> = emptyList(),
     /** (2.21) The handwritten pages' id, or "" for a typed note. */
-    val ink: String = ""
+    val ink: String = "",
+    /**
+     * (2.58) Some of its words came from outside (a page, a photo, a recording of others, a reply
+     * written beside outside text). Asking about it, or a lookup that reads it, then counts as
+     * outside text. Once set it stays, through edits and syncs ([NoteRules.sticky]).
+     */
+    val outside: Boolean = false
 ) {
     /** Nothing written: no words, no quote, no list, no link, no handwriting. */
     val isEmpty: Boolean
@@ -95,6 +101,8 @@ object NoteRules {
 
     /** Trims and caps every field; a link that isn't http(s) is dropped. */
     fun clean(n: Note): Note = n.copy(
+        // (2.58) A quote, a web page or a photo is always text from outside.
+        outside = n.outside || n.quote.isNotBlank() || n.source?.kind == SourceKind.WEB || n.source?.kind == SourceKind.PHOTO,
         text = n.text.trim().take(MAX_TEXT),
         quote = n.quote.trim().removeSurrounding("“", "”").removeSurrounding("\"").trim().take(MAX_QUOTE),
         source = n.source?.let(::cleanSource),
@@ -194,10 +202,13 @@ object NoteRules {
      * A backup's notes merged into these: the same note keeps whichever copy was changed last;
      * nothing is deleted. Newest first.
      */
+    /** (2.58) [new] in place of [old]: a note once marked as holding outside text stays so. */
+    fun sticky(new: Note, old: Note?): Note = if (old?.outside == true && !new.outside) new.copy(outside = true) else new
+
     fun merge(mine: List<Note>, theirs: List<Note>): List<Note> {
         val byId = LinkedHashMap<String, Note>()
         mine.forEach { byId[it.id] = it }
-        theirs.forEach { t -> val m = byId[t.id]; if (m == null || t.updatedAt > m.updatedAt) byId[t.id] = t }
+        theirs.forEach { t -> val m = byId[t.id]; if (m == null || t.updatedAt > m.updatedAt) byId[t.id] = sticky(t, m) else if (t.outside) byId[t.id] = sticky(m, t) }
         return byId.values.sortedByDescending { it.createdAt }
     }
 

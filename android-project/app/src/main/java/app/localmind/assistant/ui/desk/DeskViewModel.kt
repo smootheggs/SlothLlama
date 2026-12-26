@@ -547,7 +547,7 @@ class DeskViewModel @Inject constructor(
                 // The card's forms are in the Trader's persona (1.50.1), so they aren't sent twice.
                 prompt = "Draft a first rule to test this idea, as simply as the idea allows. " +
                     "Say in one line how the rule tests the idea, then write the card. Use only the rule card forms you were given; don't work out any numbers.",
-                document = attachments.textDocument("Idea: ${idea.thesis.take(60)}", idea.asText() + "\n\n" + have, own = true),
+                document = attachments.textDocument("Idea: ${idea.thesis.take(60)}", idea.asText() + "\n\n" + have, own = !idea.outside),
                 personaId = BuiltInPersonas.TRADER.id
             )
         )

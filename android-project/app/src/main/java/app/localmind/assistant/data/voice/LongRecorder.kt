@@ -189,7 +189,8 @@ class LongRecorder @Inject constructor(
             if (minutes > 0) "$minutes min" else null, name, if (cutShort) "cut short" else null
         ).joinToString(" · ")
         val texts = Recordings.asNotes(heading, pieces)
-        texts.forEach { notes.add(it) }
+        // (2.58) A talk, a lesson or a meeting is others' words: outside text.
+        texts.forEach { notes.add(it, outside = true) }
         store.remove(meta.id)
         _state.update {
             it.copy(

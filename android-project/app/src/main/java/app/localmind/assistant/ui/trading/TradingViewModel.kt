@@ -70,10 +70,13 @@ class TradingViewModel @Inject constructor(
     fun newPathIdea(from: String = "") =
         book.setDraft(IdeaDraft(kind = "rule", from = from.take(300), reviewOn = LocalDate.now().plusMonths(3).toString()))
 
-    /** A Trader reply's idea card, into the editor. Returns false when the reply has no card. */
-    fun draftFrom(reply: String): Boolean {
+    /**
+     * A Trader reply's idea card, into the editor. Returns false when the reply has no card.
+     * (2.58) [outside]: the reply's chat held outside text; the idea keeps that mark.
+     */
+    fun draftFrom(reply: String, outside: Boolean = false): Boolean {
         val d = IdeaCard.parse(reply) ?: return false
-        book.setDraft(d.copy(reviewOn = LocalDate.now().plusMonths(1).toString()))
+        book.setDraft(d.copy(reviewOn = LocalDate.now().plusMonths(1).toString(), outside = outside))
         return true
     }
 
@@ -136,7 +139,7 @@ class TradingViewModel @Inject constructor(
     }
 
     /** (2.1) A chat about [idea] with [personaId], [prompt] sent (an empty one waits in the box). */
-    fun askIdea(idea: Idea, personaId: String, prompt: String) = ask(prompt, "Idea: ${idea.instrument}", idea.asText(), personaId)
+    fun askIdea(idea: Idea, personaId: String, prompt: String) = ask(prompt, "Idea: ${idea.instrument}", idea.asText(), personaId, own = !idea.outside)
 
     /** A calculator's inputs and results, to be explained (the sums are already done): the words it's asked with. */
     val numbersPrompt: String =
@@ -146,10 +149,10 @@ class TradingViewModel @Inject constructor(
     /** (2.1) A chat about a calculator's numbers with [personaId]. */
     fun askNumbers(title: String, text: String, personaId: String, prompt: String) = ask(prompt, title, text, personaId)
 
-    private fun ask(prompt: String, title: String, text: String, personaId: String = BuiltInPersonas.TRADER.id) {
+    private fun ask(prompt: String, title: String, text: String, personaId: String = BuiltInPersonas.TRADER.id, own: Boolean = true) {
         askInbox.post(
             LaunchRequest.Shared(
-                prompt = prompt, document = attachments.textDocument(title, text, own = true), personaId = personaId, send = prompt.isNotBlank()
+                prompt = prompt, document = attachments.textDocument(title, text, own = own), personaId = personaId, send = prompt.isNotBlank()
             )
         )
     }

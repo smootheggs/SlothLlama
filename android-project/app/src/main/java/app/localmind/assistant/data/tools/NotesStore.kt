@@ -61,9 +61,10 @@ class NotesStore @Inject constructor(@ApplicationContext context: Context) {
         prefs.getString(key, null)?.let { runCatching { json.decodeFromString(serializer, it) }.getOrNull() }
 
     /** A new note. Blank parts are dropped; an empty note isn't kept. */
-    fun add(text: String, quote: String = "", source: NoteSource? = null): Note {
+    /** (2.58) [outside]: its words came from outside text (see [Note.outside]). */
+    fun add(text: String, quote: String = "", source: NoteSource? = null, outside: Boolean = false): Note {
         val now = System.currentTimeMillis()
-        val note = NoteRules.clean(Note(UUID.randomUUID().toString(), text, now, now, quote = quote, source = source))
+        val note = NoteRules.clean(Note(UUID.randomUUID().toString(), text, now, now, quote = quote, source = source, outside = outside))
         if (!note.isEmpty) change { listOf(note) + it }
         return note
     }
@@ -72,7 +73,7 @@ class NotesStore @Inject constructor(@ApplicationContext context: Context) {
     fun save(note: Note) {
         val cleaned = NoteRules.clean(note.copy(updatedAt = System.currentTimeMillis()))
         change { list ->
-            if (list.any { it.id == cleaned.id }) list.map { if (it.id == cleaned.id) cleaned else it }
+            if (list.any { it.id == cleaned.id }) list.map { if (it.id == cleaned.id) NoteRules.sticky(cleaned, it) else it }
             else (listOf(cleaned) + list).sortedByDescending { it.createdAt }
         }
     }
@@ -132,7 +133,7 @@ class NotesStore @Inject constructor(@ApplicationContext context: Context) {
         fun untouched(id: String) = byId[id]?.updatedAt == seen[id]
         val put = upserts.map(NoteRules::clean).filter { untouched(it.id) }.associateBy { it.id }
         val gone = removals.filter(::untouched).toSet()
-        val kept = list.filter { it.id !in gone }.map { put[it.id] ?: it }
+        val kept = list.filter { it.id !in gone }.map { old -> put[old.id]?.let { NoteRules.sticky(it, old) } ?: old }
         val added = put.values.filter { it.id !in byId }
         added.sortedByDescending { it.updatedAt } + kept
     }

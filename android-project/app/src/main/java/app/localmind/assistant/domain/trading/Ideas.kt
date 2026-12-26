@@ -56,7 +56,9 @@ data class Idea(
     /** The rule it's tested with, once there is one (a SlothDesk rule's id). */
     val ruleId: String = "",
     /** The Trader's latest draft of a rule for it, as the card it wrote (read and checked on the Desk). */
-    val draftCard: String = ""
+    val draftCard: String = "",
+    /** (2.58) Written beside outside text: asking about it counts as outside text. */
+    val outside: Boolean = false
 ) {
     val isOpen: Boolean get() = closedAt == 0L
     val onPath: Boolean get() = kind == "rule"
@@ -148,7 +150,9 @@ data class IdeaDraft(
     val source: String = "you",
     val kind: String = "trade",
     val why: String = "",
-    val from: String = ""
+    val from: String = "",
+    /** (2.58) Written beside outside text (a Trader reply in such a chat, or from a story). */
+    val outside: Boolean = false
 )
 
 /** Reads the Trader persona's idea card out of a reply (lines like "Entry: 2,385"). */

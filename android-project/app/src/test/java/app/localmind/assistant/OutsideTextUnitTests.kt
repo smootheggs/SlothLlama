@@ -17,6 +17,32 @@ class OutsideTextUnitTests {
     private fun tags(s: String) = s.map { String(Character.toChars(0xE0000 + it.code)) }.joinToString("")
 
     @Test
+    fun `2_58 - notes keep the mark of outside text, through edits and syncs`() {
+        val web = app.localmind.assistant.domain.notes.NoteSource(app.localmind.assistant.domain.notes.SourceKind.WEB, "A page", url = "https://example.org/a")
+        val mine = app.localmind.assistant.domain.notes.Note("1", "Buy oolong", 1)
+        assertFalse(app.localmind.assistant.domain.notes.NoteRules.clean(mine).outside)
+        assertTrue(app.localmind.assistant.domain.notes.NoteRules.clean(mine.copy(quote = "A quote")).outside)
+        assertTrue(app.localmind.assistant.domain.notes.NoteRules.clean(mine.copy(source = web)).outside)
+        // Edited, or arriving from another device without the mark: it stays.
+        val marked = mine.copy(outside = true)
+        assertTrue(app.localmind.assistant.domain.notes.NoteRules.sticky(mine.copy(text = "Edited", updatedAt = 5), marked).outside)
+        val merged = app.localmind.assistant.domain.notes.NoteRules.merge(listOf(marked), listOf(mine.copy(text = "Newer", updatedAt = 9)))
+        assertTrue(merged.single().outside)
+        assertEquals("Newer", merged.single().text)
+        val merged2 = app.localmind.assistant.domain.notes.NoteRules.merge(listOf(mine.copy(updatedAt = 9)), listOf(marked))
+        assertTrue(merged2.single().outside)
+    }
+
+    @Test
+    fun `2_58 - a lookup that read a marked note makes the chat outside text`() {
+        val read = app.localmind.assistant.domain.attachments.ToolResult("notes", "Searched your notes for gold: 1 found", "", outside = true)
+        val content = Attachments.compose("Thanks.", null, null, tools = listOf(read))
+        assertTrue(content.contains("outside=\"yes\""))
+        assertTrue(Attachments.hasOutsideText(content))
+        assertTrue(Attachments.parse(content).tools.single().outside)
+    }
+
+    @Test
     fun `2_53 - library passages and library or Wikipedia lookups count as outside text`() {
         val passage = app.localmind.assistant.domain.attachments.LibraryPassage("A book", "Chapter 2", "Some text.")
         assertTrue(Attachments.hasOutsideText(Attachments.compose("What does it say?", null, null, library = listOf(passage))))

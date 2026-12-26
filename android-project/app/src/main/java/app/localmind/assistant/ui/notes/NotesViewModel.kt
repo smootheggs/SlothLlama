@@ -292,7 +292,8 @@ class NotesViewModel @Inject constructor(
         val n = _editing.value ?: return
         if (n.isEmpty) return
         val title = n.source?.label?.takeIf { it.isNotBlank() } ?: "Note"
-        askInbox.post(LaunchRequest.Shared(prompt = prompt, document = attachments.textDocument("Note: $title", n.plain, own = true)))
+        // (2.58) Yours, unless some of its words came from outside.
+        askInbox.post(LaunchRequest.Shared(prompt = prompt, document = attachments.textDocument("Note: $title", n.plain, own = !n.outside)))
     }
 
     /** (1.82) SlothLlama's own bubble, opening on a quick note. */

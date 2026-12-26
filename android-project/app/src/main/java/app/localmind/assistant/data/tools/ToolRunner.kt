@@ -189,7 +189,9 @@ class ToolRunner @Inject constructor(
         return ToolResult(
             ToolNames.NOTES,
             "${all.size} note${if (all.size == 1) "" else "s"}",
-            "The user's notes$more, newest first:\n" + shown.joinToString("\n") { "• ${dated(it)}" }
+            "The user's notes$more, newest first:\n" + shown.joinToString("\n") { "• ${dated(it)}" },
+            // (2.58) Read notes holding outside text make the chat hold it too.
+            outside = shown.any { it.outside }
         )
     }
 
@@ -199,7 +201,8 @@ class ToolRunner @Inject constructor(
         else ToolResult(
             ToolNames.NOTES,
             "${found.size} note${if (found.size == 1) "" else "s"} about \"$query\"",
-            "The user's notes about \"$query\":\n" + found.joinToString("\n") { "• ${dated(it)}" }
+            "The user's notes about \"$query\":\n" + found.joinToString("\n") { "• ${dated(it)}" },
+            outside = found.any { it.outside }
         )
     }
 

@@ -1097,6 +1097,16 @@ Each test starts the whole app, so these tests run with 3 GB and a fresh JVM eve
   the reply is held to the same limits (`ToolStep.outside`), and the chat counts as holding
   outside text for every later reply (`Attachments.hasOutsideText`: a `<library>` block, or a
   lookup result from the library or Wikipedia, found or not).
+  (2.58) **Outside text stays outside.** A note keeps a mark (`Note.outside`) when its words came
+  from outside: a quote, a web page or a Lobster catch, a photo's text, a long recording (others'
+  words), a note offered in a chat holding outside text, or a reply saved from such a chat. The
+  mark never comes off: not by editing, nor by a sync or a backup that lacks it
+  (`NoteRules.sticky`). Asking about a marked note attaches it as outside text, and a lookup
+  that reads one (the model's, or "my notes about…") is stored with `outside="yes"`, so the chat
+  counts as holding outside text from then on. A Trader idea saved from such a chat, or started
+  from a story, is marked the same way (`Idea.outside`). Anything a persona writes from outside
+  text that's kept for later must carry the mark: that's the rule for the coming debate room and
+  newsroom too.
 - **Long pastes can be outside text** (2.40). Typed words are yours, but a page or an e-mail
   pasted into the chat box isn't. A paste of 200 characters or more (`Pastes.inserted`) offers
   **Treat as outside text**: it leaves the box and goes with the message as a document of its own,
