@@ -4,6 +4,19 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## Build checks — 2026-12-26 (strict APK check)
+
+**Eight native libraries the APK has carried for a while are now on its list**
+
+- No change to either app. With strict checks on, SlothLlama's build stopped on eight native
+  libraries the allowlist never named, though each has shipped since its feature came in:
+  - Wikipedia's reader: `libkiwix_wrapper`, `libzim_wrapper` (libkiwix);
+  - the camera: `libimage_processing_util_jni`, `libsurface_util_jni` (CameraX);
+  - handwriting: `libink`, `libgraphics-core` (androidx.ink);
+  - LiteRT models: `libllm_inference_engine_jni` (MediaPipe);
+  - Read a photo: `libmlkit_google_ocr_pipeline` (ML Kit).
+- Each is now listed with the dependency it comes from, so a new library still stops the build.
+
 ## Learn › Code groundwork — 2026-12-26
 
 **Python exercises, and a runner for Termux**

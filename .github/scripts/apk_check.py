@@ -59,6 +59,13 @@ APPS = {
             r"libllama-jni\.so", r"libllama\.so", r"libllama-common\.so", r"libmtmd\.so", r"libggml(-[A-Za-z0-9_.-]+)?\.so",
             r"libsloth-vk\.so", r"libc\+\+_shared\.so", r"libomp\.so", r"libonnxruntime\.so", r"libsherpa-onnx-[a-z-]+\.so",
             r"libkiwix\.so", r"libzim\.so", r"libicu[a-z0-9_]*\.so", r"libandroidx\.graphics\.path\.so", r"libdatastore_shared_counter\.so",
+            # Each from one pinned dependency (gradle/libs.versions.toml), as the APK has carried
+            # them since that feature came in; listed so the strict check passes and a new one stands out.
+            r"libkiwix_wrapper\.so", r"libzim_wrapper\.so",                       # org.kiwix:libkiwix (Wikipedia, 1.99)
+            r"libimage_processing_util_jni\.so", r"libsurface_util_jni\.so",      # androidx.camera:camera-core (1.87)
+            r"libink\.so", r"libgraphics-core\.so",                               # androidx.ink and its androidx.graphics:graphics-core (2.21)
+            r"libllm_inference_engine_jni\.so",                                   # com.google.mediapipe:tasks-genai (LiteRT models)
+            r"libmlkit_google_ocr_pipeline\.so",                                  # com.google.mlkit:text-recognition (Read a photo, 1.64)
         ],
         "no_network": True,
         "queries": {"package:app.slothlobster", "package:app.slothlobster.debug", "action:android.intent.action.TTS_SERVICE"},
