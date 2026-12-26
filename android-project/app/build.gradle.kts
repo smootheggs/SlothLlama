@@ -1,3 +1,4 @@
+import java.security.MessageDigest
 import java.util.Properties
 
 plugins {
@@ -275,25 +276,49 @@ if (project.hasProperty("devicePreviews")) {
         }
     }
     val robolectricDeps = layout.buildDirectory.file("robolectric-deps/robolectric-deps.properties")
+    // (CI) A folder kept by one cache that every job and run shares (-ProbolectricJarDir), so
+    // Maven Central serves these jars once per version, not once per job: with three jobs each
+    // fetching some 300 MB on a cold cache it answered 429. A jar already there is used as is;
+    // one fetched through Gradle is copied there for the cache to keep.
+    val robolectricJarDir = providers.gradleProperty("robolectricJarDir").orNull?.let { File(it) }
     val writeRobolectricDeps = tasks.register("writeRobolectricDeps") {
         val resolved = robolectricSdks.mapValues { it.value.incoming.artifacts.resolvedArtifacts }
         val out = robolectricDeps
-        robolectricSdks.values.forEach { inputs.files(it) }
+        val keep = robolectricJarDir
         outputs.file(out)
+        // Cheap, and it must look at the folder every time.
+        outputs.upToDateWhen { false }
         doLast {
             val props = Properties()
             for (version in robolectricSdkVersions) {
-                val artifacts = resolved.getValue(version)
-                val found = artifacts.get().filter {
-                    val id = it.id.componentIdentifier as? org.gradle.api.artifacts.component.ModuleComponentIdentifier
-                    id?.group == "org.robolectric" && id.module == "android-all-instrumented" && id.version == version
-                }
-                val jar = found.singleOrNull()?.file
-                check(jar != null && jar.isFile && jar.length() > 0) {
-                    "Robolectric's Android jar $version didn't resolve as one file: " + artifacts.get().map { "${it.id} -> ${it.file}" }
+                val name = "android-all-instrumented-$version.jar"
+                val kept = keep?.let { File(it, name) }?.takeIf { it.isFile && it.length() > 1_000_000 }
+                val jar = kept ?: run {
+                    // Only now is Maven Central asked, and only for a jar the folder doesn't hold.
+                    val artifacts = resolved.getValue(version)
+                    val found = artifacts.get().filter {
+                        val id = it.id.componentIdentifier as? org.gradle.api.artifacts.component.ModuleComponentIdentifier
+                        id?.group == "org.robolectric" && id.module == "android-all-instrumented" && id.version == version
+                    }
+                    val fetched = found.singleOrNull()?.file
+                    check(fetched != null && fetched.isFile && fetched.length() > 0) {
+                        "Robolectric's Android jar $version didn't resolve as one file: " + artifacts.get().map { "${it.id} -> ${it.file}" }
+                    }
+                    keep?.let { dir ->
+                        dir.mkdirs()
+                        fetched.copyTo(File(dir, name), overwrite = true)
+                        logger.warn("Robolectric's Android jar $version wasn't in the shared folder: fetched and kept (if this shows on every run, the workflow's cache key is out of date)")
+                    }
+                    fetched
                 }
                 props.setProperty("org.robolectric:android-all-instrumented:$version", jar.absolutePath)
-                logger.lifecycle("Robolectric's Android jar: ${jar.absolutePath} (${jar.length() / 1_000_000} MB)")
+                val digest = MessageDigest.getInstance("SHA-256")
+                jar.inputStream().use { input ->
+                    val buf = ByteArray(1 shl 20)
+                    while (true) { val n = input.read(buf); if (n < 0) break; digest.update(buf, 0, n) }
+                }
+                val sha = digest.digest().joinToString("") { "%02x".format(it) }
+                logger.lifecycle("Robolectric's Android jar: ${jar.absolutePath} (${jar.length() / 1_000_000} MB, SHA-256 $sha)")
             }
             val file = out.get().asFile
             file.parentFile.mkdirs()

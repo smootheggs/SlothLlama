@@ -74,7 +74,9 @@ Details live elsewhere: `android-project/README.md` (what each part does), `docs
   `writeRobolectricDeps` writes build/robolectric-deps/robolectric-deps.properties, coordinates =
   the resolved file, passed as the `robolectric-deps.properties` system property): two jars, the
   tests' SDK (34) and Robolectric's newest (35, read as the compile SDK), one configuration each;
-  bump `robolectricSdkVersions` with Robolectric's;
+  bump `robolectricSdkVersions` with Robolectric's, and the `robolectric-jars-…` cache key in both
+  workflows with it (`-ProbolectricJarDir`, .robolectric-jars, restored before and saved after the
+  check, only as a full set);
   a lint suppression is per element with a comment saying why, never a baseline;
   the one whole-app exception: ProduceStateDoesNotAssignValue, off in both lint blocks until AGP ≥ 8.8
   (a toolchain false positive on every produceState); French core-word gender "mf" = either (`CoreText.genderName`);

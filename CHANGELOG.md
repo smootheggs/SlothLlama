@@ -4,6 +4,18 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## Build checks — 2026-12-26 (after SlothLlama 2.67.0)
+
+**Robolectric's Android jars come from Maven Central once, not once per job**
+
+- No change to either app. Three jobs (both apps' screen checks and SlothLlama's device
+  previews) each fetched the same two jars, about 300 MB, on a cold cache, and Maven Central
+  answered "429 Too Many Requests". The retries did what they should (the check said plainly
+  that it was a download, not a crash), but more retries only add to the load. Now one cache,
+  shared by every job and run, keeps both jars: a job uses them as they are, and only a job
+  that finds them missing asks Maven Central, then keeps them for the rest. Each jar's SHA-256
+  is printed in the log, so they can be pinned.
+
 ## SlothLlama 2.67.0 — 2026-12-26
 
 **SlothDesk › Markets: US yields and positioning**
