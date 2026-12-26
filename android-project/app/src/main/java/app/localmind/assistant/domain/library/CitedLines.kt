@@ -14,8 +14,16 @@ object CitedLines {
     /** A reply's line, the passages it cites (1-based), and whether they hold it (null: it cites none). */
     data class Checked(val text: String, val cites: List<Int>, val holds: Boolean?)
 
-    /** A line's words must be this much in a passage it cites (a little below a summary's, as replies paraphrase). */
-    const val SUPPORT = 0.45f
+    /**
+     * A line's content words (stopwords out, lightly stemmed: [Briefs.words]) must be this much in
+     * a passage it cites. (2.64) 0.30, well below a summary's: a reply paraphrases a textbook or a
+     * rulebook, and a mark that fires on honest paraphrase teaches you to ignore it. Figures,
+     * quotes, and denials or hedges stay strict.
+     */
+    const val SUPPORT = 0.30f
+
+    /** (2.64) A cited line with fewer content words than this, and no figure, is a lead-in: not judged. */
+    const val MIN_WORDS = 3
 
     private val CITE = Regex("\\[(\\d{1,2})]")
     private val SPLIT = Regex("(?<=[.!?。！？])\\s+(?=\\S)|\\n+")
@@ -25,6 +33,7 @@ object CitedLines {
             val cites = CITE.findAll(line).mapNotNull { it.groupValues[1].toIntOrNull() }.distinct().toList()
             if (cites.isEmpty()) return@map Checked(line, cites, null)
             val said = CITE.replace(line, "").replace(Regex("\\s+"), " ").trim().trimStart('-', '•', '*', ' ')
+            if (Briefs.words(said).size < MIN_WORDS && Briefs.numbers(said).isEmpty()) return@map Checked(line, cites, null)
             val holds = cites.all { it in 1..passages.size } && cites.any { n -> holds(said, passages[n - 1]) }
             Checked(line, cites, holds)
         }

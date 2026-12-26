@@ -96,6 +96,23 @@ class ModelLibrary @Inject constructor(
         return (match() ?: run { refresh(); match() })?.takeIf { it.isFile }
     }
 
+    /**
+     * (2.64) Whether the file at [uri] carries a different chat template from the model you
+     * already have under [fileName]: true or false, or null when you have no such model (or
+     * either template can't be read). A changed template can change how the model is steered
+     * when SlothLlama uses the model's own template (Settings).
+     */
+    suspend fun templateChanged(uri: Uri, fileName: String): Boolean? = withContext(Dispatchers.IO) {
+        val have = fileNamed(fileName) ?: return@withContext null
+        val old = app.localmind.assistant.domain.models.GgufCheck.check(have).chatTemplate
+        val size = describe(uri).second
+        if (size <= 0) return@withContext null
+        val new = runCatching {
+            context.contentResolver.openInputStream(uri)?.use { app.localmind.assistant.domain.models.GgufCheck.check(it, size).chatTemplate }
+        }.getOrNull()
+        if (old == null && new == null) null else old != new
+    }
+
     fun setActive(model: LocalModel) {
         prefs.edit().putString(KEY_ACTIVE, model.path).apply()
         _activePath.value = model.path
@@ -318,7 +335,7 @@ class ModelLibrary @Inject constructor(
                 if (tensors <= 0 || tensors > MAX_TENSORS) return "implausible tensor count ($tensors)"
                 if (metadata < 0 || metadata > MAX_METADATA) return "implausible metadata count ($metadata)"
                 null
-            }
+            } ?: app.localmind.assistant.domain.models.GgufCheck.check(file).problem // (2.64) then walked end to end
         }.getOrElse { "couldn't read the file (${it.message})" }
 
         /**

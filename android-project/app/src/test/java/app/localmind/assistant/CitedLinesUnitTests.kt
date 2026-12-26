@@ -3,6 +3,7 @@ package app.localmind.assistant
 import app.localmind.assistant.domain.library.CitedLines
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** 2.62: a reply citing the library is held to its passages line by line. */
@@ -35,5 +36,16 @@ class CitedLinesUnitTests {
         val shown = "Basel III sets it at 4.5% [1]. The minimum Common Equity Tier 1 ratio is 6% [1]. Done."
         val r = CitedLines.rangesIn(shown, listOf("The minimum **Common Equity** Tier 1 ratio is 6% [1]."))
         assertEquals("The minimum Common Equity Tier 1 ratio is 6% [1].", shown.substring(r.single().first, r.single().last + 1))
+    }
+
+    @Test
+    fun `honest paraphrase holds, a lead-in isn't judged (2_64)`() {
+        val p = "The Basel III framework sets a minimum Common Equity Tier 1 ratio of 4.5% of risk-weighted assets."
+        // Paraphrased, a third of its words its own: holds.
+        assertTrue(CitedLines.check("Under Basel III, banks must keep core equity of at least 4.5% against risky assets [1].", listOf(p)).single().holds == true)
+        // Its figure isn't there: still marked.
+        assertTrue(CitedLines.check("Under Basel III, banks must keep core equity of at least 6% against risky assets [1].", listOf(p)).single().holds == false)
+        // A lead-in with a citation isn't counted either way.
+        assertNull(CitedLines.check("As follows [1].", listOf(p)).single().holds)
     }
 }

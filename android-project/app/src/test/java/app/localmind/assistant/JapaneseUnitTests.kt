@@ -38,6 +38,40 @@ class JapaneseUnitTests {
     }
 
     @Test
+    fun `honorifics, contractions and news forms (2_64)`() {
+        val more = dict + mapOf(
+            "いらっしゃる" to listOf("v5aru"), "おっしゃる" to listOf("v5aru"), "ござる" to listOf("v5aru"), "くださる" to listOf("v5aru"),
+            "知る" to listOf("v5r"), "止まる" to listOf("v5r"), "発表" to listOf("n", "vs"), "静か" to listOf("adj-na"), "有名" to listOf("adj-na", "n")
+        )
+        fun base2(w: String) = Deinflect.candidates(w).flatMap(Deinflect::lookupTerms)
+            .firstOrNull { c -> more[c.term]?.let { Deinflect.fits(c.kind, it) } == true && c.reasons.isNotEmpty() }?.term
+        assertEquals("いらっしゃる", base2("いらっしゃいます"))
+        assertEquals("おっしゃる", base2("おっしゃいました"))
+        assertEquals("ござる", base2("ございます"))
+        assertEquals("くださる", base2("ください"))
+        assertEquals("食べる", base2("食べちゃった"))
+        assertEquals("書く", base2("書いとく"))
+        assertEquals("読む", base2("読んどいた"))
+        assertEquals("食べる", base2("食べてみる"))
+        assertEquals("食べる", base2("食べなきゃ"))
+        assertEquals("待つ", base2("待たされる"))
+        assertEquals("食べる", base2("食べさせられませんでした"))
+        assertEquals("知る", base2("知らず"))
+        assertEquals("止まる", base2("止まらず"))
+        assertEquals("発表", base2("発表し"))
+        assertEquals("静か", base2("静かだった"))
+        assertEquals("有名", base2("有名じゃない"))
+        assertEquals("食べる", base2("食べろ"))
+        assertEquals("書く", base2("書け"))
+        assertEquals("書く", base2("書きなさい"))
+        // A stem rule never follows another rule: 書いて isn't taken for a stem of something.
+        assertTrue(Deinflect.candidates("書いて").none { it.reasons.size > 1 && "stem" in it.reasons })
+        // Usually written in kana: lower when tapped in kanji, not when tapped in kana.
+        assertTrue(Deinflect.usuallyKanaPenalty("遣った", listOf("uk")) > 0)
+        assertEquals(0, Deinflect.usuallyKanaPenalty("やった", listOf("uk")))
+    }
+
+    @Test
     fun `a rule only stands if the dictionary has that kind of word`() {
         // 高かった is the past of the adjective 高い, never a verb 高かる.
         val c = Deinflect.candidates("高かった").first { it.term == "高い" }

@@ -77,12 +77,21 @@ fun MarkdownContent(
     val codeColor = P.Text
     val hanScale = LocalChineseScale.current
     val markStyle = SpanStyle(background = P.Warning.copy(alpha = 0.14f), textDecoration = TextDecoration.Underline)
+    val badgeStyle = SpanStyle(color = P.Warning, fontWeight = FontWeight.Bold)
     val mark: (AnnotatedString) -> AnnotatedString = { a ->
         if (marked.isEmpty()) a else {
             val ranges = app.localmind.assistant.domain.library.CitedLines.rangesIn(a.text, marked)
+            // (2.64) Tinted, underlined, and a "?" after each: a cue that isn't colour alone.
             if (ranges.isEmpty()) a else buildAnnotatedString {
-                append(a)
-                ranges.forEach { r -> addStyle(markStyle, r.first, r.last + 1) }
+                var at = 0
+                for (r in ranges.sortedBy { it.first }.filter { it.first >= 0 && it.last < a.length }) {
+                    if (r.first < at) continue
+                    append(a.subSequence(at, r.last + 1))
+                    addStyle(markStyle, length - (r.last + 1 - r.first), length)
+                    withStyle(badgeStyle) { append("\u2009?") }
+                    at = r.last + 1
+                }
+                append(a.subSequence(at, a.length))
             }
         }
     }

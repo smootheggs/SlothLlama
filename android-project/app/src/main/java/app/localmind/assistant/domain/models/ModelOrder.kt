@@ -34,6 +34,19 @@ object ModelOrder {
         return listOf(r, f, v).filter { it.isNotEmpty() }.joinToString(" ")
     }
 
+    private val COMMIT = Regex("^[0-9a-f]{40}$")
+
+    /**
+     * (2.64) An order for one file at one commit (Lobster 1.42 reads "revision"): JSON, so nothing
+     * in it is read as anything else. Null when any part doesn't pass, or there's no commit.
+     */
+    fun pinnedText(repo: String, file: String, commit: String): String? {
+        val r = repo(repo) ?: return null
+        val f = path(file)?.takeIf { it.isNotEmpty() } ?: return null
+        if (!COMMIT.matches(commit)) return null
+        return "{\"repo\":\"$r\",\"file\":\"$f\",\"revision\":\"$commit\"}"
+    }
+
     /** A file name in the mailbox's models folder: one plain .gguf name, nothing more. */
     fun safeName(name: String): Boolean = GGUF_NAME.matches(name) && ".." !in name
 

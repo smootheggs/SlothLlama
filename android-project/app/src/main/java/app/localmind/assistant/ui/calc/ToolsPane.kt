@@ -410,14 +410,20 @@ private fun CashFlowsForm() {
         else -> {
             val cf = flows.map { it!! }
             val r = Tools.number(rate)
-            val irr = CashFlows.irr(cf)
+            // (2.64) Every IRR, not only the lowest: with several, none of them is the answer.
+            val irrs = CashFlows.irrs(cf)
             Card {
                 if (r != null) Answer("NPV at ${f(r, 6)}%", f(CashFlows.npv(r / 100, cf), 10))
-                Answer("IRR", irr?.let { f(it * 100, 6) + "%" } ?: "none")
-                Answer("Payback", CashFlows.payback(cf)?.let { "in period $it" } ?: "never")
+                when (irrs.size) {
+                    0 -> Answer("IRR", "No real IRR")
+                    1 -> Answer("IRR", f(irrs[0] * 100, 6) + "%")
+                    else -> Answer("IRRs", irrs.joinToString(", ") { f(it * 100, 6) + "%" })
+                }
+                Answer("Payback (simple)", CashFlows.payback(cf)?.let { "in period $it" } ?: "Never")
+                if (r != null) Answer("Payback (discounted at ${f(r, 6)}%)", CashFlows.discountedPayback(r / 100, cf)?.let { "in period $it" } ?: "Never")
             }
-            if (CashFlows.signChanges(cf) > 1 && irr != null) Note("These flows change sign more than once, so there can be more than one IRR; this is the lowest above −99%.", P.Warning)
-            if (irr == null) Note("No IRR: the flows need both money paid and money back, and a rate between −99% and 1,000% that makes them net to nothing.")
+            if (irrs.size > 1) Note("These flows change sign more than once, so the IRR isn't unique: judge them by the NPV at your own rate.", P.Warning)
+            if (irrs.isEmpty()) Note("No IRR: the flows need both money paid and money back, and a rate between −99% and 1,000% that makes them net to nothing.")
         }
     }
 }

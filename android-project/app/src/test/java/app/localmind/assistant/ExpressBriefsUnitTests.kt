@@ -210,4 +210,25 @@ class ExpressBriefsUnitTests {
         // With no summary yet, still the sources.
         assertTrue(Briefs.storyText(story, null, Coverages.of(story, EditionSetup())).contains("## Sources"))
     }
+
+    @Test
+    fun `a brief from another device is held to its own story here (2_64)`() {
+        val reuters = Editions.storyKey(story)
+        val brief = Brief(
+            "k", lines = listOf(
+                BriefLine("The ECB left its deposit rate at 2.0% on Thursday.", listOf(reuters)),
+                // Cites a source this story doesn't have: dropped.
+                BriefLine("The ECB left rates at 2.0%.", listOf("https://elsewhere.example/9")),
+                // Its source is here, read clean, and doesn't say it: dropped.
+                BriefLine("The ECB cut its deposit rate to 1.75% on Thursday.", listOf(reuters)),
+                // Invisible characters go.
+                BriefLine("Lagarde\u200b said wage figures due in February will decide a March cut.\u202e", listOf(reuters))
+            ), at = 5
+        )
+        val held = Briefs.boundTo(Briefs.clean(brief), story)!!
+        assertEquals(2, held.lines.size)
+        assertFalse(held.lines.any { l -> l.text.any { Character.getType(it) == Character.FORMAT.toInt() } })
+        // Nothing left: not kept at all.
+        assertNull(Briefs.boundTo(Brief("k", lines = listOf(BriefLine("Rates were cut.", listOf("https://elsewhere.example/9")))), story))
+    }
 }

@@ -290,7 +290,10 @@ class EditionStore @Inject constructor(@ApplicationContext context: Context) {
             val (paper, pics) = keepPictures(edition, name)
             val waiting = pending.take(edition.id)
             val saved = SavedEdition(paper, received = System.currentTimeMillis(), pics = pics, from = from.take(40))
-                .let { s -> if (waiting == null) s else s.copy(read = (s.read + waiting.reads.keys).distinct(), readAt = s.readAt + waiting.reads, desk = waiting.desk, briefs = waiting.briefs.map(app.localmind.assistant.domain.edition.Briefs::clean)) }
+                .let { s -> if (waiting == null) s else s.copy(read = (s.read + waiting.reads.keys).distinct(), readAt = s.readAt + waiting.reads, desk = waiting.desk,
+                    // (2.64) Briefs that waited for this paper are held to its stories too.
+                    briefs = waiting.briefs.map(app.localmind.assistant.domain.edition.Briefs::clean)
+                        .mapNotNull { b -> Editions.findByKey(paper, b.key)?.let { st -> app.localmind.assistant.domain.edition.Briefs.boundTo(b, st) } }) }
             write(File(dir, name), Editions.encodeSaved(saved))
             prune()
             refresh()
@@ -507,7 +510,10 @@ class EditionStore @Inject constructor(@ApplicationContext context: Context) {
                 val f = File(dir, entry.file)
                 val saved = read(f) ?: continue
                 val mine = saved.briefs.associateBy { it.key }
+                // (2.64) Each held to its own story in this paper: no story here, or no line that
+                // still stands against its sources, and it's not taken.
                 val take = list.filter { b -> (mine[b.key]?.at ?: -1L) < b.at }
+                    .mapNotNull { b -> Editions.findByKey(saved.edition, b.key)?.let { st -> app.localmind.assistant.domain.edition.Briefs.boundTo(b, st) } }
                 if (take.isEmpty()) continue
                 write(f, Editions.encodeSaved(saved.copy(briefs = saved.briefs.filterNot { m -> take.any { it.key == m.key } } + take)))
             }

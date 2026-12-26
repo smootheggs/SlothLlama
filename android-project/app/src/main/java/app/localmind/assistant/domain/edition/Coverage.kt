@@ -70,7 +70,7 @@ object Coverages {
         Wires.reports(sources.map { s -> piece(s).let { p -> if (p.outlet.isBlank()) p.copy(outlet = Editions.storyKey(s)) else p } })
 
     private fun piece(s: EdStory) =
-        Wires.Piece(s.outlet, s.title, if (Editions.hasClean(s)) Editions.cleanText(s, asides = false).take(400) else s.summary)
+        Wires.Piece(s.outlet, s.title, if (Editions.hasClean(s)) Editions.cleanText(s, asides = false).take(Wires.TEXT_CHARS) else s.summary)
 
     /**
      * The story's sources in order: the story itself first, then its articles. Each is a story the

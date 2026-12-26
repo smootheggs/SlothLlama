@@ -18,15 +18,28 @@ object Deinflect {
     const val ADJ_I = 16
     /** A te-form ("て" or "で"), which "いる" can follow. */
     const val TE = 32
+    /** (2.64) A na-adjective, once its copula (だ, な, に, でした…) is taken off. */
+    const val ADJ_NA = 64
     const val ANY = 0xFF
 
     /** A form the word may have come from: the text, what kind of word it would be, and the rules undone (outermost first). */
     data class Candidate(val term: String, val kind: Int, val reasons: List<String>)
 
-    /** An ending: [inflected] (on a word of kind [kindIn]) undone to [base] (a word of kind [kindOut]). */
-    private class Rule(val inflected: String, val base: String, val kindIn: Int, val kindOut: Int, val reason: String)
+    /**
+     * An ending: [inflected] (on a word of kind [kindIn]) undone to [base] (a word of kind
+     * [kindOut]). [asMet]: only on the word as met, never after another rule (a bare stem, which
+     * would otherwise match far too much).
+     */
+    private class Rule(val inflected: String, val base: String, val kindIn: Int, val kindOut: Int, val reason: String, val asMet: Boolean = false)
 
-    private const val MAX_DEPTH = 5
+    /** (2.64) Deep enough for 食べさせられませんでした (polite past negative of causative-passive). */
+    private const val MAX_DEPTH = 7
+
+    /**
+     * (2.64) The five honorific godan verbs whose い-stem drops the r: いらっしゃいます, not
+     * いらっしゃります. Their stems, kana and kanji.
+     */
+    private val HONORIFIC = listOf("いらっしゃ", "おっしゃ", "仰っしゃ", "仰しゃ", "くださ", "下さ", "なさ", "為さ", "ござ", "御座")
 
     private data class Quad(val t: String, val d: String, val reason: String, val kinds: Int)
 
@@ -101,6 +114,56 @@ object Deinflect {
         GODAN.forEach { g -> add(Rule(g[3] + "ば", g[0], ANY, V5, "conditional")) }
         add(Rule("すれば", "する", ANY, VS, "conditional"))
         add(Rule("くれば", "くる", ANY, VK, "conditional"))
+        // (2.64) The honorific five: いらっしゃいます, おっしゃいました, ございます, and their
+        // imperatives いらっしゃい, ください, なさい.
+        HONORIFIC.forEach { h ->
+            polite.forEach { p -> add(Rule("${h}い$p", "${h}る", ANY, V5, "polite")) }
+            add(Rule("${h}い", "${h}る", ANY, V5, "imperative"))
+        }
+        // (2.64) Spoken contractions, each leaving a te-form for the verb before it:
+        // てしまう/ちゃう (done, regrettably), ておく/とく (in advance), てみる (try).
+        for ((te, chau, toku) in listOf(Triple("て", "ちゃう", "とく"), Triple("で", "じゃう", "どく"))) {
+            add(Rule("${te}しまう", te, V5, TE, "completely"))
+            add(Rule(chau, te, V5, TE, "completely"))
+            add(Rule("${te}おく", te, V5, TE, "in advance"))
+            add(Rule(toku, te, V5, TE, "in advance"))
+            add(Rule("${te}みる", te, V1, TE, "try"))
+        }
+        // ちゃいけない / じゃだめ / てはいけない: must not.
+        for ((te, cha) in listOf("て" to "ちゃ", "で" to "じゃ")) {
+            for (end in listOf("いけない", "いけません", "だめ", "ダメ", "駄目")) {
+                add(Rule("$cha$end", te, ANY, TE, "must not"))
+                add(Rule("${te}は$end", te, ANY, TE, "must not"))
+            }
+        }
+        // なきゃ / なくちゃ / なければ: must (ない then undoes to the verb).
+        for (must in listOf("なきゃ", "なくちゃ", "なくては", "なければ")) add(Rule(must, "ない", ANY, ADJ_I, "must"))
+        // Causative-passive, the short godan form: 待たされる, 飲まされる, 行かされる (made to).
+        GODAN.filter { it[0] != "す" }.forEach { g -> add(Rule(g[2] + "される", g[0], V1, V5, "made to")) }
+        // Classical negative ず / ずに (news prose: 知らず, できず, 止まらず).
+        for (zu in listOf("ず", "ずに")) {
+            add(Rule(zu, "る", ANY, V1, "without"))
+            GODAN.forEach { g -> add(Rule(g[2] + zu, g[0], ANY, V5, "without")) }
+            add(Rule("せ$zu", "する", ANY, VS, "without"))
+            add(Rule("こ$zu", "くる", ANY, VK, "without"))
+        }
+        // Imperatives: 食べろ, 書け, しろ / せよ, こい / 来い; and the soft なさい.
+        add(Rule("ろ", "る", ANY, V1, "imperative"))
+        add(Rule("よ", "る", ANY, V1, "imperative"))
+        GODAN.forEach { g -> add(Rule(g[3], g[0], ANY, V5, "imperative")) }
+        add(Rule("しろ", "する", ANY, VS, "imperative"))
+        add(Rule("せよ", "する", ANY, VS, "imperative"))
+        add(Rule("こい", "くる", ANY, VK, "imperative"))
+        add(Rule("来い", "来る", ANY, VK, "imperative"))
+        add(Rule("なさい", "る", ANY, V1, "do (polite command)"))
+        GODAN.forEach { g -> add(Rule(g[1] + "なさい", g[0], ANY, V5, "do (polite command)")) }
+        // The bare い-stem that ends a clause in news prose (発表し、 上がり、), as met only.
+        GODAN.forEach { g -> add(Rule(g[1], g[0], ANY, V5, "stem", asMet = true)) }
+        add(Rule("し", "する", ANY, VS, "stem", asMet = true))
+        // na-adjectives with their copula: 静かな, 静かに, 静かだった, 静かじゃない.
+        for (cop in listOf("な", "に", "だ", "で", "です", "でした", "だった", "じゃない", "ではない", "じゃなかった", "ではなかった", "じゃありません")) {
+            add(Rule(cop, "", ANY, ADJ_NA, "na-adjective + $cop", asMet = cop.length == 1))
+        }
         // i-adjectives.
         add(Rule("かった", "い", ANY, ADJ_I, "past"))
         add(Rule("かったら", "い", ANY, ADJ_I, "conditional"))
@@ -122,6 +185,7 @@ object Deinflect {
             for (r in RULES) {
                 if (!c.term.endsWith(r.inflected) || c.term.length <= r.inflected.length - r.base.length) continue
                 if (c.kind != ANY && (c.kind and r.kindIn) == 0) continue
+                if (r.asMet && depth > 0) continue
                 val stem = c.term.dropLast(r.inflected.length)
                 if (stem.isEmpty() && r.base.length <= 1) continue
                 walk(Candidate(stem + r.base, r.kindOut, c.reasons + r.reason), depth + 1)
@@ -148,7 +212,8 @@ object Deinflect {
                 (kind and V5 != 0 && p.startsWith("v5")) ||
                 (kind and VS != 0 && (p.startsWith("vs"))) ||
                 (kind and VK != 0 && p == "vk") ||
-                (kind and ADJ_I != 0 && (p == "adj-i" || p == "adj-ix"))
+                (kind and ADJ_I != 0 && (p == "adj-i" || p == "adj-ix")) ||
+                (kind and ADJ_NA != 0 && p == "adj-na")
         }
     }
 
@@ -166,6 +231,15 @@ object Deinflect {
     }
 
     private const val NEAR = 24
+
+    /**
+     * (2.64) How far down to list an entry: a form written in kanji that JMdict says is usually
+     * written in kana (遣る for やる) goes below the others when what was tapped is in kanji.
+     */
+    fun usuallyKanaPenalty(met: String, misc: List<String>): Int =
+        if ("uk" in misc && met.any { it in '\u4e00'..'\u9fff' || it in '\u3400'..'\u4dbf' }) UK_PENALTY else 0
+
+    private const val UK_PENALTY = 50
 
     /** Whether [c] can be part of a Japanese word (kana, kanji, the long-vowel mark, 々). */
     fun isJapanese(c: Char): Boolean =

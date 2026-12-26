@@ -118,27 +118,68 @@ private fun OptionsCalc(inputs: CalcInputs, facts: DeskFacts?): Sheet? {
     TenorChips(days) { inputs.set("opt.days", it) }
     if (implied) Field("Option price", inputs.get("opt.premium"), "", number = true) { inputs.set("opt.premium", it) }
     else Field("Volatility %", inputs.get("opt.vol"), "", number = true) { inputs.set("opt.vol", it) }
+    // (2.64) The carry as a desk quotes it: a lease / foreign rate, an outright forward, or forward
+    // points; and rates as continuous or as simple ACT/360 money-market quotes.
+    val carry = inputs.get("opt.carry", "rate")
+    val simple = inputs.get("opt.basis") == "360"
+    Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Pill("Lease rate", selected = carry == "rate", quiet = true, small = true) { inputs.set("opt.carry", "rate") }
+        Pill("Forward", selected = carry == "fwd", quiet = true, small = true) { inputs.set("opt.carry", "fwd") }
+        Pill("Fwd points", selected = carry == "pts", quiet = true, small = true) { inputs.set("opt.carry", "pts") }
+    }
+    Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Pill("Continuous", selected = !simple, quiet = true, small = true) { inputs.set("opt.basis", "cont") }
+        Pill("ACT/360 simple", selected = simple, quiet = true, small = true) { inputs.set("opt.basis", "360") }
+    }
     TwoFields(
         { BorrowedField("Rate %", inputs, "opt.rate", rateFrom(facts?.usdRate), facts?.usdRate?.let { "3-month T-bill on ${it.date}, from SlothDesk" }) },
-        { Field("Lease / foreign / yield %", inputs.get("opt.q", "0"), "", number = true) { inputs.set("opt.q", it) } }
+        {
+            when (carry) {
+                "fwd" -> Field("Outright forward", inputs.get("opt.fwd"), "", number = true) { inputs.set("opt.fwd", it) }
+                "pts" -> Field("Forward points", inputs.get("opt.pts"), "", number = true) { inputs.set("opt.pts", it) }
+                else -> Field("Lease / foreign / yield %", inputs.get("opt.q", "0"), "", number = true) { inputs.set("opt.q", it) }
+            }
+        }
     )
+    if (carry == "pts") Field("Points per unit (1 for metals in $, 10,000 for most FX, 100 for yen pairs)", inputs.get("opt.ptsPer", "1"), "", number = true) { inputs.set("opt.ptsPer", it) }
     About("Time value of money and cash flows (NPV, IRR) are in the Calculator, under Tools › Finance.")
 
     val s = inputs.get("opt.spot").num()?.takeIf { it > 0 } ?: return null
     val k = inputs.get("opt.strike").num()?.takeIf { it > 0 } ?: return null
     val d = days.num()?.takeIf { it > 0 } ?: return null
-    val r = (if (inputs.has("opt.rate")) inputs.get("opt.rate") else rateFrom(facts?.usdRate).orEmpty()).rate() ?: return null
-    val q = inputs.get("opt.q", "0").rate() ?: return null
+    val asRate = { x: Double -> if (simple) OptionsMath.continuousFromSimple360(x, d) else x }
+    val r = asRate((if (inputs.has("opt.rate")) inputs.get("opt.rate") else rateFrom(facts?.usdRate).orEmpty()).rate() ?: return null)
     val t = d / 365.0
+    val q = when (carry) {
+        "fwd" -> OptionsMath.secondRateFromForward(s, inputs.get("opt.fwd").num()?.takeIf { it > 0 } ?: return null, t, r)
+        "pts" -> {
+            val per = inputs.get("opt.ptsPer", "1").num()?.takeIf { it > 0 } ?: return null
+            val fwd = s + (inputs.get("opt.pts").num() ?: return null) / per
+            if (fwd <= 0) return null
+            OptionsMath.secondRateFromForward(s, fwd, t, r)
+        }
+        else -> asRate(inputs.get("opt.q", "0").rate() ?: return null)
+    }
     val kind = if (put) OptionsMath.Kind.PUT else OptionsMath.Kind.CALL
     val name = if (put) "Put" else "Call"
-    val inputsOut = mutableListOf("Option" to "European $name", "Spot" to plain(s), "Strike" to plain(k), "Days" to plain(d, 0), "Rate" to pct(r), "Second rate" to pct(q))
+    val inputsOut = mutableListOf(
+        "Option" to "European $name", "Spot" to plain(s), "Strike" to plain(k), "Days" to plain(d, 0),
+        "Rate (continuous)" to pct(r), (if (carry == "rate") "Second rate (continuous)" else "Second rate implied by the forward") to pct(q)
+    )
     val results = mutableListOf<Pair<String, String>>()
     val vol = if (implied) {
         val premium = inputs.get("opt.premium").num()?.takeIf { it > 0 } ?: return null
         inputsOut += "Option price" to plain(premium)
-        val v = OptionsMath.impliedVol(kind, premium, s, k, t, r, q)
-            ?: return Sheet("Implied volatility", inputsOut, listOf("Implied volatility" to "none"), "No volatility between 0.1% and 500% gives that price: it may be below the option's intrinsic value or above the spot.")
+        // (2.64) Checked against the price's bounds first: a reason, never a clamped number.
+        val v = when (val im = OptionsMath.implied(kind, premium, s, k, t, r, q)) {
+            is OptionsMath.Implied.Found -> im.vol
+            is OptionsMath.Implied.BelowIntrinsic -> return Sheet("Implied volatility", inputsOut, listOf("Implied volatility" to "none"),
+                "That price is at or below what the option is worth with no volatility at all (${plain(im.floor)}, its discounted intrinsic value).")
+            is OptionsMath.Implied.AboveCap -> return Sheet("Implied volatility", inputsOut, listOf("Implied volatility" to "none"),
+                "That price is at or above the most any volatility could make it (${plain(im.cap)}).")
+            is OptionsMath.Implied.OutOfRange -> return Sheet("Implied volatility", inputsOut, listOf("Implied volatility" to "out of range"),
+                "That price needs a volatility under 0.1% or over 500% (prices there run ${plain(im.atLow)} to ${plain(im.atHigh)}).")
+        }
         results += "Implied volatility" to "%.2f%%".format(Locale.US, v * 100)
         v
     } else {

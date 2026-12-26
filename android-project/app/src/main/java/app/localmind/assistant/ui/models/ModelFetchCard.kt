@@ -130,6 +130,8 @@ fun LobsterFetchCard() {
         arrived.forEach { mc ->
             mc.ready?.let { ready ->
                 val main = ready.files.firstOrNull { it.role == "model" } ?: ready.files.first()
+                // (2.64) A file replacing one you have, with a different chat template: said before you import it.
+                val templateChanged by androidx.compose.runtime.produceState<Boolean?>(null, mc.fileName) { value = vm.templateChanged(mc) }
                 val importing = s.importing?.takeIf { it.first == mc.fileName }
                 Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(main.name, color = P.Text, fontSize = 14.sp, fontWeight = FontWeight.Medium)
@@ -137,6 +139,10 @@ fun LobsterFetchCard() {
                         "${ModelLibrary.formatBytes(main.size)} · SHA-256 matches Hugging Face" +
                             (ready.files.firstOrNull { it.role == "vision" }?.let { " · with ${it.name} for photos" } ?: "") + " · ${ready.repo}",
                         color = P.Faint, fontSize = 13.sp
+                    )
+                    if (templateChanged == true) Text(
+                        "Its chat template differs from the ${main.name} you have. That changes how it's prompted while Settings › Model's own chat format is on (off, llama.cpp's built-in formats are used). The safety check under Models tries it after import.",
+                        style = SlothType.Small, color = P.Warning
                     )
                     if (importing != null) {
                         LinearProgressIndicator(progress = { importing.second }, color = P.Accent, trackColor = P.Border, modifier = Modifier.fillMaxWidth())
@@ -214,6 +220,19 @@ fun ModelUpdateCards() {
                             style = SlothType.Body, color = P.Muted
                         )
                         Text("${ModelLibrary.formatBytes(u.size)} · ${u.repo} · on Wi-Fi, in slices", style = SlothType.Small, color = P.Faint)
+                        // (2.64) Who changed it, when, and how they described it: look before you approve.
+                        if (u.commit.isNotBlank()) {
+                            Text(
+                                buildString {
+                                    append("Commit ${u.commit.take(7)}")
+                                    if (u.by.isNotBlank()) append(" by ${u.by}")
+                                    if (u.at.isNotBlank()) append(" on ${u.at}")
+                                    if (u.title.isNotBlank()) append(": “${u.title}”")
+                                },
+                                style = SlothType.Small, color = P.Muted
+                            )
+                            Text("Fetch it brings exactly this commit.", style = SlothType.Small, color = P.Faint)
+                        }
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             if (key in sent.value) Text("Sent to the Lobster", style = SlothType.Small, color = P.Accent, modifier = Modifier.padding(vertical = 12.dp))
                             else SlothButton("Fetch it", primary = true) {

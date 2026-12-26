@@ -119,9 +119,25 @@ class ModelFetchViewModel @Inject constructor(
 
     fun clearMessage() = local.update { it.copy(message = null) }
 
-    /** (2.62) A newer file fetched: an ordinary model order, checked as every one is. */
+    /**
+     * (2.62) A newer file fetched: an ordinary model order, checked as every one is. (2.64) At
+     * the commit the notice named, so what you approved is what comes.
+     */
     fun fetchUpdate(item: app.localmind.assistant.data.lobster.ModelUpdateItem) {
-        send(item.repo, item.path, "")
+        val text = ModelOrder.pinnedText(item.repo, item.path, item.commit)
+        if (text == null) { send(item.repo, item.path, ""); return }
+        viewModelScope.launch {
+            runCatching { mailbox.send(OrderKind.MODEL, text, deliver = "models") }
+                .onSuccess { local.update { it.copy(message = "Sent to the Lobster: ${item.path.substringAfterLast('/')} at commit ${item.commit.take(7)}") } }
+                .onFailure { e -> local.update { it.copy(message = e.message ?: "Couldn't write to the mailbox") } }
+        }
+    }
+
+    /** (2.64) Whether a model waiting in the mailbox changes the chat template of the one you have (null: nothing to compare). */
+    suspend fun templateChanged(mc: ModelCatch): Boolean? {
+        val main = mc.ready?.files?.firstOrNull { it.role == "model" } ?: return null
+        val uri = runCatching { mailbox.modelFile(main.name) }.getOrNull() ?: return null
+        return runCatching { library.templateChanged(uri, main.name) }.getOrNull()
     }
 
     /** (2.62) No more notices about [repo]; this one goes. */

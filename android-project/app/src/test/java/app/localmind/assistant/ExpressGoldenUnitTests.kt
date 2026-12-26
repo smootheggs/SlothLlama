@@ -75,6 +75,10 @@ class ExpressGoldenUnitTests {
             "Opposition lawmakers allege the minister diverted 12 million dollars from the fund."
     )
 
+    // (2.64) Anaphora across sentences, as metals wraps write.
+    private val wrap = src(5, "Reuters", "en", "Gold climbs", "Gold climbed in London trading on Friday. It settled at 2,650 dollars, up 1.4%.")
+    private val mixed = src(6, "Kitco", "en", "Metals split", "Gold rose 1.2% while silver fell 2.5% on Friday. It then settled at 2,650 dollars.")
+
     /** A line, the source it cites, and whether the check must keep it. */
     private val lines = listOf(
         Triple("The ECB left its deposit rate at 2.0% on Thursday.", reuters, true),
@@ -100,6 +104,10 @@ class ExpressGoldenUnitTests {
         Triple("Lawmakers allege the minister diverted 12 million dollars.", bank, true),
         Triple("Lagarde said the bank \"would cut in March whatever the data\".", reuters, false),
         Triple("Lagarde said the bank \"would look closely at wage figures\".", reuters, true),
+        Triple("Gold settled at 2,650 dollars on Friday, up 1.4%.", wrap, true),
+        Triple("Gold settled at 2,700 dollars on Friday.", wrap, false),
+        // After a contrast of two metals, "It" could be either: not bound.
+        Triple("Gold settled at 2,650 dollars on Friday.", mixed, false),
     )
 
 

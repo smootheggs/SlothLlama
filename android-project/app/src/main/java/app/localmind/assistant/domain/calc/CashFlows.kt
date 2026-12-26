@@ -18,6 +18,54 @@ object CashFlows {
         return solve(-0.99, 10.0) { r -> npv(r, flows) }
     }
 
+    /**
+     * (2.64) Every internal rate of return of [flows] in −99%…+1,000%, lowest first. Flows that
+     * change sign more than once can have several (an outlay, inflows, then a closing cost), and
+     * then no single IRR is the answer: NPV at your own rate is. Scanned finely between −50% and
+     * +100%, where close roots sit, and more coarsely outside, each crossing bisected.
+     */
+    fun irrs(flows: List<Double>): List<Double> {
+        if (flows.none { it > 0 } || flows.none { it < 0 }) return emptyList()
+        val f = { r: Double -> npv(r, flows) }
+        val grid = buildList {
+            var r = -0.99
+            while (r < 10.0) { add(r); r += if (r < -0.5) 0.005 else if (r < 1.0) 0.001 else 0.01 }
+            add(10.0)
+        }
+        val roots = ArrayList<Double>()
+        for (i in 0 until grid.size - 1) {
+            val a = grid[i]
+            val b = grid[i + 1]
+            val fa = f(a)
+            val fb = f(b)
+            if (!fa.isFinite() || !fb.isFinite()) continue
+            val root = when {
+                fa == 0.0 -> a
+                fa * fb < 0 -> bisect(a, b, fa, f)
+                else -> null
+            } ?: continue
+            if (roots.none { kotlin.math.abs(it - root) < 1e-6 }) roots += root
+        }
+        return roots
+    }
+
+    private fun bisect(lo: Double, hi: Double, fLo: Double, f: (Double) -> Double): Double {
+        var x = lo
+        var y = hi
+        var fx = fLo
+        repeat(200) {
+            val m = (x + y) / 2
+            val fm = f(m)
+            if (fx * fm <= 0) y = m else { x = m; fx = fm }
+            if (y - x < 1e-12) return (x + y) / 2
+        }
+        return (x + y) / 2
+    }
+
+    /** (2.64) Payback with each flow discounted at [rate]: the first period whose discounted running total isn't negative. */
+    fun discountedPayback(rate: Double, flows: List<Double>): Int? =
+        payback(flows.withIndex().map { (i, c) -> c / (1 + rate).pow(i) })
+
     /** A root of [f] in [lo, hi], scanned in steps then bisected; null if [f] doesn't cross zero there. */
     private fun solve(lo: Double, hi: Double, f: (Double) -> Double): Double? {
         val steps = 400

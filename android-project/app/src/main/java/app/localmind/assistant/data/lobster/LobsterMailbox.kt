@@ -530,7 +530,15 @@ class LobsterMailbox @Inject constructor(
             val items = notice.updates.filter { u ->
                 ModelOrder.repo(u.repo) == u.repo && u.path.isNotEmpty() && ModelOrder.path(u.path) == u.path &&
                     (u.kind == "CHANGED" || u.kind == "NEW") && u.size > 0 && (u.sha256 == null || ModelOrder.isSha256(u.sha256)) && u.repo !in muted
-            }.map { it.copy(yours = it.yours.takeIf { y -> ModelOrder.path(y) == y }.orEmpty()) }.take(10)
+            }.map {
+                fun plain(s: String, max: Int) = s.replace(Regex("[\\p{Cntrl}\\p{Cf}]+"), " ").replace(Regex("\\s+"), " ").trim().take(max)
+                it.copy(
+                    yours = it.yours.takeIf { y -> ModelOrder.path(y) == y }.orEmpty(),
+                    commit = it.commit.takeIf { c -> Regex("^[0-9a-f]{40}$").matches(c) }.orEmpty(),
+                    by = plain(it.by, 80), at = it.at.take(10).takeIf { d -> Regex("^\\d{4}-\\d{2}-\\d{2}$").matches(d) }.orEmpty(),
+                    title = plain(it.title, 120)
+                )
+            }.take(10)
             return ModelCatch(ci.fileName, c, null, null, update = notice.copy(updates = items))
         }
         return if (c.kind == MODEL) {

@@ -4,6 +4,23 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 2.64.0 — 2026-12-26
+
+**More Japanese, clearer answers on IRR and options, fewer false marks**
+
+- Japanese taps now handle honorifics (いらっしゃいます), spoken forms (食べちゃった, 書いとく,
+  食べなきゃ), causative-passive (待たされる), news forms (知らず, 発表し、), imperatives and
+  na-adjectives, and list the most likely word first.
+- Cash flows lists every IRR when there's more than one, and shows payback simple and
+  discounted. Options takes an outright forward or forward points, and simple ACT/360 rates,
+  and says why when no volatility fits a price.
+- Library answers: honest paraphrase is no longer marked, the note leads with what wasn't
+  found, and flagged lines carry a badge as well as the tint.
+- Summaries follow "It settled at…" back to the gold or bank it means, and summaries synced
+  from another device are checked again against their own stories.
+- Every model file is checked from end to end before it's loaded, and a model that replaces
+  one you have says if its chat template changed.
+
 ## SlothLobster 1.42.0 — 2026-12-26
 
 **Pinned model fetches, sharper feed health, cleaner copies**

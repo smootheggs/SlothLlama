@@ -40,12 +40,12 @@ fun CitedNote(checked: List<CitedLines.Checked>, passages: List<LibraryPassage>,
     if (cited.isEmpty()) return
     val marked = cited.filter { it.holds == false }
     val held = cited.size - marked.size
+    // (2.64) The warning first, and the check's scope in its own words: text and figures matched,
+    // not meaning confirmed.
     Text(
-        buildString {
-            append("$held of ${cited.size} cited line${if (cited.size == 1) "" else "s"} found in the pages they cite")
-            if (marked.isNotEmpty()) append(" · ${marked.size} marked")
-        },
-        style = SlothType.Small, color = P.Faint, modifier = Modifier.padding(top = 4.dp)
+        if (marked.isEmpty()) "All ${cited.size} cited line${if (cited.size == 1) "" else "s"} match the cited text and figures"
+        else "${marked.size} line${if (marked.size == 1) "" else "s"} not found in ${if (marked.size == 1) "its" else "their"} cited page · $held of ${cited.size} match the cited text and figures",
+        style = SlothType.Small, color = if (marked.isEmpty()) P.Faint else P.Warning, modifier = Modifier.padding(top = 4.dp)
     )
     if (marked.isEmpty()) return
     Column(Modifier.padding(top = 6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -55,15 +55,20 @@ fun CitedNote(checked: List<CitedLines.Checked>, passages: List<LibraryPassage>,
             var open by rememberSaveable("$messageId-cite-$i") { mutableStateOf(false) }
             Column(
                 Modifier.fillMaxWidth().clip(SlothShapes.Card).background(P.Elevated).border(1.dp, P.Border, SlothShapes.Card)
-                    .clickable(role = Role.Button, onClickLabel = if (open) "Hide the page" else "Show the page") { open = !open }
-                    .heightIn(min = 44.dp).padding(12.dp),
+                    .clickable(role = Role.Button, onClickLabel = if (open) "Hide the cited passage" else "Compare the unverified line with its cited passage") { open = !open }
+                    .heightIn(min = 48.dp).padding(12.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 Text(
                     if (p == null) "Cites a page that wasn't sent" else "Not found in [$n] · ${p.title}${if (p.where.isNotBlank()) " — ${p.where}" else ""}",
                     style = SlothType.Small, color = P.Muted
                 )
-                Text(c.text, style = SlothType.Body, color = P.Text, modifier = Modifier.semantics { contentDescription = "Marked line: ${c.text}" })
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    // A cue that isn't colour or underline alone: a bar and a badge.
+                    Column(Modifier.width(3.dp).heightIn(min = 20.dp).background(P.Warning)) {}
+                    Text(c.text, style = SlothType.Body, color = P.Text, modifier = Modifier.weight(1f).semantics { contentDescription = "Unverified line: ${c.text}" })
+                    Text("?", style = SlothType.Label, color = P.Warning)
+                }
                 if (p != null) {
                     val missing = CitedLines.missing(c.text, p.text)
                     if (missing.isNotEmpty()) Text("Not in that page: " + missing.joinToString(", ") { "“$it”" }, style = SlothType.Small, color = P.Warning)

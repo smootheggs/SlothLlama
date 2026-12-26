@@ -3,6 +3,7 @@ package app.localmind.assistant.domain.trading
 import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.ln
+import kotlin.math.max
 import kotlin.math.pow
 import kotlin.math.sqrt
 
@@ -67,6 +68,42 @@ object OptionsMath {
      * The volatility at which the option is worth [premium], by bisection (it always converges,
      * where Newton's method can run off); null when no volatility between 0.1% and 500% gives it.
      */
+    /** (2.64) What a price says about volatility, or why it can't say. */
+    sealed class Implied {
+        data class Found(val vol: Double) : Implied()
+        /** At or below what the option is worth with no volatility at all ([floor], its discounted intrinsic value). */
+        data class BelowIntrinsic(val floor: Double) : Implied()
+        /** At or above what any volatility could make it ([cap]: the discounted spot for a call, strike for a put). */
+        data class AboveCap(val cap: Double) : Implied()
+        /** Within those bounds, but only for a volatility under 0.1% or over 500%. */
+        data class OutOfRange(val atLow: Double, val atHigh: Double) : Implied()
+    }
+
+    /** (2.64) The no-arbitrage bounds of a European option's price: (discounted intrinsic, discounted spot or strike). */
+    fun bounds(kind: Kind, s: Double, k: Double, t: Double, r: Double, q: Double): Pair<Double, Double> {
+        val sd = s * exp(-q * t)
+        val kd = k * exp(-r * t)
+        return if (kind == Kind.CALL) max(0.0, sd - kd) to sd else max(0.0, kd - sd) to kd
+    }
+
+    /** (2.64) Implied volatility, checked against the price's bounds first, so nothing is clamped silently. */
+    fun implied(kind: Kind, premium: Double, s: Double, k: Double, t: Double, r: Double, q: Double): Implied {
+        val (floor, cap) = bounds(kind, s, k, t, r, q)
+        if (premium <= floor + 1e-12) return Implied.BelowIntrinsic(floor)
+        if (premium >= cap - 1e-12) return Implied.AboveCap(cap)
+        val v = impliedVol(kind, premium, s, k, t, r, q)
+        return if (v != null) Implied.Found(v) else Implied.OutOfRange(price(kind, s, k, t, r, q, 0.001).price, price(kind, s, k, t, r, q, 5.0).price)
+    }
+
+    /**
+     * (2.64) The second rate a forward implies, as a metals desk quotes it: q = r − ln(F / S) / t.
+     * For gold, the lease rate; for FX, the foreign rate.
+     */
+    fun secondRateFromForward(s: Double, f: Double, t: Double, r: Double): Double = r - ln(f / s) / t
+
+    /** (2.64) A simple ACT/360 money-market rate (USD deposits, metal leases) as the continuous rate over [days]. */
+    fun continuousFromSimple360(simple: Double, days: Double): Double = ln(1 + simple * days / 360.0) / (days / 365.0)
+
     fun impliedVol(kind: Kind, premium: Double, s: Double, k: Double, t: Double, r: Double, q: Double): Double? {
         if (premium <= 0) return null
         var lo = 0.001

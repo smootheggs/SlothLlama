@@ -311,10 +311,13 @@ object Briefs {
         if (anchors.isNotEmpty()) {
             for (n in numbers(line)) {
                 if (YEAR.matches(n)) continue
-                val bound = sentences.any { s ->
+                val bound = sentences.withIndex().any { (i, s) ->
                     val f = Packs.fold(s)
-                    n in numbers(s) && anchors.any { it in f } &&
-                        (numbers(s).count { !YEAR.matches(it) } <= 1 || clausesOf(s).any { c -> n in numbers(c) && anchors.any { a -> a in Packs.fold(c) } })
+                    n in numbers(s) && (
+                        (anchors.any { it in f } &&
+                            (numbers(s).count { !YEAR.matches(it) } <= 1 || clausesOf(s).any { c -> n in numbers(c) && anchors.any { a -> a in Packs.fold(c) } })) ||
+                            followsOn(sentences.getOrNull(i - 1), s, n, anchors)
+                        )
                 }
                 if (!bound) return false
             }
@@ -333,10 +336,37 @@ object Briefs {
         return true
     }
 
+    /**
+     * (2.64) Financial copy names its subject once, then carries on: "Gold climbed in London
+     * trading. It settled at $2,650, up 1.4%." A figure in a sentence that opens with an
+     * anaphor (It, The metal, Prices…) and names nothing of its own is bound to the sentence
+     * before, if that one names the line's subject and is not itself a contrast of two things
+     * ("Gold rose while silver fell. It…" is left unbound: which one?) and isn't one itself.
+     */
+    private fun followsOn(before: String?, s: String, n: String, anchors: List<String>): Boolean {
+        if (before == null) return false
+        val f = Packs.fold(s)
+        if (ANAPHORS.none { f.startsWith(it) }) return false
+        if (names(s).any { !it.second }) return false
+        val b = Packs.fold(before)
+        if (anchors.none { it in b }) return false
+        if (clausesOf(before).size > 1 && CONTRAST.containsMatchIn(b)) return false
+        return n in numbers(s) && !CONTRAST.containsMatchIn(f)
+    }
+
+    /** (2.64) Openings that carry the last sentence's subject on (folded, so lower case). */
+    private val ANAPHORS = listOf(
+        "it ", "its ", "they ", "the metal", "bullion", "prices", "the price", "shares", "the stock", "the shares", "yields",
+        "the yield", "the index", "the bank", "the currency", "the pair", "the company", "the group", "the firm", "futures",
+        "the contract", "the benchmark", "the note", "the bond"
+    )
+    private val CONTRAST = Regex("\\b(while|whereas|but|although|against)\\b")
+
     private val YEAR = Regex("^(19|20)\\d{2}$")
     private val QUOTED = Regex("“([^”]{8,300})”|\"([^\"]{8,300})\"|«([^»]{8,300})»")
     private val SENTENCE_END = Regex("(?<=[.!?。！？])\\s+|\\n+")
-    private val CLAUSE = Regex("[;,]|\\s(?:while|whereas|but|although|and)\\s")
+    // (2.64) A comma ends a clause only before a space: "2,650" stays one figure.
+    private val CLAUSE = Regex(";|,(?=\\s)|\\s(?:while|whereas|but|although|and)\\s")
 
     /** Words that turn a statement round, padded with spaces (the text is [plain]). */
     private val DENIALS = listOf(
@@ -493,18 +523,38 @@ object Briefs {
         else -> ""
     }
 
+    /**
+     * (2.64) A brief that came from another device, held to its own story here: a line stays only
+     * if every source it cites is one of that story's (so a late or replayed brief can't attach
+     * claims to another story or paper); and where this device has a cited source's text, the line
+     * must still pass [supports] against it. Null when nothing is left.
+     */
+    fun boundTo(b: Brief, story: EdStory): Brief? {
+        val sources = Coverages.sources(story).associateBy { Editions.storyKey(it) }
+        val asSource = { key: String -> sources[key]?.let { s -> BriefSource(0, key, s.outlet, "", "", s.title, if (Editions.hasClean(s)) Editions.cleanText(s, asides = false) else "") } }
+        fun keep(lines: List<BriefLine>) = lines.filter { l ->
+            l.cites.isNotEmpty() && l.cites.all { it in sources } &&
+                l.cites.mapNotNull(asSource).let { cited -> cited.all { it.text.isBlank() } || cited.any { it.text.isNotBlank() && supports(l.text, it) } }
+        }
+        val out = b.copy(lines = keep(b.lines), differ = keep(b.differ), context = keep(b.context), timeline = keep(b.timeline), impact = keep(b.impact))
+        return if (out.lines.isEmpty() && out.none.isBlank()) null else out
+    }
+
+    /** (2.64) Plain text with format characters (zero-width, bidirectional overrides) taken out as well. */
+    private fun safe(raw: String, max: Int): String = Packs.plain(raw.replace(Regex("\\p{Cf}+"), ""), max)
+
     /** A brief from outside (a saved paper) within bounds. */
     fun clean(b: Brief): Brief = Brief(
         key = b.key.take(600),
-        lines = b.lines.take(MAX_LINES).map { BriefLine(Packs.plain(it.text, MAX_LINE_CHARS), it.cites.take(MAX_SOURCES).map { c -> c.take(600) }) },
-        differ = b.differ.take(MAX_DIFFER).map { BriefLine(Packs.plain(it.text, MAX_LINE_CHARS), it.cites.take(MAX_SOURCES).map { c -> c.take(600) }) },
-        by = Packs.plain(b.by, 80),
+        lines = b.lines.take(MAX_LINES).map { BriefLine(safe(it.text, MAX_LINE_CHARS), it.cites.take(MAX_SOURCES).map { c -> c.take(600) }) },
+        differ = b.differ.take(MAX_DIFFER).map { BriefLine(safe(it.text, MAX_LINE_CHARS), it.cites.take(MAX_SOURCES).map { c -> c.take(600) }) },
+        by = safe(b.by, 80),
         at = b.at.coerceAtLeast(0),
         dropped = b.dropped.coerceIn(0, 20),
-        none = Packs.plain(b.none, 160),
-        context = b.context.take(MAX_CONTEXT).map { BriefLine(Packs.plain(it.text, MAX_LINE_CHARS), it.cites.take(MAX_SOURCES).map { c -> c.take(600) }) },
-        timeline = b.timeline.take(MAX_TIMELINE).map { BriefLine(Packs.plain(it.text, MAX_LINE_CHARS), it.cites.take(MAX_SOURCES).map { c -> c.take(600) }) },
-        impact = b.impact.take(MAX_IMPACT).map { BriefLine(Packs.plain(it.text, MAX_LINE_CHARS), it.cites.take(MAX_SOURCES).map { c -> c.take(600) }) }
+        none = safe(b.none, 160),
+        context = b.context.take(MAX_CONTEXT).map { BriefLine(safe(it.text, MAX_LINE_CHARS), it.cites.take(MAX_SOURCES).map { c -> c.take(600) }) },
+        timeline = b.timeline.take(MAX_TIMELINE).map { BriefLine(safe(it.text, MAX_LINE_CHARS), it.cites.take(MAX_SOURCES).map { c -> c.take(600) }) },
+        impact = b.impact.take(MAX_IMPACT).map { BriefLine(safe(it.text, MAX_LINE_CHARS), it.cites.take(MAX_SOURCES).map { c -> c.take(600) }) }
     )
 
     /**

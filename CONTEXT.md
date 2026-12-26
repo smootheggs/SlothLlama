@@ -49,6 +49,9 @@ Details live elsewhere: `android-project/README.md` (what each part does), `docs
   (Llama 2.62) Japanese: `JapaneseDictionary` (assets/japanese, JMdict/KANJIDIC2 CC BY-SA 4.0) +
   `Deinflect` (rules carry word kinds; suru-verbs by their noun); kana strokes from KanjiVG
   (assets/strokes-ja); `OptionsMath`/`CashFlows` (TVM stays `Tools.tvm`) and `CitedLines` are tested but not wired yet;
+  (Llama 2.64) `GgufCheck` walks every GGUF (import and load) and reads its chat template
+  (`ModelLibrary.templateChanged`); `ModelOrder.pinnedText` for notices; `Briefs.boundTo` on synced
+  briefs; `CitedLines.SUPPORT` 0.30; Deinflect depth 7 with `asMet` stem rules and `ADJ_NA`;
   (Lobster 1.42) `Psl` (assets/psl, PINNED; `PslTests` checks the SHA) behind `FeedHealth.registrable`;
   `Fetch.linkTop/linkShare` for link drift; model orders pinned to a commit (`ModelFetch.Ask.revision`,
   `commitsUrl`, `parseLatestCommit`; only main or 40 hex in a URL); `Readable` drops stylesheet-hidden

@@ -124,8 +124,14 @@ class JapaneseDictionary @Inject constructor(@ApplicationContext private val con
     private fun find(db: SQLiteDatabase, met: String): JaLookup? {
         val hits = Deinflect.candidates(met).flatMap(Deinflect::lookupTerms).flatMap { c ->
             entriesFor(db, c.term).filter { (_, e) -> Deinflect.fits(c.kind, e.senses.flatMap { it.p }) }
-                .map { (rank, e) -> Triple(rank, c.reasons.size, JaHit(c.term, c.reasons, e)) }
-        }.sortedWith(compareBy({ it.first }, { it.second })).map { it.third }.distinctBy { it.entry.id }.take(MAX_ENTRIES)
+                .map { (rank, e) ->
+                    // (2.64) Usually written in kana, but tapped in kanji: lower down (遣る under 行く).
+                    val uk = Deinflect.usuallyKanaPenalty(met, e.senses.firstOrNull()?.m.orEmpty())
+                    Triple(rank + uk, c.reasons.size, JaHit(c.term, c.reasons, e))
+                }
+        // (2.64) Common forms first (rank under 10), then fewer endings undone (できず: 出来る before
+        // する's potential), then the form's own place.
+        }.sortedWith(compareBy({ it.first / 10 }, { it.second }, { it.first })).map { it.third }.distinctBy { it.entry.id }.take(MAX_ENTRIES)
         return if (hits.isEmpty()) null else JaLookup(met, hits)
     }
 

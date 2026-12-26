@@ -107,7 +107,11 @@ data class ModelUpdateNotice(val checked: Long = 0, val updates: List<ModelUpdat
 
 /** [kind] "CHANGED" (the same file, uploaded again) or "NEW" (a file the repository didn't have); [yours] the file you have. */
 @Serializable
-data class ModelUpdateItem(val repo: String, val path: String, val kind: String, val size: Long, val sha256: String? = null, val yours: String = "")
+data class ModelUpdateItem(
+    val repo: String, val path: String, val kind: String, val size: Long, val sha256: String? = null, val yours: String = "",
+    /** (2.64, Lobster 1.42) The commit it's in, its author, date and title, for the card. */
+    val commit: String = "", val by: String = "", val at: String = "", val title: String = ""
+)
 
 /** model-list.json in a "model-list" catch: a repository's .gguf files to choose from. */
 @Serializable

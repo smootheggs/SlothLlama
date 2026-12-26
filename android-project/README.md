@@ -120,6 +120,13 @@ cache (seen twice before it's kept; three files, 600 MB at most; never backed up
 them). **Shape cards**: once the Trader starts an idea or rule card, or the Librarian a gist,
 llama.cpp lets the model write only that card's lines, in order.
 
+**A GGUF is walked before llama.cpp reads it** (2.64, `GgufCheck`, at import and at every load):
+the header, every metadata entry (lists of at most 8 million, texts of at most 32 MB, lists nested
+two deep) and every tensor's description (at most 4 dimensions, a known type id, data aligned and
+inside the file, no two overlapping, and for fixed-layout types the exact byte size). A file that
+doesn't add up is refused in plain Kotlin first. When a model from the Lobster replaces one you
+have and its embedded chat template is different, its import card says so.
+
 **Benchmark** (Models → the gauge, 1.52). Times a GGUF model on this device: how fast it reads a
 prompt of about 600 tokens and writes 128 tokens, three times, on the GPU, the CPU or both, with
 the CPU threads you choose. The results stay on the device (not in backups); "Copy results" gives
@@ -231,7 +238,13 @@ Each test starts the whole app, so these tests run with 3 GB and a fresh JVM eve
   comes from ("食べました · polite"), the reading in kana and romaji, meanings by part of speech
   in plain words (`JaWords`), the other entries it may be, its kanji (readings, grade, strokes,
   old JLPT), How to write it in the Japanese form, Listen and Add to flashcards; side by side in
-  landscape (the entry left, kanji and live strokes right).
+  landscape (the entry left, kanji and live strokes right). (2.64) More forms: the honorific five
+  (いらっしゃいます, おっしゃる, ございます, ください, なさい), spoken contractions (ちゃう, とく, てみる,
+  なきゃ, ちゃいけない), the short causative-passive (待たされる), the classical negative ず/ずに,
+  imperatives (食べろ, 書け, しろ), the bare stem that ends a clause in news (発表し、), and
+  na-adjectives with their copula (静かだった); seven rules deep. Results list common forms first,
+  then fewer endings undone, and a word JMdict marks "usually kana" goes lower when tapped in
+  kanji (遣る under 行く).
 - **Stroke order** (1.93). **How to write it** on any word's entry (Dictionary, the bubble's Look
   up, a photo's word) draws each character's strokes in order on a practice grid, the brush
   following each stroke's line, with Replay. About 9,500 simplified and traditional characters
@@ -358,7 +371,9 @@ Each test starts the whole app, so these tests run with 3 GB and a fresh JVM eve
   Upright one column; sideways on a wide screen, the story beside its sources.
   (2.59, Lobster 1.39) **Pickups count once.** An agency's dispatch carried by other sites is one
   report (`Wires`: the outlet's own name, a dateline or byline near the start such as "(Reuters)"
-  or "AFP —", the same long headline word for word, or the same opening). The front page picks
+  or "AFP —", the same long headline word for word, the same opening, or (2.64) mostly the same
+  text: Jaccard of five-word runs over the first 1,500 characters at least 0.40, which catches a
+  pickup that rewrote its headline and first paragraph). The front page picks
   its top stories by independent reports, and the line says so: "5 independent of 23 outlets",
   or "1 Reuters report · 9 pickups".
   **Stories across languages** (2.8; other editions need SlothLobster 1.27): with the meaning model
@@ -527,14 +542,29 @@ Each test starts the whole app, so these tests run with 3 GB and a fresh JVM eve
   Calculators › Options** (price and Greeks, or the volatility a price implies; spot, strike,
   days, vol, rate, and a lease/foreign/yield rate, with the forward and how far in or out of the
   money; Ask sends the sheet) and **Calculator › Tools › Finance › Cash flows** (NPV, IRR,
-  payback; a warning when the flows change sign more than once, as there can be several IRRs). `CitedLines` checks
+  payback; a warning when the flows change sign more than once, as there can be several IRRs).
+  (2.64) Every IRR is listed (scanned finely from −50% to +100%), with "judge them by the NPV" when
+  there's more than one and "No real IRR" when there's none; payback simple and discounted.
+  Options takes the carry as a lease/foreign rate, an outright forward or forward points (the
+  second rate backed out as q = r − ln(F/S)/t), rates as continuous or simple ACT/360, and an
+  implied-vol question is checked against the price's no-arbitrage bounds first, saying which it
+  broke rather than clamping. `CitedLines` checks
   each line of a library answer against the passages it cites (words, figures and the
   `Briefs.holdsTogether` rules). (2.63) In chats: a reply to a question that carried library
   passages has each line citing [n] checked against passage n; a line not found there is
   tinted and underlined in the reply, and a card under it names the page, the nearest sentence
   in it and what of the line isn't there (figures first), with the whole passage a tap away.
   The note says it matches words and figures, not sense. Lookups the model makes as a tool
-  while answering aren't checked yet.
+  while answering aren't checked yet. (2.64) The overlap needed is 0.30 of the line's content
+  words (stopwords out, stemmed), so honest paraphrase isn't marked; figures, quotes, denials and
+  hedges stay strict, and a cited lead-in under three content words isn't judged. The note leads
+  with the warning ("1 line not found in its cited page · 3 of 4 match the cited text and
+  figures"); a flagged line carries a "?" after it in the reply and a bar and badge on its card,
+  which is a 48 dp target. Summary lines (`Briefs.holdsTogether`) now follow an anaphor one
+  sentence back ("Gold climbed… It settled at 2,650"), never after a contrast of two things; a
+  comma inside a figure (2,650) no longer splits a clause. A brief synced from another device is
+  held to its own story here (`Briefs.boundTo`): each line's cited sources must be that story's,
+  and must still say it where this device has their text; invisible format characters go.
 - **SlothDesk: Ideas and Calculators.** SlothDesk has three tabs: Strategies, Ideas, Calculators.
   **Ideas:** write an idea before it
   plays out (instrument, direction, entry, stop, target, horizon, thesis, what would prove it
