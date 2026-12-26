@@ -441,6 +441,36 @@ https://arxiv.org/abs/2310.01234
   paper already in Papers with its file isn't added again. The Lobster remembers what it has
   brought (DOIs, arXiv numbers, OpenAlex ids, titles), so a repeating order brings only new papers.
 
+## Markets for SlothDesk (SlothLlama 2.67, SlothLobster 1.44)
+
+SlothDesk › Markets sends a `markets` order: `Markets for SlothDesk: yields positions from 2023-01-01`
+once (three years of history), then `Markets for SlothDesk: yields positions every day at 07:10`
+(a newer daily one replaces the last, as for prices). The Lobster fetches, over HTTPS only:
+
+- `yields`: the US Treasury's daily par yield curve and par real yield curve, one CSV per year
+  (home.treasury.gov), each column found by its header ("1 Mo", "10 Yr");
+- `positions`: the CFTC's yearly Commitments of Traders files (cftc.gov): the disaggregated report
+  for gold 088691, silver 084691, platinum 076651, palladium 075651 and copper 085692, and Traders in
+  Financial Futures for EUR 099741, JPY 097741, GBP 096742, CHF 092741, CAD 090741, AUD 232741 and
+  MXN 095741. Each zip (at most 12 MB) is read in memory: the first entry that is a plain `.txt` or
+  `.csv` name (no folders, no `..`), streamed line by line, uncompressed at most 96 MB, at most 4
+  entries looked at; nothing is written to disk. A daily order fetches positions from Saturday to
+  Monday only (CFTC publishes on Fridays); a backfill always does. At most four years back.
+
+The catch is kind `markets`, file `slothmacro.json`:
+
+```json
+{"format": "slothmacro", "v": 1, "made_at": "2026-12-26T13:10:00Z", "made_by": "SlothLobster 1.44.0",
+ "yields": [{"date": "2026-12-24", "rates": {"1M": 4.30, "2Y": 3.80, "10Y": 4.21, "30Y": 4.55}}],
+ "real":   [{"date": "2026-12-24", "rates": {"5Y": 1.55, "10Y": 1.85, "30Y": 2.20}}],
+ "positions": [{"code": "088691", "date": "2026-12-22", "openInterest": 520000,
+                "groups": {"Managed money": {"long": 210000, "short": 20000}}}]}
+```
+
+SlothLlama checks every row (`Markets.parse`): dates must be real ISO dates, tenors from the
+Treasury's list, rates within −5 to 25%, codes from the list above, groups from the two reports'
+names, counts within 0 to 100 million; anything else is dropped. Files over 8 MB are refused.
+
 ## Status (Lobster → SlothLlama), JSON
 
 ```json

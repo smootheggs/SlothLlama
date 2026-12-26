@@ -223,6 +223,13 @@ Each test starts the whole app, so these tests run with 3 GB and a fresh JVM eve
   save it as a flashcard. Drawer → Dictionary searches by characters, pinyin (`nihao`,
   `ni3 hao3`) or English. Built from CC-CEDICT (CC BY-SA 4.0) with Jyutping from ToJyutping;
   CI fetches both at pinned checksums (`scripts/fetch-dictionary.sh`).
+- **SlothDesk › Markets** (2.67, `MarketsTab`, `MarketsViewModel`, `MarketsStore`, `Markets`):
+  Treasury yields (2Y, 10Y, 30Y with the day's change, 10Y real, breakeven, 2s10s, the curve
+  against a month ago, 10Y nominal and real over half a year) and CFTC positioning (headline
+  group's net, the week's change, the three-year percentile from at least 26 weeks, net as a
+  share of open interest, every group's history). From the Lobster's `markets` catches
+  (SlothLobster 1.44): three years once, then daily; checked row by row on the way in and kept
+  four years in desk/markets.json (not backed up: it's fetched again).
 - **Reading coverage and real examples** (2.66 on screen): language corners in Mandarin,
   Cantonese and French show "x% known · n new" (`EditionViewModel.measure`; Chinese words from
   the dictionary's segmentation, names left out; French words by their Core words dictionary

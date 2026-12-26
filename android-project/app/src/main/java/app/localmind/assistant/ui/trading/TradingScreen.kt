@@ -74,7 +74,7 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 /** SlothDesk's three tabs: the strategies, the idea book, the desk's sums. */
-enum class DeskTab(val label: String) { STRATEGIES("Desk"), IDEAS("Trade ideas"), SUMS("Calculators") }
+enum class DeskTab(val label: String) { STRATEGIES("Desk"), MARKETS("Markets"), IDEAS("Trade ideas"), SUMS("Calculators") }
 
 /** The desk's tabs: the shared [SlothTabs], which scroll rather than wrap on a phone. */
 @Composable
@@ -116,13 +116,15 @@ fun TradingPane(viewModel: TradingViewModel, tab: DeskTab, wide: Boolean, snackb
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         Column(
             Modifier
-                .widthIn(max = if (tab == DeskTab.SUMS && wide) 1200.dp else 760.dp)
+                .widthIn(max = if ((tab == DeskTab.SUMS || tab == DeskTab.MARKETS) && wide) 1200.dp else 760.dp)
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 24.dp)
         ) {
             when (tab) {
                 DeskTab.SUMS -> Calculators(viewModel.inputs, facts, wide, onAsk = askNumbers, onEconometrics = onEconometrics)
+                // (2.67) Yields and positioning, from the Lobster.
+                DeskTab.MARKETS -> app.localmind.assistant.ui.desk.MarketsTab(androidx.hilt.navigation.compose.hiltViewModel(), wide, snackbar, onAsk = askNumbers)
                 else -> IdeasTab(ideas, stats, onNew = viewModel::newIdea, onOpen = { shownId = it.id })
             }
             Spacer(Modifier.height(48.dp))

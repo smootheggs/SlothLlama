@@ -4,6 +4,20 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 2.67.0 — 2026-12-26
+
+**SlothDesk › Markets: US yields and positioning**
+
+- A new Markets tab on SlothDesk. **Yields**: the 2-, 10- and 30-year Treasury yields with the
+  day's change, the 10-year real yield, the breakeven between them and 2s10s, the whole curve
+  against a month ago, and the 10-year nominal and real over half a year. **Positions**: for
+  gold, silver, platinum, palladium, copper and seven currencies, the headline group's net
+  position (managed money for metals, leveraged funds for currencies), the week's change, and
+  where it sits among the last three years' weeks; tap one for every group's history.
+- The Lobster brings them: three years the first time you ask, then every morning (positions
+  at weekends, when the CFTC has published). Ask the Trader sends the numbers as they are.
+- Needs SlothLobster 1.44. Everything in the file is checked on the way in.
+
 ## SlothLobster 1.44.0 — 2026-12-26
 
 **Yields and positioning for SlothDesk**

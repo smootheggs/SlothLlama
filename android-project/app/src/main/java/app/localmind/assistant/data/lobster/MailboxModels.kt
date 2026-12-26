@@ -140,6 +140,8 @@ enum class OrderKind(val id: String, val label: String, val hint: String) {
     SPORTS("sports", "Sports", "Results and fixtures for Sports"),
     /** (1.42) The crowd's prices for World (Polymarket, Kalshi; read only); sent from World, not the order box. Needs SlothLobster 1.10. */
     WORLD("world", "World", "The crowd's prices for World"),
+    /** (2.67) US Treasury yields and CFTC positioning for SlothDesk › Markets; sent from SlothDesk. Needs SlothLobster 1.44. */
+    MARKETS("markets", "Markets", "Yields and positioning for SlothDesk"),
     /** (1.67) A GGUF model from Hugging Face: "owner/repo file.gguf [mmproj.gguf]"; Lobster 1.15 or later. */
     MODEL("model", "Model", "A GGUF model from Hugging Face"),
     /** (2.2) Free papers from OpenAlex and arXiv: a topic, a DOI or an arXiv link; SlothLobster 1.20 or later. */
@@ -149,7 +151,7 @@ enum class OrderKind(val id: String, val label: String, val hint: String) {
         fun of(id: String) = entries.firstOrNull { it.id == id } ?: ASK
 
         /** The kinds you can pick in the Lobster page's order box (Ask now runs as Research, so it isn't offered). */
-        val forOrderBox: List<OrderKind> get() = entries.filter { it != PRICES && it != ASK && it != COVERS && it != EDITION && it != EDITION_TRY && it != FEED_TEST && it != SPORTS && it != WORLD }
+        val forOrderBox: List<OrderKind> get() = entries.filter { it != PRICES && it != ASK && it != COVERS && it != EDITION && it != EDITION_TRY && it != FEED_TEST && it != SPORTS && it != WORLD && it != MARKETS }
     }
 }
 

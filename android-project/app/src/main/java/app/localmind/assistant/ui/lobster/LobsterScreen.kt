@@ -463,7 +463,7 @@ private fun Catch(
     }
     val open: (CaughtItem) -> Unit = { ci ->
         when (ci.item?.kind) {
-            "prices" -> onDesk()
+            "prices", "markets" -> onDesk()
             "sports" -> onSports()
             // (2.16) World is gone: an old order's prices have nowhere to go, so they're only dismissed.
             "world" -> onDismiss(ci)
@@ -491,6 +491,7 @@ internal fun catchLook(c: LobsterCatch): CatchLook {
     val prefix = c.title.substringBefore(" · ", "")
     val kind = when {
         c.kind == "prices" -> "Prices"
+        c.kind == "markets" -> "Markets"
         c.kind == "sports" -> "Results"
         c.kind == "world" -> "The crowd"
         c.kind == "message" || c.kind == "alert" -> "Message"
@@ -504,6 +505,7 @@ internal fun catchLook(c: LobsterCatch): CatchLook {
     val preview = plainPreview(c.text, c.title).lineSequence().firstOrNull { it.isNotBlank() }.orEmpty()
     val detail = when {
         c.kind == "prices" -> "For SlothDesk: it takes them in when you open it"
+        c.kind == "markets" -> "For SlothDesk › Markets: it takes them in when you open it"
         c.kind == "sports" -> "For Sports: it takes them in when you open it"
         c.kind == "world" -> "From an old World order; World has left SlothLlama, so dismiss it"
         kind == "Research" -> "${c.sources.size} source${if (c.sources.size == 1) "" else "s"} · ready to read or ask about offline"
@@ -561,7 +563,7 @@ private fun HeroCatch(ci: CaughtItem, onOpen: (CaughtItem) -> Unit, menu: @Compo
                 }
             }
             Row(Modifier.padding(top = 14.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                SoftButton(when (c.kind) { "prices" -> "Open SlothDesk"; "sports" -> "Open Sports"; "world" -> "Dismiss"; else -> "Read" }, Icons.AutoMirrored.Outlined.MenuBook) { onOpen(ci) }
+                SoftButton(when (c.kind) { "prices", "markets" -> "Open SlothDesk"; "sports" -> "Open Sports"; "world" -> "Dismiss"; else -> "Read" }, Icons.AutoMirrored.Outlined.MenuBook) { onOpen(ci) }
             }
         }
     }
@@ -607,7 +609,7 @@ private fun CatchRow(ci: CaughtItem, onOpen: (CaughtItem) -> Unit, menu: @Compos
 private fun KindMark(kind: String) {
     val (icon, tint) = when (kind) {
         "Research" -> Icons.Outlined.Search to P.Accent
-        "Prices" -> Icons.Outlined.ShowChart to P.Warning
+        "Prices", "Markets" -> Icons.Outlined.ShowChart to P.Warning
         "Message" -> Icons.Outlined.Info to P.Lobster
         "Watch" -> Icons.Outlined.Visibility to P.Lobster
         "Brief" -> Icons.Outlined.Newspaper to P.Lobster
@@ -646,7 +648,7 @@ private fun CatchMenu(
         }
         DropdownMenu(expanded = shown, onDismissRequest = { shown = false }, modifier = Modifier.background(P.Elevated)) {
             val close = { shown = false }
-            if (c != null && c.kind == "prices") {
+            if (c != null && (c.kind == "prices" || c.kind == "markets")) {
                 MenuLine("Open SlothDesk", P.Text) { close(); onDesk() }
             } else if (c != null && c.kind == "sports") {
                 MenuLine("Open Sports", P.Text) { close(); onSports() }
