@@ -23,6 +23,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.*
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -67,19 +68,31 @@ private fun TappableText(text: AnnotatedString, color: Color, lineHeight: TextUn
 fun MarkdownContent(
     content: String,
     modifier: Modifier = Modifier,
-    textColor: Color = P.Text
+    textColor: Color = P.Text,
+    /** (2.62) Lines to mark (a library answer's lines its pages don't hold): tinted and underlined. */
+    marked: List<String> = emptyList()
 ) {
     val blocks = remember(content) { parseMarkdownBlocks(content) }
     val codeBackground = P.Elevated
     val codeColor = P.Text
     val hanScale = LocalChineseScale.current
+    val markStyle = SpanStyle(background = P.Warning.copy(alpha = 0.14f), textDecoration = TextDecoration.Underline)
+    val mark: (AnnotatedString) -> AnnotatedString = { a ->
+        if (marked.isEmpty()) a else {
+            val ranges = app.localmind.assistant.domain.library.CitedLines.rangesIn(a.text, marked)
+            if (ranges.isEmpty()) a else buildAnnotatedString {
+                append(a)
+                ranges.forEach { r -> addStyle(markStyle, r.first, r.last + 1) }
+            }
+        }
+    }
 
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         blocks.forEach { block ->
             when (block) {
                 is MarkdownBlock.Paragraph -> {
                     TappableText(
-                        text = buildAnnotatedMarkdown(block.text, codeBackground, codeColor).scaleHan(hanScale),
+                        text = mark(buildAnnotatedMarkdown(block.text, codeBackground, codeColor).scaleHan(hanScale)),
                         color = textColor,
                         lineHeight = lineHeightFor(block.text, hanScale)
                     )
@@ -97,7 +110,7 @@ fun MarkdownContent(
                     ) {
                         Text("•", color = P.Muted, fontSize = 16.sp, lineHeight = 24.sp)
                         TappableText(
-                            text = buildAnnotatedMarkdown(block.text, codeBackground, codeColor).scaleHan(hanScale),
+                            text = mark(buildAnnotatedMarkdown(block.text, codeBackground, codeColor).scaleHan(hanScale)),
                             color = textColor,
                             lineHeight = lineHeightFor(block.text, hanScale)
                         )

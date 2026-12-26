@@ -49,6 +49,10 @@ Details live elsewhere: `android-project/README.md` (what each part does), `docs
   (Llama 2.62) Japanese: `JapaneseDictionary` (assets/japanese, JMdict/KANJIDIC2 CC BY-SA 4.0) +
   `Deinflect` (rules carry word kinds; suru-verbs by their noun); kana strokes from KanjiVG
   (assets/strokes-ja); `OptionsMath`/`CashFlows` (TVM stays `Tools.tvm`) and `CitedLines` are tested but not wired yet;
+  (Llama 2.63) taps pick Japanese by tutor or nearby kana (`DictionaryViewModel.lookUpEitherAt`);
+  `JapaneseWordSheet`; `MarkdownContent(marked = …)` + `CitedNote` for library replies (passages from
+  the question before, `MessageList.citedBy`); `ModelUpdateCards` on Models (muted repos in the
+  mailbox's prefs); Options in Desk `Calculators`, Cash flows in `ToolsPane`;
   (Lobster 1.41) `FeedHealth` is wired: `Reading(tracked = …)` keeps fetches of the paper's own feeds
   (`Saved.feedLog`), `noteHealth` sets aside (`Saved.feedAside`), a set-aside feed is read but
   returns nothing; release clears its log; `ModelUpdates` runs weekly (`maybeModelUpdates`) and sends a

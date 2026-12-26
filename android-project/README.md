@@ -222,7 +222,13 @@ Each test starts the whole app, so these tests run with 3 GB and a fresh JVM eve
   time (polite, past, te, progressive, negative, want, potential, passive, causative,
   volitional, conditional, i-adjectives), each rule naming the kind of word it leaves, and keeps
   an entry only if JMdict lists it as that kind (a suru-verb by its noun). 行った finds both 行く
-  and 行う; all are kept, most usual first. The entry sheet is still to come.
+  and 行う; all are kept, most usual first. (2.63) **The word sheet**: tap a word in a chat with the
+  Japanese tutor (or, with the general assistant, wherever kana are nearby: `Deinflect.looksJapanese`;
+  kanji alone stay Chinese) or in a Japanese photo. It shows the form you tapped and what it
+  comes from ("食べました · polite"), the reading in kana and romaji, meanings by part of speech
+  in plain words (`JaWords`), the other entries it may be, its kanji (readings, grade, strokes,
+  old JLPT), How to write it in the Japanese form, Listen and Add to flashcards; side by side in
+  landscape (the entry left, kanji and live strokes right).
 - **Stroke order** (1.93). **How to write it** on any word's entry (Dictionary, the bubble's Look
   up, a photo's word) draws each character's strokes in order on a practice grid, the brush
   following each stroke's line, with Replay. About 9,500 simplified and traditional characters
@@ -514,10 +520,18 @@ Each test starts the whole app, so these tests run with 3 GB and a fresh JVM eve
 - (2.62, groundwork) `OptionsMath`: Garman–Kohlhagen price and Greeks (delta, gamma, vega and rho
   per point, theta per day, foreign rho), implied volatility by bisection; `CashFlows`: NPV, IRR
   and effective rates, beside the Calculator's existing BA II Plus solver (`Tools.tvm`, Tools ›
-  Finance), which the same tests check against textbook values. The screens that use them are
-  still to come. `CitedLines` checks
+  Finance), which the same tests check against textbook values. (2.63) On screen: **SlothDesk ›
+  Calculators › Options** (price and Greeks, or the volatility a price implies; spot, strike,
+  days, vol, rate, and a lease/foreign/yield rate, with the forward and how far in or out of the
+  money; Ask sends the sheet) and **Calculator › Tools › Finance › Cash flows** (NPV, IRR,
+  payback; a warning when the flows change sign more than once, as there can be several IRRs). `CitedLines` checks
   each line of a library answer against the passages it cites (words, figures and the
-  `Briefs.holdsTogether` rules); not yet shown in chats.
+  `Briefs.holdsTogether` rules). (2.63) In chats: a reply to a question that carried library
+  passages has each line citing [n] checked against passage n; a line not found there is
+  tinted and underlined in the reply, and a card under it names the page, the nearest sentence
+  in it and what of the line isn't there (figures first), with the whole passage a tap away.
+  The note says it matches words and figures, not sense. Lookups the model makes as a tool
+  while answering aren't checked yet.
 - **SlothDesk: Ideas and Calculators.** SlothDesk has three tabs: Strategies, Ideas, Calculators.
   **Ideas:** write an idea before it
   plays out (instrument, direction, entry, stop, target, horizon, thesis, what would prove it

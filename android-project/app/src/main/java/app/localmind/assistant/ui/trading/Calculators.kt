@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.localmind.assistant.domain.trading.MetalsMath
 import app.localmind.assistant.domain.trading.MetalsMath.WeightUnit
+import app.localmind.assistant.domain.trading.OptionsMath
 import app.localmind.assistant.ui.theme.SlothFonts
 import app.localmind.assistant.ui.theme.SlothPalette as P
 import java.time.LocalDate
@@ -30,7 +31,8 @@ import java.time.temporal.ChronoUnit
 import java.util.Locale
 
 private enum class Calc(val label: String) {
-    FORWARD("Forward"), CURRENCY("Other currency"), LOCAL("Local vs London"), WEIGHTS("Weights"), POSITION("Position")
+    FORWARD("Forward"), CURRENCY("Other currency"), LOCAL("Local vs London"), WEIGHTS("Weights"), POSITION("Position"),
+    OPTIONS("Options")
 }
 
 /** A calculator's inputs and results as label → value, for the screen and for the Trader. */
@@ -86,6 +88,85 @@ private fun calcInputs(calc: Calc, inputs: CalcInputs, facts: DeskFacts?): Sheet
     Calc.LOCAL -> LocalCalc(inputs)
     Calc.WEIGHTS -> WeightsCalc(inputs)
     Calc.POSITION -> PositionCalc(inputs)
+    Calc.OPTIONS -> OptionsCalc(inputs, facts)
+}
+
+/**
+ * (2.62) A European option's price and Greeks, or the volatility a price implies
+ * (Garman–Kohlhagen: the second rate is a metal's lease rate, the foreign currency's rate, or a
+ * dividend yield). Time is days / 365, rates continuously compounded.
+ */
+@Composable
+private fun OptionsCalc(inputs: CalcInputs, facts: DeskFacts?): Sheet? {
+    val put = inputs.get("opt.kind") == "put"
+    val implied = inputs.get("opt.mode") == "implied"
+    val days = inputs.get("opt.days", "30")
+    About("A European option's price and Greeks, or the volatility a price implies. The second rate is the metal's lease rate, the foreign currency's rate for FX, or a stock's dividend yield.")
+    Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Pill("Price and Greeks", selected = !implied, quiet = true, small = true) { inputs.set("opt.mode", "price") }
+        Pill("Implied vol", selected = implied, quiet = true, small = true) { inputs.set("opt.mode", "implied") }
+    }
+    Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Pill("Call", selected = !put, quiet = true, small = true) { inputs.set("opt.kind", "call") }
+        Pill("Put", selected = put, quiet = true, small = true) { inputs.set("opt.kind", "put") }
+    }
+    TwoFields(
+        { Field("Spot", inputs.get("opt.spot"), "", number = true) { inputs.set("opt.spot", it) } },
+        { Field("Strike", inputs.get("opt.strike"), "", number = true) { inputs.set("opt.strike", it) } }
+    )
+    Field("Days to expiry", days, "", number = true) { inputs.set("opt.days", it) }
+    TenorChips(days) { inputs.set("opt.days", it) }
+    if (implied) Field("Option price", inputs.get("opt.premium"), "", number = true) { inputs.set("opt.premium", it) }
+    else Field("Volatility %", inputs.get("opt.vol"), "", number = true) { inputs.set("opt.vol", it) }
+    TwoFields(
+        { BorrowedField("Rate %", inputs, "opt.rate", rateFrom(facts?.usdRate), facts?.usdRate?.let { "3-month T-bill on ${it.date}, from SlothDesk" }) },
+        { Field("Lease / foreign / yield %", inputs.get("opt.q", "0"), "", number = true) { inputs.set("opt.q", it) } }
+    )
+    About("Time value of money and cash flows (NPV, IRR) are in the Calculator, under Tools › Finance.")
+
+    val s = inputs.get("opt.spot").num()?.takeIf { it > 0 } ?: return null
+    val k = inputs.get("opt.strike").num()?.takeIf { it > 0 } ?: return null
+    val d = days.num()?.takeIf { it > 0 } ?: return null
+    val r = (if (inputs.has("opt.rate")) inputs.get("opt.rate") else rateFrom(facts?.usdRate).orEmpty()).rate() ?: return null
+    val q = inputs.get("opt.q", "0").rate() ?: return null
+    val t = d / 365.0
+    val kind = if (put) OptionsMath.Kind.PUT else OptionsMath.Kind.CALL
+    val name = if (put) "Put" else "Call"
+    val inputsOut = mutableListOf("Option" to "European $name", "Spot" to plain(s), "Strike" to plain(k), "Days" to plain(d, 0), "Rate" to pct(r), "Second rate" to pct(q))
+    val results = mutableListOf<Pair<String, String>>()
+    val vol = if (implied) {
+        val premium = inputs.get("opt.premium").num()?.takeIf { it > 0 } ?: return null
+        inputsOut += "Option price" to plain(premium)
+        val v = OptionsMath.impliedVol(kind, premium, s, k, t, r, q)
+            ?: return Sheet("Implied volatility", inputsOut, listOf("Implied volatility" to "none"), "No volatility between 0.1% and 500% gives that price: it may be below the option's intrinsic value or above the spot.")
+        results += "Implied volatility" to "%.2f%%".format(Locale.US, v * 100)
+        v
+    } else {
+        val v = inputs.get("opt.vol").rate()?.takeIf { it > 0 } ?: return null
+        inputsOut += "Volatility" to pct(v)
+        v
+    }
+    val p = OptionsMath.price(kind, s, k, t, r, q, vol)
+    val fwd = OptionsMath.forward(s, t, r, q)
+    val away = (k / fwd - 1) * 100
+    val money = when {
+        kotlin.math.abs(away) < 0.05 -> "at the money"
+        (away > 0) != put -> "%.1f%% out of the money".format(Locale.US, kotlin.math.abs(away))
+        else -> "%.1f%% in the money".format(Locale.US, kotlin.math.abs(away))
+    }
+    if (!implied) results += "$name price" to plain(p.price)
+    results += "Forward" to plain(fwd)
+    results += "Strike against forward" to money
+    results += "Delta" to "%.3f".format(Locale.US, p.delta)
+    results += "Gamma" to "%.4f".format(Locale.US, p.gamma)
+    results += "Vega (per vol point)" to plain(p.vega)
+    results += "Theta (per day)" to "%+,.2f".format(Locale.US, p.theta)
+    results += "Rho (per point)" to plain(p.rho)
+    results += "Second-rate rho (per point)" to plain(p.rhoForeign)
+    return Sheet(
+        if (implied) "Implied volatility" else "Option price and Greeks", inputsOut, results,
+        "Garman–Kohlhagen, European exercise; time is days / 365 and rates are taken as continuously compounded. A guide, not a quote."
+    )
 }
 
 @Composable

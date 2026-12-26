@@ -26,4 +26,14 @@ class CitedLinesUnitTests {
         assertEquals(3, CitedLines.unsupported(c))
         assertNull(c[4].holds)
     }
+
+    @Test
+    fun `a marked line shows what isn't there and where it sits`() {
+        val line = "The minimum Common Equity Tier 1 ratio is 6% [1]."
+        assertEquals("The Basel III framework sets a minimum Common Equity Tier 1 ratio of 4.5% of risk-weighted assets.", CitedLines.nearest(line, passages[0]))
+        assertEquals("6", CitedLines.missing(line, passages[0]).first())
+        val shown = "Basel III sets it at 4.5% [1]. The minimum Common Equity Tier 1 ratio is 6% [1]. Done."
+        val r = CitedLines.rangesIn(shown, listOf("The minimum **Common Equity** Tier 1 ratio is 6% [1]."))
+        assertEquals("The minimum Common Equity Tier 1 ratio is 6% [1].", shown.substring(r.single().first, r.single().last + 1))
+    }
 }

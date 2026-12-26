@@ -1,6 +1,7 @@
 package app.localmind.assistant
 
 import app.localmind.assistant.domain.japanese.Deinflect
+import app.localmind.assistant.domain.japanese.JaWords
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -50,5 +51,22 @@ class JapaneseUnitTests {
     fun `Japanese text is told from other text`() {
         assertTrue("食べるカーテン々".all(Deinflect::isJapanese))
         assertTrue("abc 1。".none(Deinflect::isJapanese))
+        // A tap is Japanese when kana are nearby; kanji alone stay Chinese.
+        assertTrue(Deinflect.looksJapanese("昨日、寿司を食べました。", 5))
+        assertTrue(!Deinflect.looksJapanese("我们今天去吃寿司。", 6))
+        assertTrue(!Deinflect.looksJapanese("寿司\nです", 0))
+    }
+
+    @Test
+    fun `entries read in plain words`() {
+        assertEquals("taberu", JaWords.romaji("たべる"))
+        assertEquals("kitte", JaWords.romaji("きって"))
+        assertEquals("matcha", JaWords.romaji("まっちゃ"))
+        assertEquals("benkyou", JaWords.romaji("べんきょう"))
+        assertEquals("kon'ya", JaWords.romaji("こんや"))
+        assertEquals("koohii", JaWords.romaji("コーヒー"))
+        assertEquals("Ichidan verb · transitive", JaWords.posLine(listOf("v1", "vt")))
+        assertEquals("Godan verb", JaWords.posLine(listOf("v5k")))
+        assertEquals("past · negative", JaWords.reasonsLine(listOf("negative", "past")))
     }
 }

@@ -92,6 +92,7 @@ import app.localmind.assistant.domain.persona.SpeechLanguage
 import app.localmind.assistant.domain.practice.SpeakingCheck
 import app.localmind.assistant.ui.chat.components.LocalWordTapAction
 import app.localmind.assistant.ui.dictionary.DictionaryViewModel
+import app.localmind.assistant.ui.dictionary.JapaneseWordSheet
 import app.localmind.assistant.ui.dictionary.WordLookupSheet
 import app.localmind.assistant.ui.practice.PracticeSentencePicker
 import app.localmind.assistant.ui.practice.SpeakingPracticeSheet
@@ -187,6 +188,7 @@ fun ChatScreen(
     // Dictionary: tap a character in a reply. Practice: repeat a sentence after the tutor.
     val dictionary: DictionaryViewModel = hiltViewModel()
     val lookup by dictionary.lookup.collectAsStateWithLifecycle()
+    val japaneseWord by dictionary.japaneseWord.collectAsStateWithLifecycle()
     val dictionaryMessage by dictionary.message.collectAsStateWithLifecycle()
     val studyLanguage = persona.speech ?: SpeechLanguage.MANDARIN
     var practiseSentences by remember { mutableStateOf<List<String>>(emptyList()) }
@@ -226,9 +228,16 @@ fun ChatScreen(
             dictionary.dismiss()
         }
     }
-    // Chinese dictionary: for the Chinese tutors and the general assistant (not Japanese kanji).
-    val wordTap: ((String, Int) -> Unit)? =
-        dictionary::lookUpAt.takeIf { dictionary.isAvailable && persona.speech?.isChinese != false }
+    // Chinese dictionary for the Chinese tutors; (2.62) the Japanese one for the Japanese tutor;
+    // the general assistant (no study language) picks by the text: kana nearby means Japanese.
+    val wordTap: ((String, Int) -> Unit)? = when {
+        persona.speech == SpeechLanguage.JAPANESE ->
+            if (dictionary.isJapaneseAvailable) { t: String, o: Int -> dictionary.lookUpJapaneseAt(t, o) } else null
+        persona.speech?.isChinese == true -> if (dictionary.isAvailable) { t: String, o: Int -> dictionary.lookUpAt(t, o) } else null
+        persona.speech == null ->
+            if (dictionary.isAvailable || dictionary.isJapaneseAvailable) { t: String, o: Int -> dictionary.lookUpEitherAt(t, o) } else null
+        else -> null
+    }
     val openPractice: (String) -> Unit = { reply ->
         viewModel.stopHandsFree()
         val language = persona.speech ?: SpeechLanguage.MANDARIN
@@ -578,6 +587,14 @@ fun ChatScreen(
             defaultLanguage = StudyLanguage.from(persona.speech),
             onSave = flashcards::add,
             onDismiss = { saveWordsFrom = null }
+        )
+    }
+    japaneseWord?.let { word ->
+        JapaneseWordSheet(
+            word = word,
+            onSpeak = { speaker.speak(it, SpeechLanguage.JAPANESE) },
+            onSave = dictionary::saveJapanese,
+            onDismiss = dictionary::dismiss
         )
     }
     lookup?.let { found ->

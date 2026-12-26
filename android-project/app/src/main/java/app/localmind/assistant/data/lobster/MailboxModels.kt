@@ -101,6 +101,14 @@ data class ModelReady(val repo: String, val files: List<ModelReadyFile>)
 @Serializable
 data class ModelReadyFile(val name: String, val path: String, val size: Long, val sha256: String, val role: String)
 
+/** (2.62) model-update.json in a "model-update" catch: models you brought with a newer file on Hugging Face. */
+@Serializable
+data class ModelUpdateNotice(val checked: Long = 0, val updates: List<ModelUpdateItem> = emptyList())
+
+/** [kind] "CHANGED" (the same file, uploaded again) or "NEW" (a file the repository didn't have); [yours] the file you have. */
+@Serializable
+data class ModelUpdateItem(val repo: String, val path: String, val kind: String, val size: Long, val sha256: String? = null, val yours: String = "")
+
 /** model-list.json in a "model-list" catch: a repository's .gguf files to choose from. */
 @Serializable
 data class ModelListing(val repo: String, val files: List<ModelListedFile>)

@@ -108,7 +108,8 @@ fun PhotoPane(viewModel: PhotoReadViewModel, onAddToNote: (String) -> Unit, modi
                     onCard = viewModel::addCard,
                     onAsk = null,
                     onCopy = { clipboard.setText(AnnotatedString(it)) },
-                    onNote = { viewModel.noteLine()?.let(onAddToNote) }
+                    onNote = { viewModel.noteLine()?.let(onAddToNote) },
+                    onJaCard = viewModel::addJapaneseCard
                 )
                 if (found > 0) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

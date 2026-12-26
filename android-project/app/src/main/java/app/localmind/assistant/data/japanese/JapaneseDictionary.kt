@@ -16,26 +16,29 @@ import java.io.File
 import javax.inject.Inject
 import javax.inject.Singleton
 
-/** (2.63) One sense of a Japanese word: its parts of speech (JMdict's codes) and English glosses. */
+/** (2.62) One sense of a Japanese word: its parts of speech (JMdict's codes) and English glosses. */
 @Serializable
 data class JaSense(val p: List<String> = emptyList(), val g: List<String> = emptyList(), val m: List<String> = emptyList())
 
-/** (2.63) A Japanese dictionary entry: its written forms (most usual first), readings, and senses. */
+/** (2.62) A Japanese dictionary entry: its written forms (most usual first), readings, and senses. */
 data class JaEntry(val id: Long, val kanji: List<String>, val kana: List<String>, val common: Boolean, val senses: List<JaSense>) {
     val headword: String get() = kanji.firstOrNull() ?: kana.first()
 }
 
-/** (2.63) A kanji's readings and meanings, from KANJIDIC2. */
+/** (2.62) A kanji's readings and meanings, from KANJIDIC2. */
 data class JaKanji(val literal: String, val on: List<String>, val kun: List<String>, val meanings: String, val grade: Int, val strokes: Int, val jlpt: Int)
 
-/** (2.63) One entry a tap found: the dictionary form it was found under, the forms undone ("polite", "past"), the entry. */
+/** (2.62) One entry a tap found: the dictionary form it was found under, the forms undone ("polite", "past"), the entry. */
 data class JaHit(val term: String, val reasons: List<String>, val entry: JaEntry)
 
-/** (2.63) What a tap found: the text as met and every entry it may be, most usual first. */
+/** (2.62) What a tap found: the text as met and every entry it may be, most usual first. */
 data class JaLookup(val met: String, val hits: List<JaHit>)
 
+/** (2.62) A word for its sheet: the lookup and the kanji its entries are written in. */
+data class JaWord(val lookup: JaLookup, val kanji: List<JaKanji>)
+
 /**
- * (2.63) The offline Japanese dictionary (assets/japanese/japanese.db, built at build time from
+ * (2.62) The offline Japanese dictionary (assets/japanese/japanese.db, built at build time from
  * JMdict and KANJIDIC2 by scripts/fetch-japanese.sh; CC BY-SA 4.0, EDRDG). Copied out of the APK
  * once, then opened read-only, like the Chinese one. A tap looks for the longest word starting
  * there, its endings undone by [Deinflect] and kept only where the entry is that kind of word.
@@ -87,6 +90,12 @@ class JapaneseDictionary @Inject constructor(@ApplicationContext private val con
         }
     }
 
+    /** (2.62) The word at [offset] with its kanji, for a sheet or a card. */
+    suspend fun wordAt(text: String, offset: Int): JaWord? {
+        val found = lookupAt(text, offset) ?: return null
+        return JaWord(found, kanjiOf(found.hits.joinToString("") { it.entry.headword }))
+    }
+
     /** [word] as met, or what its endings undo to. */
     suspend fun lookup(word: String): JaLookup? {
         val db = database() ?: return null
@@ -135,7 +144,7 @@ class JapaneseDictionary @Inject constructor(@ApplicationContext private val con
         }
 
     companion object {
-        /** (2.63) The Japanese data's attribution (assets/japanese/NOTICE.txt), shown in Settings. */
+        /** (2.62) The Japanese data's attribution (assets/japanese/NOTICE.txt), shown in Settings. */
         fun licenseText(context: Context): String? =
             runCatching { context.assets.open("$ASSET_DIR/NOTICE.txt").bufferedReader().use { it.readText() } }.getOrNull()
 

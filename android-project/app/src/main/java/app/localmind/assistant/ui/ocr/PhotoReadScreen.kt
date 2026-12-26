@@ -73,6 +73,8 @@ import app.localmind.assistant.data.dictionary.DictionaryEntry
 import app.localmind.assistant.domain.ocr.OcrPage
 import app.localmind.assistant.domain.ocr.OcrScript
 import app.localmind.assistant.domain.persona.SpeechLanguage
+import app.localmind.assistant.domain.japanese.JaWords
+import app.localmind.assistant.ui.theme.SlothType
 import app.localmind.assistant.ui.common.Room
 import app.localmind.assistant.ui.common.SlothTopBar
 import app.localmind.assistant.ui.common.room
@@ -108,6 +110,9 @@ fun PhotoReadScreen(viewModel: PhotoReadViewModel, onBack: () -> Unit) {
     val snackbar = remember { SnackbarHostState() }
     val clipboard = LocalClipboardManager.current
     var allText by rememberSaveable { mutableStateOf(false) }
+    // (2.62) A Japanese word's full sheet, from its card's More.
+    var jaSheet by remember { mutableStateOf<app.localmind.assistant.data.japanese.JaWord?>(null) }
+    val jaSpeaker = app.localmind.assistant.ui.speech.rememberTutorSpeaker()
 
     LaunchedEffect(message) {
         message?.let {
@@ -169,7 +174,10 @@ fun PhotoReadScreen(viewModel: PhotoReadViewModel, onBack: () -> Unit) {
                 PhotoWithText(current, page, picked?.let { Triple(it.line, it.start, it.end) }, viewModel::tap, m)
             }
             val word: @Composable () -> Unit = {
-                WordCard(picked, script, style.script, onCard = viewModel::addCard, onAsk = { viewModel.askTutor(aboutWord = true) }, onCopy = copy)
+                WordCard(
+                    picked, script, style.script, onCard = viewModel::addCard, onAsk = { viewModel.askTutor(aboutWord = true) }, onCopy = copy,
+                    onJaCard = viewModel::addJapaneseCard, onJaMore = { jaSheet = it }
+                )
             }
             val text: @Composable () -> Unit = {
                 AllTextCard(lines, script, onAsk = { viewModel.askTutor(aboutWord = false) }, onNotes = viewModel::saveToNotes, onCopy = { copy(page?.text.orEmpty()) })
@@ -212,6 +220,14 @@ fun PhotoReadScreen(viewModel: PhotoReadViewModel, onBack: () -> Unit) {
             }
         }
         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
+    }
+    jaSheet?.let { w ->
+        app.localmind.assistant.ui.dictionary.JapaneseWordSheet(
+            word = w,
+            onSpeak = { jaSpeaker.speak(it, SpeechLanguage.JAPANESE) },
+            onSave = viewModel::addJapaneseCard,
+            onDismiss = { jaSheet = null }
+        )
     }
 }
 
@@ -387,12 +403,32 @@ internal fun WordCard(
     onCard: (DictionaryEntry) -> Unit,
     onAsk: (() -> Unit)?,
     onCopy: (String) -> Unit,
-    onNote: (() -> Unit)? = null
+    onNote: (() -> Unit)? = null,
+    /** (2.62) A Japanese word to flashcards, and its full sheet. */
+    onJaCard: ((app.localmind.assistant.data.japanese.JaEntry) -> Unit)? = null,
+    onJaMore: ((app.localmind.assistant.data.japanese.JaWord) -> Unit)? = null
 ) {
     if (picked == null) return
     Card {
         val entry = picked.lookup?.entries?.firstOrNull()
-        if (entry != null) {
+        val ja = picked.ja?.lookup?.hits?.firstOrNull()
+        if (ja != null) {
+            val e = ja.entry
+            Text(e.headword, color = P.Text, style = SlothType.Display)
+            e.kana.firstOrNull()?.let { k ->
+                Text(if (k == e.headword) JaWords.romaji(k) else "$k · ${JaWords.romaji(k)}", color = P.Accent, style = SlothType.Body)
+            }
+            if (ja.reasons.isNotEmpty()) Text("From ${picked.word} · ${JaWords.reasonsLine(ja.reasons)}", color = P.Muted, style = SlothType.Small)
+            Text(e.senses.flatMap { it.g }.take(3).joinToString("; "), color = P.Text, style = SlothType.Body)
+            Text("Offline dictionary (JMdict)", color = P.Faint, style = SlothType.Small)
+            Actions {
+                if (onNote != null) Pill("Add to note", primary = true, onClick = onNote)
+                if (onJaCard != null) Pill("Add a card", primary = onNote == null) { onJaCard(e) }
+                if (onJaMore != null) Pill("More") { onJaMore(picked.ja!!) }
+                if (onAsk != null) Pill("Ask the tutor", onClick = onAsk)
+                Pill("Copy") { onCopy(picked.word) }
+            }
+        } else if (entry != null) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(entry.headword(chineseScript, SpeechLanguage.MANDARIN), color = P.Text, lineHeight = 24.sp, fontSize = 34.sp)
                 Column {
@@ -417,8 +453,9 @@ internal fun WordCard(
                     script == OcrScript.CHINESE && picked.lookup != null -> picked.lookup.cantoneseReading?.let { "Cantonese $it · not in the dictionary as a word" }
                         ?: "Not in the offline dictionary."
                     script == OcrScript.CHINESE -> "Not in the offline dictionary."
-                    onAsk == null -> "The offline dictionary is for Chinese."
-                    else -> "The offline dictionary is for Chinese; the tutor can explain this one."
+                    script == OcrScript.JAPANESE -> "Not in the offline Japanese dictionary."
+                    onAsk == null -> "The offline dictionaries are for Chinese and Japanese."
+                    else -> "The offline dictionaries are for Chinese and Japanese; the tutor can explain this one."
                 },
                 color = P.Muted, fontSize = 13.sp
             )

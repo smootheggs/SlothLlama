@@ -53,6 +53,7 @@ import androidx.compose.ui.unit.sp
 import app.localmind.assistant.R
 import app.localmind.assistant.domain.model.ChatMessage
 import app.localmind.assistant.domain.model.MessageRole
+import app.localmind.assistant.domain.attachments.Attachments
 import kotlinx.coroutines.launch
 import app.localmind.assistant.ui.theme.SlothPalette as P
 
@@ -110,6 +111,19 @@ fun MessageList(
                 modifier = Modifier.fillMaxSize()
             )
         } else {
+            // (2.62) Each reply's library passages: those of the question before it.
+            val citedBy = remember(messages) {
+                val out = HashMap<String, List<app.localmind.assistant.domain.attachments.LibraryPassage>>()
+                var last: List<app.localmind.assistant.domain.attachments.LibraryPassage> = emptyList()
+                for (m in messages) {
+                    if (m.role == MessageRole.USER) {
+                        last = if (m.content.contains("<library>")) Attachments.parse(m.content).library else emptyList()
+                    } else if (m.role == MessageRole.ASSISTANT && last.isNotEmpty()) {
+                        out[m.id] = last
+                    }
+                }
+                out
+            }
             LazyColumn(
                 state = listState,
                 modifier = Modifier.fillMaxSize(),
@@ -119,6 +133,7 @@ fun MessageList(
                 itemsIndexed(messages, key = { _, msg -> msg.id }) { index, message ->
                     val isLatestAssistant = index == messages.indexOfLast { it.role == MessageRole.ASSISTANT }
                     MessageBubble(
+                        cited = if (message.role == MessageRole.ASSISTANT) citedBy[message.id].orEmpty() else emptyList(),
                         message = message,
                         isLatestAssistantMessage = isLatestAssistant,
                         onEditUserMessage = onEditUserMessage,

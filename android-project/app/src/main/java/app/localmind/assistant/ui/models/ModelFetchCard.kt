@@ -98,7 +98,9 @@ fun LobsterFetchCard() {
             }
         }
     }
-    if (s.pending.isEmpty() && s.arrived.isEmpty() && s.progress == null) return
+    // (2.62) Notices of newer files have their own card at the top of the page.
+    val arrived = s.arrived.filter { it.update == null }
+    if (s.pending.isEmpty() && arrived.isEmpty() && s.progress == null) return
     Spacer(Modifier.height(12.dp))
     SlothCard {
         SectionLabel("Fetches", Modifier.padding(bottom = 6.dp))
@@ -125,7 +127,7 @@ fun LobsterFetchCard() {
                 )
             }
         }
-        s.arrived.forEach { mc ->
+        arrived.forEach { mc ->
             mc.ready?.let { ready ->
                 val main = ready.files.firstOrNull { it.role == "model" } ?: ready.files.first()
                 val importing = s.importing?.takeIf { it.first == mc.fileName }
@@ -173,6 +175,66 @@ fun LobsterFetchCard() {
         }
     }
 }
+
+/**
+ * (2.62) The Lobster's notices that a model you brought has a newer file on Hugging Face: the
+ * same file uploaded again, or a new one in its repository. Nothing has been downloaded; Fetch
+ * it sends an ordinary model order (Wi-Fi, checked against the SHA-256 Hugging Face publishes).
+ */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+fun ModelUpdateCards() {
+    val vm: ModelFetchViewModel = hiltViewModel()
+    val s by vm.state.collectAsStateWithLifecycle()
+    val notices = s.arrived.filter { it.update != null }
+    if (notices.isEmpty()) return
+    val sent = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(listOf<String>()) }
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        notices.forEach { mc ->
+            val items = mc.update?.updates.orEmpty()
+            // Everything in it was from repositories you muted: it goes.
+            if (items.isEmpty()) {
+                LaunchedEffect(mc.fileName) { vm.dismiss(mc) }
+                return@forEach
+            }
+            SlothCard(borderColor = P.Accent.copy(alpha = 0.45f)) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("From the Lobster · " + noticeDay(mc.catch.createdAt), style = SlothType.Small, color = P.Accent)
+                    items.forEach { u ->
+                        val key = "${u.repo}|${u.path}"
+                        val name = u.path.substringAfterLast('/')
+                        val model = u.repo.substringAfterLast('/').removeSuffix("-GGUF").removeSuffix("-gguf")
+                        Text(
+                            if (u.kind == "CHANGED") "$model has a newer file" else "The $model repository lists a new file",
+                            style = SlothType.Heading, color = P.Text
+                        )
+                        Text(
+                            if (u.kind == "CHANGED") "$name was replaced on Hugging Face (its SHA-256 changed). Yours still works."
+                            else "$name is new since you brought ${u.yours.substringAfterLast('/').ifBlank { "your file" }}. The Lobster hasn't fetched it.",
+                            style = SlothType.Body, color = P.Muted
+                        )
+                        Text("${ModelLibrary.formatBytes(u.size)} · ${u.repo} · on Wi-Fi, in slices", style = SlothType.Small, color = P.Faint)
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            if (key in sent.value) Text("Sent to the Lobster", style = SlothType.Small, color = P.Accent, modifier = Modifier.padding(vertical = 12.dp))
+                            else SlothButton("Fetch it", primary = true) {
+                                vm.fetchUpdate(u)
+                                sent.value = sent.value + key
+                                if (items.size == 1) vm.dismiss(mc)
+                            }
+                            SlothButton("Stop telling me about this repository") { vm.mute(mc, u.repo) }
+                        }
+                    }
+                    SlothButton("Not now") { vm.dismiss(mc) }
+                    Text("Checked weekly. A fetch is checked against Hugging Face's SHA-256, as always.", style = SlothType.Small, color = P.Faint)
+                }
+            }
+        }
+    }
+}
+
+/** "Tue 24 Dec" for when a notice was sent (nothing for an undated one). */
+private fun noticeDay(at: Long): String =
+    if (at <= 0) "" else java.text.SimpleDateFormat("EEE d MMM", java.util.Locale.getDefault()).format(java.util.Date(at))
 
 /** A repository or file path: monospaced, no capitals or autocorrect, one line. */
 @Composable

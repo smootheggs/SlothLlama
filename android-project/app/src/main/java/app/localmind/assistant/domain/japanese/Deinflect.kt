@@ -1,7 +1,7 @@
 package app.localmind.assistant.domain.japanese
 
 /**
- * (2.63) A Japanese word as you meet it (食べました, 書いて, 高くなかった) taken back to the forms a
+ * (2.62) A Japanese word as you meet it (食べました, 書いて, 高くなかった) taken back to the forms a
  * dictionary lists (食べる, 書く, 高い), as Yomichan-style readers do: endings are undone one rule
  * at a time, each rule saying what kind of word it leaves (an ichidan verb, a godan verb, an
  * i-adjective…), so a chain like 食べたくない → 食べたい → 食べる only follows rules that fit. The
@@ -151,6 +151,21 @@ object Deinflect {
                 (kind and ADJ_I != 0 && (p == "adj-i" || p == "adj-ix"))
         }
     }
+
+    /**
+     * Whether a tap at [offset] in [text] is in Japanese rather than Chinese: kana nearby (within
+     * [NEAR] characters, the same line). Kanji alone can't tell the two apart.
+     */
+    fun looksJapanese(text: String, offset: Int): Boolean {
+        if (offset !in text.indices) return false
+        var from = offset
+        while (from > 0 && offset - from < NEAR && text[from - 1] != '\n') from--
+        var to = offset
+        while (to < text.length && to - offset < NEAR && text[to] != '\n') to++
+        return (from until to).any { text[it] in '\u3041'..'\u3096' || text[it] in '\u30a1'..'\u30fa' }
+    }
+
+    private const val NEAR = 24
 
     /** Whether [c] can be part of a Japanese word (kana, kanji, the long-vowel mark, 々). */
     fun isJapanese(c: Char): Boolean =

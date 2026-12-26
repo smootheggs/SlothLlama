@@ -64,6 +64,8 @@ import app.localmind.assistant.domain.model.ChatMessage
 import app.localmind.assistant.domain.model.MessageRole
 import app.localmind.assistant.domain.model.MessageStatus
 import app.localmind.assistant.domain.attachments.Attachments
+import app.localmind.assistant.domain.attachments.LibraryPassage
+import app.localmind.assistant.domain.library.CitedLines
 import app.localmind.assistant.ui.common.AppMessages
 import app.localmind.assistant.ui.speech.LocalSpeakAction
 import app.localmind.assistant.ui.study.LocalSaveWordAction
@@ -89,7 +91,9 @@ fun MessageBubble(
     onEditUserMessage: (ChatMessage) -> Unit,
     onRegenerate: () -> Unit,
     onRetry: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /** (2.62) The library passages the question carried: the reply's [1], [2]… are checked against them. */
+    cited: List<LibraryPassage> = emptyList()
 ) {
     when (message.role) {
         MessageRole.USER -> UserMessageBubble(message, onEdit = { onEditUserMessage(message) }, modifier = modifier)
@@ -98,7 +102,8 @@ fun MessageBubble(
             isLatest = isLatestAssistantMessage,
             onRegenerate = onRegenerate,
             onRetry = onRetry,
-            modifier = modifier
+            modifier = modifier,
+            cited = cited
         )
         MessageRole.SYSTEM -> SystemDirectiveNotice(message, modifier)
         MessageRole.TOOL -> ToolInvocationNotice(message, modifier)
@@ -152,7 +157,8 @@ fun AssistantMessageBubble(
     isLatest: Boolean,
     onRegenerate: () -> Unit,
     onRetry: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    cited: List<LibraryPassage> = emptyList()
 ) {
     val context = LocalContext.current
     val speak = LocalSpeakAction.current
@@ -169,6 +175,11 @@ fun AssistantMessageBubble(
     // (1.65) What the model looked up while answering, and saves it offered, ride in the text.
     val parsed = remember(message.content) { Attachments.parse(message.content) }
     val replyText = if (parsed.tools.isEmpty() && parsed.proposals.isEmpty()) message.content else parsed.text
+    // (2.62) A finished reply citing the library, held to its passages line by line.
+    val checked = remember(replyText, cited, message.status) {
+        if (cited.isEmpty() || message.status != MessageStatus.COMPLETE) emptyList() else CitedLines.check(replyText, cited.map { it.text })
+    }
+    val markedLines = remember(checked) { checked.filter { it.holds == false }.map { it.text } }
 
     Column(modifier.fillMaxWidth().padding(top = 8.dp, bottom = 8.dp)) {
         when (message.status) {
@@ -201,8 +212,9 @@ fun AssistantMessageBubble(
                 } else {
                     SelectionContainer {
                         // (1.60) LaTeX in a reply shown as plain maths: $\sin(x)$ → sin(x).
-                        MarkdownContent(content = remember(replyText) { PlainMaths.text(replyText) })
+                        MarkdownContent(content = remember(replyText) { PlainMaths.text(replyText) }, marked = markedLines)
                     }
+                    CitedNote(checked, cited, message.id)
                 }
                 parsed.proposals.forEach { p ->
                     Suggestion(p, enabled = message.status == MessageStatus.COMPLETE && onProposal != null) { save ->

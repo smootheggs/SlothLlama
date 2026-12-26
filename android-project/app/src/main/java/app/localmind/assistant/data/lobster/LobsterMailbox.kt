@@ -46,7 +46,9 @@ data class ModelCatch(
     val catch: LobsterCatch,
     val ready: ModelReady?,
     val listing: ModelListing?,
-    val problem: String? = null
+    val problem: String? = null,
+    /** (2.62) A notice of newer files (never a download), its repositories you muted left out. */
+    val update: ModelUpdateNotice? = null
 )
 
 /** A catch file, read and decrypted (or not readable yet). */
@@ -518,9 +520,19 @@ class LobsterMailbox @Inject constructor(
     /** A model catch read: its JSON must parse and name only plain .gguf files, or it's left as an ordinary catch. */
     private fun modelCatch(ci: CaughtItem): ModelCatch? {
         val c = ci.item ?: return null
-        if (c.kind != MODEL && c.kind != MODEL_LIST) return null
+        if (c.kind != MODEL && c.kind != MODEL_LIST && c.kind != MODEL_UPDATE) return null
         val raw = c.fileBase64?.let { runCatching { String(android.util.Base64.decode(it, android.util.Base64.DEFAULT), Charsets.UTF_8) }.getOrNull() }
             ?: return null
+        if (c.kind == MODEL_UPDATE) {
+            // (2.62) Only plain repositories and .gguf paths, as an order would take them.
+            val notice = runCatching { json.decodeFromString(ModelUpdateNotice.serializer(), raw) }.getOrNull() ?: return null
+            val muted = mutedModelRepos()
+            val items = notice.updates.filter { u ->
+                ModelOrder.repo(u.repo) == u.repo && u.path.isNotEmpty() && ModelOrder.path(u.path) == u.path &&
+                    (u.kind == "CHANGED" || u.kind == "NEW") && u.size > 0 && (u.sha256 == null || ModelOrder.isSha256(u.sha256)) && u.repo !in muted
+            }.map { it.copy(yours = it.yours.takeIf { y -> ModelOrder.path(y) == y }.orEmpty()) }.take(10)
+            return ModelCatch(ci.fileName, c, null, null, update = notice.copy(updates = items))
+        }
         return if (c.kind == MODEL) {
             val ready = runCatching { json.decodeFromString(ModelReady.serializer(), raw) }.getOrNull() ?: return null
             if (ready.files.isEmpty() || ready.files.any { !safeModelName(it.name) || !ModelOrder.isSha256(it.sha256) || it.size <= 0 }) return null
@@ -529,6 +541,15 @@ class LobsterMailbox @Inject constructor(
             val listing = runCatching { json.decodeFromString(ModelListing.serializer(), raw) }.getOrNull() ?: return null
             ModelCatch(ci.fileName, c, null, listing.copy(files = listing.files.filter { it.path.length < 300 && it.path.endsWith(".gguf", true) }.take(80)))
         }
+    }
+
+    /** (2.62) Repositories whose newer files you asked not to be told about. */
+    fun mutedModelRepos(): Set<String> = prefs.getStringSet(KEY_MUTED_REPOS, emptySet()).orEmpty()
+
+    /** (2.62) No more notices of newer files from [repo]. */
+    suspend fun muteModelRepo(repo: String) = withContext(io) {
+        prefs.edit().putStringSet(KEY_MUTED_REPOS, (mutedModelRepos() + repo).toSet()).apply()
+        refreshLocked()
     }
 
     /** The Lobster's "couldn't do this" note for a model order, shown with the fetches. */
@@ -612,6 +633,7 @@ class LobsterMailbox @Inject constructor(
         private const val KEY_FOLDER = "folder"
         private const val KEY_SENT = "sent"
         private const val KEY_DONE = "done"
+        private const val KEY_MUTED_REPOS = "muted_model_repos"
         private const val KEY_NOTIFIED = "notified"
         private const val KEY_KEPT = "kept_files"
         /** The catch kind of the Lobster's covers for SlothBooks. */
@@ -626,6 +648,8 @@ class LobsterMailbox @Inject constructor(
         /** (1.67) A model the Lobster brought, and a repository's list of them; and where they're left. */
         const val MODEL = "model"
         const val MODEL_LIST = "model-list"
+        /** (2.62) A newer file for a model the Lobster brought; Lobster 1.40 or later. */
+        const val MODEL_UPDATE = "model-update"
         const val MODELS = "models"
         private const val MAX_COVERS = 200
         private const val MAX_KEPT_IDS = 200

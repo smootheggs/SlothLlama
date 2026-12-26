@@ -137,6 +137,10 @@ fun ModelsScreen(viewModel: ModelsViewModel, onBack: () -> Unit, onBenchmark: ()
             }
         )
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+            // (2.62) Whether the Lobster has told of a newer model file (same view model as the card).
+            val fetchVm: ModelFetchViewModel = androidx.hilt.navigation.compose.hiltViewModel()
+            val fetchState by fetchVm.state.collectAsStateWithLifecycle()
+            val hasNotice = fetchState.arrived.any { it.update != null }
             // One column in portrait; two side by side in landscape.
             LazyVerticalGrid(
                 columns = GridCells.Adaptive(minSize = 440.dp),
@@ -147,6 +151,8 @@ fun ModelsScreen(viewModel: ModelsViewModel, onBack: () -> Unit, onBenchmark: ()
             ) {
                 // (1.71) What you came for first: the models on this tablet. Then adding one, from a
                 // file or through the Lobster, as one card; then the engine and voice, folded shut.
+                // (2.62) A newer file for a model you have, from the Lobster: shown first, and only when there is one.
+                if (hasNotice) item(span = { GridItemSpan(maxLineSpan) }) { ModelUpdateCards() }
                 if (state.models.isEmpty()) {
                     item(span = { GridItemSpan(maxLineSpan) }) { GettingStartedCard() }
                 } else {

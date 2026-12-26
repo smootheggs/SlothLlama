@@ -42,6 +42,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.localmind.assistant.domain.calc.CashFlows
 import app.localmind.assistant.domain.calc.Tools
 import app.localmind.assistant.domain.math.MathEngine
 import app.localmind.assistant.domain.tools.Units
@@ -56,7 +57,7 @@ enum class CalcTool(val label: String, val line: String) {
     SOLVE("Solve", "an equation in x in a range, or up to four linear equations together"),
     STATS("Statistics", "a list's mean, median, spread and quartiles; a straight-line fit for pairs"),
     PROBABILITY("Probability", "normal (and its inverse), binomial and Poisson chances"),
-    FINANCE("Finance", "time value of money: N, I/Y, PV, PMT, FV, as on a BA II Plus"),
+    FINANCE("Finance", "time value of money: N, I/Y, PV, PMT, FV, as on a BA II Plus; cash flows: NPV, IRR"),
     UNITS("Units and constants", "conversions (troy ounces included) and the physical constants")
 }
 
@@ -384,6 +385,45 @@ private fun ProbabilityForm() {
 
 @Composable
 private fun FinanceForm() {
+    var mode by rememberSaveable { mutableStateOf(0) }
+    Choice(listOf("Time value", "Cash flows"), mode) { mode = it }
+    if (mode == 0) TvmForm() else CashFlowsForm()
+}
+
+/**
+ * (2.62) A cash-flow worksheet, as on a BA II Plus's CF key: one flow a period, the first now;
+ * NPV at a rate, IRR, and when the running total turns positive.
+ */
+@Composable
+private fun CashFlowsForm() {
+    var text by rememberSaveable { mutableStateOf("-1000\n300\n400\n500") }
+    var rate by rememberSaveable { mutableStateOf("10") }
+    Note("One flow a period, the first now. Money you pay is negative. One a line, or separated by commas.")
+    Field("Flows", text, { text = it }, lines = 5, hint = "-1000\n300\n400\n500")
+    Field("Discount rate % per period", rate, { rate = it })
+    val parts = text.split('\n', ',', ';').map { it.trim() }.filter { it.isNotEmpty() }
+    val flows = parts.map { Tools.number(it) }
+    when {
+        parts.isEmpty() -> Unit
+        flows.any { it == null } -> Note("Each flow must be a number (a sum like 300*4 is fine).", P.Warning)
+        flows.size < 2 -> Note("Give at least two flows: what it costs now and what comes back.", P.Warning)
+        else -> {
+            val cf = flows.map { it!! }
+            val r = Tools.number(rate)
+            val irr = CashFlows.irr(cf)
+            Card {
+                if (r != null) Answer("NPV at ${f(r, 6)}%", f(CashFlows.npv(r / 100, cf), 10))
+                Answer("IRR", irr?.let { f(it * 100, 6) + "%" } ?: "none")
+                Answer("Payback", CashFlows.payback(cf)?.let { "in period $it" } ?: "never")
+            }
+            if (CashFlows.signChanges(cf) > 1 && irr != null) Note("These flows change sign more than once, so there can be more than one IRR; this is the lowest above −99%.", P.Warning)
+            if (irr == null) Note("No IRR: the flows need both money paid and money back, and a rate between −99% and 1,000% that makes them net to nothing.")
+        }
+    }
+}
+
+@Composable
+private fun TvmForm() {
     val values = Tools.Tvm.entries.associateWith { e -> rememberSaveable(e.name) { mutableStateOf(when (e) { Tools.Tvm.N -> "360"; Tools.Tvm.RATE -> "6/12"; Tools.Tvm.PV -> "200000"; Tools.Tvm.PMT -> ""; Tools.Tvm.FV -> "0" }) } }
     var begin by rememberSaveable { mutableStateOf(false) }
     var problem by rememberSaveable { mutableStateOf<String?>(null) }

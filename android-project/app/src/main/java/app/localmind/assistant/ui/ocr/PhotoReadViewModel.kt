@@ -8,6 +8,10 @@ import app.localmind.assistant.data.ask.AskInbox
 import app.localmind.assistant.data.ask.LaunchRequest
 import app.localmind.assistant.data.attachments.AttachmentStore
 import app.localmind.assistant.data.dictionary.ChineseDictionary
+import app.localmind.assistant.data.japanese.JaEntry
+import app.localmind.assistant.data.japanese.JaWord
+import app.localmind.assistant.data.japanese.JapaneseDictionary
+import app.localmind.assistant.domain.japanese.Deinflect
 import app.localmind.assistant.data.dictionary.DictionaryEntry
 import app.localmind.assistant.data.dictionary.WordLookup
 import app.localmind.assistant.data.ocr.TextReader
@@ -35,7 +39,7 @@ import javax.inject.Inject
 data class ReadLine(val text: String, val reading: String, val gloss: String)
 
 /** What a tap picked: the characters [start, end) of line [line], and what the dictionary says. */
-data class Picked(val line: Int, val start: Int, val end: Int, val word: String, val lookup: WordLookup?)
+data class Picked(val line: Int, val start: Int, val end: Int, val word: String, val lookup: WordLookup?, val ja: JaWord? = null)
 
 /**
  * Read a photo (1.64): the camera or a picked photo, its text found on the device, a tap on a
@@ -46,6 +50,8 @@ data class Picked(val line: Int, val start: Int, val end: Int, val word: String,
 class PhotoReadViewModel @Inject constructor(
     private val reader: TextReader,
     private val dictionary: ChineseDictionary,
+    /** (2.62) For words in Japanese photos. */
+    private val japanese: JapaneseDictionary,
     private val flashcards: FlashcardRepository,
     private val notes: NotesStore,
     private val attachments: AttachmentStore,
@@ -168,6 +174,12 @@ class PhotoReadViewModel @Inject constructor(
                 val len = lookup?.word?.length?.coerceAtLeast(1) ?: 1
                 val end = (hit.offset + len).coerceAtMost(text.length)
                 _picked.value = Picked(hit.line, hit.offset, end, text.substring(hit.offset, end), lookup)
+            } else if (_script.value == OcrScript.JAPANESE && Deinflect.isJapanese(text[hit.offset]) && japanese.isAvailable) {
+                // (2.62) The Japanese word starting there, its endings undone.
+                val word = runCatching { japanese.wordAt(text, hit.offset) }.getOrNull()
+                val len = word?.lookup?.met?.length?.coerceAtLeast(1) ?: 1
+                val end = (hit.offset + len).coerceAtMost(text.length)
+                _picked.value = Picked(hit.line, hit.offset, end, text.substring(hit.offset, end), null, word)
             } else {
                 val range = OcrText.wordAt(text, hit.offset) ?: (hit.offset..hit.offset)
                 _picked.value = Picked(hit.line, range.first, range.last + 1, text.substring(range.first, range.last + 1), null)
@@ -192,9 +204,26 @@ class PhotoReadViewModel @Inject constructor(
         }
     }
 
+    /** (2.62) A Japanese word from the photo to flashcards, with the line it was in. */
+    fun addJapaneseCard(entry: JaEntry) {
+        viewModelScope.launch {
+            val added = flashcards.add(
+                language = StudyLanguage.JAPANESE,
+                term = entry.headword,
+                pronunciation = entry.kana.firstOrNull().orEmpty(),
+                meaning = entry.senses.flatMap { it.g }.take(3).joinToString("; "),
+                example = _picked.value?.let { p -> _page.value?.lines?.getOrNull(p.line)?.text }.orEmpty().take(120)
+            )
+            _message.value = if (added) "Added to flashcards" else "Already in your flashcards"
+        }
+    }
+
     /** (1.87) The picked word as a line for a note: "麻婆豆腐 má pó dòu fu — mapo tofu", or the word alone. */
     fun noteLine(): String? {
         val p = _picked.value ?: return null
+        p.ja?.lookup?.hits?.firstOrNull()?.entry?.let { e ->
+            return "${e.headword} ${e.kana.firstOrNull().orEmpty()} — ${e.senses.flatMap { it.g }.take(2).joinToString("; ")}".trim()
+        }
         val entry = p.lookup?.entries?.firstOrNull() ?: return p.word
         return "${entry.headword(style.value.script, SpeechLanguage.MANDARIN)} ${entry.reading(SpeechLanguage.MANDARIN)} — ${entry.definitions.take(2).joinToString("; ")}".trim()
     }

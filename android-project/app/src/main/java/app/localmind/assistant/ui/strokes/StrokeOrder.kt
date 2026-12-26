@@ -87,14 +87,16 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.practiceGrid(color:
  */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-fun StrokeOrder(text: String, modifier: Modifier = Modifier, size: Dp = 200.dp) {
+fun StrokeOrder(text: String, modifier: Modifier = Modifier, size: Dp = 200.dp, japanese: Boolean = false) {
     val context = LocalContext.current
     val data = remember { StrokeData.get(context) }
     val chars = remember(text) {
-        text.codePoints().toArray().map { String(Character.toChars(it)) }.filter(Strokes::isHan).distinct().take(8)
+        // (2.62) In Japanese, kana too, and kanji in their Japanese form.
+        text.codePoints().toArray().map { String(Character.toChars(it)) }
+            .filter { Strokes.isHan(it) || (japanese && Strokes.isKana(it)) }.distinct().take(8)
     }
     if (chars.isEmpty()) return
-    if (!data.isAvailable) {
+    if (!data.isAvailable && !(japanese && data.hasJapanese)) {
         Text("Stroke order isn't in this build: it comes with the next one made by CI.", style = SlothType.Small, color = P.Faint, modifier = modifier)
         return
     }
@@ -107,18 +109,18 @@ fun StrokeOrder(text: String, modifier: Modifier = Modifier, size: Dp = 200.dp) 
             SlothChip("Watch", on = !writing) { writing = false }
             SlothChip("Write", on = writing) { writing = true }
         }
-        if (writing) WriteCanvas(chosen, data, size) else StrokeCanvas(chosen, data, size)
+        if (writing) WriteCanvas(chosen, data, size, japanese) else StrokeCanvas(chosen, data, size, japanese)
     }
 }
 
 @Composable
-private fun StrokeCanvas(char: String, data: StrokeData, size: Dp) {
+private fun StrokeCanvas(char: String, data: StrokeData, size: Dp, japanese: Boolean) {
     var strokes by remember(char) { mutableStateOf<CharStrokes?>(null) }
     var missing by remember(char) { mutableStateOf(false) }
     var replay by remember(char) { mutableIntStateOf(0) }
     val progress = remember(char) { Animatable(0f) }
     LaunchedEffect(char) {
-        strokes = data.of(char)
+        strokes = data.of(char, japanese)
         missing = strokes == null
     }
     LaunchedEffect(strokes, replay) {
@@ -188,6 +190,7 @@ private fun StrokeCanvas(char: String, data: StrokeData, size: Dp) {
             }
             Text(
                 if (Strokes.isKana(char)) "Stroke data: KanjiVG (CC BY-SA 3.0)"
+                else if (japanese) "Stroke data: KanjiVG (CC BY-SA 3.0), or Make Me a Hanzi where it has no Japanese form"
                 else "Stroke data: Make Me a Hanzi, from Arphic's fonts (Arphic Public License)",
                 style = SlothType.Small, color = P.Faint
             )
@@ -201,13 +204,13 @@ private fun StrokeCanvas(char: String, data: StrokeData, size: Dp) {
  * check is forgiving on purpose ([Strokes.matches]): it's about order and direction.
  */
 @Composable
-private fun WriteCanvas(char: String, data: StrokeData, size: Dp) {
+private fun WriteCanvas(char: String, data: StrokeData, size: Dp, japanese: Boolean) {
     var strokes by remember(char) { mutableStateOf<CharStrokes?>(null) }
     var next by remember(char) { mutableIntStateOf(0) }
     var misses by remember(char) { mutableIntStateOf(0) }
     var hint by remember(char) { mutableStateOf(false) }
     val drawn = remember(char) { androidx.compose.runtime.mutableStateListOf<Offset>() }
-    LaunchedEffect(char) { strokes = data.of(char) }
+    LaunchedEffect(char) { strokes = data.of(char, japanese) }
     LaunchedEffect(hint) {
         if (hint) {
             delay(1_200)

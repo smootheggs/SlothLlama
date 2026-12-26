@@ -45,6 +45,17 @@ object CashFlows {
         return null
     }
 
+    /** The first period by whose end the running total of [flows] is no longer negative; null if it never is. */
+    fun payback(flows: List<Double>): Int? {
+        var total = 0.0
+        flows.forEachIndexed { i, c -> total += c; if (i > 0 && total >= 0 && flows.take(i).sum() < 0) return i }
+        return null
+    }
+
+    /** How many times [flows] change sign (zeros skipped): more than one, and there may be more than one IRR. */
+    fun signChanges(flows: List<Double>): Int =
+        flows.filter { it != 0.0 }.zipWithNext().count { (a, b) -> (a < 0) != (b < 0) }
+
     /** A yearly rate as an effective one, compounded [perYear] times (12 for monthly). */
     fun effective(nominal: Double, perYear: Int): Double = (1 + nominal / max(1, perYear)).pow(max(1, perYear)) - 1
 }

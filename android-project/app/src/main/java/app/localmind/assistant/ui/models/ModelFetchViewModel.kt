@@ -118,4 +118,18 @@ class ModelFetchViewModel @Inject constructor(
     }
 
     fun clearMessage() = local.update { it.copy(message = null) }
+
+    /** (2.62) A newer file fetched: an ordinary model order, checked as every one is. */
+    fun fetchUpdate(item: app.localmind.assistant.data.lobster.ModelUpdateItem) {
+        send(item.repo, item.path, "")
+    }
+
+    /** (2.62) No more notices about [repo]; this one goes. */
+    fun mute(mc: ModelCatch, repo: String) {
+        viewModelScope.launch {
+            runCatching { mailbox.muteModelRepo(repo) }
+            runCatching { mailbox.doneWithModel(mc, deleteFiles = false) }
+            local.update { it.copy(message = "You won't be told about newer files in $repo") }
+        }
+    }
 }

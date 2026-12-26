@@ -53,5 +53,9 @@ class OptionsMathUnitTests {
         assertEquals(-21.04, CashFlows.npv(0.10, listOf(-1000.0, 300.0, 400.0, 500.0)), 0.01)
         assertNull(CashFlows.irr(listOf(100.0, 50.0)))
         assertEquals(0.0617, CashFlows.effective(0.06, 12), 1e-4)
+        assertEquals(3, CashFlows.payback(listOf(-1000.0, 300.0, 400.0, 500.0)))
+        assertNull(CashFlows.payback(listOf(-1000.0, 300.0)))
+        assertEquals(1, CashFlows.signChanges(listOf(-1000.0, 300.0, 0.0, 500.0)))
+        assertEquals(2, CashFlows.signChanges(listOf(-100.0, 230.0, -132.0)))
     }
 }

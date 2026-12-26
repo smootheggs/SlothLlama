@@ -39,4 +39,34 @@ object CitedLines {
 
     /** How many of a reply's cited lines don't hold. */
     fun unsupported(checked: List<Checked>): Int = checked.count { it.holds == false }
+
+    /** (2.62) The sentence of [passage] nearest [line], to show beside a marked line. */
+    fun nearest(line: String, passage: String): String {
+        val said = CITE.replace(line, "")
+        return passage.split(Regex("(?<=[.!?。！？])\\s+")).map { it.trim() }.filter { it.isNotEmpty() }
+            .maxByOrNull { Briefs.overlap(said, it) }?.take(MAX_SHOWN).orEmpty()
+    }
+
+    /** (2.62) What of [line] isn't in [passage]: its figures first, then up to four of its words. */
+    fun missing(line: String, passage: String): List<String> {
+        val said = CITE.replace(line, "")
+        val figures = Briefs.numbers(said) - Briefs.numbers(passage)
+        val have = Briefs.words(passage)
+        val words = Briefs.words(said).filter { it !in have }.take(4)
+        return figures.toList() + words
+    }
+
+    /**
+     * (2.62) Where each of [lines] sits in [shown] (the reply as the screen shows it, markdown
+     * markers gone): found by the line with its emphasis marks removed, or without its citations.
+     */
+    fun rangesIn(shown: String, lines: List<String>): List<IntRange> = lines.mapNotNull { line ->
+        val plain = line.replace(Regex("[*_`]"), "").trim().trimStart('-', '•', ' ')
+        val bare = CITE.replace(plain, "").replace(Regex("\\s+"), " ").trim()
+        listOf(plain, bare).filter { it.length >= 8 }.firstNotNullOfOrNull { needle ->
+            shown.indexOf(needle).takeIf { it >= 0 }?.let { it until it + needle.length }
+        }
+    }
+
+    private const val MAX_SHOWN = 280
 }

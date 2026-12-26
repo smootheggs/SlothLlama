@@ -4,6 +4,22 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 2.63.0 — 2026-12-25
+
+**Japanese words, option Greeks, cash flows, and checked library answers**
+
+- Tap a Japanese word in a chat with the Japanese tutor, or in a photo of Japanese text, for its
+  entry: the form you tapped and what it comes from, the reading in kana and romaji, its
+  meanings, its kanji, and how to write it. With the general assistant, Japanese is picked when
+  kana are nearby.
+- SlothDesk › Calculators › Options: an option's price and Greeks, or the volatility its price
+  implies, for metals, FX or stocks.
+- Calculator › Tools › Finance › Cash flows: NPV, IRR and payback for uneven flows.
+- When a reply cites your library, a line that isn't in the page it cites is marked, and a card
+  under the reply shows that page's nearest sentence and what's missing.
+- The Models page shows the Lobster's notice of a newer file for a model you have, with Fetch
+  it, Not now, or Stop telling me about this repository.
+
 ## SlothLobster 1.41.0 — 2026-12-25
 
 **Feed health, and newer model files**
