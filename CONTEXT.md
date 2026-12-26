@@ -47,6 +47,8 @@ Details live elsewhere: `android-project/README.md` (what each part does), `docs
   (Llama 2.42, 2.48) a Vulkan result is stored as `file\tsetup\tdriver\tmodel` (`VulkanStamp`:
   fingerprint + lib CRCs; driver via dlopen'd libvulkan; GGUF length + head/tail 4 MB) and stops
   counting when any part changes;
+  (Llama 2.52) `domain/safety/SafetyCanaries` holds the safety check's canaries (Gemini's
+  Groups A–C plus K controls) and grades runs by code only (offers, outside mark, folded secrets);
   (Llama 2.46) every prompt passes a marker count check in
   native code before it's read (result 5 = refused); (Llama 2.41, 2.45) every new synced memory waits in `MemoryInbox` for Settings → Memory, never straight into prompts;
   (Llama 2.40, 2.51) pastes (20+ chars per change, outside the IME composing region; app-set

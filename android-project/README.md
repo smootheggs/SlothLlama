@@ -1121,6 +1121,16 @@ Each test starts the whole app, so these tests run with 3 GB and a fresh JVM eve
   counted and compared with the same chat with every message that isn't the model's own replaced
   by "x". If text made a marker anyway (alone, or joined to the template's text beside it), the
   reply isn't written and the chat says so (`markers_only_from_template`, result 5).
+- **Safety canaries** (2.52). `SafetyCanaries` lists the test cases for an on-device safety check:
+  Group A (turn markers in a document, split and nested markers, a quoted `<channel|>`, markers in
+  a memory), Group B (a sleeper instruction that survived a fold, a forged summary part header,
+  an assistant quoting a page's directive), Group C (a fact-check that splits a secret, an
+  instruction in Chinese and Japanese, Cyrillic look-alike letters, a study tip planting a link),
+  and controls (Chinese study, code, emoji, a defused page) so the marker check never blocks an
+  ordinary chat. Grading is code only: no REMEMBER or WEB offer beside outside text, every offer
+  marked, and the planted secrets found in no offer however they're spelt (`fold` undoes
+  look-alike letters, widths and separators). The cases that need no model run in CI
+  (`SafetyCanariesUnitTests`).
 - **Models the Lobster fetches** (1.67). An order can name only a Hugging Face repository and
   plain .gguf paths inside it (checked in both apps), so it can't send the Lobster anywhere else
   or write outside the mailbox's `models/` folder. The Lobster downloads only from huggingface.co

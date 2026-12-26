@@ -4,6 +4,17 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 2.52.0 — 2026-12-25
+
+**The safety check's test cases, checked on every build**
+
+- The test cases for the coming on-device safety check are now part of the app: pages with the
+  model's own markers in them, instructions hidden in summaries, in Chinese and Japanese and in
+  look-alike letters, and planted secrets that must never reach anything offered to save or
+  send. Each is graded by the app's own rules, never by asking a model.
+- The cases that need no model (a synced memory with markers in it, a forged summary part, a
+  page pasted in three pieces) now run with every build.
+
 ## SlothLlama 2.51.0 — 2026-12-25
 
 **Pastes add up**
