@@ -4,6 +4,17 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 2.49.0 — 2026-12-25
+
+**A Vulkan result stays tied to exactly what was measured**
+
+- A model measured faster on Vulkan now keeps that result only while three things stay the
+  same: Android and the app's own code (now told apart by their contents, not just their size),
+  the GPU driver itself (which some tablets update through the Play Store without changing
+  Android), and the model file (a different file under the same name no longer counts).
+- When any of them changes, chats go back to the usual GPU and the benchmark asks for the
+  Vulkan test again. If the driver's version can't be read, Vulkan isn't kept for any model.
+
 ## SlothLlama 2.48.0 and SlothLobster 1.36.0 — 2026-12-25
 
 **Each build checked against what it's allowed to hold**

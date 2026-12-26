@@ -109,7 +109,9 @@ class LlamaCppInferenceEngine @Inject constructor(
         if (gpu.wantsVulkan(vulkanAsked)) {
             gpu.beginVulkan()
             val name = runCatching { LlamaNative.loadVulkan(context.applicationInfo.nativeLibraryDir) }.getOrDefault("")
-            gpu.endVulkan(name)
+            // (2.48) The driver's own version, read inside the same guard.
+            val driver = if (name.isEmpty()) "" else runCatching { LlamaNative.vulkanDriver() }.getOrDefault("")
+            gpu.endVulkan(name, driver)
             Log.i(TAG, if (name.isEmpty()) "Vulkan: no GPU" else "Vulkan GPU: $name")
         }
     }
@@ -122,6 +124,8 @@ class LlamaCppInferenceEngine @Inject constructor(
 
     suspend fun loadFile(file: File): Result<Unit> = withContext(nativeThread) {
         runCatching { initNative() }
+        // (2.48) A Vulkan result counts only for the very file it was measured on.
+        gpu.checkVulkanModel(file)
         val wantGpu = gpu.backendFor(file.name)
         val options = currentOptions()
         val loaded = loadedOptions

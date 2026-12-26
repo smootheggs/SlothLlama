@@ -14,12 +14,14 @@ import app.localmind.assistant.domain.bench.BenchBackend
 import app.localmind.assistant.domain.bench.BenchRun
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -185,7 +187,9 @@ class BenchmarkViewModel @Inject constructor(
                 if (s.backend == BenchBackend.VULKAN && done.size == 2) {
                     val (now, vk) = done
                     val wins = Bench.vulkanWins(now, vk)
-                    gpu.setVulkan(model.file.name, wins)
+                    // (2.48) The result remembers the exact file measured (read off the main thread).
+                    val stamp = if (wins) withContext(Dispatchers.IO) { runCatching { gpu.modelStamp(model.file) }.getOrDefault("") } else ""
+                    val kept = gpu.setVulkan(model.file.name, wins, stamp)
                     val where = if (now.backend == "CPU") "CPU" else "usual GPU"
                     val times = "short turn %.1f s on Vulkan vs %.1f s on the %s; long turn %.1f s vs %.1f s".format(
                         java.util.Locale.ROOT, Bench.turnSeconds(vk), Bench.turnSeconds(now), where, Bench.longTurnSeconds(vk), Bench.longTurnSeconds(now)
@@ -195,7 +199,8 @@ class BenchmarkViewModel @Inject constructor(
                             message = when {
                                 vk.fellBack -> "It couldn't run on Vulkan (the model may not fit), so nothing changes."
                                 vk.longReadTps <= 0.0 || now.longReadTps <= 0.0 -> "The long turn didn't fit this model's context, so nothing changes."
-                                wins -> "Vulkan was quicker ($times). Chats with this model now use it."
+                                wins && kept -> "Vulkan was quicker ($times). Chats with this model now use it."
+                                wins -> "Vulkan was quicker ($times), but its driver's version couldn't be read, so chats stay as they are."
                                 else -> "Vulkan wasn't clearly quicker ($times), so chats stay as they are."
                             }
                         )

@@ -1,6 +1,7 @@
 package app.localmind.assistant.data.inference
 
 import android.content.Context
+import app.localmind.assistant.domain.inference.VulkanStamp
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -36,18 +37,24 @@ class GpuSettings @Inject constructor(@ApplicationContext context: Context) {
     val vulkanName: StateFlow<String?> = _vulkanName.asStateFlow()
 
     /**
-     * (2.42) What a Vulkan result was measured on: Android's build (an OTA brings new GPU
-     * drivers) and the app's native code (llama.cpp's own libraries, by size). A result taken on
-     * anything else no longer counts, and the benchmark asks for the test again.
+     * (2.42, 2.48) What a Vulkan result was measured on ([VulkanStamp]): Android's build and the
+     * app's llama.cpp libraries (each by CRC and size, from the installed APK's own index, so
+     * nothing large is read), then the Vulkan driver's version once it opens, and the model file's
+     * own bytes when it loads. A result taken on anything else no longer counts, and the
+     * benchmark asks for the test again.
      */
-    private val setupStamp: String = buildString {
-        append(android.os.Build.FINGERPRINT)
-        listOf("libllama.so", "libggml-base.so", "libsloth-vk.so").forEach { name ->
-            append('|').append(java.io.File(context.applicationInfo.nativeLibraryDir ?: "", name).length())
-        }
-    }.let { app.localmind.assistant.domain.sync.SyncRules.hash(it) }
+    private val setupStamp: String = VulkanStamp.setup(android.os.Build.FINGERPRINT, nativeLibs(context))
 
-    /** Each Vulkan result as "model file<TAB>setup stamp". */
+    /** (2.48) The Vulkan driver ("vendor:device:version"), or null before Vulkan has opened. */
+    @Volatile private var driverStamp: String? = null
+
+    /** (2.48) Model files found, as they loaded, not to be the file their result was measured on. */
+    private val badModels = MutableStateFlow<Set<String>>(emptySet())
+
+    /** (2.48) Model stamps already worked out, by path, length and time: each file is read once. */
+    private val modelStamps = java.util.concurrent.ConcurrentHashMap<String, String>()
+
+    /** Each Vulkan result, as [VulkanStamp.Result.line]. */
     private val _vulkanResults = MutableStateFlow(prefs.getStringSet(KEY_VULKAN_MODELS, emptySet()).orEmpty().toSet())
 
     private val _vulkanModels = MutableStateFlow(current(_vulkanResults.value))
@@ -55,11 +62,17 @@ class GpuSettings @Inject constructor(@ApplicationContext context: Context) {
     val vulkanModels: StateFlow<Set<String>> = _vulkanModels.asStateFlow()
 
     private val _vulkanStale = MutableStateFlow(stale(_vulkanResults.value))
-    /** (2.42) Models measured faster on Vulkan before an Android or app update: worth testing again. */
+    /** (2.42) Models measured faster on Vulkan before an update (Android, the driver, the app or the file): worth testing again. */
     val vulkanStale: StateFlow<Set<String>> = _vulkanStale.asStateFlow()
 
-    private fun current(results: Set<String>) = results.mapNotNull { r -> r.split('\t').takeIf { it.size == 2 && it[1] == setupStamp }?.get(0) }.toSet()
-    private fun stale(results: Set<String>) = results.mapNotNull { r -> r.split('\t').takeIf { it.size != 2 || it[1] != setupStamp }?.get(0) }.toSet() - current(results)
+    private fun current(results: Set<String>) = VulkanStamp.current(results, setupStamp, driverStamp, badModels.value)
+    private fun stale(results: Set<String>) = VulkanStamp.stale(results, setupStamp, driverStamp, badModels.value)
+
+    private fun refreshVulkan() {
+        val results = _vulkanResults.value
+        _vulkanModels.value = current(results)
+        _vulkanStale.value = stale(results)
+    }
 
     private val _vulkanBroken = MutableStateFlow(prefs.getBoolean(KEY_VULKAN_BROKEN, false))
     /** Opening Vulkan took the app down once: it isn't opened again unless you retry it. */
@@ -138,22 +151,64 @@ class GpuSettings @Inject constructor(@ApplicationContext context: Context) {
     /** Around opening Vulkan: written with commit() so a crash inside is remembered. */
     fun beginVulkan() { prefs.edit().putBoolean(KEY_VULKAN_OPENING, true).commit() }
 
-    fun endVulkan(name: String) {
+    /** (2.48) [driver] is the driver's stamp from [app.localmind.llama.LlamaNative.vulkanDriver] ("" if it couldn't be read). */
+    fun endVulkan(name: String, driver: String) {
         prefs.edit().remove(KEY_VULKAN_OPENING).commit()
+        // A driver that can't be read can't be matched: no result counts, and none is kept.
+        driverStamp = driver.ifEmpty { UNKNOWN_DRIVER }
         _vulkanName.value = name
+        refreshVulkan()
     }
 
-    /** [modelFile] runs on Vulkan from now on ([on]), or where it ran before. */
-    fun setVulkan(modelFile: String, on: Boolean) {
-        val others = _vulkanResults.value.filterNot { it.substringBefore('\t') == modelFile }.toSet()
-        val updated = if (on) others + "$modelFile\t$setupStamp" else others
+    /**
+     * (2.48) Before [file] loads: if it has a Vulkan result, its bytes must still be the file that
+     * was measured, or the result stops counting. Reads up to 8 MB once per file version, so it
+     * runs on the engine's thread, never the main one.
+     */
+    fun checkVulkanModel(file: java.io.File) {
+        val stored = VulkanStamp.modelStampOf(_vulkanResults.value, file.name) ?: return
+        if (file.name !in _vulkanModels.value) return
+        val now = runCatching { modelStamp(file) }.getOrNull()
+        if (now != stored) {
+            badModels.value = badModels.value + file.name
+            refreshVulkan()
+        }
+    }
+
+    /** (2.48) [file]'s [VulkanStamp.model], worked out once per version of the file. */
+    fun modelStamp(file: java.io.File): String {
+        val key = "${file.absolutePath}|${file.length()}|${file.lastModified()}"
+        return modelStamps.getOrPut(key) {
+            java.io.RandomAccessFile(file, "r").use { raf ->
+                val length = raf.length()
+                val n = minOf(VulkanStamp.MODEL_END_BYTES, length).toInt()
+                val head = ByteArray(n).also { raf.seek(0); raf.readFully(it) }
+                val tail = ByteArray(n).also { raf.seek(length - n); raf.readFully(it) }
+                VulkanStamp.model(length, head, tail)
+            }
+        }
+    }
+
+    /**
+     * [modelFile] runs on Vulkan from now on ([on]), or where it ran before. (2.48) [modelStamp]
+     * is [modelStamp] of the file that was measured, worked out off the main thread. Returns
+     * whether Vulkan is now kept for it: not when the driver couldn't be read.
+     */
+    fun setVulkan(modelFile: String, on: Boolean, modelStamp: String = ""): Boolean {
+        val others = _vulkanResults.value.filterNot { VulkanStamp.fileOf(it) == modelFile }.toSet()
+        val driver = driverStamp
+        val keep = on && driver != null && driver != UNKNOWN_DRIVER && modelStamp.isNotEmpty()
+        val updated = if (keep) {
+            others + VulkanStamp.Result(modelFile, setupStamp, driver!!, modelStamp).line()
+        } else others
         prefs.edit().putStringSet(KEY_VULKAN_MODELS, updated)
             // (2.42) A model new to Vulkan is guarded for its first replies.
-            .putInt(KEY_VULKAN_GUARD + modelFile, if (on) VULKAN_GUARDED_REPLIES else 0)
+            .putInt(KEY_VULKAN_GUARD + modelFile, if (keep) VULKAN_GUARDED_REPLIES else 0)
             .apply()
         _vulkanResults.value = updated
-        _vulkanModels.value = current(updated)
-        _vulkanStale.value = stale(updated)
+        badModels.value = badModels.value - modelFile
+        refreshVulkan()
+        return keep
     }
 
     /** (2.42) [modelFile]'s replies on Vulkan are still being guarded. */
@@ -189,6 +244,21 @@ class GpuSettings @Inject constructor(@ApplicationContext context: Context) {
     }
 
     companion object {
+        /**
+         * (2.48) Each llama.cpp library's name, CRC and size, from the installed APK's own index
+         * (the zip's central directory: nothing is decompressed), plus any split APKs.
+         */
+        private fun nativeLibs(context: Context): List<Triple<String, Long, Long>> = runCatching {
+            val info = context.applicationInfo
+            (listOfNotNull(info.sourceDir) + info.splitSourceDirs.orEmpty()).flatMap { apk ->
+                java.util.zip.ZipFile(apk).use { zip ->
+                    zip.entries().asSequence()
+                        .filter { it.name.startsWith("lib/") && VulkanStamp.isNativeLib(it.name.substringAfterLast('/')) }
+                        .map { Triple(it.name, it.crc, it.size) }.toList()
+                }
+            }
+        }.getOrDefault(emptyList())
+
         /** Added to a model's file name for its vision projector's entry in the CPU-only list. */
         const val VISION_SUFFIX = "#photos"
         private const val KEY_ENABLED = "enabled"
@@ -198,6 +268,8 @@ class GpuSettings @Inject constructor(@ApplicationContext context: Context) {
         private const val KEY_VULKAN_OPENING = "vulkan_opening"
         private const val KEY_VULKAN_BROKEN = "vulkan_broken"
         private const val KEY_VULKAN_GUARD = "vulkan_guard:"
+        /** (2.48) The driver stamp when the driver's version couldn't be read. */
+        private const val UNKNOWN_DRIVER = "unknown"
         /** (2.42) Replies guarded after a model moves to Vulkan. */
         const val VULKAN_GUARDED_REPLIES = 20
         /** Backend names, as llama.cpp gives them. */

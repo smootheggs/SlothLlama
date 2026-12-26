@@ -20,6 +20,10 @@
 #include <dirent.h>
 #include <sys/stat.h>
 #include <utime.h>
+#include <dlfcn.h>
+// (2.48) Vulkan's types only, for reading the driver's version; calls go through dlopen.
+#define VK_NO_PROTOTYPES
+#include <vulkan/vulkan.h>
 #include <sampling.h>
 
 #include "logging.h"
@@ -228,6 +232,55 @@ Java_app_localmind_llama_LlamaNative_loadVulkan(JNIEnv *env, jobject /*unused*/,
         }
     }
     return gpu_description(env, gpu_of("Vulkan"));
+}
+
+/**
+ * (2.48) The Vulkan driver's identity for the benchmark's setup stamp: vendor, device, driver
+ * version and API version of each physical device, read from the system's own loader with
+ * dlopen (the app doesn't link to Vulkan). The instance asks for no layers or extensions and is
+ * destroyed before returning; "" on any failure.
+ */
+extern "C"
+JNIEXPORT jstring JNICALL
+Java_app_localmind_llama_LlamaNative_vulkanDriver(JNIEnv *env, jobject /*unused*/) {
+    std::string out;
+    void *lib = dlopen("libvulkan.so", RTLD_NOW | RTLD_LOCAL);
+    if (!lib) { return env->NewStringUTF(""); }
+    auto get_proc = reinterpret_cast<PFN_vkGetInstanceProcAddr>(dlsym(lib, "vkGetInstanceProcAddr"));
+    auto create = get_proc ? reinterpret_cast<PFN_vkCreateInstance>(get_proc(VK_NULL_HANDLE, "vkCreateInstance")) : nullptr;
+    VkInstance instance = VK_NULL_HANDLE;
+    if (create) {
+        VkApplicationInfo app{};
+        app.sType = VK_STRUCTURE_TYPE_APPLICATION_INFO;
+        app.pApplicationName = "SlothLlama";
+        app.apiVersion = VK_API_VERSION_1_1;
+        VkInstanceCreateInfo info{};
+        info.sType = VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO;
+        info.pApplicationInfo = &app;
+        if (create(&info, nullptr, &instance) != VK_SUCCESS) { instance = VK_NULL_HANDLE; }
+    }
+    if (instance != VK_NULL_HANDLE) {
+        auto destroy = reinterpret_cast<PFN_vkDestroyInstance>(get_proc(instance, "vkDestroyInstance"));
+        auto enumerate = reinterpret_cast<PFN_vkEnumeratePhysicalDevices>(get_proc(instance, "vkEnumeratePhysicalDevices"));
+        auto properties = reinterpret_cast<PFN_vkGetPhysicalDeviceProperties>(get_proc(instance, "vkGetPhysicalDeviceProperties"));
+        uint32_t count = 0;
+        if (enumerate && properties && enumerate(instance, &count, nullptr) == VK_SUCCESS && count > 0 && count <= 8) {
+            std::vector<VkPhysicalDevice> devices(count);
+            if (enumerate(instance, &count, devices.data()) == VK_SUCCESS) {
+                for (uint32_t i = 0; i < count; i++) {
+                    VkPhysicalDeviceProperties p{};
+                    properties(devices[i], &p);
+                    char part[64];
+                    snprintf(part, sizeof(part), "%s%x:%x:%x:%x", out.empty() ? "" : ";",
+                             p.vendorID, p.deviceID, p.driverVersion, p.apiVersion);
+                    out += part;
+                }
+            }
+        }
+        if (destroy) { destroy(instance, nullptr); }
+    }
+    dlclose(lib);
+    return env->NewStringUTF(out.c_str());
 }
 
 /** (2.38) The GPU backend the next load uses: "OpenCL" or "Vulkan". */

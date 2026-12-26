@@ -43,8 +43,9 @@ Details live elsewhere: `android-project/README.md` (what each part does), `docs
   (Llama 2.48, Lobster 1.36) `.github/scripts/apk_check.py` allowlists permissions, exported
   components and native libs (report mode until the release variable `SLOTH_STRICT_CHECKS` is true;
   a new permission, export or library must be added to its list there on purpose);
-  (Llama 2.42) a Vulkan result is stored with a setup stamp
-  (Build.FINGERPRINT plus native library sizes) and stops counting when it changes;
+  (Llama 2.42, 2.48) a Vulkan result is stored as `file\tsetup\tdriver\tmodel` (`VulkanStamp`:
+  fingerprint + lib CRCs; driver via dlopen'd libvulkan; GGUF length + head/tail 4 MB) and stops
+  counting when any part changes;
   (Llama 2.46) every prompt passes a marker count check in
   native code before it's read (result 5 = refused); (Llama 2.41, 2.45) every new synced memory waits in `MemoryInbox` for Settings → Memory, never straight into prompts;
   (Llama 2.40) a long paste (200+ characters) offers

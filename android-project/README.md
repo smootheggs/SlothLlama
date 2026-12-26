@@ -171,8 +171,11 @@ Each test starts the whole app, so these tests run with 3 GB and a fresh JVM eve
    2,500 read, 128 written, two runs, `Bench.LONG_PROMPT`); Vulkan wins only if neither turn is
    slower and both together are at least 10% quicker. The test won't start on a warm tablet
    (thermal status moderate or above) and waits up to three minutes between halves for it to cool.
-   A result counts only on the setup it was measured on (Android's build fingerprint and the
-   sizes of llama.cpp's libraries), and a model new to Vulkan has its first 20 replies guarded. A model on the GPU is
+   A result counts only on the setup it was measured on (`VulkanStamp`, 2.48): Android's build
+   fingerprint; each llama.cpp library's CRC and size from the APK's index; the Vulkan driver's
+   vendor, device, driver and API versions, read from the system loader by `vulkanDriver` (Play
+   Store driver updates don't change the fingerprint); and the model file's length plus the
+   SHA-256 of its first and last 4 MB, checked as it loads. A model new to Vulkan has its first 20 replies guarded. A model on the GPU is
    only ever on one backend's GPU: native code passes llama.cpp that device alone, and the photo
    projector goes on the same one.
 4. Open `android-project/`, sync Gradle, press ▶ with the tablet selected.

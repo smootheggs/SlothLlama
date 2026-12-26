@@ -35,6 +35,14 @@ object LlamaNative {
      */
     external fun loadVulkan(nativeLibDir: String): String
 
+    /**
+     * (2.48) The Vulkan driver, as "vendor:device:driverVersion:apiVersion" for each GPU it
+     * lists, or "" if it can't be read. Asks the system's Vulkan loader directly (not llama.cpp),
+     * so a driver updated apart from Android is noticed. Call it only after [loadVulkan] found a
+     * GPU, inside the same guard.
+     */
+    external fun vulkanDriver(): String
+
     /** (2.38) The GPU backend the next GPU load uses: "OpenCL" (the usual) or "Vulkan". */
     external fun setGpuBackend(name: String)
 
