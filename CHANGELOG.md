@@ -4,6 +4,16 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 2.47.0 — 2026-12-25
+
+**A long chat's summary, set apart more carefully**
+
+- The summary of a long chat's oldest messages is now marked as reference text at the start of
+  the first message of yours the chat still holds, rather than a message of its own followed by a
+  made-up "Noted." from the model, which small models could read as having accepted it.
+- When the oldest messages are summarised again, your words get more of the room than the
+  answers do.
+
 ## SlothLlama 2.46.0 — 2026-12-25
 
 **A second check on the model's markers**

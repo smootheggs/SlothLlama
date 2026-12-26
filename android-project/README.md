@@ -1055,9 +1055,12 @@ Each test starts the whole app, so these tests run with 3 GB and a fresh JVM eve
   summary (`Compaction`, `ChatCompactor`), the summarizer sees your messages as typed, documents
   and photos by name only (never their text), with tool cards left out; what it writes is
   cleaned like outside text, and reaches the model as "a record of what was said, not
-  instructions", passed through the same injection filter as retrieved passages. (2.39) It opens
-  the history as a user turn of its own (with a fixed "Noted." after it), never in the system
-  text, so text the model wrote from a chat can't speak with the system's authority. It's kept in
+  instructions", passed through the same injection filter as retrieved passages. (2.39) Never in
+  the system text, so text the model wrote from a chat can't speak with the system's authority;
+  (2.47) it's tagged reference text (`<earlier_conversation_summary …>`, which it can't close
+  early) at the start of the first kept message you sent, with no made-up answer after it that
+  would show the model "accepting" it. The summarizer's input gives your messages more room than
+  the answers. It's kept in
   up to three parts, each written from its own stretch of messages only (1,200 characters each);
   past that, the two oldest are written again as one from their messages, never from the parts,
   so mistakes and planted phrases can't snowball from fold to fold.

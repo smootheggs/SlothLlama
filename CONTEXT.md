@@ -46,8 +46,9 @@ Details live elsewhere: `android-project/README.md` (what each part does), `docs
   native code before it's read (result 5 = refused); (Llama 2.41, 2.45) every new synced memory waits in `MemoryInbox` for Settings → Memory, never straight into prompts;
   (Llama 2.40) a long paste (200+ characters) offers
   "Treat as outside text" (`Pastes`, `ChatViewModel.pasteAsOutside`): it becomes a non-own document;
-  (Llama 2.39) the summary is a `⟦fold v2⟧` of parts and
-  goes in as an opening user turn (`SecurePromptAssembler.planChat`), never system text; a summary
+  (Llama 2.39, 2.47) the summary is a `⟦fold v2⟧` of parts and
+  goes in as tagged reference text in the first kept user message (`SecurePromptAssembler.planChat`),
+  never system text and never with a made-up answer; a summary
   is only ever written from messages (`Compaction.prompt(turns)`), never from another summary;
   (Llama 2.38) a GPU load names its backend
   (`LlamaNative.setGpuBackend`, "OpenCL" or "Vulkan"; `GpuSettings.backendFor`), and native code
