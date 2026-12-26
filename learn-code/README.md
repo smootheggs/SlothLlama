@@ -47,7 +47,9 @@ for byte, so their hashes match the pinned commit; git's whitespace check is off
   - `--check` re-runs the policy and the hashes on what's committed;
   - the runner's own tests run;
   - `slothcode verify-pack` checks that every example passes all its tests and that no stub
-    does. That's the proof that the tests test.
+    does. That's the proof that the tests test. The exception is markdown, a refactoring
+    exercise (`"kind": "refactor"` in PACK.json): its starting file is messy code that already
+    works, and the task is to tidy it while every test keeps passing. So its stub must pass too.
 
 **Making it again** (only to move to a newer Exercism commit; change `TRACK_COMMIT` first):
 

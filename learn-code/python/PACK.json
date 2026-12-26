@@ -108,6 +108,7 @@
     "solution": "two_fer.py",
     "test": "two_fer_test.py"
    },
+   "kind": "practice",
    "module": "two_fer",
    "order": 0,
    "sha256": {
@@ -133,6 +134,7 @@
     "solution": "leap.py",
     "test": "leap_test.py"
    },
+   "kind": "practice",
    "module": "leap",
    "order": 1,
    "sha256": {
@@ -159,6 +161,7 @@
     "solution": "raindrops.py",
     "test": "raindrops_test.py"
    },
+   "kind": "practice",
    "module": "raindrops",
    "order": 2,
    "sha256": {
@@ -185,6 +188,7 @@
     "solution": "darts.py",
     "test": "darts_test.py"
    },
+   "kind": "practice",
    "module": "darts",
    "order": 3,
    "sha256": {
@@ -211,6 +215,7 @@
     "solution": "collatz_conjecture.py",
     "test": "collatz_conjecture_test.py"
    },
+   "kind": "practice",
    "module": "collatz_conjecture",
    "order": 4,
    "sha256": {
@@ -237,6 +242,7 @@
     "solution": "reverse_string.py",
     "test": "reverse_string_test.py"
    },
+   "kind": "practice",
    "module": "reverse_string",
    "order": 5,
    "sha256": {
@@ -261,6 +267,7 @@
     "solution": "isogram.py",
     "test": "isogram_test.py"
    },
+   "kind": "practice",
    "module": "isogram",
    "order": 6,
    "sha256": {
@@ -285,6 +292,7 @@
     "solution": "pangram.py",
     "test": "pangram_test.py"
    },
+   "kind": "practice",
    "module": "pangram",
    "order": 7,
    "sha256": {
@@ -310,6 +318,7 @@
     "solution": "rna_transcription.py",
     "test": "rna_transcription_test.py"
    },
+   "kind": "practice",
    "module": "rna_transcription",
    "order": 8,
    "sha256": {
@@ -334,6 +343,7 @@
     "solution": "rotational_cipher.py",
     "test": "rotational_cipher_test.py"
    },
+   "kind": "practice",
    "module": "rotational_cipher",
    "order": 9,
    "sha256": {
@@ -357,6 +367,7 @@
     "solution": "resistor_color_duo.py",
     "test": "resistor_color_duo_test.py"
    },
+   "kind": "practice",
    "module": "resistor_color_duo",
    "order": 10,
    "sha256": {
@@ -382,6 +393,7 @@
     "solution": "secret_handshake.py",
     "test": "secret_handshake_test.py"
    },
+   "kind": "practice",
    "module": "secret_handshake",
    "order": 11,
    "sha256": {
@@ -408,6 +420,7 @@
     "solution": "flatten_array.py",
     "test": "flatten_array_test.py"
    },
+   "kind": "practice",
    "module": "flatten_array",
    "order": 12,
    "sha256": {
@@ -433,6 +446,7 @@
     "solution": "sieve.py",
     "test": "sieve_test.py"
    },
+   "kind": "practice",
    "module": "sieve",
    "order": 13,
    "sha256": {
@@ -457,6 +471,7 @@
     "solution": "list_ops.py",
     "test": "list_ops_test.py"
    },
+   "kind": "practice",
    "module": "list_ops",
    "order": 14,
    "sha256": {
@@ -482,6 +497,7 @@
     "solution": "word_count.py",
     "test": "word_count_test.py"
    },
+   "kind": "practice",
    "module": "word_count",
    "order": 15,
    "sha256": {
@@ -508,6 +524,7 @@
     "solution": "scrabble_score.py",
     "test": "scrabble_score_test.py"
    },
+   "kind": "practice",
    "module": "scrabble_score",
    "order": 16,
    "sha256": {
@@ -533,6 +550,7 @@
     "solution": "anagram.py",
     "test": "anagram_test.py"
    },
+   "kind": "practice",
    "module": "anagram",
    "order": 17,
    "sha256": {
@@ -558,6 +576,7 @@
     "solution": "etl.py",
     "test": "etl_test.py"
    },
+   "kind": "practice",
    "module": "etl",
    "order": 18,
    "sha256": {
@@ -582,6 +601,7 @@
     "solution": "allergies.py",
     "test": "allergies_test.py"
    },
+   "kind": "practice",
    "module": "allergies",
    "order": 19,
    "sha256": {
@@ -605,6 +625,7 @@
     "solution": "isbn_verifier.py",
     "test": "isbn_verifier_test.py"
    },
+   "kind": "practice",
    "module": "isbn_verifier",
    "order": 20,
    "sha256": {
@@ -629,6 +650,7 @@
     "solution": "luhn.py",
     "test": "luhn_test.py"
    },
+   "kind": "practice",
    "module": "luhn",
    "order": 21,
    "sha256": {
@@ -655,6 +677,7 @@
     "solution": "phone_number.py",
     "test": "phone_number_test.py"
    },
+   "kind": "practice",
    "module": "phone_number",
    "order": 22,
    "sha256": {
@@ -681,6 +704,7 @@
     "solution": "bob.py",
     "test": "bob_test.py"
    },
+   "kind": "practice",
    "module": "bob",
    "order": 23,
    "sha256": {
@@ -706,6 +730,7 @@
     "solution": "clock.py",
     "test": "clock_test.py"
    },
+   "kind": "practice",
    "module": "clock",
    "order": 24,
    "sha256": {
@@ -731,6 +756,7 @@
     "solution": "matrix.py",
     "test": "matrix_test.py"
    },
+   "kind": "practice",
    "module": "matrix",
    "order": 25,
    "sha256": {
@@ -756,6 +782,7 @@
     "solution": "grade_school.py",
     "test": "grade_school_test.py"
    },
+   "kind": "practice",
    "module": "grade_school",
    "order": 26,
    "sha256": {
@@ -781,6 +808,7 @@
     "solution": "high_scores.py",
     "test": "high_scores_test.py"
    },
+   "kind": "practice",
    "module": "high_scores",
    "order": 27,
    "sha256": {
@@ -807,6 +835,7 @@
     "solution": "bank_account.py",
     "test": "bank_account_test.py"
    },
+   "kind": "practice",
    "module": "bank_account",
    "order": 28,
    "sha256": {
@@ -833,6 +862,7 @@
     "solution": "matching_brackets.py",
     "test": "matching_brackets_test.py"
    },
+   "kind": "practice",
    "module": "matching_brackets",
    "order": 29,
    "sha256": {
@@ -859,6 +889,7 @@
     "solution": "binary_search.py",
     "test": "binary_search_test.py"
    },
+   "kind": "practice",
    "module": "binary_search",
    "order": 30,
    "sha256": {
@@ -884,6 +915,7 @@
     "solution": "run_length_encoding.py",
     "test": "run_length_encoding_test.py"
    },
+   "kind": "practice",
    "module": "run_length_encoding",
    "order": 31,
    "sha256": {
@@ -907,6 +939,7 @@
     "solution": "sublist.py",
     "test": "sublist_test.py"
    },
+   "kind": "practice",
    "module": "sublist",
    "order": 32,
    "sha256": {
@@ -930,6 +963,7 @@
     "solution": "markdown.py",
     "test": "markdown_test.py"
    },
+   "kind": "refactor",
    "module": "markdown",
    "order": 33,
    "sha256": {
@@ -954,6 +988,7 @@
     "solution": "dnd_character.py",
     "test": "dnd_character_test.py"
    },
+   "kind": "practice",
    "module": "dnd_character",
    "order": 34,
    "sha256": {
@@ -979,6 +1014,7 @@
     "solution": "bowling.py",
     "test": "bowling_test.py"
    },
+   "kind": "practice",
    "module": "bowling",
    "order": 35,
    "sha256": {
@@ -1005,6 +1041,7 @@
     "solution": "ocr_numbers.py",
     "test": "ocr_numbers_test.py"
    },
+   "kind": "practice",
    "module": "ocr_numbers",
    "order": 36,
    "sha256": {
@@ -1030,6 +1067,7 @@
     "solution": "tournament.py",
     "test": "tournament_test.py"
    },
+   "kind": "practice",
    "module": "tournament",
    "order": 37,
    "sha256": {
@@ -1054,6 +1092,7 @@
     "solution": "grep.py",
     "test": "grep_test.py"
    },
+   "kind": "practice",
    "module": "grep",
    "order": 38,
    "sha256": {
@@ -1078,6 +1117,7 @@
     "solution": "rest_api.py",
     "test": "rest_api_test.py"
    },
+   "kind": "practice",
    "module": "rest_api",
    "order": 39,
    "sha256": {

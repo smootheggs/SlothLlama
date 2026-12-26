@@ -12,7 +12,8 @@ writes one small results file back. Started by the `slothcode` wrapper with `pyt
                                           test the solution in the shared folder (the command
                                           SlothLlama copies for you, with your file's SHA-256)
     slothcode test <track> <slug> --local test the solution you edit in Termux (~/.slothcode)
-    slothcode verify-pack [track]         every example passes its tests and no stub does (CI)
+    slothcode verify-pack [track]         every example passes its tests and no stub does, except a
+                                          refactoring exercise's, which must (CI)
 
 Your solution is copied into a fresh private folder before anything else, then checked: its
 SHA-256 against the one SlothLlama gave you (so a file changed by another app is refused), its
@@ -489,19 +490,22 @@ def _matches(track, e, name) -> bool:
 
 
 def cmd_verify_pack(args: list) -> int:
-    """Every example passes all its tests, and every stub fails at least one: the tests test."""
+    """Every example passes all its tests, and every stub fails at least one: the tests test.
+    A refactoring exercise's stub is working code to tidy, so it must pass them all as well."""
     bad = 0
     for track in ([args[0]] if args else TRACKS):
         pack = load_pack(track)
         for e in sorted(pack["exercises"], key=lambda x: x["order"]):
             ex = run_tests(track, e, pack_file(track, e, e["files"]["example"]))
             stub = run_tests(track, e, pack_file(track, e, e["files"]["solution"]))
-            good = ex["status"] == "passed" and stub["status"] != "passed"
+            refactor = e.get("kind") == "refactor"
+            good = ex["status"] == "passed" and (stub["status"] == "passed") == refactor
             print(f"{'✓' if good else '✗'} {track} {e['slug']}: example {ex['status']} "
-                  f"({ex['counts']['pass']}/{sum(ex['counts'].values())}), stub {stub['status']}")
+                  f"({ex['counts']['pass']}/{sum(ex['counts'].values())}), stub {stub['status']}"
+                  + (" (refactoring: it should)" if refactor else ""))
             if not good:
                 bad += 1
-                say_result(ex)
+                say_result(ex if ex["status"] != "passed" else stub)
     print(f"{'all good' if not bad else f'{bad} not right'}")
     return 0 if not bad else 1
 

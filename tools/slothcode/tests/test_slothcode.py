@@ -210,6 +210,21 @@ class RunnerTests(unittest.TestCase):
     def test_verify_pack_wants_examples_to_pass_and_stubs_to_fail(self):
         self.assertEqual(0, self.run_cli("verify-pack", "python")[0])
 
+    def test_a_stub_that_passes_is_wrong_unless_it_is_a_refactoring(self):
+        path = os.path.join(self.packs, "python", "PACK.json")
+        pack = json.load(open(path))
+        e = pack["exercises"][0]
+        with open(os.path.join(self.packs, "python", "add", "add.py"), "w") as f:
+            f.write(EXAMPLE)
+        e["sha256"]["add.py"] = hashlib.sha256(EXAMPLE.encode()).hexdigest()
+        json.dump(pack, open(path, "w"))
+        self.assertEqual(1, self.run_cli("verify-pack", "python")[0])
+        e["kind"] = "refactor"
+        json.dump(pack, open(path, "w"))
+        code, out = self.run_cli("verify-pack", "python")
+        self.assertEqual(0, code, out)
+        self.assertIn("refactoring", out)
+
     def test_doctor_checks_the_pack_and_the_folder(self):
         code, out = self.run_cli("doctor")
         self.assertEqual(0, code, out)

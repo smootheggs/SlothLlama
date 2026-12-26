@@ -18,6 +18,10 @@ newest five releases of each app).
     folder runs only if its hash matches the one in the command SlothLlama gives you.
   - **A CI check** proves every example passes its tests and no starting file does.
 - Setting up Termux: `tools/slothcode/README.md`.
+- (Fix) The first run of the check flagged markdown, whose starting file passes every test. That
+  one is meant to: it's a refactoring exercise (tidy working code without breaking it). PACK.json
+  now says so (`"kind": "refactor"`), the check expects it, and the pack build stops if an
+  exercise's instructions and that list ever disagree.
 
 ## Build checks — 2026-12-26 (after SlothLlama 2.69.0)
 

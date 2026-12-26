@@ -39,6 +39,10 @@ CONCEPTS = [
     ("programs", "Files, parsing and programs", ["tournament", "grep", "rest-api"]),
 ]
 
+# Refactoring exercises: the starting file already works (it passes every test) and the task is
+# to make it readable while it keeps passing. Any other exercise's stub must fail its tests.
+REFACTOR = {"markdown"}
+
 # What a test may import, besides the exercise's own module.
 TEST_IMPORTS = {"unittest", "unittest.mock", "io", "json"}
 # What an example (the exemplar) may import: the standard library's plain-computation modules.
@@ -104,8 +108,12 @@ def main(checkout: str) -> None:
             check(os.path.join(src, example), EXAMPLE_IMPORTS, own, slug)
             dst = os.path.join(OUT, slug)
             os.makedirs(dst)
+            says_refactor = "refactoring exercise" in open(os.path.join(src, ".docs", "instructions.md"), encoding="utf-8").read().lower()
+            if says_refactor != (slug in REFACTOR):
+                sys.exit(f"{slug}: its instructions {'say' if says_refactor else 'do not say'} it's a refactoring exercise; update REFACTOR")
             entry = {
                 "slug": slug, "concept": concept_id, "order": order, "module": own,
+                "kind": "refactor" if slug in REFACTOR else "practice",
                 "blurb": meta.get("blurb", ""), "source": meta.get("source", ""), "source_url": meta.get("source_url", ""),
                 "files": {"solution": solution, "test": test, "example": "example.py", "docs": []},
                 "sha256": {},
@@ -149,6 +157,8 @@ def check_committed() -> None:
             if os.path.islink(p) or sha(p) != want:
                 sys.exit(f"{p} doesn't match PACK.json")
             named.add(os.path.join(e["slug"], name))
+        if e.get("kind") != ("refactor" if e["slug"] in REFACTOR else "practice"):
+            sys.exit(f"{e['slug']}: kind {e.get('kind')!r} isn't what build_pack.py says")
         own = e["files"]["solution"][:-3]
         check(os.path.join(d, e["files"]["test"]), TEST_IMPORTS, own, e["slug"])
         check(os.path.join(d, e["files"]["example"]), EXAMPLE_IMPORTS, own, e["slug"])
