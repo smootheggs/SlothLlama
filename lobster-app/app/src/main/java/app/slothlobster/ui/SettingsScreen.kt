@@ -77,7 +77,9 @@ fun SettingsScreen(
     /** (1.21) Tell Radio Browser which stations are played. */
     onCountClicks: (Boolean) -> Unit,
     onStopEverything: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /** (1.40) The Feed health page. */
+    onFeedHealth: () -> Unit = {}
 ) {
     val s = saved.settings
     var pairing by rememberSaveable { mutableStateOf(false) }
@@ -263,6 +265,14 @@ fun SettingsScreen(
                     }
                     ListRow("Feeds", feedsLine(s), onClick = { feeds = true }) {
                         Text("Edit", color = Sea.Coral, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                    }
+                    // (1.40) How the paper's feeds have behaved, and any set aside.
+                    ListRow(
+                        "Feed health",
+                        saved.feedAside.size.let { n -> if (n == 0) "The paper's feeds over the last two weeks" else "$n set aside" },
+                        onClick = onFeedHealth
+                    ) {
+                        Text("Open", color = Sea.Coral, style = LobsterType.Body)
                     }
                     ListRow("Import feeds", "From a news reader's OPML file; its folders become groups", onClick = { pickOpml.launch(arrayOf("*/*")) }) {
                         Text("Choose", color = Sea.Coral, fontSize = 14.sp, fontWeight = FontWeight.Medium)

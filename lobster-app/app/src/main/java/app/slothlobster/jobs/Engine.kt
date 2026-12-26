@@ -132,6 +132,8 @@ class Engine(private val lobster: Lobster) {
             if (!lobster.isPaused() && !maybeEdition()) maybeBrief()
             // (1.29) Between papers, a look for breaking headlines when one is due.
             if (!lobster.isPaused()) maybeBreaking()
+            // (1.40) Once a week, whether the models it brought have newer files.
+            if (!lobster.isPaused()) maybeModelUpdates()
         } finally {
             lobster.setLive { it.copy(lastPass = System.currentTimeMillis(), workingId = null) }
             runCatching { lobster.refreshLive() }
@@ -1180,7 +1182,11 @@ class Engine(private val lobster: Lobster) {
      * What a paper (or a try) reads, each link once: a feed, or a page listing stories for sites
      * without one. What couldn't be read goes in [notes].
      */
-    private inner class Reading(val notes: MutableList<String> = ArrayList()) {
+    /**
+     * (1.40) [tracked]: the paper's own feeds and pages, whose fetches are kept for FeedHealth; one
+     * set aside is still read (so it can show it's well) but brings nothing.
+     */
+    private inner class Reading(val notes: MutableList<String> = ArrayList(), val tracked: Set<String> = emptySet()) {
         private val read = HashMap<String, Pair<String, List<FeedItem>>?>()
         var answered = 0
         /** (1.25) Links may be read a few at a time ([prefetch]): what's shared is changed under this. */
@@ -1199,11 +1205,12 @@ class Engine(private val lobster: Lobster) {
         suspend fun source(url: String, want: Int): Pair<String, List<FeedItem>>? {
             lock.withLock { if (read.containsKey(url)) return read[url] }
             if (lobster.isPaused()) return null
+            var fetch: FeedHealth.Fetch? = null
             val got = try {
                 val page = Web.get(url)
                 val feed = Feeds.parse(page.text, Web.site(page.url))
                 lock.withLock { answered++ }
-                if (feed.items.isNotEmpty() || !page.isHtml) {
+                val result = if (feed.items.isNotEmpty() || !page.isHtml) {
                     store.log("feed", "Read a feed", feed.title)
                     feed.title to feed.items
                 } else {
@@ -1212,15 +1219,23 @@ class Engine(private val lobster: Lobster) {
                     val name = org.jsoup.Jsoup.parse(page.text).title().substringBefore(" - ").substringBefore(" | ").trim().take(60)
                     name.ifBlank { Web.site(page.url) } to Editions.listing(page.text, page.url, want * 3)
                 }
+                if (url in tracked) fetch = FeedHealth.Fetch(System.currentTimeMillis(), true, result.second.size, FeedHealth.hostOf(page.url), FeedHealth.markersIn(page.text))
+                result
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 lock.withLock { notes += "Couldn't read ${Web.site(url)}: ${friendly(e)}" }
                 store.log("problem", "Couldn't read a source", "${Web.site(url)}: ${friendly(e)}")
+                if (url in tracked) fetch = FeedHealth.Fetch(System.currentTimeMillis(), false)
                 null
             }
-            lock.withLock { read[url] = got }
-            return got
+            val aside = fetch?.let { noteHealth(url, it) }
+            val kept = if (aside != null) {
+                lock.withLock { notes += "Left out ${Web.site(url)} for now: ${aside.detail}" }
+                null
+            } else got
+            lock.withLock { read[url] = kept }
+            return kept
         }
 
         /**
@@ -1235,6 +1250,50 @@ class Engine(private val lobster: Lobster) {
         }
     }
 
+    /**
+     * (1.40) A paper feed's fetch kept, its health read again, and whether it's set aside now
+     * (a new reason is logged once). The log keeps the last two weeks of the [FeedHealth.MAX_FEEDS]
+     * feeds read most recently.
+     */
+    private fun noteHealth(url: String, fetch: FeedHealth.Fetch): FeedHealth.Aside? {
+        var now: FeedHealth.Aside? = null
+        var fresh = false
+        store.update { s ->
+            val log = FeedHealth.record(s.feedLog[url].orEmpty(), fetch)
+            val was = s.feedAside[url]
+            val next = FeedHealth.next(was, FeedHealth.assess(url, log, fetch.at), fetch)
+            now = next
+            fresh = next != null && was?.why != next.why
+            val logs = (s.feedLog + (url to log)).entries.sortedByDescending { it.value.lastOrNull()?.at ?: 0L }
+                .take(FeedHealth.MAX_FEEDS).associate { it.key to it.value }
+            s.copy(feedLog = logs, feedAside = if (next == null) s.feedAside - url else s.feedAside + (url to next))
+        }
+        val aside = now
+        if (fresh && aside != null) store.log("problem", "Set a feed aside", "${Web.site(url)}: ${aside.detail}")
+        return aside
+    }
+
+    /** (1.40) A feed let back in by hand: set aside no more, and its log starts again. */
+    fun releaseFeed(url: String) {
+        store.update { s -> s.copy(feedAside = s.feedAside - url, feedLog = s.feedLog - url) }
+    }
+
+    /** (1.40) A feed read now, for the Feed health page: its fetch kept and judged as in a paper. */
+    suspend fun testFeed(url: String): FeedHealth.Aside? {
+        val fetch = try {
+            val page = Web.get(url)
+            val feed = Feeds.parse(page.text, Web.site(page.url))
+            val items = if (feed.items.isNotEmpty() || !page.isHtml) feed.items.size else Editions.listing(page.text, page.url, 60).size
+            FeedHealth.Fetch(System.currentTimeMillis(), true, items, FeedHealth.hostOf(page.url), FeedHealth.markersIn(page.text))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            store.log("problem", "Couldn't read a source", "${Web.site(url)}: ${friendly(e)}")
+            FeedHealth.Fetch(System.currentTimeMillis(), false)
+        }
+        return noteHealth(url, fetch)
+    }
+
     /** A section's own rules, ready to judge with. */
     private fun rulesOf(s: EditionSection) = Rules(s.match, s.atLeast, s.narrow, s.never, s.lift, s.inSummary, s.neverFrom)
 
@@ -1245,10 +1304,14 @@ class Engine(private val lobster: Lobster) {
      * brought back whole. Each section says what it looked at and what it left out, and why.
      */
     private suspend fun makeEdition(plan: EditionPlan, name: String, orderId: String?): LobsterCatch {
-        val reading = Reading()
+        val now = System.currentTimeMillis()
+        // (1.40) The paper's own feeds and pages are watched (FeedHealth); searches aren't.
+        val liveNow = plan.sections.filter { it.until == 0L || it.until > now }
+        val tracked = (liveNow.flatMap { s -> s.sources.map { sourceUrl(it, "en") } } + plan.sections.flatMap { Editions.poolFor(plan, it) } +
+            plan.corners.flatMap { c -> c.sources.map { sourceUrl(it, c.lang) } }).filter { it.startsWith("https://") }.toSet()
+        val reading = Reading(tracked = tracked)
         val notes = reading.notes
         val seen = store.value.sentHeadlines.toHashSet()
-        val now = System.currentTimeMillis()
         val mute = plan.mute.map(Sift::word)
         val muteOutlets = plan.muteOutlets.map { Sift.fold(it).trim() }.toSet()
         val lift = plan.lift.map(Sift::word)
@@ -1663,7 +1726,7 @@ class Engine(private val lobster: Lobster) {
     private fun deliver(catch: LobsterCatch, jobId: String?, subtitle: String): Boolean {
         // Covers are for SlothBooks only: no copy is kept on the Lobster's own shelf.
         // Neither is an edition's settings note.
-        if (catch.kind != COVERS_KIND && catch.kind != EDITION_PLAN_KIND && catch.kind != EDITION_TRY_KIND && catch.kind != FEED_TEST_KIND && catch.kind != MODEL_KIND && catch.kind != MODEL_LIST_KIND) lobster.shelf.keep(catch)
+        if (catch.kind != COVERS_KIND && catch.kind != EDITION_PLAN_KIND && catch.kind != EDITION_TRY_KIND && catch.kind != FEED_TEST_KIND && catch.kind != MODEL_KIND && catch.kind != MODEL_LIST_KIND && catch.kind != MODEL_UPDATE_KIND) lobster.shelf.keep(catch)
         val name = runCatching { mailbox.deliver(catch) }.getOrElse {
             store.log("problem", "Couldn't write to the mailbox", it.message.orEmpty())
             null
@@ -1819,6 +1882,10 @@ class Engine(private val lobster: Lobster) {
             mailbox.finishModel(f.name)
             store.log("model", "Checked a model", "${f.name}: SHA-256 matches Hugging Face")
         }
+        // (1.40) Remembered for the weekly look for a newer file, with the files the repository has now.
+        val main0 = entries.first()
+        val seenNow = tree.map { it.path }.filter(ModelFetch::validPath).toSet()
+        store.update { s -> s.copy(brought = ModelUpdates.remember(s.brought, ModelUpdates.Brought(ask.repo, main0.path, main0.sha256, seenNow))) }
         val ready = ModelFetch.Ready(ask.repo, entries)
         val main = entries.first()
         val text = "${main.name} (${ModelFetch.progress(main.size, 0)}) from ${ask.repo} is in the mailbox's models folder, " +
@@ -1832,6 +1899,65 @@ class Engine(private val lobster: Lobster) {
             fileBase64 = Base64.getEncoder().encodeToString(ModelFetch.encode(ready).toByteArray(Charsets.UTF_8))
         )
         return Outcome(catch, text, ModelFetch.progress(main.size, 0))
+    }
+
+    /**
+     * (1.40) Once a week: each model it brought, its repository's file list read again (the same
+     * small listing a model order reads); a changed file or a new .gguf is told once, as a
+     * "model-update" catch for SlothLlama's Models page. Nothing is downloaded: you choose.
+     */
+    private suspend fun maybeModelUpdates() {
+        val s = store.value
+        val now = System.currentTimeMillis()
+        if (s.brought.isEmpty() || now - s.modelCheckAt < ModelUpdates.CHECK_EVERY_MS || !mailbox.isReady()) return
+        store.update { it.copy(modelCheckAt = now) }
+        val told = s.modelNoticed.toHashSet()
+        val updates = ArrayList<ModelUpdates.Update>()
+        val seenNow = HashMap<String, Set<String>>()
+        for (repo in s.brought.map { it.repo }.distinct().take(ModelUpdates.MAX_REPOS)) {
+            if (lobster.isPaused()) return
+            val tree = try {
+                ModelFetch.parseTree(Web.get(ModelFetch.treeUrl(repo), asBrowser = false, maxBytes = 8L * 1024 * 1024).text)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                store.log("problem", "Couldn't look for newer model files", "$repo: ${friendly(e)}")
+                continue
+            }
+            if (tree.isEmpty()) continue
+            seenNow[repo] = tree.map { it.path }.filter(ModelFetch::validPath).toSet()
+            s.brought.filter { it.repo == repo }.forEach { b ->
+                updates += ModelUpdates.check(b, tree).filter { ModelUpdates.key(it) !in told }
+            }
+        }
+        val fresh = updates.distinctBy(ModelUpdates::key)
+        store.update { st ->
+            st.copy(
+                modelNoticed = (st.modelNoticed + fresh.map(ModelUpdates::key)).takeLast(ModelUpdates.MAX_NOTICED),
+                // New files are told once: they join what the repository is known to have.
+                brought = st.brought.map { b -> seenNow[b.repo]?.let { b.copy(seen = b.seen + it) } ?: b }
+            )
+        }
+        if (fresh.isEmpty()) {
+            store.log("model", "Looked for newer model files", "Nothing new in ${seenNow.size} repositories")
+            return
+        }
+        val notice = ModelUpdates.Notice(now, fresh)
+        val title = if (fresh.size == 1) "A newer model file: ${fresh[0].path.substringAfterLast('/')}" else "${fresh.size} newer model files"
+        val text = fresh.joinToString("\n") { u ->
+            when (u.kind) {
+                ModelUpdates.Kind.CHANGED -> "- ${u.repo}: ${u.path} was replaced on Hugging Face (its SHA-256 changed)."
+                ModelUpdates.Kind.NEW -> "- ${u.repo}: ${u.path} is new since you brought ${u.yours.substringAfterLast('/')}."
+            }
+        } + "\n\nNothing was downloaded. Fetch one from SlothLlama's Models page if you want it."
+        val catch = LobsterCatch(
+            id = UUID.randomUUID().toString(), orderId = null, kind = MODEL_UPDATE_KIND, title = title, text = text, createdAt = now,
+            sources = fresh.map { it.repo }.distinct().map { LobsterSource("Hugging Face · $it", "https://huggingface.co/$it") },
+            fileName = ModelUpdates.FILE_NAME,
+            fileBase64 = Base64.getEncoder().encodeToString(ModelUpdates.encode(notice).toByteArray(Charsets.UTF_8))
+        )
+        store.log("model", "Found newer model files", title)
+        deliver(catch, null, title)
     }
 
     private fun sha256Of(name: String, part: Boolean): String {
@@ -1883,6 +2009,8 @@ class Engine(private val lobster: Lobster) {
         const val MODEL_KIND = "model"
         /** (1.15) A repository's .gguf files, for SlothLlama to choose from. */
         const val MODEL_LIST_KIND = "model-list"
+        /** (1.40) A model it brought has a newer file on Hugging Face (ModelUpdates); only a notice. */
+        const val MODEL_UPDATE_KIND = "model-update"
         /** A model download's turn before others get theirs; it carries on in the next round. */
         private const val MODEL_SLICE_MS = 10L * 60 * 1000
         /** The catch kind of an edition, and of the note saying its settings were saved. */

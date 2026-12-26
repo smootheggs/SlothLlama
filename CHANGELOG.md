@@ -4,6 +4,18 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLobster 1.41.0 — 2026-12-25
+
+**Feed health, and newer model files**
+
+- Settings › Feed health shows how the paper's feeds have behaved over the last two weeks. A
+  feed that moves to another site, suddenly carries several times its usual stories, or has text
+  written to steer an AI in it is set aside: it's still read, but brings nothing into the paper
+  until it's well (a spike, after two clean reads) or you let it back in. Feeds that keep failing
+  are shown too. Test now reads one at once.
+- Once a week the Lobster checks whether the models it brought you have a newer file on Hugging
+  Face, and tells SlothLlama. Nothing is downloaded until you choose to fetch it.
+
 ## SlothLobster 1.40.0 — 2026-12-25
 
 **Groundwork: feed health and newer model files**

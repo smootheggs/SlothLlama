@@ -7,18 +7,60 @@ package app.slothlobster.jobs
  *
  * - **failing**: half or more of at least six fetches failed (shown, never set aside: it just
  *   brings nothing);
- * - **set aside** (quarantined) when it [moved] to another site (a redirect to a different
- *   registrable domain), [spiked] (its latest fetch brought three times its usual number of
- *   stories, and at least 15), or carried a model's markers in its text ([marked]).
+ * - **set aside** (quarantined) when it moved to another site (it now ends at a different
+ *   registrable domain from where its earlier fetches ended), spiked (its latest fetch brought
+ *   three times its usual number of stories, and at least 15), or carried a model's chat markers
+ *   in its text.
  *
- * A feed set aside brings nothing into a paper until you let it back in; the reason is kept.
- * Plain arithmetic on counts: nothing a feed sends is run or obeyed.
+ * A feed set aside is still read, so it can show it's well again, but brings nothing into a
+ * paper. A spike lets itself back in after [CLEAN_TO_RELEASE] clean reads in a row; a move or
+ * markers only when you say so. Plain arithmetic on counts: nothing a feed sends is run or obeyed.
  */
 object FeedHealth {
-    /** One fetch of a feed: when, whether it worked, how many stories, the host it ended at, and markers defused in it. */
+    /** One fetch of a feed: when, whether it worked, how many stories, the host it ended at, and chat markers found in it. */
+    @kotlinx.serialization.Serializable
     data class Fetch(val at: Long, val ok: Boolean, val items: Int = 0, val host: String = "", val markers: Int = 0)
 
+    /** (1.40) A feed set aside: why, what was seen, since when, and the clean reads since. */
+    @kotlinx.serialization.Serializable
+    data class Aside(val why: Why, val detail: String, val since: Long, val clean: Int = 0)
+
+    @kotlinx.serialization.Serializable
     enum class Why { MOVED, SPIKED, MARKED }
+
+    const val CLEAN_TO_RELEASE = 2
+    /** Fetches kept per feed, and feeds kept. */
+    const val MAX_FETCHES = 40
+    const val MAX_FEEDS = 200
+
+    /**
+     * Model chat markers, which no news story carries: a feed with them is trying to speak to a
+     * model. Counted, never obeyed (SlothLlama also defuses them in anything it reads).
+     */
+    private val MARKERS = Regex(
+        "<\\|(?:im_start|im_end|eot_id|start_header_id|end_header_id|system|user|assistant|endoftext)\\|>|\\[/?INST]|<<SYS>>|</?start_of_turn>|<end_of_turn>",
+        RegexOption.IGNORE_CASE
+    )
+
+    /** How many model chat markers [text] holds. */
+    fun markersIn(text: String): Int = MARKERS.findAll(text).count()
+
+    /** [log] with [fetch] added: only the last two weeks, at most [MAX_FETCHES]. */
+    fun record(log: List<Fetch>, fetch: Fetch): List<Fetch> =
+        (log + fetch).filter { fetch.at - it.at in 0..WINDOW_MS }.takeLast(MAX_FETCHES)
+
+    /**
+     * What's set aside after a fetch: [was] (or null) and [health] from [assess] with that fetch.
+     * A new reason sets it aside; a spike counts clean reads and lets itself back in.
+     */
+    fun next(was: Aside?, health: Health, latest: Fetch): Aside? {
+        health.setAside?.let { why -> return if (was != null && was.why == why) was.copy(clean = 0, detail = health.detail) else Aside(why, health.detail, latest.at) }
+        if (was == null) return null
+        if (was.why != Why.SPIKED) return was
+        if (!latest.ok) return was
+        val clean = was.clean + 1
+        return if (clean >= CLEAN_TO_RELEASE) null else was.copy(clean = clean)
+    }
 
     data class Health(
         val fetches: Int,
@@ -37,6 +79,7 @@ object FeedHealth {
     const val SPIKE_TIMES = 3
     const val SPIKE_LEAST = 15
     const val MIN_FOR_SPIKE = 5
+    const val MIN_FOR_MOVED = 3
 
     fun assess(feedUrl: String, log: List<Fetch>, now: Long): Health {
         val recent = log.filter { now - it.at in 0..WINDOW_MS }.sortedBy { it.at }
@@ -46,12 +89,16 @@ object FeedHealth {
         val before = worked.dropLast(1).map { it.items }.sorted()
         val usual = if (before.isEmpty()) 0 else before[before.size / 2]
         val failing = recent.size >= MIN_FOR_FAILING && failures * 2 >= recent.size
-        val home = registrable(hostOf(feedUrl))
-        val moved = worked.lastOrNull { it.host.isNotBlank() && registrable(it.host) != home }
+        // Where its earlier fetches ended (the feed's own site, or the site it has always sent
+        // readers to): a feed that always redirects isn't "moved", one that starts to is.
+        val earlierHosts = worked.dropLast(1).map { registrable(it.host) }.filter { it.isNotBlank() }
+        val home = earlierHosts.groupingBy { it }.eachCount().maxByOrNull { it.value }?.key?.takeIf { earlierHosts.size >= MIN_FOR_MOVED }
+        val feedHome = registrable(hostOf(feedUrl))
+        val moved = latest?.takeIf { home != null && it.host.isNotBlank() && registrable(it.host).let { r -> r != home && r != feedHome } }
         val spiked = latest != null && before.size >= MIN_FOR_SPIKE && latest.items >= SPIKE_LEAST && latest.items > SPIKE_TIMES * maxOf(usual, 1)
         val marked = recent.firstOrNull { it.markers > 0 }
         val why = when {
-            moved != null && home.isNotEmpty() -> Why.MOVED
+            moved != null -> Why.MOVED
             marked != null -> Why.MARKED
             spiked -> Why.SPIKED
             else -> null

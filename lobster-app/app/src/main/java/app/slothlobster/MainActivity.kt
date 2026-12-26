@@ -85,7 +85,7 @@ class MainActivity : ComponentActivity() {
         const val EXTRA_SCREEN = "screen"
 
         /** (1.33) Every page, by name: the five tabs, Settings and Search everything. */
-        fun screenCheckTargets(): List<String> = app.slothlobster.ui.Tab.entries.map { it.name } + listOf("SETTINGS", "SEARCH")
+        fun screenCheckTargets(): List<String> = app.slothlobster.ui.Tab.entries.map { it.name } + listOf("SETTINGS", "SEARCH", "FEED_HEALTH")
     }
 
     override fun onResume() {

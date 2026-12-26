@@ -59,9 +59,15 @@ goes out on the web, and brings back what it finds for SlothLlama to read offlin
   link of a paper is read four at a time. **Test a feed** (a `feed-test` order) reads one link
   now and says what it is, how many stories it has, the newest, and whether its first story reads
   clean; nothing is kept.
-  (1.40, groundwork) `FeedHealth` reads a feed's last two weeks of fetches: failing (half of six
-  or more failed), moved (its links now point at another site), a spike (15+ stories and over
-  three times its usual), or hidden-text marks; such a feed is set aside, never silently dropped.
+  (1.41) **Feed health** (Settings › Feed health): every fetch of the paper's own feeds and pages
+  is kept for two weeks (`FeedHealth`; searches aren't). A feed is *not answering* when half of
+  six or more fetches failed; it is *set aside* when it moved (it now ends at a different site
+  from where its earlier fetches ended, so a feed that always redirects isn't flagged), spiked
+  (15+ stories and over three times its usual), or carried a model's chat markers. A feed set
+  aside is still read but brings nothing into the paper, with a note in it; a spike comes back
+  after two clean reads, a move or markers only when you let it back in (which starts its record
+  again). Test now reads it at once (not when offline or paused). Feeds are added and removed in
+  SlothLlama.
   Since 1.26 a story keeps **every outlet's own article** (not just their names): up to 24 for a
   top story, 8 for a section's. Each top story is **searched for by its own words** in Google News
   to find who else carried it, and with the time left after the paper is read clean, up to three
@@ -126,9 +132,11 @@ New in 1.15:
 - **Models for SlothLlama**: a Model order downloads a .gguf file from Hugging Face, checked
   against its published SHA-256, in ten-minute slices on Wi-Fi; SlothLlama's Models tab shows
   how far it's got and imports it.
-  (1.40, groundwork) `ModelUpdates` tells, from the files you brought (repo, path, SHA-256), when
-  Hugging Face now lists a different SHA-256 for the same file or a new .gguf in the repo; it
-  only reports, and a download still needs your order.
+  (1.41) **Newer model files**: the Lobster remembers each model it brought (repo, file,
+  SHA-256, the repo's files then) and once a week reads each repo's file list again
+  (`ModelUpdates`). A changed SHA-256 for your file, or a .gguf the repo didn't have, is told
+  once, as a `model-update` catch that SlothLlama shows at the top of its Models page; nothing
+  is downloaded until you tap Fetch it there, which sends an ordinary model order.
 
 New in 1.13.1:
 

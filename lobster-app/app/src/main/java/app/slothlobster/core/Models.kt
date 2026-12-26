@@ -206,7 +206,15 @@ data class Saved(
     /** (1.29) Breaking stories already sent (their headlines' words), so none comes twice. */
     val breakingSent: List<String> = emptyList(),
     /** (1.30) The ticker's latest prices and today's looks, as last left in the mailbox. */
-    val quotes: app.slothlobster.jobs.QuotesOut? = null
+    val quotes: app.slothlobster.jobs.QuotesOut? = null,
+    /** (1.40) Each paper feed's fetches of the last two weeks (FeedHealth), by its link. */
+    val feedLog: Map<String, List<app.slothlobster.jobs.FeedHealth.Fetch>> = emptyMap(),
+    /** (1.40) Feeds set aside, by link, and why. */
+    val feedAside: Map<String, app.slothlobster.jobs.FeedHealth.Aside> = emptyMap(),
+    /** (1.40) Models brought, for the weekly look for newer files (ModelUpdates); when it last looked; what it told. */
+    val brought: List<app.slothlobster.jobs.ModelUpdates.Brought> = emptyList(),
+    val modelCheckAt: Long = 0,
+    val modelNoticed: List<String> = emptyList()
 )
 
 /**

@@ -91,6 +91,32 @@ class LobsterViewModel(app: Application) : AndroidViewModel(app) {
     fun setWatchOn(id: String, on: Boolean) = lobster.setWatchOn(id, on)
     fun setWatchEvery(id: String, hours: Int) = lobster.setWatchEvery(id, hours)
     fun checkWatchNow(id: String) = lobster.checkWatchNow(id)
+
+    /** (1.40) The feed being tested now, and the last test's answer, for the Feed health page. */
+    private val _feedTest = MutableStateFlow<Pair<String, String?>?>(null)
+    val feedTest: StateFlow<Pair<String, String?>?> = _feedTest.asStateFlow()
+
+    /** (1.40) A feed read now (not when offline or paused: a test that can't go out would count against it). */
+    fun testFeed(url: String) {
+        if (_feedTest.value?.second == null && _feedTest.value != null) return
+        val why = lobster.offlineReason() ?: if (lobster.isPaused()) "The Lobster is paused" else null
+        if (why != null) { _feedTest.value = url to why; return }
+        _feedTest.value = url to null
+        viewModelScope.launch(Dispatchers.IO) {
+            val aside = runCatching { lobster.engine.testFeed(url) }.getOrNull()
+            val last = lobster.store.value.feedLog[url]?.lastOrNull()
+            _feedTest.value = url to when {
+                last == null || !last.ok -> "Couldn't read it just now"
+                aside != null -> "Read it: still set aside (${aside.detail})"
+                else -> "Read it: ${last.items} stories, nothing wrong"
+            }
+        }
+    }
+
+    /** (1.40) A feed let back in by hand. */
+    fun releaseFeed(url: String) {
+        viewModelScope.launch(Dispatchers.IO) { lobster.engine.releaseFeed(url) }
+    }
     fun removeWatch(id: String) = lobster.removeWatch(id)
 
     fun pair(code: String): Boolean = lobster.pair(code)

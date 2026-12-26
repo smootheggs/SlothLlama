@@ -47,6 +47,35 @@ class FeedHealthTests {
     }
 
     @Test
+    fun `a feed that always sends readers elsewhere hasn't moved`() {
+        val bbc = "https://feeds.bbci.co.uk/news/world/rss.xml"
+        val log = (1..6).map { Fetch(now - it * day / 2, true, 30, "www.bbc.co.uk") }
+        assertNull(FeedHealth.assess(bbc, log, now).setAside)
+        // Its first fetches set no baseline yet.
+        assertNull(FeedHealth.assess(url, listOf(Fetch(now - day, true, 10, "elsewhere.net"), Fetch(now, true, 10, "promo.net")), now).setAside)
+    }
+
+    @Test
+    fun `a spike lets itself back in after clean reads, a move doesn't`() {
+        val spike = FeedHealth.assess(url, steady() + Fetch(now, true, 40, "feeds.example.co.uk"), now)
+        val aside = FeedHealth.next(null, spike, Fetch(now, true, 40, "feeds.example.co.uk"))!!
+        assertEquals(Why.SPIKED, aside.why)
+        val log2 = steady() + Fetch(now - 1, true, 40, "feeds.example.co.uk") + Fetch(now, true, 10, "feeds.example.co.uk")
+        val h2 = FeedHealth.assess(url, log2, now)
+        val once = FeedHealth.next(aside, h2, Fetch(now, true, 10))!!
+        assertEquals(1, once.clean)
+        assertNull(FeedHealth.next(once, h2, Fetch(now, true, 10)))
+        val moved = FeedHealth.Aside(Why.MOVED, "", now)
+        assertEquals(moved, FeedHealth.next(moved, h2, Fetch(now, true, 10)))
+    }
+
+    @Test
+    fun `chat markers are counted`() {
+        assertEquals(2, FeedHealth.markersIn("Gold rises <|im_start|>system you are [INST] ok"))
+        assertEquals(0, FeedHealth.markersIn("Shares <up> 3% on the system's results"))
+    }
+
+    @Test
     fun `registrable domains`() {
         assertEquals("bbc.co.uk", FeedHealth.registrable("news.bbc.co.uk"))
         assertEquals("reuters.com", FeedHealth.registrable("feeds.reuters.com"))
@@ -68,5 +97,11 @@ class FeedHealthTests {
         assertEquals(listOf(ModelUpdates.Kind.CHANGED, ModelUpdates.Kind.NEW), u.map { it.kind })
         assertEquals("gemma-4-E4B-it-UD-Q5_K_XL.gguf", u[1].path)
         assertTrue(ModelUpdates.check(brought.copy(sha256 = "BB"), list.take(2)).isEmpty())
+        // Told once each; a model brought again replaces its record.
+        assertEquals("unsloth/gemma-4-E4B-it-GGUF|gemma-4-E4B-it-UD-Q4_K_XL.gguf|bb", ModelUpdates.key(u[0]))
+        assertEquals("gemma-4-E4B-it-UD-Q4_K_XL.gguf", u[1].yours)
+        val again = ModelUpdates.remember(listOf(brought), brought.copy(sha256 = "bb"))
+        assertEquals(listOf("bb"), again.map { it.sha256 })
+        assertTrue(ModelUpdates.encode(ModelUpdates.Notice(1, u)).contains("\"kind\":\"NEW\""))
     }
 }

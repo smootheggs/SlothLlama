@@ -49,8 +49,10 @@ Details live elsewhere: `android-project/README.md` (what each part does), `docs
   (Llama 2.62) Japanese: `JapaneseDictionary` (assets/japanese, JMdict/KANJIDIC2 CC BY-SA 4.0) +
   `Deinflect` (rules carry word kinds; suru-verbs by their noun); kana strokes from KanjiVG
   (assets/strokes-ja); `OptionsMath`/`CashFlows` (TVM stays `Tools.tvm`) and `CitedLines` are tested but not wired yet;
-  (Lobster 1.40) `FeedHealth` and `ModelUpdates` are tested but not wired yet; a model update is a
-  notice, never a download;
+  (Lobster 1.41) `FeedHealth` is wired: `Reading(tracked = …)` keeps fetches of the paper's own feeds
+  (`Saved.feedLog`), `noteHealth` sets aside (`Saved.feedAside`), a set-aside feed is read but
+  returns nothing; release clears its log; `ModelUpdates` runs weekly (`maybeModelUpdates`) and sends a
+  `model-update` catch (notice only, `Saved.modelNoticed` tells once);
   (Llama 2.61) briefs travel in ExpressKind ("b:" records, newest 4 papers; PendingMarks keeps
   them for papers not here yet); a non-press device waits PRESS_WAIT_MS; the writer waits when warm;
   (Llama 2.60) summary lines also pass `Briefs.holdsTogether` (figures bound to names by

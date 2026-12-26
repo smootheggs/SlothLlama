@@ -84,6 +84,7 @@ fun LobsterUi(vm: LobsterViewModel) {
     val dataKeySaved by vm.dataKey.collectAsStateWithLifecycle()
     val paperKeySaved by vm.paperKey.collectAsStateWithLifecycle()
     val now by vm.now.collectAsStateWithLifecycle()
+    val feedTest by vm.feedTest.collectAsStateWithLifecycle()
     val shared by vm.shared.collectAsStateWithLifecycle()
     val listenAsked by vm.listenAsked.collectAsStateWithLifecycle()
     val orderAsked by vm.orderAsked.collectAsStateWithLifecycle()
@@ -92,6 +93,8 @@ fun LobsterUi(vm: LobsterViewModel) {
 
     var tab by rememberSaveable { mutableStateOf(Tab.DECK) }
     var settingsOpen by rememberSaveable { mutableStateOf(false) }
+    /** (1.40) The Feed health page, opened from Settings. */
+    var healthOpen by rememberSaveable { mutableStateOf(false) }
     var openJob by rememberSaveable { mutableStateOf<String?>(null) }
     var readerId by rememberSaveable { mutableStateOf<String?>(null) }
     var listOpen by rememberSaveable { mutableStateOf(false) }
@@ -106,6 +109,7 @@ fun LobsterUi(vm: LobsterViewModel) {
         when (val name = screenAsked) {
             null -> Unit
             "SETTINGS" -> settingsOpen = true
+            "FEED_HEALTH" -> healthOpen = true
             "SEARCH" -> searchOpen = true
             else -> Tab.entries.firstOrNull { it.name == name }?.let { tab = it }
         }
@@ -150,8 +154,9 @@ fun LobsterUi(vm: LobsterViewModel) {
         val railed = maxWidth >= 600.dp
         val twoPane = maxWidth >= 840.dp
 
-        BackHandler(enabled = settingsOpen || readerId != null || listOpen || (!twoPane && openJob != null) || tab != Tab.DECK) {
+        BackHandler(enabled = healthOpen || settingsOpen || readerId != null || listOpen || (!twoPane && openJob != null) || tab != Tab.DECK) {
             when {
+                healthOpen -> healthOpen = false
                 settingsOpen -> settingsOpen = false
                 readerId != null -> readerId = null
                 listOpen -> listOpen = false
@@ -164,6 +169,7 @@ fun LobsterUi(vm: LobsterViewModel) {
         val pickTab: (Tab) -> Unit = { t ->
             tab = t
             settingsOpen = false
+            healthOpen = false
             readerId = null
             listOpen = false
             if (!twoPane) openJob = null
@@ -171,6 +177,12 @@ fun LobsterUi(vm: LobsterViewModel) {
 
         val content: @Composable (Modifier) -> Unit = { mod ->
             when {
+                healthOpen -> FeedHealthScreen(
+                    saved, now, feedTest,
+                    onTest = vm::testFeed, onRelease = vm::releaseFeed,
+                    onBack = { healthOpen = false },
+                    modifier = mod
+                )
                 settingsOpen -> SettingsScreen(
                     saved = saved,
                     live = live,
@@ -188,7 +200,8 @@ fun LobsterUi(vm: LobsterViewModel) {
                     onPaperKey = vm::setPaperKey,
                     onCountClicks = listen::setCountClicks,
                     onStopEverything = vm::stopEverything,
-                    modifier = mod
+                    modifier = mod,
+                    onFeedHealth = { healthOpen = true }
                 )
                 readerId != null -> {
                     val id = readerId.orEmpty()
