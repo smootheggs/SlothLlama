@@ -4,6 +4,17 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 2.36.0 — 2026-12-25
+
+**The bubble from the home screen**
+
+- **Hold SlothLlama's icon and tap Bubble**: SlothLlama's own bubble (the sloth, opening on a
+  quick note, with the assistant in its Chat tab) floats over whatever you're doing, without the
+  app opening. Tap Bubble again while it's out and it's put away.
+- If it can't float (notifications or bubbles off for SlothLlama, or Android waiting for you to
+  pick which chats may bubble), a short note says so, with a button to the right settings page.
+- Bubble comes first among the icon's shortcuts.
+
 ## SlothLlama 2.35.0 — 2026-12-25
 
 **Memory and handwriting on every device**

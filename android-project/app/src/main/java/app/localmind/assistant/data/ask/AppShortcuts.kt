@@ -23,9 +23,11 @@ object AppShortcuts {
 
     fun publish(context: Context) {
         val shortcuts = listOf(
-            shortcut(context, "mandarin", "Mandarin tutor", "Practise Mandarin", TARGET_PERSONA_PREFIX + BuiltInPersonas.MANDARIN_PARTNER.id),
-            shortcut(context, "cantonese", "Cantonese tutor", "Practise Cantonese", TARGET_PERSONA_PREFIX + BuiltInPersonas.CANTONESE_PARTNER.id),
-            shortcut(context, "flashcards", "Flashcards", "Review flashcards", TARGET_FLASHCARDS)
+            // (2.36) First: float SlothLlama's bubble, or put it away if it's out.
+            bubbleShortcut(context),
+            shortcut(context, "mandarin", "Mandarin tutor", "Practise Mandarin", TARGET_PERSONA_PREFIX + BuiltInPersonas.MANDARIN_PARTNER.id, rank = 1),
+            shortcut(context, "cantonese", "Cantonese tutor", "Practise Cantonese", TARGET_PERSONA_PREFIX + BuiltInPersonas.CANTONESE_PARTNER.id, rank = 2),
+            shortcut(context, "flashcards", "Flashcards", "Review flashcards", TARGET_FLASHCARDS, rank = 3)
         )
         runCatching {
             // (1.76) Chats floated as bubbles keep their shortcuts: a bubble needs its own.
@@ -37,11 +39,32 @@ object AppShortcuts {
         }
     }
 
-    private fun shortcut(context: Context, id: String, short: String, long: String, target: String) =
+    /**
+     * (2.36) The bubble, as a switch: it opens [app.localmind.assistant.BubbleToggleActivity] (not
+     * exported; a shortcut starts it as the app itself), which floats SlothLlama's own bubble, or
+     * puts it away when it's already out, without opening the app.
+     */
+    private fun bubbleShortcut(context: Context) =
+        ShortcutInfoCompat.Builder(context, BUBBLE_SHORTCUT_ID)
+            .setShortLabel("Bubble")
+            .setLongLabel("Float the bubble, or put it away")
+            .setIcon(IconCompat.createWithResource(context, R.mipmap.ic_launcher))
+            .setRank(0)
+            .setIntent(
+                Intent(context, app.localmind.assistant.BubbleToggleActivity::class.java)
+                    .setAction(Intent.ACTION_VIEW)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)
+            )
+            .build()
+
+    const val BUBBLE_SHORTCUT_ID = "bubble"
+
+    private fun shortcut(context: Context, id: String, short: String, long: String, target: String, rank: Int) =
         ShortcutInfoCompat.Builder(context, id)
             .setShortLabel(short)
             .setLongLabel(long)
             .setIcon(IconCompat.createWithResource(context, R.mipmap.ic_launcher))
+            .setRank(rank)
             .setIntent(
                 Intent(context, MainActivity::class.java)
                     .setAction(MainActivity.ACTION_SHORTCUT)

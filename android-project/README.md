@@ -773,7 +773,11 @@ Each test starts the whole app, so these tests run with 3 GB and a fresh JVM eve
   **Make flashcards**, which open a new chat with the note attached. A link is shown to copy,
   never opened.
   (1.82) **Notes in a bubble.** The Notes page's float button puts SlothLlama's own bubble (the
-  sloth on its face, `BubbleTarget.Toolkit`) over any app. Every bubble now has tabs, Chat and
+  sloth on its face, `BubbleTarget.Toolkit`) over any app. (2.36) So does **Bubble** when you
+  hold the app icon on the home screen: it floats the bubble, or puts it away when it's out,
+  without opening the app (`BubbleToggleActivity`, not exported; the app's own shortcut starts
+  it). If notifications or bubbles are off, a short note says which and opens the right
+  settings page. Every bubble now has tabs, Chat and
   Note; SlothLlama's opens on Note and chats with the general assistant, a tutor's opens on Chat.
   The Note tab: **Reading** (what you're reading, kept until you change it: recent sources, books
   marked Reading in SlothBooks, or something new, with the page), the box ready to type in,

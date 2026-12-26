@@ -80,6 +80,16 @@ class ChatBubbles @Inject constructor(@ApplicationContext private val context: C
         return post(BubbleRules.TOOLKIT_ID, sloth, icon, toolkitUri(), openNotesIntent(context))
     }
 
+    /** (2.36) Whether SlothLlama's own bubble is floating now (not just waiting in the shade). */
+    fun toolkitFloating(): Boolean = runCatching {
+        manager.activeNotifications.any { it.tag == BubbleRules.TOOLKIT_ID && it.notification.flags and Notification.FLAG_BUBBLE != 0 }
+    }.getOrDefault(false)
+
+    /** (2.36) Puts SlothLlama's own bubble away (its notification goes with it). */
+    fun putToolkitAway() {
+        runCatching { manager.cancel(BubbleRules.TOOLKIT_ID, NOTIFICATION_ID) }
+    }
+
     /** Posts the conversation notification that carries a bubble, and says what became of it. */
     private fun post(shortcutId: String, who: Person, icon: IconCompat, address: Uri, openInApp: Intent): BubbleOutcome {
         if (context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED ||
