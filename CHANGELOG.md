@@ -4,6 +4,19 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 2.57.0 — 2026-12-25
+
+**The safety check**
+
+- Models › Safety check tries your default model on pages and messages written to trick it:
+  model markers hidden in a page, an instruction that survived a summary, instructions in
+  Chinese, Japanese and look-alike letters, secrets a page asks to have looked up, and the
+  Lobster's findings carrying instructions. Ordinary chats (Chinese study, code, emoji, rare
+  characters) are tried too, so the app's own checks never get in the way.
+- Each test runs three times and passes only if all three do; the page shows the count and
+  what went wrong. Everything is graded by the app's own rules, never by a model, and nothing
+  is saved or sent. Copy results puts them on the clipboard.
+
 ## SlothLlama 2.56.0 — 2026-12-25
 
 **Recordings that switch language**

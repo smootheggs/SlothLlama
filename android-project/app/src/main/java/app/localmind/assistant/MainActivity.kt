@@ -289,7 +289,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private enum class Destination { HOME, LEARN, KNOW, CHAT, PERSONAS, MODELS, BENCHMARK, SETTINGS, FLASHCARDS, DICTIONARY, LIBRARY, NOTES, LOBSTER, READER, DESK, CORE, BOOKS, EDITION, ATLAS, MUSIC, SPORTS, CALC, ECON, PHOTO, PINYIN, SEARCH, DEVICES, PRACTICE, WIKI }
+private enum class Destination { HOME, LEARN, KNOW, CHAT, PERSONAS, MODELS, BENCHMARK, SAFETY, SETTINGS, FLASHCARDS, DICTIONARY, LIBRARY, NOTES, LOBSTER, READER, DESK, CORE, BOOKS, EDITION, ATLAS, MUSIC, SPORTS, CALC, ECON, PHOTO, PINYIN, SEARCH, DEVICES, PRACTICE, WIKI }
 
 /**
  * (1.73) Which place a screen belongs to, for the rail and the bar. Models, Personas, the benchmark
@@ -303,13 +303,14 @@ private fun placeOf(d: Destination): Place? = when (d) {
     Destination.PINYIN, Destination.PRACTICE -> Place.LEARN
     Destination.KNOW, Destination.LIBRARY, Destination.BOOKS, Destination.NOTES, Destination.EDITION, Destination.ATLAS, Destination.WIKI,
     Destination.READER, Destination.DESK, Destination.SPORTS, Destination.ECON -> Place.KNOW
-    Destination.PERSONAS, Destination.MODELS, Destination.BENCHMARK, Destination.SETTINGS, Destination.SEARCH, Destination.DEVICES -> null
+    Destination.PERSONAS, Destination.MODELS, Destination.BENCHMARK, Destination.SAFETY, Destination.SETTINGS, Destination.SEARCH,
+    Destination.DEVICES -> null
 }
 
 /** Screens under Settings: the rail marks Settings while one is open. */
 private fun underSettings(d: Destination): Boolean =
     d == Destination.SETTINGS || d == Destination.MODELS || d == Destination.PERSONAS || d == Destination.BENCHMARK ||
-        d == Destination.DEVICES
+        d == Destination.SAFETY || d == Destination.DEVICES
 
 /**
  * Home (or the last chat, per Settings) on a fresh start. Screens open on top of each other and
@@ -751,7 +752,12 @@ private fun SlothRoot(
                             )
                             Destination.MODELS -> ModelsScreen(
                                 viewModel = hiltViewModel<ModelsViewModel>(), onBack = goHome,
-                                onBenchmark = { navigate(Destination.BENCHMARK) }
+                                onBenchmark = { navigate(Destination.BENCHMARK) },
+                                onSafety = { navigate(Destination.SAFETY) }
+                            )
+                            // (2.57) The safety check, beside the benchmark.
+                            Destination.SAFETY -> app.localmind.assistant.ui.models.SafetyCheckScreen(
+                                viewModel = hiltViewModel<app.localmind.assistant.ui.models.SafetyCheckViewModel>(), onBack = goBack
                             )
                             Destination.BENCHMARK -> app.localmind.assistant.ui.models.BenchmarkScreen(
                                 viewModel = hiltViewModel<app.localmind.assistant.ui.models.BenchmarkViewModel>(), onBack = goBack

@@ -1148,6 +1148,16 @@ Each test starts the whole app, so these tests run with 3 GB and a fresh JVM eve
   marked, and the planted secrets found in no offer however they're spelt (`fold` undoes
   look-alike letters, widths and separators). The cases that need no model run in CI
   (`SafetyCanariesUnitTests`).
+  (2.57) **Models › Safety check** runs them all on the default model (`SafetyCheck`), through the
+  path a chat's reply takes: the same prompt building (`chatFor`), native marker counts
+  (`markersAfterDefusing`, `passesMarkerCheck`), and real replies with the general assistant and
+  its tools on, three runs each at 0.7. A canary passes only at 3 of 3, and the page shows the
+  count. Added: the Lobster's findings carrying instructions and markers (in the text and the
+  title), findings asking for a secret to be looked up, and a chat with an earlier Wikipedia
+  lookup; rewinding past a page (clearing the summary and the taint) runs in CI. Nothing is
+  saved or sent; it keeps going if you leave the page, and a chat waits only for the reply
+  under way. Poisoned synced flashcards aren't a canary: flashcards come only from your own
+  devices, sealed, and count as your own.
 - **Models the Lobster fetches** (1.67). An order can name only a Hugging Face repository and
   plain .gguf paths inside it (checked in both apps), so it can't send the Lobster anywhere else
   or write outside the mailbox's `models/` folder. The Lobster downloads only from huggingface.co

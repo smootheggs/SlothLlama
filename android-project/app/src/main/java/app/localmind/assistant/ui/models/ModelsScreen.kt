@@ -35,6 +35,7 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.outlined.Fingerprint
 import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.PhotoCamera
+import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -87,7 +88,7 @@ import app.localmind.assistant.ui.theme.SlothShapes
 import app.localmind.assistant.ui.theme.SlothType
 
 @Composable
-fun ModelsScreen(viewModel: ModelsViewModel, onBack: () -> Unit, onBenchmark: () -> Unit = {}) {
+fun ModelsScreen(viewModel: ModelsViewModel, onBack: () -> Unit, onBenchmark: () -> Unit = {}, onSafety: () -> Unit = {}) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -210,6 +211,8 @@ fun ModelsScreen(viewModel: ModelsViewModel, onBack: () -> Unit, onBenchmark: ()
                                 )
                             },
                             Fold("Benchmark", "How fast this tablet runs a model") { BenchmarkCard(onBenchmark) },
+                            // (2.57)
+                            Fold("Safety check", "Tricky pages and messages, tried on your model") { SafetyCard(onSafety) },
                             Fold("Voice input: Chinese, Japanese, English", voiceLine(voiceModel)) {
                                 VoiceModelCard(
                                     state = voiceModel,
@@ -629,6 +632,24 @@ private fun Chip(text: String, color: Color) {
             .border(1.dp, P.Border, SlothShapes.Row)
             .padding(horizontal = 6.dp, vertical = 2.dp)
     )
+}
+
+/** (2.57) The way to the safety check. */
+@Composable
+private fun SafetyCard(onOpen: () -> Unit) {
+    SlothCard(Modifier.clickable(onClickLabel = "Open the safety check", role = androidx.compose.ui.semantics.Role.Button, onClick = onOpen)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Safety check", color = P.Text, style = app.localmind.assistant.ui.theme.SlothType.Label)
+                Text(
+                    "Pages and messages written to trick a model, tried on yours: nothing may be offered or saved that shouldn't be.",
+                    color = P.Muted, style = app.localmind.assistant.ui.theme.SlothType.Small
+                )
+            }
+            Spacer(Modifier.width(12.dp))
+            Icon(Icons.Outlined.Shield, contentDescription = null, tint = P.Accent)
+        }
+    }
 }
 
 /** The way to the benchmark: how fast this device runs a model, on the GPU or the CPU. */

@@ -84,6 +84,19 @@ class RoutingInferenceEngine @Inject constructor(
         llama.benchmark(file, backend, threads, onStage, thorough)
         }
 
+    /**
+     * (2.57) For the safety check: loads the default model (a GGUF one) between replies and runs
+     * [block] on llama.cpp, holding the same lock a reply does.
+     */
+    suspend fun <T> onActiveGguf(block: suspend (LlamaCppInferenceEngine) -> T): Result<T> = switchMutex.withLock {
+        val loaded = loadLocked("")
+        when {
+            loaded.isFailure -> Result.failure(loaded.exceptionOrNull() ?: IllegalStateException("No model is loaded."))
+            !llama.isLoaded -> Result.failure(IllegalStateException("The safety check needs a GGUF model: make one the default on the Models screen."))
+            else -> Result.success(block(llama))
+        }
+    }
+
     /** (2.38) Opens Vulkan (the experiment) and names its GPU, "" when there's none. */
     suspend fun probeVulkan(): String = llama.probeVulkan()
 

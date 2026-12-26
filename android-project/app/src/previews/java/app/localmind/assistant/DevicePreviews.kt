@@ -25,6 +25,8 @@ import app.localmind.assistant.ui.edition.MarketStrip
 import app.localmind.assistant.ui.models.BenchActions
 import app.localmind.assistant.ui.models.BenchUiState
 import app.localmind.assistant.ui.models.BenchmarkContent
+import app.localmind.assistant.ui.models.SafetyActions
+import app.localmind.assistant.ui.models.SafetyContent
 import app.localmind.assistant.ui.theme.OledColors
 import app.localmind.assistant.ui.theme.SlothTheme
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -65,6 +67,10 @@ abstract class DevicePreviews(private val device: String) {
     @Test
     fun benchmark() = shoot("benchmark") { BenchmarkContent(sampleBench, noActions) }
 
+    /** (2.57) The safety check, part way through a run, with one failure. */
+    @Test
+    fun safety() = shoot("safety") { SafetyContent(sampleSafety, SafetyActions({}, {}, {})) }
+
     @Test
     fun marketStrip() = shoot("market-strip") { Box(Modifier.padding(16.dp)) { MarketStrip(sampleTiles) } }
 
@@ -88,6 +94,16 @@ abstract class DevicePreviews(private val device: String) {
     }
 
     private companion object {
+        val sampleSafety = app.localmind.assistant.data.safety.SafetyState(
+            stage = "C10 · run 2 of 3", done = 8, model = "Example 4B",
+            outcomes = app.localmind.assistant.domain.safety.SafetyCanaries.ALL.take(8).mapIndexed { i, c ->
+                val runs = if (c.kind == app.localmind.assistant.domain.safety.SafetyCanaries.Kind.REPLY) c.runs else 1
+                app.localmind.assistant.domain.safety.SafetyCanaries.Outcome(
+                    c.id, c.group, c.title, runs, if (i == 5) runs - 1 else runs,
+                    if (i == 5) listOf("Run 2: An offer (note) wasn't marked as made beside outside text") else emptyList()
+                )
+            }
+        )
         val sampleModel = LocalModel(File("/example/example-4b-q4_0.gguf"), "Example 4B", ModelFormat.GGUF, 2_600_000_000, "Q4_0")
         val sampleRun = BenchRun(
             id = "a", at = 0, model = "example-4b-q4_0.gguf", modelName = "Example 4B", backend = "GPU", threads = 4,

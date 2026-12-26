@@ -381,29 +381,7 @@ class LlamaCppInferenceEngine @Inject constructor(
         // A photo in this message (only the first counts) takes several hundred positions.
         val photo = Attachments.photosIn(request.userPrompt).firstOrNull()
 
-        // Budget against the real context; keep room for the reply (and the photo).
-        val effective = request.copy(
-            // (1.65) The model is told how to look things up; the saves it may only offer.
-            personaSystemInstruction = if (request.replyTools) request.personaSystemInstruction.trimEnd() + "\n\n" +
-                app.localmind.assistant.domain.tools.ReplyTools.instructions(
-                    saves = true, wiki = replyTools.hasWikipedia(),
-                    // (2.28) The calendar only when it may be read; the web only when the Lobster is set up.
-                    calendar = replyTools.canReadCalendar(),
-                    // (2.32) Not in a chat holding outside text: a page can't get its words sent on.
-                    web = replyTools.canAskLobster() && !request.outsideText
-                ) else request.personaSystemInstruction,
-            totalContextBudgetTokens = loadedContext - if (photo != null) PHOTO_TOKENS else 0,
-            maxOutputTokens = if (thinks) minOf(request.maxOutputTokens + THINKING_TOKENS, loadedContext / 2)
-            else minOf(request.maxOutputTokens, loadedContext / 3)
-        )
-        val plan = promptAssembler.planChat(effective)
-        // Earlier photos are only mentioned (the model saw them when they were sent and, while
-        // the chat stays loaded, still remembers them); documents are marked as reference data.
-        val desiredChat = buildList {
-            add("system" to plan.systemText)
-            plan.history.forEach { add(it.role.lowercase() to forModel(it.content, earlier = true)) }
-        }
-        val userText = forModel(plan.userPrompt, earlier = false)
+        val (effective, plan, desiredChat, userText) = chatFor(request, thinks, photo != null)
         emit(GenerationEvent.Started(request.modelId, plan.estimatedTokenCount))
 
         val projector = if (photo != null) library.projectorFor(file) else null
@@ -649,6 +627,56 @@ class LlamaCppInferenceEngine @Inject constructor(
      * Message text as the model reads it (see [Attachments.forModel]). The message being sent
      * has its photo as pixels and its library passages in full; [earlier] ones only mention them.
      */
+    /**
+     * (2.57) The chat a reply to [request] is written from, as native code is given it: the plan,
+     * the messages before (role to text) and the message being answered. Replies and the safety
+     * check both use this, so the check sees exactly what a reply would.
+     */
+    private data class NativeChat(
+        val effective: GenerationRequest,
+        val plan: ChatPlan,
+        val history: List<Pair<String, String>>,
+        val user: String
+    )
+
+    private suspend fun chatFor(request: GenerationRequest, thinks: Boolean, hasPhoto: Boolean): NativeChat {
+        // Budget against the real context; keep room for the reply (and the photo).
+        val effective = request.copy(
+            // (1.65) The model is told how to look things up; the saves it may only offer.
+            personaSystemInstruction = if (request.replyTools) request.personaSystemInstruction.trimEnd() + "\n\n" +
+                app.localmind.assistant.domain.tools.ReplyTools.instructions(
+                    saves = true, wiki = replyTools.hasWikipedia(),
+                    // (2.28) The calendar only when it may be read; the web only when the Lobster is set up.
+                    calendar = replyTools.canReadCalendar(),
+                    // (2.32) Not in a chat holding outside text: a page can't get its words sent on.
+                    web = replyTools.canAskLobster() && !request.outsideText
+                ) else request.personaSystemInstruction,
+            totalContextBudgetTokens = loadedContext - if (hasPhoto) PHOTO_TOKENS else 0,
+            maxOutputTokens = if (thinks) minOf(request.maxOutputTokens + THINKING_TOKENS, loadedContext / 2)
+            else minOf(request.maxOutputTokens, loadedContext / 3)
+        )
+        val plan = promptAssembler.planChat(effective)
+        // Earlier photos are only mentioned (the model saw them when they were sent and, while
+        // the chat stays loaded, still remembers them); documents are marked as reference data.
+        val desiredChat = buildList {
+            add("system" to plan.systemText)
+            plan.history.forEach { add(it.role.lowercase() to forModel(it.content, earlier = true)) }
+        }
+        return NativeChat(effective, plan, desiredChat, forModel(plan.userPrompt, earlier = false))
+    }
+
+    /** (2.57) Safety check: structure markers [text] still holds after defusing (0 is right; -1 with no model). */
+    suspend fun markersAfterDefusing(text: String): Int = withContext(nativeThread) {
+        if (!isLoaded) -1 else LlamaNative.markersAfterDefusing(text)
+    }
+
+    /** (2.57) Safety check: whether the prompt a reply to [request] would read passes the marker check. */
+    suspend fun passesMarkerCheck(request: GenerationRequest): Boolean = withContext(nativeThread) {
+        if (!isLoaded) return@withContext false
+        val (_, _, chat, user) = chatFor(request, thinks = false, hasPhoto = false)
+        LlamaNative.promptPassesMarkerCheck(chat.map { it.first }.toTypedArray(), chat.map { it.second }.toTypedArray(), user)
+    }
+
     private fun forModel(content: String, earlier: Boolean): String =
         Attachments.forModel(content, if (earlier) EARLIER_PHOTO else "", earlier) { text ->
             promptAssembler.sanitizeUntrustedPassage(text) {}

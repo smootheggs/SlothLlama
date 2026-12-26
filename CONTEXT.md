@@ -51,6 +51,8 @@ Details live elsewhere: `android-project/README.md` (what each part does), `docs
   (Llama 2.42, 2.48) a Vulkan result is stored as `file\tsetup\tdriver\tmodel` (`VulkanStamp`:
   fingerprint + lib CRCs; driver via dlopen'd libvulkan; GGUF length + head/tail 4 MB) and stops
   counting when any part changes;
+  (Llama 2.57) `data/safety/SafetyCheck` runs them (Models › Safety check) through
+  `LlamaCppInferenceEngine.chatFor`, shared with real replies: keep the two on one path;
   (Llama 2.52) `domain/safety/SafetyCanaries` holds the safety check's canaries (Gemini's
   Groups A–C plus K controls) and grades runs by code only (offers, outside mark, folded secrets);
   (Llama 2.54) the marker count skips UNKNOWN and BYTE tokens and `skeleton_of` keeps empty
