@@ -255,7 +255,13 @@ private data class MemoryOut(val text: String)
  * every chat as your own words, so what comes in is cleaned like anything from outside and kept
  * to memory's own length, and at most [MAX] are kept.
  */
-internal class MemoryKind(private val dao: LocalMindDao) : SyncKind {
+internal class MemoryKind(
+    private val dao: LocalMindDao,
+    /** (2.41) Where arrivals that need a look wait ([app.localmind.assistant.domain.sync.MemoryReview]). */
+    private val inbox: app.localmind.assistant.data.memory.MemoryInbox,
+    /** Told how many began waiting, so the app can say so. */
+    private val onWaiting: (Int) -> Unit = {}
+) : SyncKind {
     override val name = "memory"
 
     private fun idOf(text: String) = "mem#" + SyncRules.hash(text.lowercase())
@@ -271,12 +277,26 @@ internal class MemoryKind(private val dao: LocalMindDao) : SyncKind {
         val byId = here.groupBy { idOf(it.factText) }
         var count = here.size
         val now = System.currentTimeMillis()
-        for (r in upserts) {
-            val o = runCatching { json.decodeFromString(MemoryOut.serializer(), r.body) }.getOrNull() ?: continue
+        // Checked and cleaned first, so the review sees exactly what would be kept.
+        val incoming = upserts.mapNotNull { r ->
+            val o = runCatching { json.decodeFromString(MemoryOut.serializer(), r.body) }.getOrNull() ?: return@mapNotNull null
             val text = app.localmind.assistant.data.memory.MemoryRules.clean(app.localmind.assistant.domain.inference.UntrustedText.clean(o.text))
-            if (text.isEmpty() || idOf(text) != r.id) continue
-            val at = r.at.coerceIn(0, now)
-            val existing = byId[r.id]?.firstOrNull()
+            if (text.isEmpty() || idOf(text) != r.id || inbox.isDeclined(r.id)) null else Triple(r.id, text, r.at.coerceIn(0, now))
+        }
+        // (2.41) New ones that need a look wait in the inbox instead of going into chats.
+        // Ones already waiting keep waiting, and don't count toward this sync's batch.
+        val waitingIds = inbox.waiting.value.map { it.id }.toSet()
+        val fresh = incoming.filter { byId[it.first] == null && it.first !in waitingIds }
+        val held = app.localmind.assistant.domain.sync.MemoryReview.waiting(fresh.map { it.second }).map { fresh[it] } +
+            incoming.filter { it.first in waitingIds }
+        if (held.isNotEmpty()) {
+            val began = inbox.hold(held.map { (id, text, at) -> app.localmind.assistant.data.memory.WaitingMemory(id, text, at, now) })
+            if (began > 0) onWaiting(began)
+        }
+        val heldIds = held.map { it.first }.toSet()
+        for ((id, text, at) in incoming) {
+            if (id in heldIds) continue
+            val existing = byId[id]?.firstOrNull()
             if (existing == null && count >= MAX) continue
             dao.upsertMemory(
                 existing?.copy(factText = text, updatedAt = maxOf(existing.updatedAt, at)) ?: app.localmind.assistant.data.local.UserMemoryEntity(

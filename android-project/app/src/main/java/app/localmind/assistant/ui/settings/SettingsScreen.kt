@@ -153,6 +153,8 @@ fun SettingsScreen(
     val memoryOn by vm.memoryOn.collectAsStateWithLifecycle()
     val memories by vm.memories.collectAsStateWithLifecycle()
     var memoryOpen by remember { mutableStateOf(false) }
+    val waitingMemories by vm.waitingMemories.collectAsStateWithLifecycle()
+    var reviewOpen by remember { mutableStateOf(false) }
     val toImport by vm.toImport.collectAsStateWithLifecycle()
     var autoPassword by remember { mutableStateOf(false) }
     // Switching weekly backups on walks through what's missing: folder, then password.
@@ -430,6 +432,14 @@ fun SettingsScreen(
                             else -> "${memories.size} memories · add, edit or delete"
                         }
                     ) { memoryOpen = true }
+                    // (2.41) Synced memories that wait for a look.
+                    if (waitingMemories.isNotEmpty()) {
+                        HorizontalDivider(color = P.Border)
+                        LinkRow(
+                            if (waitingMemories.size == 1) "1 memory from another device" else "${waitingMemories.size} memories from other devices",
+                            "Waiting for a look before chats use them"
+                        ) { reviewOpen = true }
+                    }
                 }
 
             }
@@ -612,6 +622,14 @@ fun SettingsScreen(
             onDelete = vm::deleteMemory,
             onDeleteAll = vm::deleteAllMemories,
             onDismiss = { memoryOpen = false }
+        )
+    }
+    if (reviewOpen && waitingMemories.isNotEmpty()) {
+        MemoryReviewDialog(
+            waiting = waitingMemories,
+            onKeep = vm::keepWaiting,
+            onDecline = vm::declineWaiting,
+            onDismiss = { reviewOpen = false }
         )
     }
     if (diagnosticsOpen) {

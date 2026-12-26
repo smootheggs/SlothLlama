@@ -45,7 +45,9 @@ class SettingsViewModel @Inject constructor(
     private val modelLibrary: ModelLibrary,
     private val memoryStore: MemoryStore,
     private val assistant: AssistantSettingsStore,
-    private val tutorLevels: TutorLevelStore
+    private val tutorLevels: TutorLevelStore,
+    // (2.41) Synced memories waiting for a look.
+    private val memoryInbox: app.localmind.assistant.data.memory.MemoryInbox
 ) : AndroidViewModel(app) {
 
     val reviewReminder: StateFlow<Boolean> = assistant.reviewReminder
@@ -125,6 +127,18 @@ class SettingsViewModel @Inject constructor(
         memoryStore.memories.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     fun setMemoryOn(on: Boolean) = memoryStore.setEnabled(on)
+
+    /** (2.41) Memories from other devices waiting for a look, and keeping or declining them. */
+    val waitingMemories: StateFlow<List<app.localmind.assistant.data.memory.WaitingMemory>> = memoryInbox.waiting
+
+    fun keepWaiting(ids: Set<String>) {
+        if (ids.isEmpty()) return
+        viewModelScope.launch { memoryInbox.keep(ids) }
+    }
+
+    fun declineWaiting(ids: Set<String>) {
+        if (ids.isNotEmpty()) memoryInbox.decline(ids)
+    }
 
     fun saveMemory(id: String?, text: String) {
         viewModelScope.launch {

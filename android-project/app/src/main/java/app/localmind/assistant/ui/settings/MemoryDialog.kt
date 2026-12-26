@@ -123,3 +123,57 @@ fun MemoryDialog(
         confirmButton = { TextButton(onClick = onDismiss) { Text("Done", color = P.Accent) } }
     )
 }
+
+/**
+ * (2.41) Memories from your other devices waiting for a look: each with a tick (all ticked to
+ * start), "Keep ticked" and "Decline all". Kept ones go into chats; declined ones don't come back.
+ */
+@Composable
+fun MemoryReviewDialog(
+    waiting: List<app.localmind.assistant.data.memory.WaitingMemory>,
+    onKeep: (Set<String>) -> Unit,
+    onDecline: (Set<String>) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var ticked by remember(waiting.map { it.id }) { mutableStateOf(waiting.map { it.id }.toSet()) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = P.Elevated,
+        title = { Text("From your other devices", color = P.Text) },
+        text = {
+            Column {
+                Text(
+                    "These came with Devices in step and wait because there were many at once, or they're long. " +
+                        "Kept ones go with each message as things you've said about yourself, so keep only what you recognise; the others are declined.",
+                    color = P.Muted, style = app.localmind.assistant.ui.theme.SlothType.Small
+                )
+                Spacer(Modifier.height(8.dp))
+                Column(Modifier.heightIn(max = 340.dp).verticalScroll(rememberScrollState())) {
+                    waiting.forEach { m ->
+                        val on = m.id in ticked
+                        Row(
+                            Modifier.fillMaxWidth()
+                                .clickable(role = Role.Checkbox) { ticked = if (on) ticked - m.id else ticked + m.id }
+                                .padding(vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            androidx.compose.material3.Checkbox(
+                                checked = on, onCheckedChange = null,
+                                colors = androidx.compose.material3.CheckboxDefaults.colors(checkedColor = P.Accent, uncheckedColor = P.BorderStrong)
+                            )
+                            Text(m.text, color = if (on) P.Text else P.Faint, style = app.localmind.assistant.ui.theme.SlothType.Body, modifier = Modifier.weight(1f).padding(start = 8.dp))
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onKeep(ticked); onDecline(waiting.map { it.id }.toSet() - ticked); onDismiss() }, enabled = ticked.isNotEmpty()) {
+                Text(if (ticked.size == waiting.size) "Keep all" else "Keep ticked", color = P.Accent)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = { onDecline(waiting.map { it.id }.toSet()); onDismiss() }) { Text("Decline all", color = P.Muted) }
+        }
+    )
+}

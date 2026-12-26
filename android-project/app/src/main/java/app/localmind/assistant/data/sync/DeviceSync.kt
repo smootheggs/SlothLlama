@@ -78,7 +78,9 @@ class DeviceSync @Inject constructor(
     private val later: app.localmind.assistant.data.later.ReadingList,
     private val editions: app.localmind.assistant.data.edition.EditionStore,
     // (2.35) Handwritten notes' pages travel in a file of their own, like the press's papers.
-    private val ink: app.localmind.assistant.data.ink.InkStore
+    private val ink: app.localmind.assistant.data.ink.InkStore,
+    // (2.41) Synced memories that wait for a look.
+    private val memoryInbox: app.localmind.assistant.data.memory.MemoryInbox
 ) {
     // Not in SlothLlama's backups: pair again after a restore.
     private val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -214,7 +216,13 @@ class DeviceSync @Inject constructor(
     }
 
     private val kinds: List<SyncKind> by lazy {
-        listOf(NotesKind(), CardsKind(dao), BooksKind(shelf), LaterKind(later), ExpressKind(editions), MemoryKind(dao))
+        listOf(NotesKind(), CardsKind(dao), BooksKind(shelf), LaterKind(later), ExpressKind(editions),
+            MemoryKind(dao, memoryInbox) { n ->
+                app.localmind.assistant.ui.common.AppMessages.show(
+                    if (n == 1) "A memory from another device waits for a look: Settings → Memory." else "$n memories from another device wait for a look: Settings → Memory.",
+                    long = true
+                )
+            })
     }
 
     private fun isOn(kind: String) = prefs.getBoolean(kind, true)

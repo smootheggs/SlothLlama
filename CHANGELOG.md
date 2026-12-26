@@ -4,6 +4,16 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 2.41.0 — 2026-12-25
+
+**Synced memories wait for a look when it matters**
+
+- A memory from another device that's long, or a sync that brings more than ten new ones at
+  once, now waits in **Settings → Memory** instead of going straight into your chats. Tick what
+  you recognise and keep it, or decline: declined ones don't come back. A short note says when
+  some are waiting. (The first time two devices share their memories, expect to review them once.)
+- A few short ones still arrive on their own, and edits and deletes travel as before.
+
 ## SlothLlama 2.40.0 — 2026-12-25
 
 **Pasted text can be outside text**
