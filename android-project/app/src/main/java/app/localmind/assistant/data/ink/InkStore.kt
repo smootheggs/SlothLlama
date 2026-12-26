@@ -136,17 +136,50 @@ class InkStore @Inject constructor(@ApplicationContext context: Context) {
      * Adds a backup's docs: each is read back in full first, and must carry the id it's filed
      * under; the copy changed last wins. Nothing here is deleted.
      */
-    suspend fun mergeBackup(text: String) = withContext(Dispatchers.IO) {
-        val saved = runCatching { json.decodeFromString(ListSerializer(Saved.serializer()), text) }.getOrNull() ?: return@withContext
+    suspend fun mergeBackup(text: String) = withContext(Dispatchers.IO) { mergeSaved(text) { true } }
+
+    /** Docs in a backup's (or another device's) form, each checked in full; the copy changed last wins. */
+    private fun mergeSaved(text: String, wanted: (String) -> Boolean): Int {
+        val saved = runCatching { json.decodeFromString(ListSerializer(Saved.serializer()), text) }.getOrNull() ?: return 0
+        var taken = 0
         for (s in saved) {
             val id = InkRules.validId(s.id) ?: continue
+            if (!wanted(id)) continue
             if (s.data.length > InkCodec.MAX_BYTES * 4 / 3 + 4) continue
             val bytes = runCatching { Base64.getDecoder().decode(s.data) }.getOrNull() ?: continue
             val doc = InkCodec.decode(bytes)?.takeIf { it.id == id } ?: continue
             val here = loadNow(id)
-            if (here == null || doc.updatedAt > here.updatedAt) save(doc)
+            if (here == null || doc.updatedAt > here.updatedAt) { save(doc); taken++ }
         }
+        return taken
     }
+
+    // --- (2.35) handwriting on your other devices ---
+
+    /** What the files for [ids] are now (time and size each), to tell whether any changed. */
+    fun syncStamp(ids: Collection<String>): String = ids.sorted().joinToString(",") { id ->
+        val f = file(id)
+        "$id@${f?.lastModified() ?: 0}:${f?.length() ?: 0}:${docs[id]?.updatedAt ?: 0}"
+    }
+
+    /**
+     * The docs [ids] names (never the draft), newest change first, as Base64 bytes, up to [budget]
+     * characters in all: a doc that doesn't fit stays here (the other devices never delete one
+     * for being missing from this).
+     */
+    suspend fun syncText(ids: Collection<String>, budget: Int): String = withContext(Dispatchers.IO) {
+        var left = budget
+        val saved = ids.filter { it != InkRules.DRAFT_ID }.mapNotNull { loadNow(it) }
+            .sortedByDescending { it.updatedAt }
+            .mapNotNull { doc ->
+                val data = Base64.getEncoder().encodeToString(InkCodec.encode(doc))
+                if (data.length > left) null else { left -= data.length; Saved(doc.id, data) }
+            }
+        json.encodeToString(ListSerializer(Saved.serializer()), saved)
+    }
+
+    /** Docs from another of your devices: only those [wanted] names (a note here points to them). */
+    suspend fun mergeSync(text: String, wanted: Set<String>): Int = withContext(Dispatchers.IO) { mergeSaved(text) { it != InkRules.DRAFT_ID && it in wanted } }
 
     companion object {
         private const val TAG = "InkStore"

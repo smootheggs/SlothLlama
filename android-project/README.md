@@ -830,8 +830,8 @@ Each test starts the whole app, so these tests run with 3 GB and a fresh JVM eve
   byte each; about 9 bytes a point). A note holds the id in `Note.ink`; a handwritten note isn't
   kept until something is written on it, and a deleted one's file goes once Undo has passed
   (files no note names are swept after a day). The bubble's page is a draft (`ink/draft.ink`)
-  until **Save to Notes** gives it a note. In backups (`ink`, each file in Base64); Devices in step
-  carries the note but not its pages, and the note says so on the other device. Rules in
+  until **Save to Notes** gives it a note. In backups (`ink`, each file in Base64); (2.35) Devices
+  in step carries the pages too (below), and until they arrive the note says so on the other device. Rules in
   `InkRules`, `InkGeometry` and `InkCodec`, tested in InkUnitTests and NotesUnitTests.
   (2.22) **Lines** (Paper → Lines): `InkTemplate` (a page stores its id; one this version doesn't
   know shows blank) laid out in page units by `InkTemplates` as lines, boxes, dots and labels with
@@ -870,6 +870,15 @@ Each test starts the whole app, so these tests run with 3 GB and a fresh JVM eve
   title, author and edition (its file, cover, your own shelves and the Lobster's papers stay on
   their device), a saved page by its link, with its text for pages still to read. A snapshot
   that hasn't changed isn't written again, so the Lobster has nothing to resend.
+  (2.35) **Memory and handwriting travel too.** Memory (what you asked SlothLlama to remember) is
+  matched by its words, case aside; an edit is the old words gone and the new ones added. What
+  comes in goes into chats as your own words, so it's cleaned like outside text and kept to
+  memory's own length, 500 at most. Handwritten notes' pages go in a sealed file of their own
+  (`<device>.ink.sync`, bound to being an ink file of that device, like the press's): every page
+  a note on that device points to, newest first, up to 11 MB; written only when a page changed.
+  A page is taken only if a note here points to it and it's newer than the copy here, read back
+  in full by `InkCodec` like a backup's; nothing is deleted from a file, and a page goes when its
+  note does. Needs SlothLobster 1.34 to carry the file by Drive (a shared folder needs nothing).
   (1.96) **One Sloth Express on every device.** In the Express's settings, **Printed on** picks
   the device whose Lobster makes the paper (each device's own, as before, is the other choice).
   Its newest papers (up to four, pictures and all, within 12 MB) go to your other devices in a

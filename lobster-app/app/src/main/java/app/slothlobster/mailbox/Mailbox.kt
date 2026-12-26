@@ -284,11 +284,12 @@ class Mailbox(private val context: Context, private val prefs: SharedPreferences
         const val SYNC_OUT = "out"
         const val MAX_SYNC_BYTES = 16L * 1024 * 1024
         private const val MAX_SYNC_FILES = 24
-        private val SYNC_NAME = Regex("^[a-f0-9]{16}(\\.press)?\\.sync$")
+        private val SYNC_NAME = Regex("^[a-f0-9]{16}(\\.press|\\.ink)?\\.sync$")
 
         /**
          * A snapshot's name: a device id (16 hex characters) and ".sync"; or (1.18) the device's
-         * papers, when it prints the Express for the others: ".press.sync". Nothing else.
+         * papers, when it prints the Express for the others: ".press.sync"; or (1.34) its
+         * handwritten notes' pages: ".ink.sync". Nothing else. All are sealed by SlothLlama.
          */
         fun isSyncName(name: String): Boolean = SYNC_NAME.matches(name)
 

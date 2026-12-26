@@ -35,7 +35,10 @@ Details live elsewhere: `android-project/README.md` (what each part does), `docs
   2.30) the chats list is beside the chat only from 1,000 dp, foldable with the panel button;
   narrower, it's the slide-over drawer; (Llama 2.32) a new place that attaches text to a chat
   says `textDocument(…, own = true)` only for the user's own words or the app's own card of their
-  things; anything else is outside text (no remembering, no web offers in that chat); (Llama 2.34) thinking is per persona
+  things; anything else is outside text (no remembering, no web offers in that chat); (Llama 2.35, Lobster 1.34) a new
+  sync file beside the snapshot needs its name in the Lobster's `Mailbox.isSyncName` and an
+  exclusion in SlothLlama's `syncInbox` (it ends in .sync too); memory and handwriting travel
+  (`MemoryKind`; `inkOut`/`inkIn` with `<device>.ink.sync`); (Llama 2.34) thinking is per persona
   (`PersonaThinkingStore`, else Settings), and `ReplyFilter.withoutThinking` hides both `<think>`
   blocks and Gemma 4's thought channel (a lone `<channel|>` is dropped, never what came before);
   (Llama 2.33) a long

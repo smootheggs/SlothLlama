@@ -326,7 +326,8 @@ private fun MissingPages(modifier: Modifier) {
     Column(modifier.padding(32.dp), verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically), horizontalAlignment = Alignment.CenterHorizontally) {
         Text("The pages aren't on this device", color = P.Text, style = SlothType.Heading)
         Text(
-            "This note was written by hand on another device. Its pages travel in backups, not with Devices in step.",
+            "This note was written by hand on another device. Its pages come with Devices in step " +
+                "(Handwritten notes' pages on, SlothLobster 1.34 or later) once that device has synced, or from a backup.",
             color = P.Muted, style = SlothType.Body
         )
     }

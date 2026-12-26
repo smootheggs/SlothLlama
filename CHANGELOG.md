@@ -4,6 +4,27 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 2.35.0 — 2026-12-25
+
+**Memory and handwriting on every device**
+
+- **Devices in step now carries your memory** (what you asked SlothLlama to remember), with its
+  own switch: the same fact kept on two devices is one, an edit travels, and a delete travels.
+- **Handwritten notes' pages travel too**: the pages a note points to go to your other devices
+  in a sealed file of their own, written only when a page changed, so a note written by hand on
+  the tablet opens with its pages on the phone. The newer copy of a page wins; nothing is
+  deleted by it (a page goes when its note does). Needs SlothLobster 1.34 to carry it by Drive.
+- What comes in is checked as before: memory is cleaned like outside text and kept to memory's
+  length, and every page is read back in full before it's kept.
+
+## SlothLobster 1.34.0 — 2026-12-25
+
+**Carries handwriting**
+
+- The Lobster now carries SlothLlama's sealed handwriting file (`<device>.ink.sync`, SlothLlama
+  2.35) between your devices with the rest of Devices in step. It can't open it, as with the
+  others.
+
 ## SlothLlama 2.34.0 — 2026-12-25
 
 **Thinking, persona by persona**

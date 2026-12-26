@@ -225,7 +225,8 @@ If the mailbox folder itself is already shared between your devices with Syncthi
 
 (1.18) With one Sloth Express on every device (SlothLlama 1.96), the device that prints the paper
 also leaves its papers, sealed, as `<device>.press.sync`; the Lobster carries that file like the
-others, and only when it changed (files are listed by time and size, and read only then). The
+others, and only when it changed (files are listed by time and size, and read only then).
+(1.34) Handwritten notes' pages come the same way, as `<device>.ink.sync` (SlothLlama 2.35). The
 other devices' Lobsters are sent their plans "quiet": they keep them, make no paper at its times
 and no daily brief, set no alarm, and still make one when SlothLlama asks (Make one here).
 

@@ -12,6 +12,9 @@ class SyncNameTests {
     fun `a snapshot and the press's papers, nothing else`() {
         assertTrue(Mailbox.isSyncName("0123456789abcdef.sync"))
         assertTrue(Mailbox.isSyncName("0123456789abcdef.press.sync"))
+        // (1.34) Handwritten notes' pages.
+        assertTrue(Mailbox.isSyncName("0123456789abcdef.ink.sync"))
+        assertFalse(Mailbox.isSyncName("0123456789abcdef.ink.press.sync"))
         assertFalse(Mailbox.isSyncName("0123456789abcdef.other.sync"))
         assertFalse(Mailbox.isSyncName("../0123456789abcdef.sync"))
         assertFalse(Mailbox.isSyncName("0123456789ABCDEF.sync"))

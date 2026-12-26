@@ -243,3 +243,58 @@ internal class ExpressKind(private val store: app.localmind.assistant.data.editi
     private fun sane(s: app.localmind.assistant.domain.edition.EditionSetup) =
         app.localmind.assistant.domain.edition.Editions.bounded(s).copy(press = s.press.takeIf(SyncRules::isDeviceId).orEmpty())
 }
+
+// --- memory (2.35) ---
+
+@Serializable
+private data class MemoryOut(val text: String)
+
+/**
+ * What you asked SlothLlama to remember, by the words themselves (case aside), so the same fact
+ * kept on two devices is one. An edit is the old words gone and the new ones added. These go into
+ * every chat as your own words, so what comes in is cleaned like anything from outside and kept
+ * to memory's own length, and at most [MAX] are kept.
+ */
+internal class MemoryKind(private val dao: LocalMindDao) : SyncKind {
+    override val name = "memory"
+
+    private fun idOf(text: String) = "mem#" + SyncRules.hash(text.lowercase())
+
+    private suspend fun mine() = dao.getAllMemories().filter { it.isApprovedByUser }
+
+    override suspend fun records(): List<SyncRec> = mine().map { m ->
+        SyncRec(idOf(m.factText), m.updatedAt, json.encodeToString(MemoryOut.serializer(), MemoryOut(m.factText)))
+    }.distinctBy { it.id }
+
+    override suspend fun apply(upserts: List<SyncRec>, removals: Set<String>) {
+        val here = mine()
+        val byId = here.groupBy { idOf(it.factText) }
+        var count = here.size
+        val now = System.currentTimeMillis()
+        for (r in upserts) {
+            val o = runCatching { json.decodeFromString(MemoryOut.serializer(), r.body) }.getOrNull() ?: continue
+            val text = app.localmind.assistant.data.memory.MemoryRules.clean(app.localmind.assistant.domain.inference.UntrustedText.clean(o.text))
+            if (text.isEmpty() || idOf(text) != r.id) continue
+            val at = r.at.coerceIn(0, now)
+            val existing = byId[r.id]?.firstOrNull()
+            if (existing == null && count >= MAX) continue
+            dao.upsertMemory(
+                existing?.copy(factText = text, updatedAt = maxOf(existing.updatedAt, at)) ?: app.localmind.assistant.data.local.UserMemoryEntity(
+                    id = UUID.randomUUID().toString(),
+                    factText = text,
+                    scope = "GLOBAL",
+                    personaId = null,
+                    isApprovedByUser = true,
+                    createdAt = at,
+                    updatedAt = at
+                )
+            )
+            if (existing == null) count++
+        }
+        removals.forEach { id -> byId[id]?.forEach { dao.deleteMemory(it.id) } }
+    }
+
+    private companion object {
+        const val MAX = 500
+    }
+}

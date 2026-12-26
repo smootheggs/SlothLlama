@@ -51,7 +51,7 @@ data class DevicesState(
     val paired: Boolean = false,
     val deviceId: String = "",
     val name: String = "",
-    /** (1.90) What travels: "notes", "cards", "books", "later". */
+    /** (1.90) What travels: "notes", "cards", "books", "later" (and later "express", "memory", "ink"). */
     val travels: Map<String, Boolean> = emptyMap(),
     val peers: List<PeerView> = emptyList(),
     val lastSync: Long = 0,
@@ -76,7 +76,9 @@ class DeviceSync @Inject constructor(
     private val dao: app.localmind.assistant.data.local.LocalMindDao,
     private val shelf: app.localmind.assistant.data.books.BookShelf,
     private val later: app.localmind.assistant.data.later.ReadingList,
-    private val editions: app.localmind.assistant.data.edition.EditionStore
+    private val editions: app.localmind.assistant.data.edition.EditionStore,
+    // (2.35) Handwritten notes' pages travel in a file of their own, like the press's papers.
+    private val ink: app.localmind.assistant.data.ink.InkStore
 ) {
     // Not in SlothLlama's backups: pair again after a restore.
     private val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -96,7 +98,9 @@ class DeviceSync @Inject constructor(
             kotlinx.coroutines.flow.merge(
                 notes.notes.drop(1), shelf.books.drop(1), later.items.drop(1), dao.observeVocabularyQueue().drop(1),
                 // (1.96) The Express: its settings, and a new paper (the press sends it on) or a story read.
-                editions.setup.drop(1), editions.entries.drop(1)
+                editions.setup.drop(1), editions.entries.drop(1),
+                // (2.35) Handwriting and memory.
+                ink.changed.drop(1), dao.observeMemories().drop(1)
             ).debounce(AFTER_CHANGE_MS).collect { syncSoon() }
         }
     }
@@ -154,7 +158,8 @@ class DeviceSync @Inject constructor(
 
     private fun resetMemory() {
         stateFile.delete()
-        prefs.edit().remove(KEY_LAST).remove(KEY_PUBLISHED).remove(KEY_PRESS).remove(KEY_PRESS_SEEN).apply()
+        prefs.edit().remove(KEY_LAST).remove(KEY_PUBLISHED).remove(KEY_PRESS).remove(KEY_PRESS_SEEN)
+            .remove(KEY_INK).remove(KEY_INK_SEEN).apply()
         refreshView(SyncState())
     }
 
@@ -209,7 +214,7 @@ class DeviceSync @Inject constructor(
     }
 
     private val kinds: List<SyncKind> by lazy {
-        listOf(NotesKind(), CardsKind(dao), BooksKind(shelf), LaterKind(later), ExpressKind(editions))
+        listOf(NotesKind(), CardsKind(dao), BooksKind(shelf), LaterKind(later), ExpressKind(editions), MemoryKind(dao))
     }
 
     private fun isOn(kind: String) = prefs.getBoolean(kind, true)
@@ -265,6 +270,8 @@ class DeviceSync @Inject constructor(
             val removals = before.keys - after.keys
             if (upserts.isNotEmpty() || removals.isNotEmpty()) runCatching { k.apply(upserts, removals) }
         }
+        // (2.35) Handwriting, once the notes are in, so a note just arrived finds its pages.
+        if (isOn(INK) && isOn(NOTES)) runCatching { inkIn(key, self) }
 
         // Publish this device's snapshot: each kind as it now is here.
         val published = HashMap<String, SyncSet>()
@@ -280,6 +287,7 @@ class DeviceSync @Inject constructor(
         }
         // (1.96) This device prints the paper: its newest papers go to the others in a file of their own.
         if (isOn(EXPRESS)) runCatching { pressOut(key, self, force) }
+        if (isOn(INK) && isOn(NOTES)) runCatching { inkOut(key, self, force) }
 
         // Nothing new since the last snapshot: leave it, so the Lobster has nothing to send again.
         val content = SyncRules.hash(json.encodeToString(SyncSnapshot.serializer(), SyncSnapshot(device = self, name = deviceName(), seq = 0, at = 0, kinds = published)))
@@ -337,6 +345,50 @@ class DeviceSync @Inject constructor(
         prefs.edit().putString(KEY_PRESS_SEEN, json.encodeToString(SEEN, next.entries.toList().takeLast(40).associate { it.key to it.value })).apply()
     }
 
+    // --- handwriting on every device (2.35) ---
+
+    /** The pages your notes here point to. */
+    private fun inkIds(): Set<String> = notes.notes.value.mapNotNull { n -> n.ink.takeIf { it.isNotEmpty() } }.toSet()
+
+    /**
+     * This device's handwritten pages, sealed, for the Lobster to carry: every page a note here
+     * points to, newest first, as many as fit. Written again only when one of them changed.
+     */
+    private suspend fun inkOut(key: ByteArray, self: String, force: Boolean) {
+        val ids = inkIds()
+        if (ids.isEmpty()) return
+        val stamp = SyncRules.hash(ink.syncStamp(ids))
+        if (!force && stamp == prefs.getString(KEY_INK, null)) return
+        val bytes = seal(key, inkAad(self), ink.syncText(ids, INK_BUDGET).toByteArray(Charsets.UTF_8))
+        if (bytes.size > LobsterMailbox.MAX_SYNC_BYTES) return
+        mailbox.putSync(self + LobsterMailbox.INK_EXT, bytes)
+        prefs.edit().putString(KEY_INK, stamp).apply()
+    }
+
+    /**
+     * Pages another of your devices wrote: each file opened with the pairing key (and bound to the
+     * device it's named for), each page read back in full and kept only if a note here points to
+     * it and it's newer than the copy here. Nothing is deleted from a file; a page goes when its
+     * note does. A file already taken isn't read again until it changes, or until notes here point
+     * to other pages (a note can arrive after its pages did).
+     */
+    private suspend fun inkIn(key: ByteArray, self: String) {
+        val wanted = inkIds()
+        val mark = "|" + SyncRules.hash(wanted.sorted().joinToString(","))
+        val seen = runCatching { json.decodeFromString(SEEN, prefs.getString(KEY_INK_SEEN, "{}")!!) }.getOrDefault(emptyMap())
+        val files = mailbox.inkInbox(seen.filterValues { it.endsWith(mark) }.mapValues { it.value.removeSuffix(mark) })
+        if (files.isEmpty()) return
+        val next = seen.toMutableMap()
+        for ((name, version, sealed) in files) {
+            next[name] = version + mark
+            val peer = name.removeSuffix(LobsterMailbox.INK_EXT)
+            if (!SyncRules.isDeviceId(peer) || peer == self) continue
+            val plain = open(key, inkAad(peer), sealed) ?: continue
+            ink.mergeSync(plain.toString(Charsets.UTF_8), wanted)
+        }
+        prefs.edit().putString(KEY_INK_SEEN, json.encodeToString(SEEN, next.entries.toList().takeLast(40).associate { it.key to it.value })).apply()
+    }
+
     private fun recOf(n: Note) = SyncRec(n.id, n.updatedAt, json.encodeToString(Note.serializer(), n))
 
     private fun noteOf(r: SyncRec): Note? = runCatching { json.decodeFromString(Note.serializer(), r.body) }.getOrNull()
@@ -382,6 +434,8 @@ class DeviceSync @Inject constructor(
 
     private fun pressAad(device: String) = "slothllama-press-v1:$device".toByteArray()
 
+    private fun inkAad(device: String) = "slothllama-ink-v1:$device".toByteArray()
+
     // --- memory ---
 
     private fun readState(): SyncState = runCatching {
@@ -415,7 +469,13 @@ class DeviceSync @Inject constructor(
         const val PREFS = "sync"
         const val KEY_ALIAS = "slothllama-sync"
         const val KEY_DEVICE = "device"
-        val KINDS = listOf("notes", "cards", "books", "later", "express")
+        val KINDS = listOf("notes", "cards", "books", "later", "express", "memory", "ink")
+        /** (2.35) Handwritten notes' pages (with notes on); and the stamp of what was last sent, and files taken. */
+        const val INK = "ink"
+        const val KEY_INK = "ink_sent"
+        const val KEY_INK_SEEN = "ink_seen"
+        /** Base64 characters of pages in one file (the sealed file stays under the 16 MB a file may be). */
+        const val INK_BUDGET = 11 * 1024 * 1024
         const val EXPRESS = "express"
         const val KEY_PRESS = "press"
         const val KEY_PRESS_SEEN = "press_seen"
