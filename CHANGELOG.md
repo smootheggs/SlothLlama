@@ -4,6 +4,14 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLobster 1.45.0 — 2026-12-26
+
+**Overnight rates for SlothDesk**
+
+- The Markets order can now bring four overnight rates from FRED, with no key: SOFR, the
+  effective fed funds rate, €STR and SONIA, each day checked as a real date and a sane rate.
+  SlothLlama 2.69 asks for them; an older SlothLlama's order is answered as before.
+
 ## SlothLlama 2.68.0 — 2026-12-26
 
 **Fairer coverage, a skew tilt, steadier positioning, sturdier files**

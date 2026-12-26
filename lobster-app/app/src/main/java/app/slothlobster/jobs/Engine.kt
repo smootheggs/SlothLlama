@@ -579,7 +579,7 @@ class Engine(private val lobster: Lobster) {
      * curves (nominal and real) and the CFTC's Commitments of Traders, read as numbers only.
      */
     private suspend fun marketsOrder(job: Job): Outcome {
-        val ask = Macro.request(job.text) ?: throw WebException("The order doesn't say what to fetch (yields, positions)")
+        val ask = Macro.request(job.text) ?: throw WebException("The order doesn't say what to fetch (yields, positions, rates)")
         val g = Macro.gather(ask, BuildConfig.VERSION_NAME) { what, how -> store.log("markets", what, how) }
         setSources(job.id, (g.fetched.map { SourceState(it, "", "markets", "done") } + g.failed.map { SourceState(it.first, "", "markets", "failed") }))
         if (g.fetched.isEmpty() && g.failed.isNotEmpty()) throw WebException("Nothing could be fetched: ${g.failed.first().second}")
@@ -590,7 +590,8 @@ class Engine(private val lobster: Lobster) {
             kind = "markets",
             title = "Markets · " + listOfNotNull(
                 g.bundle.yields.lastOrNull()?.let { "yields to ${it.date}" },
-                g.bundle.positions.takeIf { it.isNotEmpty() }?.let { p -> "positions to ${p.maxOf { it.date }}" }
+                g.bundle.positions.takeIf { it.isNotEmpty() }?.let { p -> "positions to ${p.maxOf { it.date }}" },
+                g.bundle.overnight.takeIf { it.isNotEmpty() }?.let { "overnight rates" }
             ).ifEmpty { listOf("nothing new") }.joinToString(", "),
             text = summary,
             createdAt = System.currentTimeMillis(),

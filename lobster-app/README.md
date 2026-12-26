@@ -150,6 +150,12 @@ New in 1.15:
   Fetch it orders exactly that commit (a `"revision"` in the order; only `main` or 40 hex is ever
   put in a URL). A repository whose latest commit is the one you brought isn't read further.
 
+New in 1.45:
+
+- **Overnight rates for SlothDesk**: a Markets order that says `rates` also brings SOFR, the
+  effective fed funds rate, €STR and SONIA from FRED's CSVs (no key), each day checked as a real
+  date and a rate within −5 to 25% (`Macro.OVERNIGHT`, `Macro.parseFred`).
+
 New in 1.44.1:
 
 - **Files kept whole**: the Lobster's saved state and kept catches are written to a `.tmp`,

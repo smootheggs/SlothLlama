@@ -58,6 +58,33 @@ object Macro {
         "https://home.treasury.gov/resource-center/data-chart-center/interest-rates/daily-treasury-rates.csv/$year/all" +
             "?type=${if (real) "daily_treasury_real_yield_curve" else "daily_treasury_yield_curve"}&field_tdr_date_value=$year"
 
+    /**
+     * (1.45) Overnight rates, from FRED (no key): the file's name for each → FRED's series. SOFR
+     * and the effective fed funds rate (New York Fed), €STR (ECB) and SONIA (Bank of England).
+     */
+    val OVERNIGHT: Map<String, String> = linkedMapOf(
+        "SOFR" to "SOFR", "EFFR" to "EFFR", "ESTR" to "ECBESTRVOLWGTTRMDMNRT", "SONIA" to "IUDSOIA"
+    )
+
+    fun fredUrl(id: String, since: LocalDate): String = "https://fred.stlouisfed.org/graph/fredgraph.csv?id=$id&cosd=$since"
+
+    /** (1.45) One overnight rate's days, percent. */
+    @Serializable
+    data class RateSeries(val name: String, val dates: List<String>, val values: List<Double>)
+
+    /** (1.45) A FRED CSV (observation_date, value): days from [since], each a real date and a rate in bounds; "." (no data) left out. */
+    fun parseFred(csv: String, name: String, since: LocalDate): RateSeries {
+        val rows = java.util.TreeMap<String, Double>()
+        csv.lineSequence().drop(1).take(MAX_ROWS).forEach { line ->
+            val f = line.split(',')
+            if (f.size < 2) return@forEach
+            val date = isoDate(f[0]) ?: return@forEach
+            val v = f[1].trim().toDoubleOrNull()?.takeIf { it.isFinite() && it in -5.0..25.0 } ?: return@forEach
+            if (date >= since.toString()) rows[date] = v
+        }
+        return RateSeries(name, rows.keys.toList(), rows.values.toList())
+    }
+
     fun cftcUrl(year: Int, report: Report): String =
         "https://www.cftc.gov/files/dea/history/${if (report == Report.DISAGG) "fut_disagg_txt" else "fut_fin_txt"}_$year.zip"
 
@@ -207,11 +234,13 @@ object Macro {
         /** Par real (TIPS) yields by tenor ("5Y" … "30Y"), percent. */
         val real: List<YieldDay> = emptyList(),
         /** Commitments of Traders, futures only, by contract code and report date. */
-        val positions: List<PositionWeek> = emptyList()
+        val positions: List<PositionWeek> = emptyList(),
+        /** (1.45) Overnight rates by name ([OVERNIGHT]), percent. */
+        val overnight: List<RateSeries> = emptyList()
     )
 
-    /** "Markets for SlothDesk: yields positions from 2023-01-01": which parts, and from when. */
-    data class Ask(val yields: Boolean, val positions: Boolean, val since: LocalDate, val backfill: Boolean)
+    /** "Markets for SlothDesk: yields positions rates from 2023-01-01": which parts, and from when. */
+    data class Ask(val yields: Boolean, val positions: Boolean, val since: LocalDate, val backfill: Boolean, val rates: Boolean = false)
 
     private val FROM = Regex("\\bfrom\\s+(\\d{4})-(\\d{2})-(\\d{2})\\b", RegexOption.IGNORE_CASE)
 
@@ -222,11 +251,12 @@ object Macro {
         val lower = text.lowercase()
         val yields = "yields" in lower
         val positions = "positions" in lower
-        if (!yields && !positions) return null
+        val rates = Regex("\\brates\\b").containsMatchIn(lower)
+        if (!yields && !positions && !rates) return null
         val from = FROM.find(text)?.destructured?.let { (y, m, d) -> runCatching { LocalDate.of(y.toInt(), m.toInt(), d.toInt()) }.getOrNull() }
         val earliest = LocalDate.of(today.year - MAX_YEARS + 1, 1, 1)
         val since = (from ?: LocalDate.of(today.year, 1, 1)).let { if (it.isBefore(earliest)) earliest else it }
-        return Ask(yields, positions, since, backfill = from != null)
+        return Ask(yields, positions, since, backfill = from != null, rates = rates)
     }
 
     /**
@@ -288,6 +318,7 @@ object Macro {
         val yields = ArrayList<YieldDay>()
         val real = ArrayList<YieldDay>()
         val positions = ArrayList<PositionWeek>()
+        val overnight = ArrayList<RateSeries>()
         val years = (ask.since.year..today.year).toList().takeLast(MAX_YEARS)
         suspend fun step(label: String, block: suspend () -> Unit) {
             try {
@@ -311,12 +342,19 @@ object Macro {
                 positions += positionsFromZip(Web.get(cftcUrl(y, r), maxBytes = MAX_ZIP_BYTES).bytes, r)
             }
         }
+        if (ask.rates) for ((name, id) in OVERNIGHT) {
+            step("FRED $name") {
+                // The Lobster's own name, not a browser's, as for its other FRED fetches.
+                overnight += parseFred(text(Web.get(fredUrl(id, ask.since), asBrowser = false, maxBytes = 2L * 1024 * 1024).bytes), name, ask.since)
+            }
+        }
         val since = ask.since.toString()
         val bundle = MacroBundle(
             madeAt = java.time.Instant.now().toString(), madeBy = "SlothLobster $version",
             yields = yields.filter { it.date >= since }.sortedBy { it.date }.distinctBy { it.date },
             real = real.filter { it.date >= since }.sortedBy { it.date }.distinctBy { it.date },
-            positions = positions.filter { it.date >= since }.sortedWith(compareBy({ it.code }, { it.date })).distinctBy { it.code + it.date }
+            positions = positions.filter { it.date >= since }.sortedWith(compareBy({ it.code }, { it.date })).distinctBy { it.code + it.date },
+            overnight = overnight.filter { it.dates.isNotEmpty() }
         )
         return Gathered(bundle, fetched, failed)
     }
@@ -331,6 +369,7 @@ object Macro {
         append("Markets for SlothDesk. Open SlothDesk › Markets in SlothLlama and it takes them in.\n\n")
         if (g.bundle.yields.isNotEmpty()) append("Yields: ${g.bundle.yields.size} days, the latest ${g.bundle.yields.last().date}\n")
         if (g.bundle.real.isNotEmpty()) append("Real yields: ${g.bundle.real.size} days\n")
+        if (g.bundle.overnight.isNotEmpty()) append("Overnight rates: ${g.bundle.overnight.joinToString(", ") { it.name }}, the latest ${g.bundle.overnight.maxOf { it.dates.last() }}\n")
         if (g.bundle.positions.isNotEmpty()) append("Positions: ${g.bundle.positions.map { it.code }.distinct().size} contracts, the latest ${g.bundle.positions.maxOf { it.date }}\n")
         if (g.failed.isNotEmpty()) {
             append("\nNot fetched:\n")

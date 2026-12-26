@@ -270,7 +270,7 @@ private fun hint(kind: OrderKind) = when (kind) {
     OrderKind.FEED_TEST -> "A feed read now, to see that it works before a paper relies on it. Nothing is remembered."
     OrderKind.SPORTS -> "Results and fixtures for SlothLlama's Sports page, from ESPN's scoreboard and Jolpica-F1."
     OrderKind.WORLD -> "The crowd's prices for SlothLlama's World page, read from Polymarket and Kalshi. Nothing is traded."
-    OrderKind.MARKETS -> "US Treasury yields (home.treasury.gov) and CFTC positioning (cftc.gov) for SlothDesk, read as numbers only."
+    OrderKind.MARKETS -> "US Treasury yields (home.treasury.gov), CFTC positioning (cftc.gov) and overnight rates (FRED) for SlothDesk, read as numbers only."
     OrderKind.MODEL -> "Downloaded from huggingface.co on Wi-Fi only, checked against its published SHA-256, left in the mailbox's models folder for SlothLlama."
     OrderKind.PAPERS -> "Free copies only, under 12 MB each. Each paper goes to SlothBooks → Papers as it comes."
 }

@@ -58,6 +58,8 @@ Details live elsewhere: `android-project/README.md` (what each part does), `docs
   `FlashcardsViewModel.extras` (pitch, examples, forms per card);
   (Llama 2.65) `Structures` (legs, presets, grid, payoff, breakevens), `Pitch` + `pitchOf`
   (Kanjium pitch table in japanese.db), `Reading` (coverage, examples): tested, not wired;
+  (Lobster 1.45) `Macro.Ask.rates` ("rates" in the order): `OVERNIGHT` (SOFR, EFFR, ESTR =
+  ECBESTRVOLWGTTRMDMNRT, SONIA = IUDSOIA) via `fredUrl`/`parseFred` into `MacroBundle.overnight`;
   (Llama 2.68) `data/files/Durable` (tmp, fsync, rename) for every JSON store and covers;
   `GrammarWords` + `Reading.coverage(grammar=)`, `Coverage.withGrammar/share()`, `Reading.isKnown`
   (S ≥ 21 and R ≥ 0.8); `EditionViewModel.countGrammar` (prefs corner_reading); `Markets.Position.shareOfOi`,

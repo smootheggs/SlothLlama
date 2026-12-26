@@ -95,6 +95,19 @@ class MacroTests {
     }
 
     @Test
+    fun `overnight rates come from FRED, as numbers in bounds, and only when asked`() {
+        val csv = "observation_date,SOFR\n2026-12-22,3.62\n2026-12-23,.\n2026-12-24,3.60\n2026-12-28,99\nnot,a,row\n2025-01-02,4.31\n"
+        val r = Macro.parseFred(csv, "SOFR", java.time.LocalDate.of(2026, 1, 1))
+        assertEquals(listOf("2026-12-22", "2026-12-24"), r.dates)
+        assertEquals(listOf(3.62, 3.60), r.values)
+        val today = java.time.LocalDate.of(2026, 12, 26)
+        assertTrue(Macro.request("Markets for SlothDesk: yields positions rates", today)!!.rates)
+        assertTrue(!Macro.request("Markets for SlothDesk: yields positions", today)!!.rates)
+        assertTrue(Macro.request("Markets for SlothDesk: rates", today)!!.let { it.rates && !it.yields && !it.positions })
+        assertTrue(Macro.fredUrl("ECBESTRVOLWGTTRMDMNRT", today).endsWith("id=ECBESTRVOLWGTTRMDMNRT&cosd=2026-12-26"))
+    }
+
+    @Test
     fun `an overlong line is passed over, and a row bigger than its open interest is dropped`() {
         val lines = Macro.boundedLines(java.io.StringReader("a,b\r\n" + "x".repeat(40) + "\nc,d\nlast"), max = 10).toList()
         assertEquals(listOf("a,b", "c,d", "last"), lines)
