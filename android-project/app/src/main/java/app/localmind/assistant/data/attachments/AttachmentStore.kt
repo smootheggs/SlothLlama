@@ -228,7 +228,7 @@ class AttachmentStore @Inject constructor(
     private fun decodeText(bytes: ByteArray): String {
         if (bytes.size >= 2 && looksUtf16(bytes)) {
             val le = bytes[0] == 0xFF.toByte()
-            return String(bytes, if (le) Charsets.UTF_16LE else Charsets.UTF_16BE).removePrefix("﻿")
+            return String(bytes, if (le) Charsets.UTF_16LE else Charsets.UTF_16BE).removePrefix("\uFEFF")
         }
         val utf8 = Charsets.UTF_8.newDecoder()
         return runCatching { utf8.decode(java.nio.ByteBuffer.wrap(bytes)).toString() }
@@ -238,7 +238,7 @@ class AttachmentStore @Inject constructor(
                 val big5 = String(bytes, Charset.forName("Big5"))
                 if (gb.count { it == '�' } <= big5.count { it == '�' }) gb else big5
             }
-            .removePrefix("﻿")
+            .removePrefix("\uFEFF")
     }
 
     private fun looksUtf16(bytes: ByteArray) =

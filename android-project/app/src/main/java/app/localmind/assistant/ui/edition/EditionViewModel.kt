@@ -434,8 +434,9 @@ class EditionViewModel @Inject constructor(
             .take(6)
             .map { list.words[it] }
             .map { w ->
-                val gender = when (w.gender) { "m" -> "m."; "f" -> "f."; else -> w.mainPos?.label.orEmpty() }
-                val article = when (w.gender) { "m" -> "le "; "f" -> "la "; else -> "" }
+                val gender = when (w.gender) { "m" -> "m."; "f" -> "f."; "mf" -> "m./f."; else -> w.mainPos?.label.orEmpty() }
+                // The card's own article (l'arbre, le/la secrétaire), not a bare le or la.
+                val article = if (w.gender != null) app.localmind.assistant.ui.core.CoreText.article(w) else ""
                 KeyWord(article + w.word, "", w.gloss, listOf(gender, "#${w.rank}").filter { it.isNotBlank() }.joinToString(" · "), w.word in mine || (article + w.word) in mine)
             }
     }

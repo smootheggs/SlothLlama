@@ -99,7 +99,9 @@ class CoreWordsUnitTests {
         // Every French verb in the list conjugates.
         val fr = list(CoreLanguage.FRENCH)
         assertTrue(fr.filter { it.mainPos == CorePos.VERB }.all { FrenchConjugator.conjugate(it.word) != null })
-        assertTrue(fr.filter { it.mainPos == CorePos.NOUN }.all { it.gender == "m" || it.gender == "f" })
+        // Every noun has a gender; "mf" is a noun of either (l'enfant, un or une artiste).
+        assertTrue(fr.filter { it.mainPos == CorePos.NOUN }.all { it.gender == "m" || it.gender == "f" || it.gender == "mf" })
+        assertTrue(fr.any { it.word == "enfant" && it.gender == "mf" })
     }
 
     @Test

@@ -75,6 +75,12 @@ android {
         // Every finding as text too (build/reports/lint-results-debug.txt): CI prints its errors and
         // keeps it with the HTML report. (A "stdout" file here only made a file of that name.)
         textReport = true
+        // ProduceStateDoesNotAssignValue is off, the one check off for the whole app: under this AGP's
+        // lint (8.7) it reports every produceState whose producer plainly sets `value` (all 14 in
+        // SlothLlama, one in the Lobster), a known false positive (issuetracker 368420773, listed as
+        // fixed in Android Studio Ladybug Feature Drop, whose lint is AGP 8.8's). Turn it back on
+        // with the AGP update.
+        disable += "ProduceStateDoesNotAssignValue"
     }
 
     packaging {

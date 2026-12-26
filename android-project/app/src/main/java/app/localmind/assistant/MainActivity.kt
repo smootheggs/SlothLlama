@@ -166,6 +166,9 @@ class MainActivity : ComponentActivity() {
         intent?.removeExtra(app.localmind.assistant.ui.chat.BUBBLE_TUTOR)
         if (savedInstanceState == null) handleAsk(intent)
         enableEdgeToEdge()
+        // Read once, here rather than inside the content (lint: StateFlowValueCalledInComposition):
+        // the setting decides where a fresh start lands, and changing it waits for the next start.
+        val startAtHome = assistantSettings.openToHome.value
         setContent {
             val mode by appearance.mode.collectAsStateWithLifecycle()
             val privacyScreen by appearance.privacyScreen.collectAsStateWithLifecycle()
@@ -225,8 +228,7 @@ class MainActivity : ComponentActivity() {
                             thinking = thinking,
                             onThinkingChange = assistantSettings::setThinking,
                             askInbox = askInbox,
-                            // Read once: the setting decides where a fresh start lands.
-                            startAtHome = assistantSettings.openToHome.value
+                            startAtHome = startAtHome
                         )
                     }
                 }

@@ -18,7 +18,7 @@ object SheetReader {
 
     fun read(bytes: ByteArray, name: String): List<Map<String, String>> =
         if (name.endsWith(".csv", ignoreCase = true) || name.endsWith(".tsv", ignoreCase = true) || !isZip(bytes)) {
-            csv(String(bytes, Charsets.UTF_8).removePrefix("﻿"), if (name.endsWith(".tsv", ignoreCase = true)) '\t' else null)
+            csv(String(bytes, Charsets.UTF_8).removePrefix("\uFEFF"), if (name.endsWith(".tsv", ignoreCase = true)) '\t' else null)
         } else xlsx(bytes)
 
     private fun isZip(b: ByteArray) = b.size > 4 && b[0] == 'P'.code.toByte() && b[1] == 'K'.code.toByte()

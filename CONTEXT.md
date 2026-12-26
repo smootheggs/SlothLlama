@@ -67,6 +67,8 @@ Details live elsewhere: `android-project/README.md` (what each part does), `docs
   the resolved file, passed as the `robolectric-deps.properties` system property): bump
   `robolectricSdkVersion` with Robolectric's;
   a lint suppression is per element with a comment saying why, never a baseline;
+  the one whole-app exception: ProduceStateDoesNotAssignValue, off in both lint blocks until AGP ≥ 8.8
+  (a toolchain false positive on every produceState); French core-word gender "mf" = either (`CoreText.genderName`);
   (Llama 2.63) taps pick Japanese by tutor or nearby kana (`DictionaryViewModel.lookUpEitherAt`);
   `JapaneseWordSheet`; `MarkdownContent(marked = …)` + `CitedNote` for library replies (passages from
   the question before, `MessageList.citedBy`); `ModelUpdateCards` on Models (muted repos in the

@@ -373,7 +373,7 @@ private fun WordRow(
 /** "verb", "noun · m", "measure word". */
 private fun posLine(word: CoreWord): String {
     val p = word.partsOfSpeech.firstOrNull()?.label.orEmpty()
-    return if (word.gender != null) "$p · ${word.gender}" else p
+    return if (word.gender != null) "$p · ${if (word.gender == "mf") "m/f" else word.gender}" else p
 }
 
 /** Known: a small green dot. Learning: a moss ring. New: nothing. Said in words for TalkBack. */

@@ -52,10 +52,9 @@ fun ReaderScreen(
     onOpenJob: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    // (1.43.2) What produceState is made of (a remembered state and an effect that fills it), spelled
-    // out: lint's ProduceStateDoesNotAssignValue misread `produceState<Loaded?>(…) { value = … }`,
-    // which does assign. Keyed on the id as well, so another catch shows "Opening…" while it loads
-    // rather than the last one.
+    // (1.43.2) What produceState is made of (a remembered state and an effect that fills it), keyed on
+    // the id, so another catch shows "Opening…" while it loads rather than the last one. (Lint's
+    // ProduceStateDoesNotAssignValue misread the produceState form; see the lint block in build.gradle.kts.)
     var loaded by remember(id) { mutableStateOf<Loaded?>(null) }
     LaunchedEffect(id) { loaded = Loaded(load(id)) }
     val kept = loaded?.kept

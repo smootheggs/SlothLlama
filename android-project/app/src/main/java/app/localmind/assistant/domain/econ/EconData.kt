@@ -44,7 +44,7 @@ object EconData {
      */
     fun csv(input: String, limit: Int = MAX_BYTES): Dataset {
         if (input.length > limit) throw DataError("That file is too large (over ${limit / 1_000_000} MB of text)")
-        val text = input.removePrefix("﻿")
+        val text = input.removePrefix("\uFEFF")
         val sep = separator(text)
         val records = records(text, sep)
         if (records.isEmpty()) throw DataError("There's no data in that")

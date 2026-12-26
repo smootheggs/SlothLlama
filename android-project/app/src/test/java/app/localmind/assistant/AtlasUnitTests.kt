@@ -87,7 +87,8 @@ class AtlasUnitTests {
         // A region right beside it says which.
         assertEquals("USA", at("Fires near Los Angeles, California, forced evacuations.", "Los Angeles"))
         assertEquals("CHL", at("Floods hit Los Ángeles, Chile, overnight.", "Los Ángeles"))
-        assertEquals("USA", at("Protests in Atlanta, Georgia, grew.", "Georgia"))
+        // find() is one hit per country, shown by its first name: Georgia the state is under Atlanta's.
+        assertEquals(listOf("USA"), finder.find("Protests in Atlanta, Georgia, grew.", 8).map { it.a3 })
         assertEquals("PAK", at("Rain in Hyderabad, Pakistan's Sindh province.", "Hyderabad"))
         // Named elsewhere, a country decides only between places of about the same size.
         assertEquals("USA", at("Chile's president visited Los Angeles on Monday.", "Los Angeles"))

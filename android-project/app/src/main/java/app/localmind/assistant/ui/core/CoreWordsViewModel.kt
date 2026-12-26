@@ -209,12 +209,15 @@ object CoreText {
 
     private const val ELIDE = "aâàeéèêiîoôuûyhœ"
 
-    /** "le ", "la ", "l'" for a French noun. */
+    /** "le ", "la ", "l'" for a French noun; "le/la " for one of either gender (un or une élève, l'enfant). */
     fun article(word: CoreWord): String {
         val first = word.word.firstOrNull()?.lowercaseChar() ?: return ""
         if (first in ELIDE && word.word !in ASPIRATE) return "l'"
-        return if (word.gender == "f") "la " else "le "
+        return when (word.gender) { "f" -> "la "; "mf" -> "le/la "; else -> "le " }
     }
+
+    /** "masculine", "feminine", or "masculine or feminine" (the list's "mf": artiste, secrétaire). */
+    fun genderName(word: CoreWord): String = when (word.gender) { "f" -> "feminine"; "mf" -> "masculine or feminine"; else -> "masculine" }
 
     /** Nouns starting with an h that doesn't elide: le héros, la honte. */
     private val ASPIRATE = setOf("héros", "haricot", "hasard", "haut", "hauteur", "honte", "huit", "hall", "hangar", "hibou", "homard", "housse", "hache", "haine", "hamac", "hockey", "hublot", "hurlement")

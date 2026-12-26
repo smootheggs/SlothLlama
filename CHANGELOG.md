@@ -4,6 +4,22 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 2.65.1 — 2026-12-26
+
+**French nouns of either gender, and a clean lint**
+
+- French core words that are both masculine and feminine (l'enfant, un or une artiste, le or la
+  secrétaire) were shown as masculine: the card now says "masculine or feminine noun", the
+  article is "le/la" (or l' before a vowel), and the Express key words show "m./f.". Key words in
+  the Express also take the card's own article, so "l'arbre" rather than "le arbre".
+- Build checks (no other change in use): lint's errors are fixed or explained. The text readers
+  strip a byte-order mark written as \uFEFF rather than as an invisible character in the code;
+  the "open to Home" setting is read once when the app starts rather than inside the screen;
+  and lint's produceState check is off in both apps, because under this toolchain it flags every
+  produceState that does set its value (a known false positive, fixed in a newer Android Gradle
+  Plugin). Two unit tests that expected the wrong thing now test the right one: a French noun
+  may be of either gender, and the place finder gives one hit per country.
+
 ## SlothLobster 1.43.2 — 2026-12-26
 
 **The reader passes lint, and the screen check finds its Android jar**

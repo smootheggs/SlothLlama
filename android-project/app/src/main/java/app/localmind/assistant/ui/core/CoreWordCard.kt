@@ -142,7 +142,7 @@ private fun tagLine(word: CoreWord, language: CoreLanguage): String {
     val parts = mutableListOf("#${word.rank}")
     val pos = word.partsOfSpeech.map { it.label }
     if (language == CoreLanguage.FRENCH && word.mainPos == CorePos.NOUN && word.gender != null) {
-        parts += (if (word.gender == "f") "feminine noun" else "masculine noun")
+        parts += CoreText.genderName(word) + " noun"
     } else if (pos.isNotEmpty()) {
         parts += pos.take(3).joinToString(", ")
     }
