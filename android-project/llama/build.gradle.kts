@@ -1,3 +1,6 @@
+// (2.44.1) Imported: in a build script, "java" on its own is the Java extension, not the package.
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.library)
     alias(libs.plugins.kotlin.android)
@@ -19,10 +22,10 @@ val withOpenCl = openClLibrary.isFile && openClDir.resolve("include/CL/cl.h").is
 // when you try Vulkan in the benchmark; chats use it only for a model it measured faster.
 val vulkanDir = rootProject.file("third_party/vulkan")
 val vulkanPaths = vulkanDir.resolve("paths.properties").takeIf { it.isFile }?.let { f ->
-    java.util.Properties().apply { f.inputStream().use { load(it) } }
+    Properties().apply { f.inputStream().use { load(it) } }
 }
-val vulkanGlslc = vulkanPaths?.getProperty("glslc")?.let(::file)?.takeIf { it.canExecute() }
-val vulkanLibrary = vulkanPaths?.getProperty("libvulkan")?.let(::file)?.takeIf { it.isFile }
+val vulkanGlslc = vulkanPaths?.getProperty("glslc")?.let { file(it) }?.takeIf { it.canExecute() }
+val vulkanLibrary = vulkanPaths?.getProperty("libvulkan")?.let { file(it) }?.takeIf { it.isFile }
 val withVulkan = vulkanGlslc != null && vulkanLibrary != null && vulkanDir.resolve("include/vulkan/vulkan.hpp").isFile
 if (withVulkan) logger.lifecycle("llama.cpp: also building the Vulkan backend (experiment)")
 // CI sets SLOTH_CCACHE to ccache's path, so unchanged C++ isn't compiled again on every build.

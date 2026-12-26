@@ -4,6 +4,13 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 2.44.1 — 2026-12-25
+
+**The build works again**
+
+- Fixes the build that 2.38 broke: a line that reads the Vulkan experiment's settings didn't
+  compile, so no APK was made. Nothing changes in the app itself.
+
 ## SlothLlama 2.44.0 — 2026-12-25
 
 **Record a talk, written down as it goes**
