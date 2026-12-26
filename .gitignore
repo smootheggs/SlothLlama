@@ -12,6 +12,8 @@ android-project/app/libs/*.aar
 android-project/app/libs/*.part
 # Prepared by android-project/scripts/fetch-opencl.sh
 android-project/third_party/opencl/
+# Fetched by android-project/scripts/fetch-sherpa-onnx.sh (2.44)
+android-project/app/src/main/assets/vad/
 # Prepared by android-project/scripts/fetch-vulkan.sh (the Vulkan experiment, 2.38)
 android-project/third_party/vulkan/
 # Built by android-project/scripts/fetch-dictionary.sh

@@ -38,6 +38,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -64,9 +65,62 @@ class NotesViewModel @Inject constructor(
     private val audio: AudioFileDecoder,
     private val transcriber: VoiceTranscriber,
     private val ink: InkStore,
-    private val saved: SavedStateHandle
+    private val saved: SavedStateHandle,
+    // (2.44) Long recordings, written down as they go.
+    private val longRecorder: app.localmind.assistant.data.voice.LongRecorder
 ) : ViewModel() {
     val notes: StateFlow<List<Note>> = store.notes
+
+    // --- (2.44) long recordings ---------------------------------------------------------------
+
+    val recording: StateFlow<app.localmind.assistant.data.voice.LongRecordingState> = longRecorder.state
+
+    private val recordingPrefs = context.getSharedPreferences("recordings", Context.MODE_PRIVATE)
+    private val _recordingLanguage = MutableStateFlow(recordingPrefs.getString("language", "auto") ?: "auto")
+    /** The language recordings are written down in; remembered for next time. */
+    val recordingLanguage: StateFlow<String> = _recordingLanguage.asStateFlow()
+
+    private val _leftOver = MutableStateFlow(longRecorder.leftOver())
+    /** Recordings cut short before (the app was closed mid-way), to finish or let go. */
+    val leftOver: StateFlow<List<app.localmind.assistant.domain.voice.Recordings.Meta>> = _leftOver.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            longRecorder.state.map { it.phase }.distinctUntilChanged().collect {
+                if (it == app.localmind.assistant.data.voice.RecordingPhase.IDLE) _leftOver.value = longRecorder.leftOver()
+            }
+        }
+    }
+
+    fun setRecordingLanguage(code: String) {
+        _recordingLanguage.value = code
+        recordingPrefs.edit().putString("language", code).apply()
+    }
+
+    fun recordingReadyFor(code: String): Boolean = longRecorder.isReadyFor(code)
+
+    fun recordingModelFor(code: String): String = longRecorder.modelNeededFor(code)
+
+    /** Starts recording (the caller holds the microphone permission), kept going by its service. */
+    fun startRecording() {
+        if (longRecorder.start(_recordingLanguage.value)) {
+            app.localmind.assistant.data.voice.RecordingService.start(context)
+        }
+    }
+
+    fun stopRecording() = longRecorder.stop()
+
+    fun finishLeftOver(id: String) {
+        longRecorder.finishLeftOver(id)
+        _leftOver.value = _leftOver.value.filterNot { it.id == id }
+    }
+
+    fun discardLeftOver(id: String) {
+        longRecorder.discardLeftOver(id)
+        _leftOver.value = longRecorder.leftOver()
+    }
+
+    fun clearRecordingMessage() = longRecorder.clearMessage()
 
     /** (2.21) Bumped when handwriting is saved, so the list's pictures are drawn again. */
     val inkChanged: StateFlow<Long> = ink.changed

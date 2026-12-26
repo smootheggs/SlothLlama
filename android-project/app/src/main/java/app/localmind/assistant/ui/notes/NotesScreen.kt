@@ -47,6 +47,7 @@ import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.FormatQuote
 import androidx.compose.material.icons.outlined.GraphicEq
+import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.outlined.PictureInPictureAlt
@@ -185,6 +186,9 @@ fun NotesScreen(viewModel: NotesViewModel, onBack: () -> Unit, onRead: (String) 
 
     // (2.21) A handwritten note can take the whole width of a wide screen.
     var inkFull by rememberSaveable { mutableStateOf(false) }
+    // (2.44) The long-recording screen.
+    var recordingOpen by rememberSaveable { mutableStateOf(false) }
+    if (recordingOpen) RecordingDialog(viewModel, onDismiss = { recordingOpen = false })
 
     BoxWithConstraints(Modifier.fillMaxSize().background(P.Canvas)) {
         val wide = room().wide
@@ -197,8 +201,9 @@ fun NotesScreen(viewModel: NotesViewModel, onBack: () -> Unit, onRead: (String) 
             }
             wide -> Row(Modifier.fillMaxSize()) {
                 Column(Modifier.width(LIST_PANE).fillMaxHeight()) {
-                    NotesBar(viewModel, onBack = leave, onFloat = floatNotes, onExport = export, onWriteDown = writeDown)
+                    NotesBar(viewModel, onBack = leave, onFloat = floatNotes, onExport = export, onWriteDown = writeDown, onRecord = { recordingOpen = true })
                     WritingBar(viewModel)
+                    RecordingBar(viewModel, onOpen = { recordingOpen = true })
                     NoteList(viewModel, selectedId = open?.id)
                 }
                 VerticalDivider(color = P.Border)
@@ -221,8 +226,9 @@ fun NotesScreen(viewModel: NotesViewModel, onBack: () -> Unit, onRead: (String) 
                 }
             }
             else -> Column(Modifier.fillMaxSize()) {
-                NotesBar(viewModel, onBack = leave, onFloat = floatNotes, onExport = export, onWriteDown = writeDown)
+                NotesBar(viewModel, onBack = leave, onFloat = floatNotes, onExport = export, onWriteDown = writeDown, onRecord = { recordingOpen = true })
                 WritingBar(viewModel)
+                RecordingBar(viewModel, onOpen = { recordingOpen = true })
                 NoteList(viewModel, selectedId = null)
             }
         }
@@ -233,7 +239,7 @@ fun NotesScreen(viewModel: NotesViewModel, onBack: () -> Unit, onRead: (String) 
 private val LIST_PANE = 400.dp
 
 @Composable
-private fun NotesBar(viewModel: NotesViewModel, onBack: () -> Unit, onFloat: () -> Unit, onExport: () -> Unit, onWriteDown: () -> Unit) {
+private fun NotesBar(viewModel: NotesViewModel, onBack: () -> Unit, onFloat: () -> Unit, onExport: () -> Unit, onWriteDown: () -> Unit, onRecord: () -> Unit) {
     var menu by remember { mutableStateOf(false) }
     val notes by viewModel.notes.collectAsStateWithLifecycle()
     SlothTopBar(
@@ -243,6 +249,10 @@ private fun NotesBar(viewModel: NotesViewModel, onBack: () -> Unit, onFloat: () 
         actions = {
             IconButton(onClick = onFloat) {
                 Icon(Icons.Outlined.PictureInPictureAlt, contentDescription = "Notes in a bubble, over any app", tint = P.Muted)
+            }
+            // (2.44) A long recording, written down as it goes.
+            IconButton(onClick = onRecord) {
+                Icon(Icons.Outlined.Mic, contentDescription = "Record a talk", tint = P.Muted)
             }
             // (2.21) A page to write or draw on.
             IconButton(onClick = viewModel::newHandwritten) {

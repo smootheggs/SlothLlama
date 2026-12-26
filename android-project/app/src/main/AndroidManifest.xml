@@ -22,6 +22,8 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <!-- (2.44) A long recording keeps going with the screen off: a microphone foreground service. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
 
     <!-- Offline tools: "set a timer / alarm" goes to the clock app; the calendar is read only when
          you switch it on in Settings and ask about it. -->
@@ -194,6 +196,12 @@
                 android:value="androidx.startup"
                 tools:node="remove" />
         </provider>
+
+        <!-- (2.44) A long recording, kept going while the screen is off. Not exported. -->
+        <service
+            android:name=".data.voice.RecordingService"
+            android:exported="false"
+            android:foregroundServiceType="microphone" />
 
         <service
             android:name="androidx.work.impl.foreground.SystemForegroundService"

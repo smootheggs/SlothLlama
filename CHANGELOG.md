@@ -4,6 +4,20 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 2.44.0 — 2026-12-25
+
+**Record a talk, written down as it goes**
+
+- **Notes has a Record button**: up to an hour, in the language you pick (Mandarin, Cantonese,
+  English, Japanese and more, or Guess). It keeps going with the screen off, with a notification
+  showing the time and Stop.
+- The speech is cut where the speaker pauses, and each piece is written down while the recording
+  goes on, so you can watch the words appear with their times. Stop, and the rest is written down
+  and saved as a note, each line after its time, like "[12:34] …".
+- **Nothing is lost if the app is closed**: what was written down is kept as it's written, and
+  Notes offers to finish a recording that was cut short.
+- The sound isn't kept: each piece is deleted from the app's own files as soon as its words are.
+
 ## SlothLlama 2.43.0 — 2026-12-25
 
 **Releases need your approval**

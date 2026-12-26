@@ -922,6 +922,15 @@ Each test starts the whole app, so these tests run with 3 GB and a fresh JVM eve
   pauses (`SpeechSegments`, tested in VoiceUnitTests) and joined back. Notes ⋯ **Write down an
   audio file** does the same for a file you pick (`AudioFileDecoder`, Android's own decoders:
   m4a, mp3, ogg, wav…), saving the words as a new note with the file's name as its source.
+  (2.44) **Long recordings.** Notes' mic button records up to an hour (a talk, a lesson, a
+  meeting) in the language you pick (or Guess), with the screen off if you like: a microphone
+  foreground service (`RecordingService`) with a notification showing the time and Stop. Speech is
+  cut where the speaker pauses by Silero VAD (sherpa-onnx's, fetched and checksum-checked with the
+  library; without it, at the quietest moments), pieces at most 25 seconds, and each piece is
+  written down while the recording goes on (`LongRecorder`) and shown with its time. Stop writes
+  down what's left and saves a note with each piece on a line after its time ("[12:34] …"), in
+  parts if it's longer than a note holds. If Android closes the app mid-way, Notes offers to
+  finish the recording from what was kept.
 - **Highlights that come back** (1.66). Press and hold a passage in the Reader (a Library
   document, Later, an Express story, a catch) and choose **Highlight**. Three days later it comes
   back in the morning paper under **From your reading** (at most three a morning), with
@@ -995,7 +1004,10 @@ Each test starts the whole app, so these tests run with 3 GB and a fresh JVM eve
   brought; SlothLlama acts only on stories in a paper here. It carries a link, never data.
 - **Voice memos aren't kept** (1.88). A memo is recorded into memory, written down on the device
   and let go; an audio file you pick is read once through the picker's link, never copied.
-  Recording stops at ten minutes, and a picked file is read for its first ten.
+  Recording stops at ten minutes, and a picked file is read for its first ten. (2.44) A long
+  recording keeps each piece of sound in the app's own files only until its words are kept, then
+  deletes it; the words go in as they're written (synced to disk), and the folder goes once the
+  recording is a note. No sound is ever kept after that, shared, or put in backups.
 - **Photos are read, not kept** (1.64). (1.87) The camera is the app's own: the picture goes from
   the camera to the text reader in memory and is never written to storage, so the FileProvider
   the camera app used is gone. The camera runs only while its view is on screen and in front

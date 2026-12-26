@@ -147,6 +147,8 @@ jobs:
           fi
           if unzip -l "$APK" | grep -q 'lib/arm64-v8a/libggml-vulkan.so'; then echo "::error::the Vulkan backend must be named libsloth-vk.so"; exit 1; fi
           unzip -l "$APK" | grep -q 'assets/dictionary/dictionary.db' || { echo "::error::The dictionary is missing from the APK"; exit 1; }
+          # (2.44) The VAD model long recordings are cut with.
+          unzip -l "$APK" | grep -q 'assets/vad/silero_vad.onnx' || { echo "::error::The VAD model is missing from the APK"; exit 1; }
           for list in fr zh yue; do unzip -l "$APK" | grep -q "assets/core/$list.json" || { echo "::error::The Core words list $list.json is missing from the APK"; exit 1; }; done
           unzip -l "$APK" | grep -q 'lib/arm64-v8a/libkiwix.so' || { echo "::error::libkiwix (Wikipedia files) is missing from the APK"; exit 1; }
 
