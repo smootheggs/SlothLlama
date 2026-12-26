@@ -9,11 +9,15 @@ Reads both JSON files as data (nothing in them is run) and writes an SQLite file
 - terms: every written form and reading, to the entry, for lookups (common ones first);
 - kanji: each character's on and kun readings, meanings, school grade, stroke count, JLPT level
   and frequency;
+- pitch: (2.65) each word's pitch accent (Kanjium's accents.txt, CC BY-SA 4.0), by written form
+  and reading: the downstep positions as given ("0", "2,0", "(副)1,(形動)0");
 - meta: where it all came from, and its licence.
 Also writes joyo.txt: the jōyō kanji (grades 1 to 8), for the stroke data.
+(2.65) terms is a WITHOUT ROWID table keyed (term, rank, id), so its index isn't stored twice.
 
-Usage: build_japanese.py <jmdict-eng.json> <kanjidic2-en.json> <out dir>
+Usage: build_japanese.py <jmdict-eng.json> <kanjidic2-en.json> <out dir> [accents.txt]
 """
+import re
 import json
 import os
 import sqlite3
@@ -41,7 +45,27 @@ def senses_of(word):
     return out
 
 
-def build(jmdict_path, kanjidic_path, out_dir):
+KANA = re.compile(r"^[\u3041-\u309f\u30a0-\u30ffー]{1,40}$")
+ACCENT = re.compile(r"^[0-9,;()\u4e00-\u9fff]{1,40}$")
+
+
+def pitch_rows(path):
+    """(2.65) Kanjium's accents.txt: word, reading, accents, tab-separated; anything else skipped."""
+    with open(path, encoding="utf-8") as f:
+        for line in f:
+            parts = line.rstrip("\n").split("\t")
+            if len(parts) != 3:
+                continue
+            term, reading, acc = (p.strip() for p in parts)
+            # A word written in kana has no separate reading: it is its own.
+            if not reading and KANA.match(term):
+                reading = term
+            if not term or len(term) > 40 or not KANA.match(reading) or not ACCENT.match(acc) or not re.search(r"[0-9]", acc):
+                continue
+            yield term, reading, acc
+
+
+def build(jmdict_path, kanjidic_path, out_dir, accents_path=None):
     with open(jmdict_path, encoding="utf-8") as f:
         jm = json.load(f)
     with open(kanjidic_path, encoding="utf-8") as f:
@@ -53,7 +77,8 @@ def build(jmdict_path, kanjidic_path, out_dir):
     con = sqlite3.connect(tmp)
     con.executescript("""
         CREATE TABLE entries (id INTEGER PRIMARY KEY, kanji TEXT NOT NULL, kana TEXT NOT NULL, common INTEGER NOT NULL, senses TEXT NOT NULL);
-        CREATE TABLE terms (term TEXT NOT NULL, id INTEGER NOT NULL, rank INTEGER NOT NULL);
+        CREATE TABLE terms (term TEXT NOT NULL, id INTEGER NOT NULL, rank INTEGER NOT NULL, PRIMARY KEY (term, rank, id)) WITHOUT ROWID;
+        CREATE TABLE pitch (term TEXT NOT NULL, reading TEXT NOT NULL, accents TEXT NOT NULL, PRIMARY KEY (term, reading)) WITHOUT ROWID;
         CREATE TABLE kanji (literal TEXT PRIMARY KEY, onyomi TEXT NOT NULL, kunyomi TEXT NOT NULL, meanings TEXT NOT NULL,
             grade INTEGER NOT NULL, strokes INTEGER NOT NULL, jlpt INTEGER NOT NULL, freq INTEGER NOT NULL) WITHOUT ROWID;
         CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
@@ -77,7 +102,7 @@ def build(jmdict_path, kanjidic_path, out_dir):
             json.dumps(senses, ensure_ascii=False, separators=(",", ":"))))
         for i, form in enumerate(kanji + kana):
             rank = (0 if form.get("common") else 10) + min(i, 9)
-            con.execute("INSERT INTO terms VALUES (?,?,?)", (clip(form["text"], 40), wid, rank))
+            con.execute("INSERT OR IGNORE INTO terms VALUES (?,?,?)", (clip(form["text"], 40), wid, rank))
         words += 1
     joyo = []
     chars = 0
@@ -100,13 +125,18 @@ def build(jmdict_path, kanjidic_path, out_dir):
         if 1 <= int(grade) <= 8:
             joyo.append(lit)
         chars += 1
-    con.execute("CREATE INDEX terms_term ON terms(term, rank)")
+    pitches = 0
+    if accents_path:
+        for row in pitch_rows(accents_path):
+            con.execute("INSERT OR REPLACE INTO pitch VALUES (?,?,?)", row)
+            pitches += 1
     meta = {
         "source": "JMdict and KANJIDIC2 by the Electronic Dictionary Research and Development Group (EDRDG), via jmdict-simplified",
         "licence": "Creative Commons Attribution-ShareAlike 4.0 (CC BY-SA 4.0): https://www.edrdg.org/edrdg/licence.html",
         "jmdict": str(jm.get("dictDate", "")) + " " + str(jm.get("version", "")),
         "kanjidic": str(kd.get("dictDate", "")) + " " + str(kd.get("version", "")),
-        "words": str(words), "kanji": str(chars),
+        "words": str(words), "kanji": str(chars), "pitch": str(pitches),
+        "pitch_source": "Kanjium (github.com/mifunetoshiro/kanjium), accents.txt, CC BY-SA 4.0" if pitches else "",
     }
     con.executemany("INSERT INTO meta VALUES (?,?)", list(meta.items()))
     con.commit()
@@ -115,10 +145,10 @@ def build(jmdict_path, kanjidic_path, out_dir):
     os.replace(tmp, os.path.join(out_dir, "japanese.db"))
     with open(os.path.join(out_dir, "joyo.txt"), "w", encoding="utf-8") as f:
         f.write("\n".join(joyo) + "\n")
-    print("japanese: %d words, %d kanji (%d jōyō)" % (words, chars, len(joyo)))
+    print("japanese: %d words, %d kanji (%d jōyō), %d pitch accents" % (words, chars, len(joyo), pitches))
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 4:
+    if len(sys.argv) not in (4, 5):
         sys.exit(__doc__)
-    build(sys.argv[1], sys.argv[2], sys.argv[3])
+    build(sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4] if len(sys.argv) == 5 else None)

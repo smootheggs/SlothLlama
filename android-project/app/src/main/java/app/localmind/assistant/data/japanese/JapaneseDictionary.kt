@@ -102,6 +102,16 @@ class JapaneseDictionary @Inject constructor(@ApplicationContext private val con
         return withContext(Dispatchers.IO) { find(db, word) }
     }
 
+    /** (2.65) Kanjium's pitch accent for [term] read [reading] ("2", "0,2"…), or null. */
+    suspend fun pitchOf(term: String, reading: String): String? {
+        val db = database() ?: return null
+        return withContext(Dispatchers.IO) {
+            runCatching {
+                db.rawQuery("SELECT accents FROM pitch WHERE term = ? AND reading = ?", arrayOf(term, reading)).use { r -> if (r.moveToFirst()) r.getString(0) else null }
+            }.getOrNull()
+        }
+    }
+
     /** The kanji in [text] that KANJIDIC2 has, in order. */
     suspend fun kanjiOf(text: String): List<JaKanji> {
         val db = database() ?: return emptyList()

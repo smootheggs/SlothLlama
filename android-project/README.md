@@ -223,11 +223,20 @@ Each test starts the whole app, so these tests run with 3 GB and a fresh JVM eve
   save it as a flashcard. Drawer → Dictionary searches by characters, pinyin (`nihao`,
   `ni3 hao3`) or English. Built from CC-CEDICT (CC BY-SA 4.0) with Jyutping from ToJyutping;
   CI fetches both at pinned checksums (`scripts/fetch-dictionary.sh`).
+- **Reading coverage and real examples** (2.65, groundwork; `Reading`): how much of a text you
+  know (by occurrence, against mature cards, FSRS stability of 21 days or more, and words marked
+  known; single kana aren't counted), its new words by frequency, and the shortest whole
+  sentence using a card's word from each recent source, newest first.
 - **Japanese** (2.62). JMdict (about 219,000 words, English glosses) and KANJIDIC2 (readings,
   meanings, grade and stroke count for 10,384 kanji) from the EDRDG under **CC BY-SA 4.0**, in
   jmdict-simplified's JSON: `scripts/fetch-japanese.sh` takes its release at a pinned tag and
   SHA-256 and `scripts/build_japanese.py` (run with `python3 -I`, read as data only) stores it as
-  SQLite (`assets/japanese`, with the notice). `JapaneseDictionary` copies it out once, opens it
+  SQLite (`assets/japanese`, with the notice). (2.65) Also **pitch accent** from Kanjium's
+  `accents.txt` (CC BY-SA 4.0; the EDRDG's parts under its own licence), at a pinned commit with
+  the file's and the licence's SHA-256 checked; rows that aren't a word, a kana reading and
+  downstep numbers are skipped. About 124,000 words; `Pitch` turns "2" into the shape (low-high,
+  the particle drops: odaka) and `JapaneseDictionary.pitchOf` reads it. The word index is a
+  WITHOUT ROWID key, so the database shrank to 44 MB (about 17 MB compressed in the APK). `JapaneseDictionary` copies it out once, opens it
   read-only, and finds the longest word at a tap; `Deinflect` takes endings back one rule at a
   time (polite, past, te, progressive, negative, want, potential, passive, causative,
   volitional, conditional, i-adjectives), each rule naming the kind of word it leaves, and keeps
@@ -545,6 +554,10 @@ Each test starts the whole app, so these tests run with 3 GB and a fresh JVM eve
   payback; a warning when the flows change sign more than once, as there can be several IRRs).
   (2.64) Every IRR is listed (scanned finely from −50% to +100%), with "judge them by the NPV" when
   there's more than one and "No real IRR" when there's none; payback simple and discounted.
+  (2.65) Groundwork, not on screen yet: `Structures` prices two to four legs (presets: risk
+  reversal, strangle, straddle, collar, call and put spreads, calendar; strikes by delta), with
+  net Greeks, a P&L grid across spot and vol moves at a chosen number of days on (a leg past
+  expiry is worth its intrinsic value), the payoff at expiry and its breakevens.
   Options takes the carry as a lease/foreign rate, an outright forward or forward points (the
   second rate backed out as q = r − ln(F/S)/t), rates as continuous or simple ACT/360, and an
   implied-vol question is checked against the price's no-arbitrage bounds first, saying which it

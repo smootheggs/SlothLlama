@@ -2,6 +2,7 @@ package app.localmind.assistant
 
 import app.localmind.assistant.domain.japanese.Deinflect
 import app.localmind.assistant.domain.japanese.JaWords
+import app.localmind.assistant.domain.japanese.Pitch
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -102,5 +103,24 @@ class JapaneseUnitTests {
         assertEquals("Ichidan verb · transitive", JaWords.posLine(listOf("v1", "vt")))
         assertEquals("Godan verb", JaWords.posLine(listOf("v5k")))
         assertEquals("past · negative", JaWords.reasonsLine(listOf("negative", "past")))
+    }
+
+    @Test
+    fun `pitch accent patterns (2_65)`() {
+        assertEquals(listOf("きょ", "う"), Pitch.morae("きょう"))
+        assertEquals(listOf("が", "っ", "こ", "う"), Pitch.morae("がっこう"))
+        // 箸 1, 橋 2, 端 0: told apart by the word and its particle.
+        val hashi1 = Pitch.pattern("はし", 1)!!
+        assertEquals(listOf(true, false), hashi1.high); assertEquals(false, hashi1.particleHigh); assertEquals("atamadaka", hashi1.name)
+        val hashi2 = Pitch.pattern("はし", 2)!!
+        assertEquals(listOf(false, true), hashi2.high); assertEquals(false, hashi2.particleHigh); assertEquals("odaka", hashi2.name)
+        val hashi0 = Pitch.pattern("はし", 0)!!
+        assertEquals(listOf(false, true), hashi0.high); assertEquals(true, hashi0.particleHigh); assertEquals("heiban", hashi0.name)
+        assertEquals(listOf(false, true, false), Pitch.pattern("たべる", 2)!!.high)
+        assertEquals("nakadaka", Pitch.pattern("たべる", 2)!!.name)
+        assertEquals(null, Pitch.pattern("はし", 3))
+        // Kanjium's field with parts of speech.
+        assertEquals(listOf("adverb" to 1, "na-adjective" to 0), Pitch.patterns("ちょっと", "(副)1,(形動)0").map { it.pos to it.drop })
+        assertEquals(listOf(0, 2), Pitch.parse("0,2").map { it.second })
     }
 }

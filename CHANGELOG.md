@@ -4,6 +4,19 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 2.65.0 — 2026-12-26
+
+**Groundwork for option structures, pitch accent and reading coverage; a smaller download**
+
+- The Japanese dictionary now carries pitch accent for about 124,000 words (Kanjium, CC BY-SA
+  4.0, pinned and checked like the rest), and it's smaller than before (about 17 MB in the
+  download instead of 23) because each word's lookup key is stored once.
+- Under the hood, not on screen yet: pricing for multi-leg option structures (risk reversals,
+  strangles, collars, spreads, calendars) with a spot-by-vol stress grid, payoff and breakevens;
+  the pitch shape of a word (heiban, atamadaka, nakadaka, odaka); and how much of a text you
+  already know, with real sentences for your flashcards. The screens follow once their mockups
+  are approved.
+
 ## SlothLobster 1.43.0 — 2026-12-26
 
 **Groundwork for yields and positioning**

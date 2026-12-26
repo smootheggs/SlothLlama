@@ -5,6 +5,8 @@
 #   3.6.2+20261026175559 publishes them: each archive checked against its SHA-256.
 #   KanjiVG (CC BY-SA 3.0) at a pinned commit: every kanji/*.svg checked against a manifest hash
 #   (the SHA-256 of each file's name and SHA-256, in order), as GitHub's archives aren't byte-stable.
+#   (2.65) Kanjium's pitch accents (accents.txt, CC BY-SA 4.0) at a pinned commit, checked against
+#   its SHA-256, with its licence.
 # All of it is read as data by scripts/build_japanese.py and scripts/build_kanjivg.py; nothing in
 # it runs.
 set -euo pipefail
@@ -19,6 +21,10 @@ KANJIDIC_SHA256=67d8e89363a112d9c6e9a008dcc40d56b2e2c3320182c2698b4b41877cd2fd03
 KANJIVG_COMMIT=9b39713b8901dbd8ac7fc69d27935168e3e44553
 KANJIVG_MANIFEST=d56c5d087e946eeff97864330d7d447bfbeee07e93e07c7c1bfc84d7962cb8d6
 KANJIVG_LICENCE_SHA256=d255e07978fd16ddfec38bc59dc9d857b885dd44ddbf4e79baf207d30746bdcc
+KANJIUM_COMMIT=9ebca4589565c696e7c39e089e2e928ad65f678c
+KANJIUM_RAW=https://raw.githubusercontent.com/mifunetoshiro/kanjium/$KANJIUM_COMMIT
+ACCENTS_SHA256=8bd0dd127dab32ceec94cb03ab1ba6b68858ea73421dfa1731af2f373deb4f20
+KANJIUM_LICENCE_SHA256=638cc6f2d958b1add3883e8d5d73e32ae999ecdc0a4b4d1a83994b3d5b8e69e9
 
 PROJECT="$(cd "$(dirname "$0")/.." && pwd)"
 BUILD_JA="$PROJECT/scripts/build_japanese.py"
@@ -26,7 +32,7 @@ BUILD_KVG="$PROJECT/scripts/build_kanjivg.py"
 OUT="$PROJECT/app/src/main/assets/japanese"
 STROKES="$PROJECT/app/src/main/assets/strokes-ja"
 STAMP="$OUT/PINNED"
-WANT="$JMDICT_SHA256 $KANJIDIC_SHA256 $KANJIVG_MANIFEST $(cat "$BUILD_JA" "$BUILD_KVG" | sha256sum | cut -d' ' -f1)"
+WANT="$JMDICT_SHA256 $KANJIDIC_SHA256 $KANJIVG_MANIFEST $ACCENTS_SHA256 $(cat "$BUILD_JA" "$BUILD_KVG" | sha256sum | cut -d' ' -f1)"
 
 if [ -f "$OUT/japanese.db" ] && [ -f "$STROKES/COPYING" ] && [ "$(cat "$STAMP" 2>/dev/null)" = "$WANT" ]; then
   echo "Japanese dictionary already built: $OUT"
@@ -46,6 +52,8 @@ fetch() { # <url> <sha256> <file>
 }
 fetch "$BASE/$JMDICT" "$JMDICT_SHA256" jmdict.tgz
 fetch "$BASE/$KANJIDIC" "$KANJIDIC_SHA256" kanjidic.tgz
+fetch "$KANJIUM_RAW/data/source_files/raw/accents.txt" "$ACCENTS_SHA256" accents.txt
+fetch "$KANJIUM_RAW/LICENSE.txt" "$KANJIUM_LICENCE_SHA256" kanjium-licence.txt
 # KanjiVG's archive isn't byte-stable, so its files are checked one by one below, by the manifest.
 curl -fsSL --retry 3 -o "$WORK/kanjivg.tgz" "https://codeload.github.com/KanjiVG/kanjivg/tar.gz/$KANJIVG_COMMIT"
 
@@ -81,7 +89,7 @@ print(h.hexdigest())')"
 echo "$KANJIVG_LICENCE_SHA256  $KVG_DIR/COPYING" | sha256sum -c --quiet
 
 rm -rf "$WORK/out" "$WORK/strokes"
-python3 -I "$BUILD_JA" "$JM_JSON" "$KD_JSON" "$WORK/out"
+python3 -I "$BUILD_JA" "$JM_JSON" "$KD_JSON" "$WORK/out" "$WORK/accents.txt"
 python3 -I "$BUILD_KVG" "$KVG_DIR" "$WORK/strokes" "$WORK/out/joyo.txt"
 rm -rf "$OUT" "$STROKES"
 mkdir -p "$OUT"
@@ -94,6 +102,9 @@ licence (https://www.edrdg.org/edrdg/licence.html), in the JSON form published b
 (https://github.com/scriptin/jmdict-simplified). Changed by SlothLlama's scripts/build_japanese.py:
 kept to English glosses (at most five senses of four glosses each) and stored as SQLite.
 Japanese stroke order: KanjiVG by Ulrich Apel and contributors (CC BY-SA 3.0), see strokes-ja/COPYING.
+Pitch accents: Kanjium (https://github.com/mifunetoshiro/kanjium), accents.txt, used under the
+Creative Commons Attribution-ShareAlike 4.0 licence; its pitch notation came from Uros O.'s free
+database. Changed by SlothLlama's scripts/build_japanese.py: stored as SQLite by form and reading.
 TXT
 echo "$WANT" > "$STAMP"
 echo "Japanese dictionary ready: $OUT"

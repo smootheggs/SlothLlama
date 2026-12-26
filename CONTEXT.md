@@ -52,6 +52,8 @@ Details live elsewhere: `android-project/README.md` (what each part does), `docs
   (Llama 2.64) `GgufCheck` walks every GGUF (import and load) and reads its chat template
   (`ModelLibrary.templateChanged`); `ModelOrder.pinnedText` for notices; `Briefs.boundTo` on synced
   briefs; `CitedLines.SUPPORT` 0.30; Deinflect depth 7 with `asMet` stem rules and `ADJ_NA`;
+  (Llama 2.65) `Structures` (legs, presets, grid, payoff, breakevens), `Pitch` + `pitchOf`
+  (Kanjium pitch table in japanese.db), `Reading` (coverage, examples): tested, not wired;
   (Lobster 1.43) `Macro` (Treasury and CFTC parsers, contract codes): tested, not scheduled;
   (Lobster 1.42) `Psl` (assets/psl, PINNED; `PslTests` checks the SHA) behind `FeedHealth.registrable`;
   `Fetch.linkTop/linkShare` for link drift; model orders pinned to a commit (`ModelFetch.Ask.revision`,
