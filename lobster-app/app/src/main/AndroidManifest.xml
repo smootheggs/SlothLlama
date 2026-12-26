@@ -146,5 +146,21 @@
         <receiver
             android:name=".run.EditionAlarmReceiver"
             android:exported="false" />
+
+        <!-- (1.43.1) WorkManager starts on demand from LobsterApp (a Configuration.Provider), not
+             from androidx.startup's default initializer, as lint's RemoveWorkManagerInitializer
+             asks: with both, start-up ran first and the provider was passed over (harmless so far, as
+             its settings are the defaults, but not what the app declares).
+             Only WorkManager's entry is removed; the provider stays for the other libraries. -->
+        <provider
+            android:name="androidx.startup.InitializationProvider"
+            android:authorities="${applicationId}.androidx-startup"
+            android:exported="false"
+            tools:node="merge">
+            <meta-data
+                android:name="androidx.work.WorkManagerInitializer"
+                android:value="androidx.startup"
+                tools:node="remove" />
+        </provider>
     </application>
 </manifest>

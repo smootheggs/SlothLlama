@@ -123,9 +123,9 @@ android {
         // Release builds run "lint vital" by default; skip it so a lint rule can't block a
         // sideloaded build that CI can't preview. Lint still runs on demand (gradle :app:lint).
         checkReleaseBuilds = false
-        // (2.64) Every finding in CI's log too, not only the first (the HTML report is the artifact).
+        // Every finding as text too (build/reports/lint-results-debug.txt): CI prints its errors and
+        // keeps it with the HTML report. (A "stdout" file here only made a file of that name.)
         textReport = true
-        textOutput = file("stdout")
     }
 
     packaging {
@@ -250,9 +250,23 @@ dependencies {
 // never compile or download any of this.
 if (project.hasProperty("devicePreviews")) {
     android.sourceSets.getByName("test").java.srcDir("src/previews/java")
+    // (CI) Robolectric's Android 14 jar comes through Gradle, which caches it (and retries), instead of
+    // Robolectric fetching it from Maven Central inside every test run, where a refused download
+    // (429) failed all the previews as if they had crashed. Every test here is @Config(sdk = [34]); the
+    // version must match Robolectric's (4.14.1: Android 14, build 10818077, instrumented i7), or the
+    // tests stop at once with "SDK 34 jar not present", never a silent download.
+    val robolectricSdk = configurations.create("robolectricSdk") { isTransitive = false }
+    dependencies { robolectricSdk("org.robolectric:android-all-instrumented:14-robolectric-10818077-i7") }
+    val robolectricJars = layout.buildDirectory.dir("robolectric-jars")
+    val syncRobolectricSdk = tasks.register<Sync>("syncRobolectricSdk") {
+        from(robolectricSdk)
+        into(robolectricJars)
+    }
     android.testOptions.unitTests.isIncludeAndroidResources = true
     android.testOptions.unitTests.all {
         it.systemProperty("roborazzi.test.record", "true")
+        it.dependsOn(syncRobolectricSdk)
+        it.systemProperty("robolectric.dependency.dir", robolectricJars.get().asFile.absolutePath)
         // (2.27.1) Each test starts the whole app on the JVM, and Robolectric keeps a little of every
         // start: 60 in one JVM ran out of Gradle's 512 MB (the last ten upright pages failed with
         // OutOfMemoryError). More room, and a fresh JVM every 15 tests.

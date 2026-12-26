@@ -6,6 +6,8 @@
 # more often than the rest; Central sometimes answers "429 Too Many Requests" to GitHub's
 # runners. When a run fails only because something couldn't be downloaded, it waits and tries
 # again (three tries in all, 90 s then 180 s apart). It never retries a check that ran and failed.
+# Robolectric's Android jar comes through Gradle too (robolectricSdk in the app's build file), so a
+# refused download fails before any test runs and is retried here; the tests never go online.
 #
 # Exit: 0 passed; 1 the check failed (a page crashed, a test failed, it didn't compile);
 # 2 it couldn't download what it needs.

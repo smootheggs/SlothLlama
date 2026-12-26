@@ -168,6 +168,12 @@ jobs:
             echo "### ✅ Lint found nothing that stops a build" >> "$GITHUB_STEP_SUMMARY"
           else
             echo "### ⚠️ Lint has findings: see the lobster-lint-report artifact" >> "$GITHUB_STEP_SUMMARY"
+            # Every error, not only the first: in the log with its explanation, and listed here.
+            report=app/build/reports/lint-results-debug.txt
+            if [ -f "$report" ]; then
+              echo "::group::Lint errors"; grep -A6 ': Error: ' "$report" || true; echo "::endgroup::"
+              { echo '```'; grep ': Error: ' "$report" | sed "s|$GITHUB_WORKSPACE/||"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+            fi
             exit 1
           fi
 

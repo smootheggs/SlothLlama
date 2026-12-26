@@ -6,10 +6,11 @@ import app.slothlobster.run.LobsterWorker
 import app.slothlobster.run.Notifier
 
 /**
- * (1.33) A [Configuration.Provider], so WorkManager can start on demand with its default settings
- * whenever nothing has started it yet. On the tablet Android's start-up provider still starts it
- * first, exactly as before; the screen check (Robolectric) doesn't run start-up providers, and
- * without this the first [LobsterWorker.schedule] threw "WorkManager is not initialized".
+ * (1.33) A [Configuration.Provider], so WorkManager starts on demand with these settings the first
+ * time it's asked for ([LobsterWorker.schedule], below). (1.43.1) The only way it starts now: the
+ * manifest removes androidx.startup's WorkManagerInitializer, as WorkManager requires of a
+ * provider (lint's RemoveWorkManagerInitializer), so the tablet and the screen check (Robolectric,
+ * which doesn't run start-up providers) start it the same way.
  */
 class LobsterApp : Application(), Configuration.Provider {
 

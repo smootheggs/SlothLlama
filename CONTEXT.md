@@ -61,7 +61,9 @@ Details live elsewhere: `android-project/README.md` (what each part does), `docs
   classes; `Wires.sameText` (5-word runs, 0.40) in both copies;
   (CI) Robolectric checks (both screen checks, the previews) run through `.github/scripts/gradle-check.sh`:
   exit 0 passed, 1 the check failed (never retried), 2 a download failed after three tries; those jobs
-  write their own Gradle cache; lint prints every finding to the log (`textOutput = file("stdout")`);
+  write their own Gradle cache; lint's text report (build/reports/lint-results-debug.txt) has its errors printed by CI;
+  Robolectric's android-all-instrumented jar comes through Gradle (`robolectricSdk`, synced to
+  build/robolectric-jars, `robolectric.dependency.dir`): bump its version with Robolectric's;
   a lint suppression is per element with a comment saying why, never a baseline;
   (Llama 2.63) taps pick Japanese by tutor or nearby kana (`DictionaryViewModel.lookUpEitherAt`);
   `JapaneseWordSheet`; `MarkdownContent(marked = …)` + `CitedNote` for library replies (passages from

@@ -4,6 +4,22 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLobster 1.43.1 — 2026-12-26
+
+**WorkManager starts the way the app declares, and the build checks stop downloading at run time**
+
+- The Lobster's background jobs now start WorkManager only on demand, with the app's own
+  settings, instead of also through Android's start-up provider (lint's
+  RemoveWorkManagerInitializer). Nothing changes in use: the settings were the defaults either
+  way. SlothLlama already worked like this.
+- Build checks (both apps, no change in use): the 25 December fix missed the real cause of the
+  failed screen check. Robolectric fetched its large Android jar from Maven Central inside the
+  tests, outside Gradle, so it was neither cached nor retried, and a refused download still
+  failed every page. Gradle now brings that jar (cached between runs, retried, and checked for
+  the exact version), and the tests never go online. Lint's "every finding in the log" didn't
+  work either (it wrote a file named "stdout"); CI now prints every lint error in the log and in
+  the job summary.
+
 ## SlothLlama 2.65.0 — 2026-12-26
 
 **Groundwork for option structures, pitch accent and reading coverage; a smaller download**

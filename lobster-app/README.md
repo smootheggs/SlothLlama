@@ -356,6 +356,7 @@ hasn't run (Robolectric doesn't run it). To release anyway, run the
 workflow by hand with "Release even if the screen check fails" ticked. It runs through
 `.github/scripts/gradle-check.sh` (a refused download is tried again and reported as such, never
 as a crash) and keeps its own Gradle cache. Lint (the `lint` job, which doesn't hold a release)
-prints every finding in its log; SCHEDULE_EXACT_ALARM carries `tools:ignore="ProtectedPermissions"`,
+prints every error in its log and summary (1.43.1); WorkManager starts on demand from `LobsterApp`
+(the manifest removes androidx.startup's WorkManagerInitializer); SCHEDULE_EXACT_ALARM carries `tools:ignore="ProtectedPermissions"`,
 as lint misses that the user can grant it (an app-op). Locally:
 `gradle :app:testDebugUnitTest -PscreenCheck --tests 'app.slothlobster.ScreenCheck*'`.
