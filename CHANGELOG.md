@@ -4,6 +4,16 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 2.81.1 — 2026-12-26
+
+**A finger's lines stay even once they're drawn**
+
+- **Fixed: lines drawn with a finger turned into spiky bars a moment later**, in the bubble's
+  Write tab and on the notepad (seen on a Galaxy S25+). 2.77.1 drew them evenly while you drew,
+  but a finished line kept the finger's contact size as if it were a pen's pressure, so it was
+  redrawn with the pen brush. Now only a pen's pressure, tilt and turn are kept.
+- Lines already spiked keep their look: undo or erase them and draw them again.
+
 ## SlothLlama 2.81.0 — 2026-12-26
 
 **Jots: from the bubble or Notes into a Write project**

@@ -272,7 +272,8 @@ Wed"), **Continue** and **New chat**, **Favourites**, then three pillars and a q
     its own is still the Sloth Express.
 - **Later**: the read-it-later shelf, read in the **Reader**.
 - **Notes**: plain notes. (Llama 2.21) A **handwritten note** is one written on the **notepad**
-  (pen or finger, pages, paper, tools); the bubble's **Write** tab is a **draft** page until it's
+  (pen or finger, pages, paper, tools; a pen's pressure shapes its line, a finger's line is always
+  even, as drawn and as kept); the bubble's **Write** tab is a **draft** page until it's
   saved to Notes. Say "write by hand", "handwritten"; avoid "sketchbook", "canvas" (the code's
   `InkSurface` is the page on screen). (2.72) A page has **layers** (bottom first): the **chosen**
   layer takes new strokes; **hidden** ones aren't drawn, **locked** ones are kept from the eraser

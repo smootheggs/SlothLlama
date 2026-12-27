@@ -93,13 +93,18 @@ object InkBrushes {
         val points = ArrayList<InkPoint>(n)
         for (i in 0 until n) {
             inputs.populate(i, one)
+            // (2.81.1) Only a pen's pressure, tilt and turn are kept. A finger's "pressure" is
+            // its contact size, which jumps about; kept, the stroke was redrawn with the pen
+            // brush once finished (a finished stroke tells a pen by its pressure) and spiked.
+            // Kept as a finger's, it stays the even line it was drawn as.
+            val pen = one.toolType == InputToolType.STYLUS
             points += InkPoint(
                 x = one.x,
                 y = one.y,
                 t = (one.elapsedTimeMillis - start).coerceIn(0L, Int.MAX_VALUE.toLong()).toInt(),
-                pressure = if (one.hasPressure) one.pressure else InkRules.NONE,
-                tilt = if (one.hasTilt) one.tiltRadians else InkRules.NONE,
-                orientation = if (one.hasOrientation) one.orientationRadians else InkRules.NONE
+                pressure = if (pen && one.hasPressure) one.pressure else InkRules.NONE,
+                tilt = if (pen && one.hasTilt) one.tiltRadians else InkRules.NONE,
+                orientation = if (pen && one.hasOrientation) one.orientationRadians else InkRules.NONE
             )
         }
         return meta.copy(points = points)
