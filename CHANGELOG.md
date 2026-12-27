@@ -4,6 +4,24 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 2.81.0 — 2026-12-26
+
+**Jots: from the bubble or Notes into a Write project**
+
+- **The bubble can jot into a project.** Under what you're reading, **For** says where the note
+  goes: Notes, as always, or one of Write's projects. Pick a project and the button says **Jot into
+  the project**: your words (with the quote and where you were reading) become a new document at
+  the top of its **Notes** folder, named by the time. Undo takes it back and puts your words in the
+  box again. The choice stays until you change it.
+- **Notes keeps no copy unless you ask**: "Keep a copy in Notes too" in the same chooser, off to
+  start.
+- **Send to Write…** on a typed note's ⋯ menu, with the same switch: off, the note moves to the
+  project (Undo brings it back and takes the jot out again); on, it stays in Notes as well.
+- **New jots show in Write**: "new" beside them in the binder and "N new jots" on the project's
+  card, until you open them. A jot's details say where it came from and when, and **Move into
+  Draft…** puts it where you want it.
+- A jot with a quote or words from a page keeps that mark: asking about it counts as outside text.
+
 ## SlothLlama 2.80.0 — 2026-12-26
 
 **Write: its new name, its place, and nine fonts**

@@ -982,6 +982,7 @@ Each test starts the whole app, so these tests run with 3 GB and a fresh JVM eve
   which it closes (Undo first). Closed unsaved, the words wait as the bubble's draft; a selection
   that replaces a quote you hadn't saved offers Undo. Works with bubbles off. Sharing a link offers
   **I'm reading this**, which makes that page the source for notes from the bubble and selections.
+  (2.81) **For** under it picks where a note goes: Notes, or a Write project as a jot (see Write).
   (1.84) **Look up** and **Tones** tabs in every bubble, shown in place rather than as sheets over
   a small window: the Dictionary's search and a word's entry (`WordLookupContent`), with **Add to
   note** putting "饱 bǎo — full; satiated" into the Note tab's box; a Pinyin syllable opens the
@@ -1025,6 +1026,17 @@ Each test starts the whole app, so these tests run with 3 GB and a fresh JVM eve
   letters and digits only. Saves are taken in the order they were asked for (`WritingStore`), so
   a slow earlier save can't land after a later one. **Focus mode** keeps the cursor's line near
   the middle; the editor scrolls itself to keep the cursor in view. Tested in WritingToolsUnitTests.
+  (2.81) **Jots** (`Jots` in domain/write): the bubble or a typed note into a project's Notes
+  folder as a new document (`Binder.jot`, at the top; `WritingStore.jot`). Its text is built by
+  `Jots.text` (the quote as `>` lines, your words, then one "From:" line: the source's title on one
+  line, its link only if it's https). The node keeps when (`jotted`), from where (`from`: bubble
+  or notes, cleaned when read), `outside` (a quote, or a note already marked outside) and `fresh`
+  until it's opened (`Binder.seen`, which leaves the project untouched otherwise, so opening isn't
+  an edit). `WritingPrefs` keeps the bubble's target (`jot_to`, a checked id; a project since
+  deleted reads as Notes) and `keep_copy` (off). Undo: `WritingStore.unjot` sends the jot to the
+  project's trash. A note moved without a copy goes through the page's Delete with its Undo, which
+  also takes the jot back out; the move deletes the note that was sent even if another is open by
+  the time the jot is saved. Tested in WritingJotsUnitTests.
   (2.80) **Write** (renamed from Writing; its tile is under Know › Your own, beside Notes). The
   page's **look** (`WriteLook`: `WriteFont`, `WriteSize`, `WriteSpacing`, `WriteWidth`, in
   `WritingPrefs`): the editor's font family (`ui/write/WriteFonts`), its size and line height as

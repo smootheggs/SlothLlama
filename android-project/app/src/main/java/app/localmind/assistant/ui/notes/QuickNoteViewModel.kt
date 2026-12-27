@@ -39,8 +39,34 @@ class QuickNoteViewModel @Inject constructor(
     private val store: NotesStore,
     private val shelf: BookShelf,
     private val recorder: VoiceRecorder,
-    private val transcriber: VoiceTranscriber
+    private val transcriber: VoiceTranscriber,
+    // (2.81) Jots for Write's projects.
+    private val writing: app.localmind.assistant.data.write.WritingStore,
+    private val writePrefs: app.localmind.assistant.data.write.WritingPrefs
 ) : ViewModel() {
+    /** (2.81) Write's projects a jot can go to, the last changed first. */
+    val projects: StateFlow<List<app.localmind.assistant.domain.write.Project>> =
+        writing.projects.map { all -> all.filter { it.deletedAt == 0L }.sortedByDescending { it.updatedAt } }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** (2.81) The project the next jot goes to, or null for Notes (as before). */
+    val jotTo: StateFlow<app.localmind.assistant.domain.write.Project?> =
+        combine(writePrefs.jotTo, projects) { id, all -> id?.let { i -> all.firstOrNull { it.id == i } } }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /** (2.81) Keep a copy in Notes of a jot; off unless you turn it on. */
+    val keepCopy: StateFlow<Boolean> = writePrefs.keepCopy
+
+    fun setJotTo(project: String?) = writePrefs.setJotTo(project)
+
+    fun setKeepCopy(on: Boolean) = writePrefs.setKeepCopy(on)
+
+    /** (2.81) A jot just made: where it went, its copy in Notes (if kept), and the words, for Undo. */
+    data class Jotted(val project: String, val doc: String, val title: String, val copy: Note?, val draft: NoteDraft)
+
+    private val _jotted = MutableStateFlow<Jotted?>(null)
+    val jotted: StateFlow<Jotted?> = _jotted.asStateFlow()
+
     val reading: StateFlow<NoteSource?> = store.reading
 
     /** Sources you've noted lately, then books you're reading in SlothBooks that aren't among them. */
@@ -144,6 +170,8 @@ class QuickNoteViewModel @Inject constructor(
     fun save() {
         val d = _draft.value
         if (d.isEmpty) return
+        // (2.81) Into a Write project, when one's chosen.
+        jotTo.value?.let { jot(it, d); return }
         stopDictation()
         val note = store.add(text = d.text, quote = d.quote, source = reading.value)
         if (note.isEmpty) return
@@ -151,6 +179,48 @@ class QuickNoteViewModel @Inject constructor(
         _draft.value = NoteDraft()
         store.saveDraft(NoteDraft())
         _saved.value = note
+    }
+
+    /**
+     * (2.81) The words (with the quote and what you're reading) jotted into [p]: a new document in
+     * its Notes folder. A copy goes to Notes only when you've asked for one.
+     */
+    private fun jot(p: app.localmind.assistant.domain.write.Project, d: NoteDraft) {
+        stopDictation()
+        val source = reading.value
+        val text = app.localmind.assistant.domain.write.Jots.text(d.text, d.quote, source?.label.orEmpty(), source?.url.orEmpty())
+        val outside = app.localmind.assistant.domain.write.Jots.outside(d.quote, false)
+        keepDraft?.cancel()
+        _draft.value = NoteDraft()
+        store.saveDraft(NoteDraft())
+        viewModelScope.launch {
+            val id = runCatching {
+                writing.jot(p.id, app.localmind.assistant.domain.write.Jots.title(System.currentTimeMillis()), text, app.localmind.assistant.domain.write.Jots.FROM_BUBBLE, outside)
+            }.getOrNull()
+            if (id == null) {
+                // Nothing was lost: the words go back in the box.
+                _draft.value = d
+                store.saveDraft(d)
+                _message.value = "Couldn't jot into “${p.title}”. Your words are still here."
+                return@launch
+            }
+            val copy = if (writePrefs.keepCopy.value) store.add(text = d.text, quote = d.quote, source = source).takeIf { !it.isEmpty } else null
+            _jotted.value = Jotted(p.id, id, p.title, copy, d)
+        }
+    }
+
+    /** (2.81) The jot taken back (to its project's trash), its copy in Notes too, and the words back in the box. */
+    fun undoJot() {
+        val j = _jotted.value ?: return
+        _jotted.value = null
+        viewModelScope.launch { runCatching { writing.unjot(j.project, j.doc) } }
+        j.copy?.let { store.remove(it.id) }
+        _draft.value = j.draft
+        store.saveDraft(j.draft)
+    }
+
+    fun clearJotted() {
+        _jotted.value = null
     }
 
     /** Takes the note back and puts its words in the box again. */

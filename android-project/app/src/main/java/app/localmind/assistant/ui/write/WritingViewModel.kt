@@ -268,6 +268,8 @@ class WritingViewModel @Inject constructor(
                 .onSuccess { text ->
                     if (_openId.value == pid) {
                         _doc.value = OpenDoc(pid, id, text)
+                        // (2.81) A jot opened isn't new any more.
+                        change { Binder.seen(it, id) }
                         then?.invoke()
                     }
                 }

@@ -84,6 +84,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.localmind.assistant.domain.write.Binder
+import app.localmind.assistant.domain.write.Jots
 import app.localmind.assistant.domain.write.BinderNode
 import app.localmind.assistant.domain.write.Books
 import app.localmind.assistant.domain.write.Compile
@@ -224,6 +225,9 @@ private fun ProjectCard(p: Project, onOpen: () -> Unit) {
             if (p.private) Icon(Icons.Outlined.Lock, contentDescription = "Private", tint = P.Faint, modifier = Modifier.size(16.dp))
         }
         Text("${Binder.draftWords(p).grouped()} words", style = SlothType.Body, color = P.Muted)
+        // (2.81) Jots from the bubble or Notes not opened yet.
+        val fresh = Binder.freshJots(p)
+        if (fresh > 0) Text("$fresh new ${if (fresh == 1) "jot" else "jots"}", style = SlothType.Small, color = P.Accent)
         Text("${Shape.of(p.shape).label} · edited ${ago(p.updatedAt)}", style = SlothType.Small, color = P.Faint)
     }
 }
@@ -336,7 +340,7 @@ private fun ProjectView(vm: WritingViewModel, p: Project, doc: OpenDoc?) {
                         FindPanel(vm, f, doc, Modifier.width(300.dp).fillMaxHeight())
                     } else if (doc != null && node != null && roomForInspector) {
                         VerticalDivider(color = P.Border)
-                        Inspector(vm, doc, node, Modifier.width(240.dp).fillMaxHeight(), onSnapshots = { vm.loadSnaps(); snapshots = true })
+                        Inspector(vm, doc, node, Modifier.width(240.dp).fillMaxHeight(), onSnapshots = { vm.loadSnaps(); snapshots = true }, onMove = { movingFor = node.id })
                     }
                 }
             } else {
@@ -365,7 +369,7 @@ private fun ProjectView(vm: WritingViewModel, p: Project, doc: OpenDoc?) {
     if (targets) TargetsSheet(vm, p, day, onDismiss = { targets = false })
     if (snapshots && doc != null) SnapshotsSheet(vm, p, doc, onDismiss = { snapshots = false; vm.readSnap(null) })
     if (about && doc != null) {
-        Binder.find(p, doc.id)?.let { n -> AboutSheet(vm, doc, n, onDismiss = { about = false }, onSnapshots = { about = false; vm.loadSnaps(); snapshots = true }) }
+        Binder.find(p, doc.id)?.let { n -> AboutSheet(vm, doc, n, onDismiss = { about = false }, onSnapshots = { about = false; vm.loadSnaps(); snapshots = true }, onMove = { about = false; movingFor = n.id }) }
     }
 }
 
@@ -417,7 +421,7 @@ private fun BinderPane(vm: WritingViewModel, p: Project, openDoc: String?, modif
                             onClick = { if (n.isFolder) vm.toggleFolder(n.id) else vm.openDoc(n.id) },
                             onLongClick = { onActions(n.id) }
                         )
-                        .semantics { selected = on; contentDescription = (if (n.isFolder) "Folder " else "Document ") + n.title }
+                        .semantics { selected = on; contentDescription = (if (n.isFolder) "Folder " else if (n.fresh) "New jot " else "Document ") + n.title }
                         .padding(start = (8 + row.depth * 16).dp, end = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -430,6 +434,8 @@ private fun BinderPane(vm: WritingViewModel, p: Project, openDoc: String?, modif
                         n.title, style = if (root) SlothType.Heading else SlothType.Body, color = if (on) P.Accent else P.Text,
                         maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f)
                     )
+                    // (2.81) A jot not opened yet.
+                    if (n.fresh) Text("new", style = SlothType.Small, color = P.Accent)
                     val words = Binder.words(n)
                     Text(
                         when {
@@ -782,10 +788,20 @@ private fun PageColours(choice: WritingPage, content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun Inspector(vm: WritingViewModel, doc: OpenDoc, node: BinderNode, modifier: Modifier, onSnapshots: () -> Unit) {
+private fun Inspector(vm: WritingViewModel, doc: OpenDoc, node: BinderNode, modifier: Modifier, onSnapshots: () -> Unit, onMove: () -> Unit) {
     var notes by rememberSaveable(node.id) { mutableStateOf(node.synopsis) }
     var target by rememberSaveable(node.id) { mutableStateOf(if (node.target > 0) node.target.toString() else "") }
     Column(modifier.verticalScroll(rememberScrollState()).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        // (2.81) Where a jot came from, and the way into the draft.
+        if (node.jotted > 0) {
+            SectionLabel("This jot")
+            Text(
+                "From " + (if (node.from == Jots.FROM_NOTES) "Notes" else "the bubble") + ", ${ago(node.jotted)}",
+                style = SlothType.Body, color = P.Text
+            )
+            if (node.outside) Text("Has words from outside (a quote or a page): asking about it counts as outside text.", style = SlothType.Small, color = P.Muted)
+            SlothButton("Move into Draft…", onClick = onMove)
+        }
         SectionLabel("This document")
         Text("${doc.words.grouped()} words", style = SlothType.Body, color = P.Text)
         Text("edited ${ago(node.updatedAt)}", style = SlothType.Small, color = P.Faint)
@@ -816,10 +832,10 @@ private fun Inspector(vm: WritingViewModel, doc: OpenDoc, node: BinderNode, modi
 /** On a phone, the inspector in a sheet. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun AboutSheet(vm: WritingViewModel, doc: OpenDoc, node: BinderNode, onDismiss: () -> Unit, onSnapshots: () -> Unit) {
+private fun AboutSheet(vm: WritingViewModel, doc: OpenDoc, node: BinderNode, onDismiss: () -> Unit, onSnapshots: () -> Unit, onMove: () -> Unit) {
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = P.Card) {
         Text(node.title, style = SlothType.Title, color = P.Text, modifier = Modifier.padding(horizontal = 20.dp).semantics { heading() })
-        Inspector(vm, doc, node, Modifier.fillMaxWidth().padding(horizontal = 8.dp).navigationBarsPadding(), onSnapshots)
+        Inspector(vm, doc, node, Modifier.fillMaxWidth().padding(horizontal = 8.dp).navigationBarsPadding(), onSnapshots, onMove)
     }
 }
 

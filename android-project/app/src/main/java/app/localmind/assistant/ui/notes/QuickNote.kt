@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -24,10 +25,16 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AutoStories
 import androidx.compose.material.icons.outlined.ContentPaste
+import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Icon
@@ -53,6 +60,8 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -95,6 +104,10 @@ fun QuickNotePane(
     val message by viewModel.message.collectAsStateWithLifecycle()
     val saved by viewModel.saved.collectAsStateWithLifecycle()
     val replaced by viewModel.replaced.collectAsStateWithLifecycle()
+    // (2.81) Where the next note goes: Notes, or a Write project.
+    val jotTo by viewModel.jotTo.collectAsStateWithLifecycle()
+    val jotted by viewModel.jotted.collectAsStateWithLifecycle()
+    var choosingTarget by remember { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
     val focus = remember { FocusRequester() }
     var picking by remember { mutableStateOf(false) }
@@ -135,6 +148,14 @@ fun QuickNotePane(
             onSaved?.invoke()
         }
     }
+    LaunchedEffect(jotted) {
+        val j = jotted ?: return@LaunchedEffect
+        val result = snackbar.showSnackbar("Jotted into “${j.title}”" + if (j.copy != null) ", and kept in Notes" else "", actionLabel = "Undo", duration = SnackbarDuration.Short)
+        if (result == SnackbarResult.ActionPerformed) viewModel.undoJot() else {
+            viewModel.clearJotted()
+            onSaved?.invoke()
+        }
+    }
     LaunchedEffect(replaced) {
         if (replaced == null) return@LaunchedEffect
         val result = snackbar.showSnackbar("The quote you hadn't saved was replaced", actionLabel = "Undo", duration = SnackbarDuration.Long)
@@ -147,6 +168,7 @@ fun QuickNotePane(
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             ReadingChip(reading) { picking = true }
+            JotTargetChip(jotTo) { choosingTarget = true }
             Column(
                 Modifier.fillMaxWidth().clip(SlothShapes.Card).background(P.Card).border(1.dp, P.Border, SlothShapes.Card).padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -175,7 +197,7 @@ fun QuickNotePane(
                         }
                     }
                     Box(Modifier.weight(1f))
-                    SlothButton("Save", primary = true, enabled = !draft.isEmpty) { viewModel.save() }
+                    SlothButton(if (jotTo != null) "Jot into the project" else "Save", primary = true, enabled = !draft.isEmpty) { viewModel.save() }
                 }
             }
             if (dictation != DictationState.IDLE) MemoRecorder(viewModel, dictation)
@@ -197,6 +219,7 @@ fun QuickNotePane(
         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
     }
 
+    if (choosingTarget) JotTargetSheet(viewModel, onDismiss = { choosingTarget = false })
     if (picking) {
         ReadingPicker(
             reading = reading,
@@ -205,6 +228,71 @@ fun QuickNotePane(
             onPage = viewModel::setPage,
             onDismiss = { picking = false }
         )
+    }
+}
+
+/** (2.81) Where the next note goes: "For: Notes", or "For: ‹a Write project›". */
+@Composable
+private fun JotTargetChip(target: app.localmind.assistant.domain.write.Project?, onClick: () -> Unit) {
+    val on = target != null
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 44.dp).clip(SlothShapes.Round)
+            .background(if (on) P.AccentSoft else P.Card)
+            .border(1.dp, if (on) P.Accent else P.Control, SlothShapes.Round)
+            .clickable(role = Role.Button, onClickLabel = "Change where it goes", onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Icon(Icons.Outlined.EditNote, contentDescription = null, tint = P.Accent, modifier = Modifier.size(18.dp))
+        Text("For", color = P.Muted, style = SlothType.Small)
+        Text(target?.title ?: "Notes", color = P.Text, style = SlothType.Body, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        Icon(Icons.Outlined.ExpandMore, contentDescription = null, tint = P.Muted, modifier = Modifier.size(18.dp))
+    }
+}
+
+/**
+ * (2.81) Where the next note goes: Notes, or one of Write's projects (into its Notes folder), and
+ * whether a jot keeps a copy in Notes too (off unless you turn it on). Remembered.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun JotTargetSheet(viewModel: QuickNoteViewModel, onDismiss: () -> Unit) {
+    val projects by viewModel.projects.collectAsStateWithLifecycle()
+    val target by viewModel.jotTo.collectAsStateWithLifecycle()
+    val keep by viewModel.keepCopy.collectAsStateWithLifecycle()
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = P.Card) {
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 20.dp).navigationBarsPadding(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text("Where it goes", color = P.Text, style = SlothType.Title, modifier = Modifier.semantics { heading() })
+            TargetRow("Notes", "as always", target == null) { viewModel.setJotTo(null); onDismiss() }
+            projects.forEach { p ->
+                TargetRow(p.title, "", target?.id == p.id) { viewModel.setJotTo(p.id); onDismiss() }
+            }
+            if (projects.isEmpty()) Text("No Write projects yet: make one under Know › Your own › Write.", color = P.Muted, style = SlothType.Small)
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
+                Column(Modifier.weight(1f)) {
+                    Text("Keep a copy in Notes too", color = P.Text, style = SlothType.Body)
+                    Text("Off: a jot lives in its project only, in its Notes folder.", color = P.Muted, style = SlothType.Small)
+                }
+                Switch(
+                    checked = keep, onCheckedChange = viewModel::setKeepCopy,
+                    colors = SwitchDefaults.colors(checkedTrackColor = P.Accent, checkedThumbColor = P.OnAccent)
+                )
+            }
+            Text("The choice stays until you change it.", color = P.Faint, style = SlothType.Small)
+        }
+    }
+}
+
+@Composable
+private fun TargetRow(title: String, note: String, on: Boolean, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(SlothShapes.Row).background(if (on) P.AccentSoft else P.Card)
+            .clickable(role = Role.Button, onClick = onClick).semantics { selected = on }.padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(title, color = if (on) P.Accent else P.Text, style = SlothType.Body, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        if (note.isNotEmpty()) Text(note, color = P.Faint, style = SlothType.Small)
     }
 }
 

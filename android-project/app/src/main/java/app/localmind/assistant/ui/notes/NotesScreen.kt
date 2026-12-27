@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -45,6 +46,7 @@ import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.Checklist
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.FormatQuote
 import androidx.compose.material.icons.outlined.GraphicEq
 import androidx.compose.material.icons.outlined.Mic
@@ -149,7 +151,10 @@ fun NotesScreen(viewModel: NotesViewModel, onBack: () -> Unit, onRead: (String) 
 
     LaunchedEffect(deleted) {
         if (deleted == null) return@LaunchedEffect
-        val result = snackbar.showSnackbar("Note deleted", actionLabel = "Undo", duration = SnackbarDuration.Short)
+        // (2.81) A note sent to a Write project (without a copy) leaves here the same way.
+        val moved = viewModel.moved.value
+        val said = moved?.let { "Moved to “${it.title}”" } ?: "Note deleted"
+        val result = snackbar.showSnackbar(said, actionLabel = "Undo", duration = SnackbarDuration.Short)
         if (result == SnackbarResult.ActionPerformed) viewModel.undoDelete() else viewModel.clearDeleted()
     }
     val message by viewModel.message.collectAsStateWithLifecycle()
@@ -544,6 +549,59 @@ private fun NothingOpen(modifier: Modifier) {
     }
 }
 
+/**
+ * (2.81) The open note sent to one of Write's projects. It moves (Undo brings it back), unless
+ * "Keep a copy in Notes" is on: the same switch the bubble uses, off unless you turn it on.
+ */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+private fun SendToWriteSheet(viewModel: NotesViewModel, onDismiss: () -> Unit) {
+    val projects by viewModel.writeProjects.collectAsStateWithLifecycle()
+    val keep by viewModel.keepCopy.collectAsStateWithLifecycle()
+    var chosen by remember { mutableStateOf<String?>(null) }
+    androidx.compose.material3.ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = P.Card
+    ) {
+        Column(
+            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 20.dp).navigationBarsPadding(),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Text("Send to Write", color = P.Text, style = SlothType.Title, modifier = Modifier.semantics { heading() })
+            Text("It goes into the project's Notes folder, marked new.", color = P.Muted, style = SlothType.Small)
+            projects.forEach { p ->
+                val on = chosen == p.id
+                Row(
+                    Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(SlothShapes.Row).background(if (on) P.AccentSoft else P.Card)
+                        .clickable(role = Role.Button) { chosen = p.id }.semantics { selected = on }.padding(horizontal = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(p.title, color = if (on) P.Accent else P.Text, style = SlothType.Body, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                }
+            }
+            if (projects.isEmpty()) Text("No Write projects yet: make one under Know › Your own › Write.", color = P.Muted, style = SlothType.Small)
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
+                Column(Modifier.weight(1f)) {
+                    Text("Keep a copy in Notes too", color = P.Text, style = SlothType.Body)
+                    Text(if (keep) "The note stays here as well." else "Off: the note moves to the project.", color = P.Muted, style = SlothType.Small)
+                }
+                androidx.compose.material3.Switch(
+                    checked = keep, onCheckedChange = viewModel::setKeepCopy,
+                    colors = androidx.compose.material3.SwitchDefaults.colors(checkedTrackColor = P.Accent, checkedThumbColor = P.OnAccent)
+                )
+            }
+            Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
+                SlothButton("Cancel", onClick = onDismiss)
+                SlothButton(if (keep) "Send" else "Move", primary = true, enabled = chosen != null) {
+                    chosen?.let { viewModel.sendToWrite(it, keep) }
+                    onDismiss()
+                }
+            }
+        }
+    }
+}
+
 /** The open note: where it's from, the quote, your words, a checklist, and what to do with it. */
 @Composable
 private fun NoteEditor(note: Note, wide: Boolean, viewModel: NotesViewModel, onRead: (String) -> Unit) {
@@ -552,6 +610,7 @@ private fun NoteEditor(note: Note, wide: Boolean, viewModel: NotesViewModel, onR
     val saved = stored.any { it.id == note.id }
     var menu by remember { mutableStateOf(false) }
     var editSource by remember { mutableStateOf(false) }
+    var sendToWrite by remember { mutableStateOf(false) }
     var quoteOpen by remember { mutableStateOf(note.quote.isNotEmpty()) }
     val thoughtFocus = remember { FocusRequester() }
 
@@ -586,6 +645,13 @@ private fun NoteEditor(note: Note, wide: Boolean, viewModel: NotesViewModel, onR
                             onClick = { menu = false; onRead(note.id) }
                         )
                     }
+                    // (2.81) Into one of Write's projects, as a jot in its Notes folder.
+                    DropdownMenuItem(
+                        text = { Text("Send to Write…", color = P.Text) },
+                        enabled = !note.isEmpty && !note.handwritten,
+                        leadingIcon = { Icon(Icons.Outlined.EditNote, contentDescription = null, tint = P.Muted) },
+                        onClick = { menu = false; sendToWrite = true }
+                    )
                     DropdownMenuItem(
                         text = { Text("Share as text", color = P.Text) },
                         enabled = !note.isEmpty,
@@ -609,6 +675,7 @@ private fun NoteEditor(note: Note, wide: Boolean, viewModel: NotesViewModel, onR
             }
         }
         HorizontalDivider(color = P.Border)
+        if (sendToWrite) SendToWriteSheet(viewModel, onDismiss = { sendToWrite = false })
 
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
             Column(

@@ -33,6 +33,25 @@ class WritingPrefs @Inject constructor(@ApplicationContext context: Context) {
     private inline fun <reified E : Enum<E>> enumOr(key: String, fallback: E): E =
         enumValues<E>().firstOrNull { it.name == prefs.getString(key, null) } ?: fallback
 
+    /** (2.81) Where the bubble's jots go: a project's id, or null for Notes. */
+    private val _jotTo = MutableStateFlow(prefs.getString(JOT_TO, null)?.let(app.localmind.assistant.domain.write.Binder::validId))
+    val jotTo: StateFlow<String?> = _jotTo.asStateFlow()
+
+    fun setJotTo(project: String?) {
+        val id = project?.let(app.localmind.assistant.domain.write.Binder::validId)
+        prefs.edit().putString(JOT_TO, id).apply()
+        _jotTo.value = id
+    }
+
+    /** (2.81) Keep a copy in Notes of what's jotted into a project. Off unless you turn it on. */
+    private val _keepCopy = MutableStateFlow(prefs.getBoolean(KEEP_COPY, false))
+    val keepCopy: StateFlow<Boolean> = _keepCopy.asStateFlow()
+
+    fun setKeepCopy(on: Boolean) {
+        prefs.edit().putBoolean(KEEP_COPY, on).apply()
+        _keepCopy.value = on
+    }
+
     /** (2.80) The font, size, line spacing and column width. */
     private val _look = MutableStateFlow(
         WriteLook(WriteFont.of(prefs.getString(FONT, null)), enumOr(SIZE, WriteSize.M), enumOr(SPACING, WriteSpacing.EASY), enumOr(WIDTH, WriteWidth.BOOK))
@@ -47,6 +66,8 @@ class WritingPrefs @Inject constructor(@ApplicationContext context: Context) {
     companion object {
         const val FILE = "writing"
         private const val PAGE = "page"
+        private const val JOT_TO = "jot_to"
+        private const val KEEP_COPY = "keep_copy"
         private const val FONT = "font"
         private const val SIZE = "size"
         private const val SPACING = "spacing"

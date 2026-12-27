@@ -252,7 +252,11 @@ Wed"), **Continue** and **New chat**, **Favourites**, then three pillars and a q
   **The page**: its colour (as the app, white, cream, black). **Export**: the Draft or one
   document as Markdown or plain text. (2.78) **Compile**: the same as Word, EPUB or PDF, with a
   **title page**, a font and a page size, kept with the project. (2.80) **The page** also sets the
-  **font** (nine, bundled), its **size**, **line spacing** and **width**. Say "Write", "project",
+  **font** (nine, bundled), its **size**, **line spacing** and **width**. (2.81) **Jots**: the
+  bubble's **For** chooser (Notes, or a project) and a typed note's **Send to Write…** put words
+  into a project's **Notes** folder as a new document, marked **new** until opened, with
+  **Move into Draft…**. A jot keeps no copy in Notes unless "Keep a copy in Notes too" is on (off
+  by default; one switch for both). Say "jot", "jotted into"; avoid "inbox". Say "Write", "project",
   "binder"; avoid "Writing" (its old name) and "Scrivener" in the app.
 
 - **Library** (1.44): one place for reading. Its tabs: SlothBooks' **Shelf**, **Papers** and

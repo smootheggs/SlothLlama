@@ -22,7 +22,15 @@ data class BinderNode(
     /** A line or two on what it's for (the inspector's "Its notes"). */
     val synopsis: String = "",
     /** (2.75) Words this document is aiming for; 0 for none. */
-    val target: Int = 0
+    val target: Int = 0,
+    /** (2.81) When it was jotted (from the bubble or Notes), or 0 for a document made here. */
+    val jotted: Long = 0,
+    /** (2.81) A jot not opened yet. */
+    val fresh: Boolean = false,
+    /** (2.81) Where the jot came from: [Jots.FROM_BUBBLE] or [Jots.FROM_NOTES]. */
+    val from: String = "",
+    /** (2.81) Some of its words came from outside (a quote, a page, a photo). */
+    val outside: Boolean = false
 ) {
     val isFolder: Boolean get() = kind == FOLDER
     val isDocument: Boolean get() = kind == DOC
@@ -254,6 +262,30 @@ object Binder {
         return next.copy(session = s.copy(goal = goal, reached = goal > 0 && s.written >= goal))
     }
 
+    /**
+     * (2.81) A jot ([id], [title]) put at the top of the Notes folder, new until it's opened.
+     * Null when the binder is full.
+     */
+    fun jot(p: Project, id: String, title: String, now: Long, from: String, outside: Boolean): Project? {
+        if (validId(id) == null || find(p, id) != null || p.roots.sumOf(::count) >= MAX_NODES) return null
+        val node = BinderNode(
+            id, BinderNode.DOC, cleanTitle(title).ifEmpty { "Jot" }, updatedAt = now,
+            jotted = now, fresh = true, from = from.takeIf { it in Jots.FROMS } ?: "", outside = outside
+        )
+        return map(p, now) { insert(it, NOTES, node, 0) }
+    }
+
+    /** (2.81) The jot [id] opened: it isn't new any more. */
+    fun seen(p: Project, id: String): Project {
+        if (find(p, id)?.fresh != true) return p
+        return p.copy(roots = edit(p.roots, id) { it.copy(fresh = false) })
+    }
+
+    /** (2.81) Jots not opened yet. */
+    fun freshJots(p: Project): Int = p.roots.sumOf { countFresh(it) }
+
+    private fun countFresh(n: BinderNode): Int = (if (n.fresh) 1 else 0) + n.children.sumOf(::countFresh)
+
     /** (2.78) How the project compiles, each value kept sensible. */
     fun setCompile(p: Project, s: CompileSettings, now: Long): Project = p.copy(compile = Books.clean(s), updatedAt = now)
 
@@ -381,7 +413,8 @@ object Binder {
         if (!p.roots.all { ok(it, 0) } || !p.trash.all { ok(it.node, 1) } || seen.size > MAX_NODES) return null
         fun clean(n: BinderNode): BinderNode = n.copy(
             title = cleanTitle(n.title).ifEmpty { "Untitled" }, words = n.words.coerceAtLeast(0),
-            synopsis = n.synopsis.take(MAX_SYNOPSIS), target = n.target.coerceIn(0, Pace.MAX_WORDS), children = n.children.map(::clean)
+            synopsis = n.synopsis.take(MAX_SYNOPSIS), target = n.target.coerceIn(0, Pace.MAX_WORDS), children = n.children.map(::clean),
+            jotted = n.jotted.coerceAtLeast(0), from = n.from.takeIf { it in Jots.FROMS } ?: "", fresh = n.fresh && n.isDocument
         )
         return p.copy(
             title = cleanTitle(p.title).ifEmpty { "Untitled project" },

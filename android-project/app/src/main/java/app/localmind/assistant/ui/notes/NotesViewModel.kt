@@ -69,8 +69,51 @@ class NotesViewModel @Inject constructor(
     private val ink: InkStore,
     private val saved: SavedStateHandle,
     // (2.44) Long recordings, written down as they go.
-    private val longRecorder: app.localmind.assistant.data.voice.LongRecorder
+    private val longRecorder: app.localmind.assistant.data.voice.LongRecorder,
+    // (2.81) Sending a note to a Write project.
+    private val writeStore: app.localmind.assistant.data.write.WritingStore,
+    private val writePrefs: app.localmind.assistant.data.write.WritingPrefs
 ) : ViewModel() {
+    /** (2.81) Write's projects a note can go to, the last changed first. */
+    val writeProjects: StateFlow<List<app.localmind.assistant.domain.write.Project>> =
+        writeStore.projects.map { all -> all.filter { it.deletedAt == 0L }.sortedByDescending { it.updatedAt } }
+            .stateIn(viewModelScope, kotlinx.coroutines.flow.SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** (2.81) Keep a copy in Notes of what's sent to a project: off unless you turn it on (the bubble's switch too). */
+    val keepCopy: StateFlow<Boolean> = writePrefs.keepCopy
+
+    fun setKeepCopy(on: Boolean) = writePrefs.setKeepCopy(on)
+
+    /**
+     * (2.81) The open note sent to Write [project]: a jot in its Notes folder (the words, the
+     * list, the quote and the source; marked as outside words when the note was). Without
+     * [keep], the note leaves Notes (Undo on the page brings it back).
+     */
+    fun sendToWrite(project: String, keep: Boolean) {
+        val n = _editing.value ?: return
+        if (n.handwritten) return
+        flush()
+        val words = (listOf(n.text) + n.checklist.filter { it.text.isNotBlank() }.map { (if (it.done) "- [x] " else "- [ ] ") + it.text })
+            .filter { it.isNotBlank() }.joinToString("\n")
+        val text = app.localmind.assistant.domain.write.Jots.text(words, n.quote, n.source?.label.orEmpty(), n.source?.url.orEmpty())
+        val outside = app.localmind.assistant.domain.write.Jots.outside(n.quote, n.outside)
+        viewModelScope.launch {
+            val title = writeProjects.value.firstOrNull { it.id == project }?.title ?: "the project"
+            val id = runCatching {
+                writeStore.jot(project, app.localmind.assistant.domain.write.Jots.title(n.createdAt), text, app.localmind.assistant.domain.write.Jots.FROM_NOTES, outside)
+            }.getOrNull()
+            if (id == null) {
+                _message.value = "Couldn't send it to “$title”."
+                return@launch
+            }
+            if (keep) _message.value = "Sent to “$title”, and kept here." else {
+                // Moved: Undo brings the note back and takes the jot back out of the project.
+                // The note that was sent, even if another one is open by now.
+                _moved.value = Moved(project, id, title)
+                remove(n)
+            }
+        }
+    }
     val notes: StateFlow<List<Note>> = store.notes
 
     // --- (2.44) long recordings ---------------------------------------------------------------
@@ -150,6 +193,12 @@ class NotesViewModel @Inject constructor(
     /** The note just deleted, for Undo. */
     private val _deleted = MutableStateFlow<Note?>(null)
     val deleted: StateFlow<Note?> = _deleted.asStateFlow()
+
+    /** (2.81) The note last moved to a Write project, for the page's message and its Undo. */
+    data class Moved(val project: String, val doc: String, val title: String)
+
+    private val _moved = MutableStateFlow<Moved?>(null)
+    val moved: StateFlow<Moved?> = _moved.asStateFlow()
 
     private var pendingSave: Job? = null
 
@@ -340,9 +389,17 @@ class NotesViewModel @Inject constructor(
 
     fun delete() {
         val n = _editing.value ?: return
-        pendingSave?.cancel()
-        _editing.value = null
-        saved[OPEN] = null
+        _moved.value = null
+        remove(n)
+    }
+
+    /** [n] out of Notes, with Undo; closed first if it's the one open. */
+    private fun remove(n: Note) {
+        if (_editing.value?.id == n.id) {
+            pendingSave?.cancel()
+            _editing.value = null
+            saved[OPEN] = null
+        }
         // Deleting what was never saved needs no Undo.
         store.remove(n.id)?.let { _deleted.value = it }
     }
@@ -350,12 +407,15 @@ class NotesViewModel @Inject constructor(
     fun undoDelete() {
         _deleted.value?.let(store::restore)
         _deleted.value = null
+        _moved.value?.let { m -> viewModelScope.launch { runCatching { writeStore.unjot(m.project, m.doc) } } }
+        _moved.value = null
     }
 
     fun clearDeleted() {
         // (2.21) Past Undo, a deleted handwritten note's pages go too.
         _deleted.value?.takeIf { it.handwritten }?.let { gone -> if (store.notes.value.none { it.ink == gone.ink }) ink.delete(gone.ink) }
         _deleted.value = null
+        _moved.value = null
     }
 
     init {

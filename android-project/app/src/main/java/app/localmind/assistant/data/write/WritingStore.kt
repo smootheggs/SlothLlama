@@ -204,6 +204,42 @@ class WritingStore @Inject constructor(@ApplicationContext context: Context) {
         }
     }
 
+    // --- jots (2.81) -----------------------------------------------------------------------------
+
+    /**
+     * [text] jotted into [project]: a new document at the top of its Notes folder, written whole
+     * like any other. Returns the document's id, or null when the project isn't here (or is full).
+     */
+    suspend fun jot(project: String, title: String, text: String, from: String, outside: Boolean): String? {
+        load()
+        val bytes = text.toByteArray(Charsets.UTF_8)
+        require(bytes.size <= MAX_DOC_BYTES) { "That's more than a document can hold." }
+        return withContext(Dispatchers.IO) {
+            lock.withLock {
+                val p = get(project)?.takeIf { it.deletedAt == 0L } ?: return@withLock null
+                val id = newId()
+                val now = System.currentTimeMillis()
+                val added = Binder.jot(p, id, title, now, from, outside) ?: return@withLock null
+                val f = docFile(project, id) ?: return@withLock null
+                f.parentFile?.mkdirs()
+                Durable.write(f, bytes)
+                val next = Binder.saved(added, id, Words.count(text), now, LocalDate.now().toEpochDay())
+                write(next)
+                put(next)
+                id
+            }
+        }
+    }
+
+    /** A jot taken back (Undo): to the project's trash, where it's kept 30 days like anything else. */
+    suspend fun unjot(project: String, id: String) = update(project) { Binder.trash(it, id, System.currentTimeMillis()) }
+
+    /** The projects a jot can go to: not deleted, the last changed first. */
+    suspend fun jotTargets(): List<Project> {
+        load()
+        return projects.value.filter { it.deletedAt == 0L }.sortedByDescending { it.updatedAt }
+    }
+
     // --- snapshots ------------------------------------------------------------------------------
 
     private fun readSnaps(project: String, doc: String): List<Snap> {
