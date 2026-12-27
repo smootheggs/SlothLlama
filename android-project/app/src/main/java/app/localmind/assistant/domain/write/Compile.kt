@@ -78,7 +78,7 @@ object Compile {
     /** A file name from [title]: letters, digits, spaces and a few marks; never empty or a path. */
     fun fileName(title: String, plain: Boolean): String {
         val base = title.map { c -> if (c.isLetterOrDigit() || c in " -_.,()'") c else ' ' }.joinToString("")
-            .replace("..", ".").trim(' ', '.').replace(Regex(" {2,}"), " ").take(80).ifEmpty { "Writing" }
+            .replace("..", ".").trim(' ', '.').replace(Regex(" {2,}"), " ").take(80).ifEmpty { "Write" }
         return base + if (plain) ".txt" else ".md"
     }
 }

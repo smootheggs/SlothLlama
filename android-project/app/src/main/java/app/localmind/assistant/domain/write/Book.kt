@@ -12,7 +12,7 @@ data class CompileSettings(
     /** The title on the title page and in the file's details; blank for the project's own. */
     val title: String = "",
     val author: String = "",
-    /** "serif" or "sans". */
+    /** "serif" or "sans", or (2.80) one of Write's fonts by name ([WriteFont]). */
     val font: String = SERIF,
     /** "A5", "A4" or "LETTER", for the PDF and the Word file's page. */
     val page: String = "A5",
@@ -42,7 +42,16 @@ sealed interface Block {
     data object PageBreak : Block
 }
 
-data class Book(val title: String, val author: String, val titlePage: Boolean, val blocks: List<Block>, val serif: Boolean = true, val page: String = "A5") {
+data class Book(
+    val title: String,
+    val author: String,
+    val titlePage: Boolean,
+    val blocks: List<Block>,
+    val serif: Boolean = true,
+    val page: String = "A5",
+    /** (2.80) One of Write's fonts, or null for the plain serif or sans. */
+    val face: WriteFont? = null
+) {
     val words: Int get() = blocks.sumOf { b -> runsOf(b).sumOf { Words.count(it.text) } }
 
     companion object {
@@ -62,7 +71,11 @@ object Books {
     fun clean(s: CompileSettings): CompileSettings = s.copy(
         title = Binder.cleanTitle(s.title),
         author = s.author.filter { !it.isISOControl() }.trim().take(CompileSettings.MAX_NAME),
-        font = if (s.font == CompileSettings.SANS) CompileSettings.SANS else CompileSettings.SERIF,
+        font = when {
+            s.font == CompileSettings.SANS -> CompileSettings.SANS
+            WriteFont.entries.any { it.name == s.font } -> s.font
+            else -> CompileSettings.SERIF
+        },
         page = s.page.takeIf { it in PAGES } ?: "A5"
     )
 
@@ -89,7 +102,7 @@ object Books {
             n.children.forEach { walk(it, depth + 1, false) }
         }
         p.draft.children.forEach { walk(it, 1, true) }
-        return Book(c.title.ifEmpty { p.title }, c.author, c.titlePage, trim(blocks), c.font != CompileSettings.SANS, c.page)
+        return Book(c.title.ifEmpty { p.title }, c.author, c.titlePage, trim(blocks), serifOf(c), c.page, faceOf(c))
     }
 
     /** One document as a book. */
@@ -98,8 +111,12 @@ object Books {
         val blocks = ArrayList<Block>()
         if (c.headings && title.isNotBlank()) blocks += Block.Heading(1, listOf(Run(title.trim())))
         blocks += blocksOf(markdown, if (c.headings) 1 else 0)
-        return Book(c.title.ifEmpty { title }, c.author, c.titlePage, trim(blocks), c.font != CompileSettings.SANS, c.page)
+        return Book(c.title.ifEmpty { title }, c.author, c.titlePage, trim(blocks), serifOf(c), c.page, faceOf(c))
     }
+
+    private fun faceOf(c: CompileSettings): WriteFont? = WriteFont.entries.firstOrNull { it.name == c.font }
+
+    private fun serifOf(c: CompileSettings): Boolean = faceOf(c)?.serif ?: (c.font != CompileSettings.SANS)
 
     /** No page break or separator at the very start or end, and never two together. */
     private fun trim(blocks: List<Block>): List<Block> {

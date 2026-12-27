@@ -208,7 +208,6 @@ fun HomeRoute(
             )
         }
         add(HomeTile(Icons.Outlined.Public, "Atlas", "", onAtlas, key = "atlas"))
-        add(HomeTile(Icons.Outlined.EditNote, "Writing", "", onWriting, key = "writing"))
         val toRead = laterItems.filter { !it.archived }
         add(
             HomeTile(
@@ -257,6 +256,8 @@ fun HomeRoute(
     // Personas and Models sit under Settings (Personas also behind the favourites' "+").
     val calcTile = HomeTile(Icons.Outlined.Calculate, "Calculator", "", onCalc, key = "calculator")
     val notesTile = HomeTile(Icons.Outlined.StickyNote2, "Notes", "", onNotes, key = "notes")
+    // (2.80) Write sits with Notes, under Know › Your own: what you make yourself.
+    val writeTile = HomeTile(Icons.Outlined.EditNote, "Write", "", onWriting, key = "write")
     val tools = listOf(calcTile, notesTile) + buildList {
         // The Lobster is a place you go, not a thing to weigh: it joined this row in 1.37.
         // A catch still shows: the Lobster's coral, with the count.
@@ -335,7 +336,7 @@ fun HomeRoute(
                 listOf(
                     PlaceSection("Reading", tiles = knowArranged),
                     PlaceSection("The world", tiles = actArranged),
-                    PlaceSection("Your own", tiles = listOf(notesTile))
+                    PlaceSection("Your own", tiles = listOf(notesTile, writeTile))
                 )
             )
             return

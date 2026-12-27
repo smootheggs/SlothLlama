@@ -133,7 +133,7 @@ class WritingToolsUnitTests {
         assertEquals("Heading\n• one\nquote and bold", Compile.strip("# Heading\n- one\n> quote and **bold**"))
         assertEquals("One\n\nBody.\n", Compile.document("One", "Body.", Compile.Options()).replace("# ", ""))
         assertEquals("The Commons a draft.md", Compile.fileName("The Commons/ a draft", plain = false))
-        assertEquals("Writing.txt", Compile.fileName("../..", plain = true))
+        assertEquals("Write.txt", Compile.fileName("../..", plain = true))
     }
 
     @Test

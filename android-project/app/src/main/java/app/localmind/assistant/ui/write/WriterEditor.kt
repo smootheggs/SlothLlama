@@ -56,14 +56,14 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import app.localmind.assistant.domain.code.CodeText
 import app.localmind.assistant.domain.write.Markup
-import app.localmind.assistant.ui.theme.SlothFonts
+import app.localmind.assistant.domain.write.WriteLook
 import app.localmind.assistant.ui.theme.SlothShapes
 import app.localmind.assistant.ui.theme.SlothType
 import kotlin.math.abs
 import app.localmind.assistant.ui.theme.SlothPalette as P
 
 /** The editor's colours for the marks it styles and the matches it shows, from the app's palette. */
-private data class MarkStyles(val mark: Color, val muted: Color, val code: Color, val found: Color, val current: Color)
+private data class MarkStyles(val mark: Color, val muted: Color, val code: Color, val found: Color, val current: Color, val scale: Float = 1f)
 
 /**
  * Styles Markdown as it's shown, without changing the text (every offset maps to itself), and
@@ -76,8 +76,8 @@ private class MarkdownStyling(private val s: MarkStyles, private val found: List
         for (r in found) if (r.last < n) b.addStyle(SpanStyle(background = if (r == current) s.current else s.found), r.first, r.last + 1)
         for (span in Markup.spans(text.text)) {
             val style = when (span.kind) {
-                Markup.Kind.H1 -> SpanStyle(fontSize = SlothType.Title.fontSize * 1.25f, fontWeight = FontWeight.SemiBold)
-                Markup.Kind.H2 -> SpanStyle(fontSize = SlothType.Title.fontSize, fontWeight = FontWeight.SemiBold)
+                Markup.Kind.H1 -> SpanStyle(fontSize = SlothType.Title.fontSize * (1.25f * s.scale), fontWeight = FontWeight.SemiBold)
+                Markup.Kind.H2 -> SpanStyle(fontSize = SlothType.Title.fontSize * s.scale, fontWeight = FontWeight.SemiBold)
                 Markup.Kind.H3 -> SpanStyle(fontWeight = FontWeight.SemiBold)
                 Markup.Kind.QUOTE -> SpanStyle(color = s.muted, fontStyle = FontStyle.Italic)
                 Markup.Kind.LIST -> SpanStyle(color = s.muted)
@@ -115,7 +115,9 @@ fun WriterEditor(
     focus: Boolean = false,
     title: String = "Document",
     found: List<IntRange> = emptyList(),
-    current: IntRange? = null
+    current: IntRange? = null,
+    /** (2.80) The font, size, line spacing and column width chosen for Write. */
+    look: WriteLook = WriteLook()
 ) {
     var value by remember { mutableStateOf(TextFieldValue(text)) }
     LaunchedEffect(text) { if (text != value.text) value = TextFieldValue(text, TextRange(minOf(value.selection.start, text.length))) }
@@ -136,7 +138,7 @@ fun WriterEditor(
     fun undo() { history.undo(value.history())?.let { value = it.value(); tick++; onChange(it.text) } }
     fun redo() { history.redo(value.history())?.let { value = it.value(); tick++; onChange(it.text) } }
 
-    val styles = MarkStyles(P.Faint, P.Muted, P.CodeText, P.AccentSoft, P.Accent.copy(alpha = 0.4f))
+    val styles = MarkStyles(P.Faint, P.Muted, P.CodeText, P.AccentSoft, P.Accent.copy(alpha = 0.4f), look.size.scale)
     val styling = remember(styles, found, current) { MarkdownStyling(styles, found, current) }
     val scroll = rememberScrollState()
     var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
@@ -187,12 +189,16 @@ fun WriterEditor(
                         }
                     }
                 },
-                textStyle = SlothType.Writing.copy(fontFamily = SlothFonts.Serif, color = P.Text),
+                textStyle = SlothType.Writing.copy(
+                    fontFamily = WriteFonts.family(look.font), color = P.Text,
+                    fontSize = SlothType.Writing.fontSize * look.size.scale,
+                    lineHeight = SlothType.Writing.fontSize * (look.size.scale * look.spacing.lineHeight)
+                ),
                 cursorBrush = SolidColor(P.Accent),
                 visualTransformation = styling,
                 onTextLayout = { layout = it },
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                modifier = Modifier.widthIn(max = if (focus) 680.dp else 760.dp).fillMaxWidth().heightIn(min = pageHeight)
+                modifier = Modifier.widthIn(max = look.width.dp.dp).fillMaxWidth().heightIn(min = pageHeight)
                     .padding(start = if (focus) 28.dp else 20.dp, end = if (focus) 28.dp else 20.dp, top = padTop, bottom = padBottom)
                     .semantics { contentDescription = title }
                     .onPreviewKeyEvent { e ->

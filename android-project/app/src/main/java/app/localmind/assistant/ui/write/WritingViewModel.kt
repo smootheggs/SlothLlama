@@ -74,6 +74,11 @@ class WritingViewModel @Inject constructor(
 
     fun setPage(page: app.localmind.assistant.domain.write.WritingPage) = prefs.setPage(page)
 
+    /** (2.80) The page's font, size, spacing and width, on this device. */
+    val look: StateFlow<app.localmind.assistant.domain.write.WriteLook> = prefs.look
+
+    fun setLook(look: app.localmind.assistant.domain.write.WriteLook) = prefs.setLook(look)
+
     /** Projects not deleted, last changed first. */
     val projects: StateFlow<List<Project>> =
         store.projects.map { all -> all.filter { it.deletedAt == 0L } }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
@@ -117,7 +122,7 @@ class WritingViewModel @Inject constructor(
     private val reached = HashMap<String, Long>()
 
     init {
-        viewModelScope.launch { runCatching { store.load() }.onFailure { say("Writing didn't load: ${it.message}") } }
+        viewModelScope.launch { runCatching { store.load() }.onFailure { say("Write didn't load: ${it.message}") } }
         viewModelScope.launch {
             project.collect { p ->
                 val s = p?.session ?: return@collect
@@ -518,7 +523,10 @@ class WritingViewModel @Inject constructor(
                 when (format) {
                     BookFormat.DOCX -> { val bytes = app.localmind.assistant.domain.write.Docx.write(book, now); store.exportTo(uri) { it.write(bytes) } }
                     BookFormat.EPUB -> { val bytes = app.localmind.assistant.domain.write.Epub.write(book, p.id, now); store.exportTo(uri) { it.write(bytes) } }
-                    BookFormat.PDF -> store.exportTo(uri) { app.localmind.assistant.data.write.BookPdf.write(book, it) }
+                    BookFormat.PDF -> {
+                        val faces = store.faces(book.face)
+                        store.exportTo(uri) { app.localmind.assistant.data.write.BookPdf.write(book, it, faces) }
+                    }
                 }
                 book.words
             }.onSuccess { say("Compiled ${it.grouped()} words as ${format.label}.") }.onFailure { say("Couldn't compile: ${it.message}") }
@@ -527,7 +535,7 @@ class WritingViewModel @Inject constructor(
 
     /** A file name for [format] from the book's title. */
     fun compileName(whole: Boolean, format: BookFormat): String {
-        val p = project.value ?: return "Writing.${format.extension}"
+        val p = project.value ?: return "Write.${format.extension}"
         val title = p.compile.title.ifBlank { if (whole) p.title else _doc.value?.let { d -> Binder.find(p, d.id)?.title } ?: p.title }
         return Compile.fileName(title, plain = false).removeSuffix(".md") + "." + format.extension
     }

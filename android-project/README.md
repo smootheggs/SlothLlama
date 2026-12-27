@@ -49,7 +49,10 @@ anything you can tap is outlined in Control (3:1 or more), hairlines are for div
 lay themselves out by the app's five rooms (phone, phone on its side, tablet, wide, Ultra), not
 their own widths; messages are the app's own snackbar, not Toasts; and every target is 44 dp.
 (1.70) The design system lives in `ui/theme` and `ui/common`: three bundled fonts (Roboto, Noto
-Serif, Roboto Mono, under the SIL Open Font License in `docs/fonts`), seven text styles
+Serif, Roboto Mono, under the SIL Open Font License in `docs/fonts`; (2.80) six more for Write:
+Literata, EB Garamond and Lora (variable), iA Writer Quattro, Atkinson Hyperlegible and Courier
+Prime, about 4.9 MB, each with its licence there, every file in `res/font` pinned by SHA-256 in
+`docs/fonts/SHA256SUMS` and checked by FontPinUnitTests), seven text styles
 (`SlothType`: Display, Title, Heading, Body, Small, Label, Data), five corners (`SlothShapes`:
 4, 8, 12, 16 and round), a chart palette kept apart from the status colours (`SlothChart`:
 moss, sky, ochre, rose, stone), and the shared parts (`SlothParts`: card, panel, section label,
@@ -1022,6 +1025,12 @@ Each test starts the whole app, so these tests run with 3 GB and a fresh JVM eve
   letters and digits only. Saves are taken in the order they were asked for (`WritingStore`), so
   a slow earlier save can't land after a later one. **Focus mode** keeps the cursor's line near
   the middle; the editor scrolls itself to keep the cursor in view. Tested in WritingToolsUnitTests.
+  (2.80) **Write** (renamed from Writing; its tile is under Know › Your own, beside Notes). The
+  page's **look** (`WriteLook`: `WriteFont`, `WriteSize`, `WriteSpacing`, `WriteWidth`, in
+  `WritingPrefs`): the editor's font family (`ui/write/WriteFonts`), its size and line height as
+  scales on `SlothType.Writing`, and the column's widest. Compile can use the font: by name in Word
+  and EPUB (with a fallback), and in the PDF itself (`FontFiles.faces`: exact weights from the
+  variable files, the static files as they are; the font's own bold and italic in spans).
   (2.78) **Compile** (`Book`, `Books`, `Docx`, `Epub` in domain/write; `BookPdf` in data/write):
   the Draft (binder order) or one document becomes a `Book` of blocks (headings, paragraphs,
   quotes, list items with their own marks and indents, separators, page breaks) with runs of

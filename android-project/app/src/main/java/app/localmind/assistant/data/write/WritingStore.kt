@@ -46,6 +46,10 @@ import javax.inject.Singleton
 class WritingStore @Inject constructor(@ApplicationContext context: Context) {
     private val root = File(context.filesDir, "writing")
     private val resolver = context.contentResolver
+    /** (2.80) For Compile's PDF in one of Write's fonts. */
+    private val resources = context.resources
+
+    fun faces(f: app.localmind.assistant.domain.write.WriteFont?): BookPdf.Faces? = f?.let { FontFiles.faces(resources, it) }
     private val lock = Mutex()
     private val json = Json { ignoreUnknownKeys = true }
 

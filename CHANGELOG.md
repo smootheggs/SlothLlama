@@ -4,6 +4,21 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 2.80.0 — 2026-12-26
+
+**Write: its new name, its place, and nine fonts**
+
+- **Writing is now Write**, and its tile has moved to Know › **Your own**, beside Notes.
+- **Nine fonts to write in** (⋯ › Export and settings › The page): Literata, EB Garamond, Lora and
+  Noto Serif; iA Writer Quattro and Atkinson Hyperlegible; Roboto; Courier Prime; Roboto Mono.
+  Each is shown in itself. All are in the app (about 4.9 MB more), under the SIL Open Font
+  Licence, each file pinned by its checksum; nothing is ever downloaded. Chinese, Japanese and
+  Korean come from the device's own fonts inside any of them.
+- **Size, line spacing and width**: S to XL; snug, easy or airy; a narrow, book or wide column.
+  On this device, for every project, like the page's colour.
+- **Compile in your font**: the PDF carries it (its real bold and italic); Word and EPUB name it.
+- Writing's settings and projects carry over as they are.
+
 ## SlothLlama 2.79.0 — 2026-12-26
 
 **The notepad's ruler**

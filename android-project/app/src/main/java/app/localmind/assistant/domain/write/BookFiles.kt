@@ -30,7 +30,7 @@ object Docx {
             z.put("[Content_Types].xml", CONTENT_TYPES)
             z.put("_rels/.rels", RELS)
             z.put("word/_rels/document.xml.rels", DOC_RELS)
-            z.put("word/styles.xml", styles(book.serif))
+            z.put("word/styles.xml", styles(book.serif, book.face))
             z.put("word/document.xml", document(book))
             z.put("docProps/core.xml", core(book, now))
         }
@@ -83,8 +83,9 @@ object Docx {
 
     private const val PAGE_BREAK = "<w:p><w:r><w:br w:type=\"page\"/></w:r></w:p>"
 
-    private fun styles(serif: Boolean): String {
-        val font = if (serif) "Georgia" else "Calibri"
+    private fun styles(serif: Boolean, face: WriteFont?): String {
+        // (2.80) Write's font by name: Word shows it where it's installed, else its own stand-in.
+        val font = Xml.text(face?.family ?: if (serif) "Georgia" else "Calibri")
         fun heading(n: Int, size: Int) =
             "<w:style w:type=\"paragraph\" w:styleId=\"Heading$n\"><w:name w:val=\"heading $n\"/><w:basedOn w:val=\"Normal\"/><w:next w:val=\"Normal\"/>" +
                 "<w:pPr><w:keepNext/><w:spacing w:before=\"360\" w:after=\"120\"/><w:outlineLvl w:val=\"${n - 1}\"/></w:pPr><w:rPr><w:b/><w:sz w:val=\"$size\"/></w:rPr></w:style>"
@@ -152,7 +153,7 @@ object Epub {
             z.write(mime)
             z.closeEntry()
             z.put("META-INF/container.xml", CONTAINER)
-            z.put("OEBPS/style.css", css(book.serif))
+            z.put("OEBPS/style.css", css(book.serif, book.face))
             z.put("OEBPS/content.opf", opf(book, id, now, language, chapters.size))
             z.put("OEBPS/nav.xhtml", nav(book, chapters, language))
             if (book.titlePage) z.put("OEBPS/title.xhtml", page(book.title, language, titleBody(book)))
@@ -241,8 +242,8 @@ object Epub {
             "<manifest>$manifest</manifest><spine>$spine</spine></package>"
     }
 
-    private fun css(serif: Boolean) = """
-        body { font-family: ${if (serif) "Georgia, serif" else "sans-serif"}; line-height: 1.5; margin: 0 5%; }
+    private fun css(serif: Boolean, face: WriteFont?) = """
+        body { font-family: ${face?.let { "\"${it.family}\", ${it.fallback}" } ?: if (serif) "Georgia, serif" else "sans-serif"}; line-height: 1.5; margin: 0 5%; }
         h1, h2, h3, h4, h5, h6 { line-height: 1.2; page-break-after: avoid; }
         blockquote { margin: 1em 2em; font-style: italic; }
         p.item { margin: 0.2em 0 0.2em 1.5em; text-indent: -1.2em; }

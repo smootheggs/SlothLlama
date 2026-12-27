@@ -93,6 +93,10 @@ import app.localmind.assistant.domain.write.Pace
 import app.localmind.assistant.domain.write.Project
 import app.localmind.assistant.domain.write.Shape
 import app.localmind.assistant.domain.write.Snapshots
+import app.localmind.assistant.domain.write.WriteFont
+import app.localmind.assistant.domain.write.WriteSize
+import app.localmind.assistant.domain.write.WriteSpacing
+import app.localmind.assistant.domain.write.WriteWidth
 import app.localmind.assistant.domain.write.WritingPage
 import app.localmind.assistant.domain.ink.Paper
 import androidx.compose.ui.graphics.Color
@@ -140,7 +144,7 @@ fun WritingScreen(viewModel: WritingViewModel, onBack: () -> Unit) {
             Column(Modifier.fillMaxSize()) {
                 var creating by rememberSaveable { mutableStateOf(false) }
                 SlothTopBar(
-                    title = "Writing",
+                    title = "Write",
                     subtitle = "${projects.size} ${if (projects.size == 1) "project" else "projects"} · ${projects.sumOf { Binder.draftWords(it) }.grouped()} words",
                     onBack = onBack,
                     actions = { SlothButton("New project", primary = true, modifier = Modifier.padding(end = 8.dp)) { creating = true } }
@@ -612,13 +616,14 @@ private fun SettingsSheet(vm: WritingViewModel, p: Project, doc: OpenDoc?, onDis
                 WritingPage.entries.forEach { c -> SlothChip(c.label, on = pageColour == c) { vm.setPage(c) } }
             }
             Text("For every project on this device. Full screen (⛶) is just the page, with the app's places and the phone's bars hidden too.", style = SlothType.Small, color = P.Faint)
+            LookOptions(vm)
 
             SectionLabel("Private")
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("Keep it out of the model and the library", style = SlothType.Body, color = P.Text)
                     Text(
-                        "Nothing in Writing reaches them yet either way. When it can (asking about a project in a chat), only projects with this off will.",
+                        "Nothing in Write reaches them yet either way. When it can (asking about a project in a chat), only projects with this off will.",
                         style = SlothType.Small, color = P.Muted
                     )
                 }
@@ -640,6 +645,43 @@ private fun SettingsSheet(vm: WritingViewModel, p: Project, doc: OpenDoc?, onDis
     if (renaming) RenameDialog(p.title, onDone = { t -> renaming = false; if (t != null) vm.renameProject(t) })
 }
 
+/** (2.80) The page's font (each shown in itself), the text's size, line spacing and column width. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun LookOptions(vm: WritingViewModel) {
+    val look by vm.look.collectAsStateWithLifecycle()
+    SectionLabel("Font")
+    WriteFont.entries.forEach { f ->
+        val on = look.font == f
+        Row(
+            Modifier.fillMaxWidth().clip(SlothShapes.Card).background(if (on) P.AccentSoft else P.Card)
+                .border(1.dp, if (on) P.Accent else P.Border, SlothShapes.Card)
+                .clickable(role = Role.Button) { vm.setLook(look.copy(font = f)) }
+                .semantics { selected = on }
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(f.label, style = SlothType.Heading.copy(fontFamily = WriteFonts.family(f)), color = if (on) P.Accent else P.Text)
+                Text(f.blurb, style = SlothType.Small.copy(fontFamily = WriteFonts.family(f)), color = P.Muted)
+            }
+        }
+    }
+    Text("Chinese, Japanese and Korean show in the device's own font inside any of these.", style = SlothType.Small, color = P.Faint)
+    SectionLabel("Size")
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        WriteSize.entries.forEach { s -> SlothChip(s.label, on = look.size == s, spoken = "Text size ${s.label}") { vm.setLook(look.copy(size = s)) } }
+    }
+    SectionLabel("Line spacing")
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        WriteSpacing.entries.forEach { s -> SlothChip(s.label, on = look.spacing == s) { vm.setLook(look.copy(spacing = s)) } }
+    }
+    SectionLabel("Width")
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        WriteWidth.entries.forEach { w -> SlothChip(w.label, on = look.width == w, spoken = "Column width ${w.label}") { vm.setLook(look.copy(width = w)) } }
+    }
+}
+
 /** (2.78) How the project compiles: kept with it, so next time it's the same. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -653,9 +695,15 @@ private fun CompileOptions(vm: WritingViewModel, p: Project, format: WritingView
         SlothField(value = author, onChange = { a -> author = a; vm.setCompile(p.compile.copy(author = a)) }, label = "By (if you like)", max = CompileSettings.MAX_NAME)
     }
     SectionLabel("Font")
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    val look by vm.look.collectAsStateWithLifecycle()
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         SlothChip("Serif", on = c.font == CompileSettings.SERIF) { vm.setCompile(p.compile.copy(font = CompileSettings.SERIF)) }
         SlothChip("Sans", on = c.font == CompileSettings.SANS) { vm.setCompile(p.compile.copy(font = CompileSettings.SANS)) }
+        // (2.80) The font you write in.
+        SlothChip(look.font.label, on = c.font == look.font.name) { vm.setCompile(p.compile.copy(font = look.font.name)) }
+    }
+    if (format != WritingViewModel.BookFormat.PDF && WriteFont.entries.any { it.name == c.font }) {
+        Text("A PDF carries the font itself. Word and EPUB name it: they show it where it's installed, and a close one where it isn't.", style = SlothType.Small, color = P.Faint)
     }
     if (format != WritingViewModel.BookFormat.EPUB) {
         SectionLabel("Page")
@@ -697,12 +745,13 @@ private fun DocumentPane(vm: WritingViewModel, p: Project, doc: OpenDoc, node: B
     val words = if (target > 0) "${doc.words.grouped()} of ${target.grouped()} words" else "${doc.words.grouped()} words"
     val line = listOfNotNull(words, if (p.targets.draftOnly && node != null && Binder.rootOf(p, node.id) != Binder.DRAFT) null else todayLine(today)).joinToString(" · ")
     val pageColour by vm.page.collectAsStateWithLifecycle()
+    val look by vm.look.collectAsStateWithLifecycle()
     PageColours(pageColour) {
     Column(modifier.background(P.Canvas)) {
         androidx.compose.runtime.key(doc.id) {
             WriterEditor(
                 doc.text, vm::edit, Modifier.weight(1f).fillMaxWidth(), focus = focus, title = node?.title ?: "Document",
-                found = found, current = current
+                found = found, current = current, look = look
             )
         }
         if (focus) {
@@ -907,7 +956,7 @@ private fun TargetsSheet(vm: WritingViewModel, p: Project, day: Long, onDismiss:
 /** Copied, and marked sensitive when the project is private: kept out of the clipboard's preview and suggestions. */
 private fun copyText(context: Context, text: String, sensitive: Boolean) {
     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-    val clip = ClipData.newPlainText("Writing", text)
+    val clip = ClipData.newPlainText("Write", text)
     if (sensitive) clip.description.extras = PersistableBundle().apply { putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true) }
     clipboard.setPrimaryClip(clip)
 }

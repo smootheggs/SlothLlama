@@ -239,7 +239,7 @@ Wed"), **Continue** and **New chat**, **Favourites**, then three pillars and a q
 
 ## Know
 
-- **Writing** (2.74): long drafts in **projects**. A project's **binder** holds **folders** and
+- **Write** (2.74 as "Writing"; renamed in 2.80, under Know › **Your own** beside Notes): long drafts in **projects**. A project's **binder** holds **folders** and
   **documents** under three fixed folders: **Draft** (what counts and is exported), **Notes** and
   **Research**. A new project starts from a **shape** (blank, manifesto, non-fiction, novel).
   Documents are **Markdown**, shown styled (the **marks** greyed). The **inspector** shows a
@@ -251,7 +251,9 @@ Wed"), **Continue** and **New chat**, **Favourites**, then three pillars and a q
   only the page; (2.77) it's **full screen**, the app's places and the system bars hidden too.
   **The page**: its colour (as the app, white, cream, black). **Export**: the Draft or one
   document as Markdown or plain text. (2.78) **Compile**: the same as Word, EPUB or PDF, with a
-  **title page**, a font and a page size, kept with the project. Say "Writing", "project", "binder"; avoid "Scrivener" in the app.
+  **title page**, a font and a page size, kept with the project. (2.80) **The page** also sets the
+  **font** (nine, bundled), its **size**, **line spacing** and **width**. Say "Write", "project",
+  "binder"; avoid "Writing" (its old name) and "Scrivener" in the app.
 
 - **Library** (1.44): one place for reading. Its tabs: SlothBooks' **Shelf**, **Papers** and
   **Insights**, and **What the llama reads**: the files and offline Wikipedia SlothLlama itself
