@@ -250,6 +250,9 @@ New in 1.3:
 
 New in 1.2:
 
+- (1.46.1) **The crash page**: after a crash, the next start opens on `ui/CrashFirst` (the error,
+  Copy, Open the Lobster, Close) before the view model or any screen is made
+  (`Diagnostics.unseen` / `markSeen`, the newest crash time kept in the `diagnostics` prefs).
 - **Diagnostics**: Settings → Diagnostics shows the version, device, battery setting, recent
   problems from the Log and any crash, to copy into a bug report. Nothing is sent.
 - **Updates with Obtainium**: each signed build is a GitHub release (`slothlobster-v…`).

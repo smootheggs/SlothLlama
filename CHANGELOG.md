@@ -244,6 +244,16 @@ newest five releases of each app).
 - **The notepad on a phone**: the tools fold into one button (the tool in hand ▾) that opens
   them in a row, in the bubble's Write tab too; the ink dot has a lighter ring so black ink shows.
 
+## SlothLobster 1.46.1 — 2026-12-27
+
+**If it stops, the next start says why**
+
+- **After a crash, the Lobster opens on the error first**: what happened, **Copy the error** for
+  a bug report, then **Open the Lobster** or **Close**. A crash seconds after opening left no time
+  to reach Settings › Diagnostics, where it was the only place to read. The page starts nothing
+  else, so it can be read even if the crash comes back. The error stays on this device unless you
+  paste it somewhere.
+
 ## SlothLobster 1.46.0 — 2026-12-27
 
 **Polish from the design review**

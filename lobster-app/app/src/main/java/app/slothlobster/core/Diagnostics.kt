@@ -60,6 +60,24 @@ object Diagnostics {
                 Crash(at, title, text)
             }
 
+    /**
+     * (1.46.1) The newest crash not yet shown at a start, if any. A crash that comes seconds after
+     * opening left no time to reach Settings → Diagnostics, so the next start shows it first.
+     */
+    fun unseen(context: Context): Crash? {
+        val seen = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getLong(SEEN, 0L)
+        return crashes(context).firstOrNull()?.takeIf { it.at > seen }
+    }
+
+    /** (1.46.1) The crashes so far have been shown; the next start goes straight in. */
+    fun markSeen(context: Context) {
+        val newest = crashes(context).firstOrNull()?.at ?: System.currentTimeMillis()
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putLong(SEEN, newest).apply()
+    }
+
+    private const val PREFS = "diagnostics"
+    private const val SEEN = "crash_seen"
+
     fun clear(context: Context) {
         File(context.filesDir, DIR).listFiles()?.forEach { it.delete() }
     }

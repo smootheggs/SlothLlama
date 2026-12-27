@@ -157,7 +157,8 @@ Details live elsewhere: `android-project/README.md` (what each part does), `docs
   floats over the app (Search everything); the **gear's menu** opens from the rail's foot; the
   **writing box** is the chat box and the Deck's order box, one design. (Lobster 1.46) The
   Lobster's status dot is grey when awake and coral while it's diving: the two apps' story is
-  moss and coral, with no third colour. Avoid: "card" for the
+  moss and coral, with no third colour. (Lobster 1.46.1) The **crash page**: the next start after
+  a crash opens on the error to copy, as SlothLlama's crash report (2.26.1) lives outside Settings. Avoid: "card" for the
   sheet, "tab bar" for the rail, "modal" for the search sheet. (Llama 2.84) The search
   sheet's **Go to and do** is its **command palette** (places and actions; none sends). The
   **pen palette** is the big tablet's strip of **pen presets** on the page's right edge.

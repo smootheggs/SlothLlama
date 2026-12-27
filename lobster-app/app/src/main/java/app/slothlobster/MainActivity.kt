@@ -33,6 +33,20 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.dark(Color.BLACK)
         )
         super.onCreate(savedInstanceState)
+        // (1.46.1) It stopped last time: the error first, on a page of its own, before the Lobster's
+        // own screens (and its view model, which starts its work) are made. Copy it, then open.
+        app.slothlobster.core.Diagnostics.unseen(this)?.let { crash ->
+            setContent {
+                LobsterTheme(app.slothlobster.ui.OledSea) {
+                    app.slothlobster.ui.CrashFirst(
+                        crash,
+                        onOpen = { app.slothlobster.core.Diagnostics.markSeen(this); recreate() },
+                        onClose = { app.slothlobster.core.Diagnostics.markSeen(this); finish() }
+                    )
+                }
+            }
+            return
+        }
         if (savedInstanceState == null) {
             takeShared(intent)
             takeListen(intent)
