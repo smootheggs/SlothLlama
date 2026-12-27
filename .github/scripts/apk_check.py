@@ -69,7 +69,9 @@ APPS = {
         ],
         "no_network": True,
         "queries": {"package:app.slothlobster", "package:app.slothlobster.debug", "action:android.intent.action.TTS_SERVICE"},
-        "uri_providers": set(),
+        # (2.73) Sending a handwritten note: not exported, and its paths (res/xml/shared_files.xml)
+        # reach only cache/shared, where a note file waits while it's shared.
+        "uri_providers": {"androidx.core.content.FileProvider"},
         # The tablet's own drivers, never ours: a packaged copy would shadow the real one.
         "forbidden_libs": {"libOpenCL.so", "libvulkan.so", "libggml-vulkan.so"},
     },

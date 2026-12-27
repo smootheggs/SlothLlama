@@ -19,6 +19,8 @@ import app.localmind.assistant.domain.ink.InkBox
 import app.localmind.assistant.domain.ink.InkColour
 import app.localmind.assistant.domain.ink.InkGeometry
 import app.localmind.assistant.domain.ink.InkPage
+import app.localmind.assistant.domain.ink.InkPoint
+import app.localmind.assistant.domain.ink.InkTools
 import app.localmind.assistant.domain.ink.InkRules
 import app.localmind.assistant.domain.ink.InkSize
 import app.localmind.assistant.domain.ink.InkStroke
@@ -52,6 +54,12 @@ class InkSurface(context: Context) : FrameLayout(context) {
         fun onPenSeen()
         /** (2.72) A stroke was started on a hidden or locked layer, so nothing was drawn. */
         fun onLayerBlocked()
+        /** (2.73) The eraser rubbed out parts: each touched stroke's index, with what's left of it. */
+        fun onErasePart(pieces: Map<Int, List<InkStroke>>)
+        /** (2.73) The selection was sized or turned with its handles. */
+        fun onTurn(indices: Set<Int>, turn: InkTools.Turn)
+        /** (2.73) A stroke held still at its end, as drawn and as the shape it became. */
+        fun onStraightened(drawn: InkStroke, shape: InkStroke, kind: ShapeKind)
     }
 
     var listener: Listener? = null
@@ -62,6 +70,13 @@ class InkSurface(context: Context) : FrameLayout(context) {
     var size: InkSize = InkSize.MEDIUM
     var shape: ShapeKind = ShapeKind.LINE
     var fingerDraws: Boolean = true
+    /** (2.73) The pen's own colour (0: [colour] for this paper), width scale and see-through. */
+    var argb: Int = 0
+    var penWidth: Float = 1f
+    var penOpacity: Float = 1f
+    var eraseMode: InkTools.EraseMode = InkTools.EraseMode.WHOLE
+    var eraserSize: InkTools.EraserSize = InkTools.EraserSize.MEDIUM
+
     /** (2.72) The layer new strokes go on. */
     var layer: String = InkRules.BASE_LAYER
         set(value) {
@@ -92,7 +107,7 @@ class InkSurface(context: Context) : FrameLayout(context) {
     private var panY = Float.NaN
     private val margin = 12f * resources.displayMetrics.density
 
-    private enum class Role { DRAW, ERASE, LASSO, SHAPE, MOVE, PAN, IGNORE }
+    private enum class Role { DRAW, ERASE, LASSO, SHAPE, MOVE, SCALE, ROTATE, PAN, IGNORE }
 
     private class Active(val role: Role, val pen: Boolean, val startX: Float = 0f, val startY: Float = 0f) {
         var strokeId: InProgressStrokeId? = null
@@ -104,6 +119,17 @@ class InkSurface(context: Context) : FrameLayout(context) {
 
     // The eraser's sweep, the lasso, the shape being drawn, the selection being moved.
     private val erasing = HashSet<Int>()
+    /** (2.73) Part erasing: each touched stroke's index, with what's left of it so far. */
+    private val parts = HashMap<Int, List<InkStroke>>()
+    /** (2.73) The selection's handles being dragged: the turn so far, about the box's centre. */
+    private var turn: InkTools.Turn? = null
+    /** (2.73) The stroke under the pen, as its points arrive, to straighten it if it's held still. */
+    private val held = ArrayList<InkPoint>()
+    private var heldStart = 0L
+    private var heldLastMove = 0L
+    private var heldShape: InkTools.Straight? = null
+    private var heldMeta: InkStroke? = null
+    private var heldPid = -1
     /** (2.72) The strokes the eraser and the lasso may take: on shown, unlocked layers. */
     private var reachable: Set<Int> = emptySet()
     private val lasso = ArrayList<Float>()
@@ -261,7 +287,7 @@ class InkSurface(context: Context) : FrameLayout(context) {
         val eraserEnd = type == MotionEvent.TOOL_TYPE_ERASER || (pen && (e.buttonState and MotionEvent.BUTTON_STYLUS_PRIMARY) != 0)
         val role = when {
             eraserEnd || tool == InkTool.ERASER -> Role.ERASE
-            tool == InkTool.SELECT -> if (selectionBox()?.contains(wx, wy, units(12f)) == true) Role.MOVE else Role.LASSO
+            tool == InkTool.SELECT -> handleAt(wx, wy) ?: if (selectionBox()?.contains(wx, wy, units(12f)) == true) Role.MOVE else Role.LASSO
             tool == InkTool.SHAPES -> Role.SHAPE
             else -> Role.DRAW
         }
@@ -276,7 +302,7 @@ class InkSurface(context: Context) : FrameLayout(context) {
         if (role == Role.ERASE || role == Role.LASSO) reachable = InkRules.editable(page.copy(strokes = strokes))
         when (role) {
             Role.DRAW -> {
-                val meta = InkStroke(tool, colour, InkRules.strokeSize(tool, size), emptyList(), layer = layer)
+                val meta = penStroke(tool)
                 val id = inProgress.startStroke(
                     event = e,
                     pointerId = pid,
@@ -286,6 +312,15 @@ class InkSurface(context: Context) : FrameLayout(context) {
                 )
                 a.strokeId = id
                 metas[id] = meta
+                held.clear()
+                heldShape = null
+                heldMeta = meta
+                heldPid = pid
+                heldStart = e.eventTime
+                heldLastMove = e.eventTime
+                held += pointOf(e, i, wx, wy, 0)
+                removeCallbacks(holdCheck)
+                postDelayed(holdCheck, HOLD_MS)
             }
             Role.ERASE -> {
                 erasing.clear()
@@ -308,10 +343,62 @@ class InkSurface(context: Context) : FrameLayout(context) {
                 moveDx = 0f
                 moveDy = 0f
             }
+            Role.SCALE, Role.ROTATE -> turn = selectionBox()?.let { b -> InkTools.Turn((b.left + b.right) / 2, (b.top + b.bottom) / 2) }
             Role.PAN, Role.IGNORE -> Unit
         }
         dry.invalidate()
     }
+
+    /** (2.73) The pen as set: its tool, colour (its own, or the palette's), width, see-through and layer. */
+    private fun penStroke(t: InkTool) = InkStroke(t, colour, InkTools.width(t, penWidth), emptyList(), layer = layer, opacity = penOpacity, argb = argb)
+
+    private fun pointOf(e: MotionEvent, i: Int, wx: Float, wy: Float, t: Int): InkPoint {
+        val stylus = e.getToolType(i) == MotionEvent.TOOL_TYPE_STYLUS
+        return InkPoint(
+            wx, wy, t,
+            pressure = if (stylus) e.getPressure(i).coerceIn(0f, 1f) else InkRules.NONE,
+            tilt = if (stylus) e.getAxisValue(MotionEvent.AXIS_TILT, i).coerceIn(0f, (Math.PI / 2).toFloat()) else InkRules.NONE,
+            orientation = if (stylus) ((e.getOrientation(i) + 2 * Math.PI.toFloat()) % (2 * Math.PI.toFloat())) else InkRules.NONE
+        )
+    }
+
+    /** (2.73) The selection's handle at (x, y): a corner sizes it, the round one above turns it. */
+    private fun handleAt(x: Float, y: Float): Role? {
+        val b = selectionBox() ?: return null
+        val pad = units(6f)
+        val reach = units(HANDLE_DP + 4f)
+        val corners = listOf(b.left - pad to b.top - pad, b.right + pad to b.top - pad, b.left - pad to b.bottom + pad, b.right + pad to b.bottom + pad)
+        if (corners.any { (cx, cy) -> hypot(x - cx, y - cy) <= reach }) return Role.SCALE
+        val (rx, ry) = rotateHandle(b)
+        if (hypot(x - rx, y - ry) <= reach) return Role.ROTATE
+        return null
+    }
+
+    private fun rotateHandle(b: InkBox): Pair<Float, Float> = (b.left + b.right) / 2 to b.top - units(6f) - units(ROTATE_GAP_DP)
+
+    /**
+     * (2.73) The pen has stayed still for [HOLD_MS] with a stroke under it: if the stroke is a
+     * line, box or oval, it's taken off the top layer and drawn as that shape, which follows the
+     * pen until it lifts (a line's end; a box or oval keeps its fit).
+     */
+    private val holdCheck = Runnable {
+        val a = active[heldPid] ?: return@Runnable
+        if (a.role != Role.DRAW || heldShape != null) return@Runnable
+        val still = android.os.SystemClock.uptimeMillis() - heldLastMove
+        if (still < HOLD_MS - 20) {
+            // It moved since: look again once it could have been still long enough.
+            postDelayed(holdCheckAgain, HOLD_MS - still)
+            return@Runnable
+        }
+        val straight = InkTools.straighten(held) ?: return@Runnable
+        a.strokeId?.let { id -> inProgress.cancelStroke(id, null); metas.remove(id) }
+        a.strokeId = null
+        heldShape = straight
+        performHapticFeedback(android.view.HapticFeedbackConstants.CONFIRM)
+        dry.invalidate()
+    }
+
+    private val holdCheckAgain = Runnable { holdCheck.run() }
 
     private fun move(e: MotionEvent) {
         var panning = false
@@ -319,7 +406,10 @@ class InkSurface(context: Context) : FrameLayout(context) {
             val pid = e.getPointerId(i)
             val a = active[pid] ?: continue
             when (a.role) {
-                Role.DRAW -> a.strokeId?.let { inProgress.addToStroke(e, pid, it, null) }
+                Role.DRAW -> {
+                    a.strokeId?.let { inProgress.addToStroke(e, pid, it, null) }
+                    if (pid == heldPid) trackHeld(e, i)
+                }
                 Role.ERASE -> {
                     for (h in 0 until e.historySize) {
                         val (hx, hy) = world(e.getHistoricalX(i, h), e.getHistoricalY(i, h))
@@ -341,12 +431,33 @@ class InkSurface(context: Context) : FrameLayout(context) {
                     moveDx = wx - a.startX
                     moveDy = wy - a.startY
                 }
+                Role.SCALE -> turn?.let { t ->
+                    val (wx, wy) = world(e.getX(i), e.getY(i))
+                    turn = t.copy(scale = InkTools.scaleFrom(t.cx, t.cy, a.startX, a.startY, wx, wy))
+                }
+                Role.ROTATE -> turn?.let { t ->
+                    val (wx, wy) = world(e.getX(i), e.getY(i))
+                    turn = t.copy(radians = InkTools.angleFrom(t.cx, t.cy, a.startX, a.startY, wx, wy))
+                }
                 Role.PAN -> panning = true
                 Role.IGNORE -> Unit
             }
         }
         if (panning) pan(e)
         dry.invalidate()
+    }
+
+    /** (2.73) The held stroke's points, and when it last moved (a shape already found follows the pen). */
+    private fun trackHeld(e: MotionEvent, i: Int) {
+        val (wx, wy) = world(e.getX(i), e.getY(i))
+        val last = held.lastOrNull()
+        if (last == null || hypot(wx - last.x, wy - last.y) > units(STILL_DP)) heldLastMove = e.eventTime
+        val shape = heldShape
+        if (shape != null) {
+            if (shape.kind == ShapeKind.LINE) heldShape = shape.copy(x1 = wx, y1 = wy)
+            return
+        }
+        if (held.size < MAX_HELD) held += pointOf(e, i, wx, wy, (e.eventTime - heldStart).toInt().coerceAtLeast(last?.t ?: 0))
     }
 
     private fun pan(e: MotionEvent) {
@@ -377,10 +488,30 @@ class InkSurface(context: Context) : FrameLayout(context) {
         val pid = e.getPointerId(i)
         val a = active.remove(pid) ?: return
         when (a.role) {
-            Role.DRAW -> a.strokeId?.let { inProgress.finishStroke(e, pid, it) }
+            Role.DRAW -> {
+                removeCallbacks(holdCheck)
+                removeCallbacks(holdCheckAgain)
+                val shape = heldShape
+                val meta = heldMeta
+                if (shape != null && meta != null && pid == heldPid) {
+                    val drawn = meta.copy(points = held.toList())
+                    val made = meta.copy(points = InkGeometry.shapePoints(shape.kind, shape.x0, shape.y0, shape.x1, shape.y1))
+                    strokes = strokes + made
+                    listener?.onStraightened(drawn, made, shape.kind)
+                } else {
+                    a.strokeId?.let { inProgress.finishStroke(e, pid, it) }
+                }
+                if (pid == heldPid) {
+                    heldShape = null
+                    heldPid = -1
+                    held.clear()
+                }
+            }
             Role.ERASE -> {
+                if (parts.isNotEmpty()) listener?.onErasePart(parts.toMap())
                 if (erasing.isNotEmpty()) listener?.onErase(erasing.toSet())
                 erasing.clear()
+                parts.clear()
             }
             Role.LASSO -> {
                 val found = InkGeometry.lassoed(strokes, lasso.toFloatArray()) intersect reachable
@@ -394,10 +525,7 @@ class InkSurface(context: Context) : FrameLayout(context) {
                 shapeStart = null
                 shapeEnd = null
                 if (s != null && end != null && hypot(end.first - s.first, end.second - s.second) > units(6f)) {
-                    val ink = InkStroke(
-                        InkTool.SHAPES, colour, InkRules.strokeSize(InkTool.SHAPES, size),
-                        InkGeometry.shapePoints(shape, s.first, s.second, end.first, end.second), layer = layer
-                    )
+                    val ink = penStroke(InkTool.SHAPES).copy(points = InkGeometry.shapePoints(shape, s.first, s.second, end.first, end.second))
                     strokes = strokes + ink
                     listener?.onStroke(ink)
                 }
@@ -411,6 +539,10 @@ class InkSurface(context: Context) : FrameLayout(context) {
                 moveDx = 0f
                 moveDy = 0f
             }
+            Role.SCALE, Role.ROTATE -> {
+                turn?.takeIf { !it.isNone }?.let { listener?.onTurn(selection, it) }
+                turn = null
+            }
             Role.PAN -> gestureFresh = true
             Role.IGNORE -> Unit
         }
@@ -420,11 +552,23 @@ class InkSurface(context: Context) : FrameLayout(context) {
     private fun cancelPointer(pid: Int, e: MotionEvent?) {
         val a = active.remove(pid) ?: return
         when (a.role) {
-            Role.DRAW -> a.strokeId?.let { id ->
-                inProgress.cancelStroke(id, e)
-                metas.remove(id)
+            Role.DRAW -> {
+                a.strokeId?.let { id ->
+                    inProgress.cancelStroke(id, e)
+                    metas.remove(id)
+                }
+                if (pid == heldPid) {
+                    removeCallbacks(holdCheck)
+                    removeCallbacks(holdCheckAgain)
+                    heldShape = null
+                    heldPid = -1
+                    held.clear()
+                }
             }
-            Role.ERASE -> erasing.clear()
+            Role.ERASE -> {
+                erasing.clear()
+                parts.clear()
+            }
             Role.LASSO -> lasso.clear()
             Role.SHAPE -> {
                 shapeStart = null
@@ -434,6 +578,7 @@ class InkSurface(context: Context) : FrameLayout(context) {
                 moveDx = 0f
                 moveDy = 0f
             }
+            Role.SCALE, Role.ROTATE -> turn = null
             Role.PAN -> gestureFresh = true
             Role.IGNORE -> Unit
         }
@@ -445,7 +590,17 @@ class InkSurface(context: Context) : FrameLayout(context) {
     }
 
     private fun eraseAt(x: Float, y: Float) {
-        erasing += InkGeometry.touched(strokes, x, y, units(ERASER_DP)).filter { it in reachable }
+        val radius = units(eraserSize.dp)
+        if (eraseMode == InkTools.EraseMode.WHOLE) {
+            erasing += InkGeometry.touched(strokes, x, y, radius).filter { it in reachable }
+            return
+        }
+        // (2.73) Part: each stroke the eraser touches is cut where it went, piece by piece.
+        for (i in reachable) {
+            val now = parts[i] ?: listOf(strokes.getOrNull(i) ?: continue)
+            if (now.none { InkGeometry.touches(it, x, y, radius) }) continue
+            parts[i] = now.flatMap { InkTools.erasePart(it, x, y, radius) }
+        }
     }
 
     // Drawing.
@@ -460,6 +615,8 @@ class InkSurface(context: Context) : FrameLayout(context) {
         private val edge = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
         private val path = Path()
         private val moved = Matrix()
+        private val turnMatrix = Matrix()
+        private val handle = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
 
         override fun onDraw(canvas: Canvas) {
             canvas.drawColor(deskArgb)
@@ -472,10 +629,25 @@ class InkSurface(context: Context) : FrameLayout(context) {
             canvas.clipRect(0f, 0f, InkRules.PAGE_W, InkRules.PAGE_H)
             val moving = moveDx != 0f || moveDy != 0f
             // (2.72) Layer by layer, each in its opacity; strokes just finished are already in [strokes].
+            val turning = turn?.takeIf { !it.isNone }
             InkPainter.forEachLayer(canvas, page.copy(strokes = strokes)) { i ->
                 if (i in erasing) return@forEachLayer
+                parts[i]?.let { pieces ->
+                    pieces.forEach { p -> inkFor(p)?.let { renderer.draw(canvas, it, worldToView) } }
+                    return@forEachLayer
+                }
                 val ink = inkFor(strokes[i]) ?: return@forEachLayer
-                if (moving && i in selection) {
+                if (turning != null && i in selection) {
+                    turnMatrix.reset()
+                    turnMatrix.postScale(turning.scale, turning.scale, turning.cx, turning.cy)
+                    turnMatrix.postRotate(Math.toDegrees(turning.radians.toDouble()).toFloat(), turning.cx, turning.cy)
+                    canvas.save()
+                    canvas.concat(turnMatrix)
+                    moved.set(worldToView)
+                    moved.preConcat(turnMatrix)
+                    renderer.draw(canvas, ink, moved)
+                    canvas.restore()
+                } else if (moving && i in selection) {
                     canvas.save()
                     canvas.translate(moveDx, moveDy)
                     moved.set(worldToView)
@@ -493,7 +665,26 @@ class InkSurface(context: Context) : FrameLayout(context) {
             selectionBox()?.let { b ->
                 val box = if (moving) b.moved(moveDx, moveDy) else b
                 val pad = units(6f)
+                if (turning != null) {
+                    canvas.save()
+                    turnMatrix.reset()
+                    turnMatrix.postScale(turning.scale, turning.scale, turning.cx, turning.cy)
+                    turnMatrix.postRotate(Math.toDegrees(turning.radians.toDouble()).toFloat(), turning.cx, turning.cy)
+                    canvas.concat(turnMatrix)
+                }
                 canvas.drawRect(box.left - pad, box.top - pad, box.right + pad, box.bottom + pad, dash)
+                // (2.73) Handles: the corners size it, the round one above turns it.
+                if (tool == InkTool.SELECT && !moving) {
+                    handle.color = accentArgb
+                    val r = units(HANDLE_DP / 2)
+                    for ((hx, hy) in listOf(box.left - pad to box.top - pad, box.right + pad to box.top - pad, box.left - pad to box.bottom + pad, box.right + pad to box.bottom + pad)) {
+                        canvas.drawCircle(hx, hy, r, handle)
+                    }
+                    val (rx, ry) = rotateHandle(box)
+                    canvas.drawLine((box.left + box.right) / 2, box.top - pad, rx, ry, dash)
+                    canvas.drawCircle(rx, ry, r * 1.2f, handle)
+                }
+                if (turning != null) canvas.restore()
             }
             if (lasso.size >= 4) {
                 path.reset()
@@ -505,14 +696,22 @@ class InkSurface(context: Context) : FrameLayout(context) {
                 }
                 canvas.drawPath(path, dash)
             }
+            heldShape?.let { st ->
+                val pts = InkGeometry.shapePoints(st.kind, st.x0, st.y0, st.x1, st.y1)
+                path.reset()
+                pts.forEachIndexed { k, p -> if (k == 0) path.moveTo(p.x, p.y) else path.lineTo(p.x, p.y) }
+                preview.color = if (argb != 0) argb else InkRules.inkArgb(colour, dark)
+                preview.strokeWidth = InkTools.width(tool, penWidth)
+                canvas.drawPath(path, preview)
+            }
             val s = shapeStart
             val end = shapeEnd
             if (s != null && end != null) {
                 val pts = InkGeometry.shapePoints(shape, s.first, s.second, end.first, end.second)
                 path.reset()
                 pts.forEachIndexed { k, p -> if (k == 0) path.moveTo(p.x, p.y) else path.lineTo(p.x, p.y) }
-                preview.color = InkRules.inkArgb(colour, dark)
-                preview.strokeWidth = InkRules.strokeSize(InkTool.SHAPES, size)
+                preview.color = if (argb != 0) argb else InkRules.inkArgb(colour, dark)
+                preview.strokeWidth = InkTools.width(InkTool.SHAPES, penWidth)
                 canvas.drawPath(path, preview)
             }
             canvas.restore()
@@ -523,7 +722,12 @@ class InkSurface(context: Context) : FrameLayout(context) {
         /** How long after the pen lifts a touch is still taken for the palm. */
         private const val PALM_MS = 400L
         private const val MAX_ZOOM = 5f
-        private const val ERASER_DP = 10f
+        /** (2.73) Held still this long, a stroke straightens; "still" is within [STILL_DP]. */
+        private const val HOLD_MS = 600L
+        private const val STILL_DP = 3f
+        private const val MAX_HELD = 10_000
+        private const val HANDLE_DP = 14f
+        private const val ROTATE_GAP_DP = 28f
         private const val MAX_LASSO = 4000
     }
 }

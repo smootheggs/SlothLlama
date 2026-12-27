@@ -24,6 +24,8 @@ import app.localmind.assistant.domain.notes.NoteSource
 import app.localmind.assistant.domain.notes.SourceKind
 import app.localmind.assistant.domain.voice.SpeechSegments
 import app.localmind.assistant.ui.ink.InkPainter
+import app.localmind.assistant.domain.ink.InkShare
+import app.localmind.assistant.data.files.readAtMost
 import android.util.LruCache
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -224,6 +226,81 @@ class NotesViewModel @Inject constructor(
 
     private val pictures = LruCache<String, ImageBitmap>(24)
 
+    // --- (2.73) a handwritten note to another device, as one file ---
+
+    /** The note and its pages as a .slothnote file's bytes, or null when its pages aren't here. */
+    private suspend fun noteFile(note: Note): ByteArray? {
+        val doc = ink.load(note.ink) ?: return null
+        return withContext(Dispatchers.Default) { InkShare.encode(note.text, doc) }
+    }
+
+    fun noteFileName(note: Note): String = InkShare.fileName(note.text)
+
+    /**
+     * A share sheet for the note as a file (Quick Share, Bluetooth, email…), or null with a
+     * message. The file sits in the app's cache only while it's shared: older ones are cleared.
+     */
+    suspend fun shareIntent(note: Note): android.content.Intent? {
+        val bytes = noteFile(note) ?: return null.also { _message.value = "This note's pages aren't on this device." }
+        return runCatching {
+            val file = withContext(Dispatchers.IO) {
+                val dir = java.io.File(context.cacheDir, SHARED_DIR).apply { mkdirs() }
+                val hourAgo = System.currentTimeMillis() - 60 * 60 * 1000L
+                dir.listFiles()?.filter { it.lastModified() < hourAgo }?.forEach { it.delete() }
+                java.io.File(dir, noteFileName(note)).also { f -> app.localmind.assistant.data.files.Durable.write(f, bytes) }
+            }
+            val uri = androidx.core.content.FileProvider.getUriForFile(context, context.packageName + ".files", file)
+            val send = android.content.Intent(android.content.Intent.ACTION_SEND)
+                .setType(InkShare.MIME)
+                .putExtra(android.content.Intent.EXTRA_STREAM, uri)
+                .addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            send.clipData = android.content.ClipData.newRawUri(file.name, uri)
+            android.content.Intent.createChooser(send, "Send the handwritten note")
+        }.getOrElse { _message.value = "Couldn't make the file: ${it.message ?: it.javaClass.simpleName}"; null }
+    }
+
+    /** The note as a .slothnote file to where you picked; only that file is written. */
+    fun saveNoteFile(note: Note, to: Uri) {
+        viewModelScope.launch {
+            val bytes = noteFile(note)
+            _message.value = if (bytes == null) "This note's pages aren't on this device." else runCatching {
+                withContext(Dispatchers.IO) {
+                    context.contentResolver.openOutputStream(to, "wt")?.use { it.write(bytes) } ?: error("couldn't open the file")
+                }
+                "Saved: open it in SlothLlama on your other device, under Notes › Import a handwritten note."
+            }.getOrElse { "Couldn't save: ${it.message ?: it.javaClass.simpleName}" }
+        }
+    }
+
+    /**
+     * A .slothnote file you picked, as a new handwritten note here: read once (at most
+     * [InkShare.MAX_BYTES]), checked in full, given ids of its own so it never replaces a note,
+     * and its words marked as from outside. Opened when it's in.
+     */
+    fun importNote(uri: Uri) {
+        viewModelScope.launch {
+            val result = runCatching {
+                val bytes = withContext(Dispatchers.IO) {
+                    context.contentResolver.openInputStream(uri)?.use { it.readAtMost(InkShare.MAX_BYTES) }
+                } ?: error("it's too big, or couldn't be read")
+                val inkId = UUID.randomUUID().toString()
+                val shared = withContext(Dispatchers.Default) { InkShare.decode(bytes, inkId) } ?: error("it isn't a handwritten note from SlothLlama 2.73 or later")
+                val now = System.currentTimeMillis()
+                ink.save(shared.doc.copy(updatedAt = now))
+                val note = Note(
+                    UUID.randomUUID().toString(), shared.text, shared.createdAt.takeIf { it in 1..now } ?: now, now,
+                    ink = inkId, outside = shared.text.isNotBlank()
+                )
+                store.save(note)
+                note
+            }
+            result.onSuccess { note ->
+                _message.value = "Handwritten note added."
+                open(note.id)
+            }.onFailure { _message.value = "Couldn't add it: ${it.message ?: it.javaClass.simpleName}" }
+        }
+    }
+
     /** Changes the open note; it's saved shortly after the last change. */
     fun edit(change: (Note) -> Note) {
         val n = _editing.value ?: return
@@ -402,6 +479,8 @@ class NotesViewModel @Inject constructor(
 
     companion object {
         const val SAVE_AFTER_MS = 600L
+        /** (2.73) cache/shared: a note file waits here while it's being sent (res/xml/shared_files.xml). */
+        private const val SHARED_DIR = "shared"
         private const val LIST_PICTURE_WIDTH = 480
         private const val NOTEBOOK = "notebook"
         private const val OPEN = "open_note"

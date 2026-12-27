@@ -257,7 +257,11 @@ Wed"), **Continue** and **New chat**, **Favourites**, then three pillars and a q
   `InkSurface` is the page on screen). (2.72) A page has **layers** (bottom first): the **chosen**
   layer takes new strokes; **hidden** ones aren't drawn, **locked** ones are kept from the eraser
   and Select; **merge down**, **opacity**. The file's **version 2** holds them; a note without
-  layers stays **version 1**.
+  layers stays **version 1**. (2.73) **Send to another device** makes a **.slothnote** file
+  (`InkShare`); **Import a handwritten note** takes one in, always as a new note. Not the same
+  as **Devices in step**, which keeps every note the same everywhere through the Lobster. Tools:
+  **any colour**, **width**, **see-through**, the eraser's **whole**/**part** modes, a selection's
+  **handles** (size, turn), **flip**, **hold to straighten**.
 - **The Sloth Express** ("the edition", "the paper"): a newspaper the Lobster makes at set times
   from the user's feeds. Motto: "Slowly digesting a rapidly changing world". Its parts:
   - **Plan**: the edition's settings, sent to the Lobster as an order.

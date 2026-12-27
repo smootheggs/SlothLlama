@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- (2.73) The only files SlothLlama hands to another app: a handwritten note being sent, from
+     cache/shared. Nothing else in the app's storage can be reached through this provider. -->
+<paths>
+    <cache-path name="shared" path="shared/" />
+</paths>

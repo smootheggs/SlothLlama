@@ -20,6 +20,8 @@ import app.localmind.assistant.domain.ink.InkSize
 import app.localmind.assistant.domain.ink.InkStroke
 import app.localmind.assistant.domain.ink.InkTemplate
 import app.localmind.assistant.domain.ink.InkTool
+import app.localmind.assistant.domain.ink.InkTools
+import app.localmind.assistant.domain.ink.InkSvg
 import app.localmind.assistant.domain.ink.Paper
 import app.localmind.assistant.domain.ink.ShapeKind
 import app.localmind.assistant.domain.notes.Note
@@ -69,7 +71,14 @@ data class NotepadUi(
     /** (2.72) The layer chosen to draw on; see [activeLayer]. */
     val layer: String = InkRules.BASE_LAYER,
     /** (2.72) Why the note's file can't open here, when it can't. */
-    val unreadable: InkStore.Unreadable? = null
+    val unreadable: InkStore.Unreadable? = null,
+    /** (2.73) The tool's own colour (0: [colour] from the palette), width scale and see-through. */
+    val argb: Int = 0,
+    val width: Float = 1f,
+    val opacity: Float = 1f,
+    val recent: List<Int> = emptyList(),
+    val eraseMode: InkTools.EraseMode = InkTools.EraseMode.WHOLE,
+    val eraserSize: InkTools.EraserSize = InkTools.EraserSize.MEDIUM
 ) {
     val current: InkPage? get() = doc?.pages?.getOrNull(page)
 
@@ -97,7 +106,9 @@ class NotepadViewModel @Inject constructor(
     private val _ui = MutableStateFlow(
         NotepadUi(
             tool = prefs.tool, colour = prefs.colour(prefs.tool), size = prefs.size(prefs.tool), shape = prefs.shape,
-            fingerDraws = prefs.fingerDraws, penSeen = prefs.penSeen
+            fingerDraws = prefs.fingerDraws, penSeen = prefs.penSeen,
+            argb = prefs.argb(prefs.tool), width = prefs.width(prefs.tool), opacity = prefs.opacity(prefs.tool), recent = prefs.recent,
+            eraseMode = prefs.eraseMode, eraserSize = prefs.eraserSize
         )
     )
     val ui: StateFlow<NotepadUi> = _ui.asStateFlow()
@@ -186,6 +197,57 @@ class NotepadViewModel @Inject constructor(
         val ok = editable(indices)
         changeStrokes { list -> list.mapIndexed { i, s -> if (i in ok) InkGeometry.moved(s, dx, dy) else s } }
         _ui.update { it.copy(selection = ok) }
+    }
+
+    /** (2.73) The eraser rubbed out parts of strokes: each touched stroke gives way to what's left of it. */
+    fun erasePart(pieces: Map<Int, List<InkStroke>>) {
+        val ok = editable(pieces.keys)
+        if (ok.isEmpty()) return
+        changeStrokes { list -> list.flatMapIndexed { i, s -> if (i in ok) pieces[i].orEmpty() else listOf(s) } }
+    }
+
+    /** (2.73) The selection turned, sized or flipped about its centre, and still selected. */
+    fun turnSelection(indices: Set<Int>, turn: InkTools.Turn) {
+        val ok = editable(indices)
+        if (ok.isEmpty() || turn.isNone) return
+        changeStrokes { list -> list.mapIndexed { i, s -> if (i in ok) InkTools.turned(s, turn) else s } }
+        _ui.update { it.copy(selection = ok) }
+    }
+
+    fun flipSelection(sideways: Boolean) {
+        val s = _ui.value
+        val strokes = s.current?.strokes ?: return
+        val box = InkGeometry.bounds(s.selection.mapNotNull { strokes.getOrNull(it) }) ?: return
+        turnSelection(s.selection, InkTools.Turn((box.left + box.right) / 2, (box.top + box.bottom) / 2, flipX = sideways, flipY = !sideways))
+    }
+
+    /** (2.73) The selection onto another layer (it keeps its place in the drawing order of that layer). */
+    fun selectionToLayer(layer: String) {
+        val s = _ui.value
+        val page = s.current ?: return
+        if (!InkRules.canDrawOn(page, layer)) {
+            _ui.update { it.copy(message = "That layer is hidden or locked.") }
+            return
+        }
+        val ok = editable(s.selection)
+        if (ok.isEmpty()) return
+        changeStrokes { list -> list.mapIndexed { i, st -> if (i in ok) st.copy(layer = layer) else st } }
+        _ui.update { it.copy(layer = layer, selection = ok) }
+    }
+
+    /**
+     * (2.73) A stroke held still at its end became a straight line, box or oval: two steps, so
+     * Undo gives back the stroke as you drew it.
+     */
+    fun straightened(drawn: InkStroke, shape: InkStroke, kind: ShapeKind) {
+        val page = _ui.value.current ?: return
+        if (!InkRules.canDrawOn(page, shape.layer)) {
+            layerBlocked()
+            return
+        }
+        changeStrokes { it + drawn }
+        changeStrokes { list -> list.dropLast(1) + shape }
+        _ui.update { it.copy(message = "Straightened into ${if (kind == ShapeKind.LINE) "a line" else if (kind == ShapeKind.RECT) "a box" else "an oval"}. Undo for the stroke as you drew it.") }
     }
 
     fun deleteSelection() {
@@ -295,19 +357,59 @@ class NotepadViewModel @Inject constructor(
 
     fun setTool(tool: InkTool) {
         prefs.tool = tool
-        _ui.update { it.copy(tool = tool, colour = prefs.colour(tool), size = prefs.size(tool), selection = if (tool == InkTool.SELECT) it.selection else emptySet()) }
+        _ui.update {
+            it.copy(
+                tool = tool, colour = prefs.colour(tool), size = prefs.size(tool), selection = if (tool == InkTool.SELECT) it.selection else emptySet(),
+                argb = prefs.argb(tool), width = prefs.width(tool), opacity = prefs.opacity(tool)
+            )
+        }
     }
 
+    /** One of the six colours that suit any paper (and the tool's own colour put aside). */
     fun setColour(colour: InkColour) {
         val tool = _ui.value.tool
         prefs.setColour(tool, colour)
-        _ui.update { it.copy(colour = colour) }
+        prefs.setArgb(tool, 0)
+        _ui.update { it.copy(colour = colour, argb = 0) }
+    }
+
+    /** (2.73) Any colour, from the picker or a hex; [keep]: it joins the recent ones (not while a finger is still dragging). */
+    fun setCustomColour(argb: Int, keep: Boolean = true) {
+        val tool = _ui.value.tool
+        val opaque = argb or OPAQUE
+        prefs.setArgb(tool, opaque)
+        val recent = if (keep) InkTools.remember(_ui.value.recent, opaque).also { prefs.recent = it } else _ui.value.recent
+        _ui.update { it.copy(argb = opaque, recent = recent) }
     }
 
     fun setSize(size: InkSize) {
         val tool = _ui.value.tool
         prefs.setSize(tool, size)
-        _ui.update { it.copy(size = size) }
+        prefs.setWidth(tool, size.scale)
+        _ui.update { it.copy(size = size, width = size.scale) }
+    }
+
+    /** (2.73) The width slider: a scale on the tool's own width. */
+    fun setWidth(width: Float) {
+        val tool = _ui.value.tool
+        prefs.setWidth(tool, width)
+        _ui.update { it.copy(width = width.coerceIn(InkTools.MIN_WIDTH, InkTools.MAX_WIDTH)) }
+    }
+
+    fun setPenOpacity(opacity: Float) {
+        val tool = _ui.value.tool
+        prefs.setOpacity(tool, opacity)
+        _ui.update { it.copy(opacity = opacity.coerceIn(NotepadPrefs.MIN_OPACITY, 1f)) }
+    }
+
+    fun setEraseMode(mode: InkTools.EraseMode) {
+        prefs.eraseMode = mode
+        _ui.update { it.copy(eraseMode = mode) }
+    }
+
+    fun setEraserSize(size: InkTools.EraserSize) {
+        prefs.eraserSize = size
+        _ui.update { it.copy(eraserSize = size) }
     }
 
     fun setShape(shape: ShapeKind) {
@@ -465,14 +567,14 @@ class NotepadViewModel @Inject constructor(
         }
     }
 
-    /** Page [index] as a PNG, to the file you picked. */
-    fun savePicture(uri: Uri) {
+    /** Page [index] as a PNG, to the file you picked; (2.73) [clear]: no paper, see-through around the writing. */
+    fun savePicture(uri: Uri, clear: Boolean = false) {
         val s = _ui.value
         val doc = s.doc ?: return
         viewModelScope.launch {
             val ok = withContext(Dispatchers.IO) {
                 runCatching {
-                    val bitmap = InkPainter.picture(doc, s.page, PICTURE_WIDTH) ?: return@runCatching false
+                    val bitmap = InkPainter.picture(doc, s.page, PICTURE_WIDTH, clear = clear) ?: return@runCatching false
                     try {
                         context.contentResolver.openOutputStream(uri, "wt")?.use { out ->
                             bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out)
@@ -487,6 +589,59 @@ class NotepadViewModel @Inject constructor(
     }
 
     fun pictureName(): String = "Handwritten note, page ${_ui.value.page + 1}.png"
+
+    fun svgName(): String = "Handwritten note, page ${_ui.value.page + 1}.svg"
+
+    fun pdfName(): String = "Handwritten note.pdf"
+
+    /** (2.73) The open page as SVG (each shown layer a group), to the file you picked. */
+    fun saveSvg(uri: Uri) {
+        val s = _ui.value
+        val doc = s.doc ?: return
+        viewModelScope.launch {
+            val ok = withContext(Dispatchers.IO) {
+                runCatching {
+                    val svg = InkSvg.page(doc, s.page) ?: return@runCatching false
+                    context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(svg.toByteArray(Charsets.UTF_8)) } != null
+                }.getOrDefault(false)
+            }
+            _ui.update { it.copy(message = if (ok) "Page saved as SVG." else "Couldn't save the SVG.") }
+        }
+    }
+
+    /**
+     * (2.73) Every page in one PDF, A4, each drawn as a picture at 150 dpi (what Ink's brushes
+     * draw, pressure and all), to the file you picked. One page is in memory at a time.
+     */
+    fun savePdf(uri: Uri) {
+        val doc = _ui.value.doc ?: return
+        viewModelScope.launch {
+            val ok = withContext(Dispatchers.IO) {
+                runCatching {
+                    val pdf = android.graphics.pdf.PdfDocument()
+                    try {
+                        doc.pages.indices.forEach { i ->
+                            val page = pdf.startPage(android.graphics.pdf.PdfDocument.PageInfo.Builder(PDF_W, PDF_H, i + 1).create())
+                            val bitmap = InkPainter.picture(doc, i, PDF_PICTURE_WIDTH)
+                            if (bitmap != null) {
+                                try {
+                                    val dst = android.graphics.Rect(0, 0, PDF_W, PDF_H)
+                                    page.canvas.drawBitmap(bitmap, null, dst, android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG))
+                                } finally {
+                                    bitmap.recycle()
+                                }
+                            }
+                            pdf.finishPage(page)
+                        }
+                        context.contentResolver.openOutputStream(uri, "wt")?.use { pdf.writeTo(it) } != null
+                    } finally {
+                        pdf.close()
+                    }
+                }.getOrDefault(false)
+            }
+            _ui.update { it.copy(message = if (ok) "Saved as a PDF: ${doc.pages.size} ${if (doc.pages.size == 1) "page" else "pages"}." else "Couldn't save the PDF.") }
+        }
+    }
 
     /**
      * Reads the open page's writing with the photo reader (on the device, no download): neat
@@ -535,5 +690,10 @@ class NotepadViewModel @Inject constructor(
         private const val PICTURE_WIDTH = 2000
         private const val READ_WIDTH = 1600
         private const val CARD_CHARS = 16
+        private const val OPAQUE = -0x1000000
+        /** A PDF page: A4 in points; each page drawn at 150 dpi. */
+        private const val PDF_W = 595
+        private const val PDF_H = 842
+        private const val PDF_PICTURE_WIDTH = 1240
     }
 }

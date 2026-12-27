@@ -4,6 +4,35 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 2.73.0 — 2026-12-26
+
+**Drawing tools, and handwritten notes to your other devices**
+
+- **Send a handwritten note to another device:** in a handwritten note's ⋯ menu, **Send to
+  another device** opens the share sheet (Quick Share, Bluetooth, email, Drive…) with the note
+  as one `.slothnote` file, words, pages and layers included. **Save as a .slothnote file** puts
+  it where you pick. On the other device: **Notes › ⋯ › Import a handwritten note**. No pairing
+  and no Lobster needed, and it works between anyone's SlothLlama.
+  - The note arrives as a new note with its own ids, so it never replaces one there. Its words
+    are marked as from outside, like a shared page's. The file is read with every size checked.
+  - To keep all your handwritten notes the same on every device instead, **Devices in step**
+    (with Handwritten notes' pages on) still does that through the Lobster.
+- **Any colour:** past the six colours that suit any paper, a saturation and brightness square,
+  a hue bar, the hex and your last eight colours. Each tool keeps its own.
+- **Any width and see-through:** a width slider (0.3 to 4 times the tool's own) and an opacity
+  slider, with a preview line. The three size dots still work as before.
+- **Partial eraser:** the eraser now rubs out either whole strokes (as before) or only the part
+  it passes over, cutting a stroke in two. It has three sizes.
+- **Resize and turn a selection:** drag a corner to size it, or the round handle above to turn
+  it (it snaps to 15°). Flip it left to right or top to bottom, or move it to another layer.
+- **Hold to straighten:** hold the pen still at the end of a stroke and a line, box or oval
+  becomes a clean one. A line's end follows the pen until you lift it. Undo gives back the
+  stroke as you drew it.
+- **More ways to save a page:** a see-through PNG (no paper), SVG for the page (each layer a
+  group; lines evenly wide), and a PDF of every page.
+- Page sizes, guides, a photo layer to trace over, filled shapes, the eyedropper and pressure
+  settings come in 2.74.
+
 ## SlothLlama 2.72.0 — 2026-12-26
 
 **Layers in handwritten notes**

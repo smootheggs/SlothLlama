@@ -6,6 +6,7 @@ import app.localmind.assistant.domain.ink.InkRules
 import app.localmind.assistant.domain.ink.InkSize
 import app.localmind.assistant.domain.ink.InkTemplate
 import app.localmind.assistant.domain.ink.InkTool
+import app.localmind.assistant.domain.ink.InkTools
 import app.localmind.assistant.domain.ink.Paper
 import app.localmind.assistant.domain.ink.ShapeKind
 import app.localmind.assistant.domain.ink.TraceReadings
@@ -34,6 +35,34 @@ class NotepadPrefs @Inject constructor(@ApplicationContext context: Context) {
     fun size(tool: InkTool): InkSize = enumOr(prefs.getString("s.${tool.name}", null), InkSize.MEDIUM)
 
     fun setSize(tool: InkTool, s: InkSize) = prefs.edit().putString("s.${tool.name}", s.name).apply()
+
+    // (2.73) Each tool's own colour (0: its palette colour), width (a scale, 0.3 to 4) and
+    // see-through, the colours used last, and how the eraser works.
+
+    fun argb(tool: InkTool): Int = prefs.getInt("a.${tool.name}", 0)
+
+    fun setArgb(tool: InkTool, argb: Int) = prefs.edit().putInt("a.${tool.name}", argb).apply()
+
+    fun width(tool: InkTool): Float =
+        prefs.getFloat("w.${tool.name}", size(tool).scale).takeIf { it.isFinite() }?.coerceIn(InkTools.MIN_WIDTH, InkTools.MAX_WIDTH) ?: 1f
+
+    fun setWidth(tool: InkTool, w: Float) = prefs.edit().putFloat("w.${tool.name}", w.coerceIn(InkTools.MIN_WIDTH, InkTools.MAX_WIDTH)).apply()
+
+    fun opacity(tool: InkTool): Float = prefs.getFloat("o.${tool.name}", 1f).takeIf { it.isFinite() }?.coerceIn(MIN_OPACITY, 1f) ?: 1f
+
+    fun setOpacity(tool: InkTool, o: Float) = prefs.edit().putFloat("o.${tool.name}", o.coerceIn(MIN_OPACITY, 1f)).apply()
+
+    var recent: List<Int>
+        get() = prefs.getString(RECENT, "").orEmpty().split(',').mapNotNull { it.toLongOrNull(16)?.toInt() }.take(InkTools.MAX_RECENT)
+        set(v) = prefs.edit().putString(RECENT, v.take(InkTools.MAX_RECENT).joinToString(",") { Integer.toHexString(it) }).apply()
+
+    var eraseMode: InkTools.EraseMode
+        get() = enumOr(prefs.getString(ERASE_MODE, null), InkTools.EraseMode.WHOLE)
+        set(v) = prefs.edit().putString(ERASE_MODE, v.name).apply()
+
+    var eraserSize: InkTools.EraserSize
+        get() = enumOr(prefs.getString(ERASER_SIZE, null), InkTools.EraserSize.MEDIUM)
+        set(v) = prefs.edit().putString(ERASER_SIZE, v.name).apply()
 
     var shape: ShapeKind
         get() = enumOr(prefs.getString(SHAPE, null), ShapeKind.LINE)
@@ -85,5 +114,9 @@ class NotepadPrefs @Inject constructor(@ApplicationContext context: Context) {
         private const val TRACE_SQUARE = "trace_square"
         private const val TRACE_COUNT = "trace_count"
         private const val TRACE_READINGS = "trace_readings"
+        private const val RECENT = "recent_colours"
+        private const val ERASE_MODE = "erase_mode"
+        private const val ERASER_SIZE = "eraser_size"
+        const val MIN_OPACITY = 0.1f
     }
 }

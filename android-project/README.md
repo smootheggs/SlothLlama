@@ -1040,6 +1040,20 @@ Each test starts the whole app, so these tests run with 3 GB and a fresh JVM eve
   this version can't read (newer or damaged) is never written over: the note says why, backups
   carry a newer file as it is, and a backup may replace a damaged one, never a newer one.
   Tested in InkLayerUnitTests.
+  (2.73) **Drawing tools** (`InkTools`, `ui/ink/ColourSheet`): any colour (HSV square, hue bar,
+  hex, eight recent) as a stroke's own ARGB, a width scale (0.3 to 4) and opacity per tool
+  (`NotepadPrefs`); the eraser by **whole strokes** or **part** (`InkTools.erasePart` cuts a
+  stroke where the eraser's circle passes, a segment crossing it too), in three sizes; Select's
+  **handles** size (corners) and turn (the round one, snapping to 15°) about the box's centre, plus
+  flip and move to another layer; **hold to straighten** (600 ms still: `InkTools.straighten`
+  fits a line, box or oval, else nothing; two Undo steps). **Exports**: see-through PNG, SVG
+  (`InkSvg`, each shown layer a group at its opacity, polylines at each stroke's width) and PDF
+  (`PdfDocument`, every page as a 150 dpi picture). **Sending a note** (`InkShare`): a
+  `.slothnote` file ("SLNT", version, the note's words and times as JSON, then the pages as an
+  `InkCodec` file) to the share sheet through a FileProvider limited to `cache/shared` (not
+  exported; files there older than an hour are cleared) or to a file you pick; **Import a
+  handwritten note** reads one (at most 16 MB), checks it in full, gives it new ids and marks its
+  words as outside text. Tested in InkToolsUnitTests.
   (2.22) **Lines** (Paper → Lines): `InkTemplate` (a page stores its id; one this version doesn't
   know shows blank) laid out in page units by `InkTemplates` as lines, boxes, dots and labels with
   a weight (faint, line, strong, red accent, green) that `InkPainter` colours for light or dark
@@ -1264,7 +1278,12 @@ Each test starts the whole app, so these tests run with 3 GB and a fresh JVM eve
   anything else is dropped. A page leaves only as a PNG to a file you pick, and reading your
   writing happens on the device. (2.72) Layers in a file are checked too: 1 to 12 a page, ids
   plain and once only, names cut to 40 characters without control characters, opacity clamped,
-  and a stroke's layer must be one of its page's.
+  and a stroke's layer must be one of its page's. (2.73) A `.slothnote` file from anyone is
+  read the same way (its pages through `InkCodec`, its words capped at 20,000 characters without
+  control characters, its sizes checked to the byte), becomes a new note with ids of its own (it
+  can't replace one), and its words count as outside text. Sending one hands the share sheet a
+  single file from `cache/shared` through a FileProvider that isn't exported and reaches nothing
+  else.
 - **Outside text** (2.32). Text you didn't write (a page or findings the Lobster brought, a shared
   article, a file, a photo's text) is cleaned of what a reader can't see before it's kept or
   read: Unicode tag characters, zero-width and joiner characters, bidirectional overrides and

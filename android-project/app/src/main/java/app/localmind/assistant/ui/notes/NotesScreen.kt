@@ -52,6 +52,7 @@ import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.outlined.PictureInPictureAlt
 import androidx.compose.material.icons.outlined.PushPin
+import androidx.compose.material.icons.outlined.SaveAlt
 import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Share
@@ -129,6 +130,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.compose.ui.graphics.ImageBitmap
 import app.localmind.assistant.ui.ink.InkIcons
+import kotlinx.coroutines.launch
 import app.localmind.assistant.ui.ink.MenuRow
 import app.localmind.assistant.ui.ink.NotepadScreen
 import app.localmind.assistant.ui.ink.NotepadViewModel
@@ -179,6 +181,17 @@ fun NotesScreen(viewModel: NotesViewModel, onBack: () -> Unit, onRead: (String) 
             // No file picker on the device: nothing to do.
         }
     }
+    // (2.73) A handwritten note from another device, as a .slothnote file you pick.
+    val pickNoteFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        uri?.let(viewModel::importNote)
+    }
+    val importNote: () -> Unit = {
+        try {
+            pickNoteFile.launch(arrayOf("application/octet-stream", "*/*"))
+        } catch (e: ActivityNotFoundException) {
+            // No file picker on the device: nothing to do.
+        }
+    }
     val float = rememberFloatAsBubble(snackbar) { _, colors -> viewModel.floatNotes(colors) }
     val floatNotes: () -> Unit = { float(BubbleRules.TOOLKIT_ID) }
     // Leaving the app saves the open note at once, not a moment later.
@@ -201,7 +214,7 @@ fun NotesScreen(viewModel: NotesViewModel, onBack: () -> Unit, onRead: (String) 
             }
             wide -> Row(Modifier.fillMaxSize()) {
                 Column(Modifier.width(LIST_PANE).fillMaxHeight()) {
-                    NotesBar(viewModel, onBack = leave, onFloat = floatNotes, onExport = export, onWriteDown = writeDown, onRecord = { recordingOpen = true })
+                    NotesBar(viewModel, onBack = leave, onFloat = floatNotes, onExport = export, onWriteDown = writeDown, onRecord = { recordingOpen = true }, onImport = importNote)
                     WritingBar(viewModel)
                     RecordingBar(viewModel, onOpen = { recordingOpen = true })
                     NoteList(viewModel, selectedId = open?.id)
@@ -226,7 +239,7 @@ fun NotesScreen(viewModel: NotesViewModel, onBack: () -> Unit, onRead: (String) 
                 }
             }
             else -> Column(Modifier.fillMaxSize()) {
-                NotesBar(viewModel, onBack = leave, onFloat = floatNotes, onExport = export, onWriteDown = writeDown, onRecord = { recordingOpen = true })
+                NotesBar(viewModel, onBack = leave, onFloat = floatNotes, onExport = export, onWriteDown = writeDown, onRecord = { recordingOpen = true }, onImport = importNote)
                 WritingBar(viewModel)
                 RecordingBar(viewModel, onOpen = { recordingOpen = true })
                 NoteList(viewModel, selectedId = null)
@@ -239,7 +252,15 @@ fun NotesScreen(viewModel: NotesViewModel, onBack: () -> Unit, onRead: (String) 
 private val LIST_PANE = 400.dp
 
 @Composable
-private fun NotesBar(viewModel: NotesViewModel, onBack: () -> Unit, onFloat: () -> Unit, onExport: () -> Unit, onWriteDown: () -> Unit, onRecord: () -> Unit) {
+private fun NotesBar(
+    viewModel: NotesViewModel,
+    onBack: () -> Unit,
+    onFloat: () -> Unit,
+    onExport: () -> Unit,
+    onWriteDown: () -> Unit,
+    onRecord: () -> Unit,
+    onImport: () -> Unit
+) {
     var menu by remember { mutableStateOf(false) }
     val notes by viewModel.notes.collectAsStateWithLifecycle()
     SlothTopBar(
@@ -272,6 +293,12 @@ private fun NotesBar(viewModel: NotesViewModel, onBack: () -> Unit, onFloat: () 
                         text = { Text("Write down an audio file", color = P.Text) },
                         leadingIcon = { Icon(Icons.Outlined.GraphicEq, contentDescription = null, tint = P.Muted) },
                         onClick = { menu = false; onWriteDown() }
+                    )
+                    // (2.73) One sent from another device (a .slothnote file).
+                    DropdownMenuItem(
+                        text = { Text("Import a handwritten note", color = P.Text) },
+                        leadingIcon = { Icon(InkIcons.Pen, contentDescription = null, tint = P.Muted) },
+                        onClick = { menu = false; onImport() }
                     )
                 }
             }
@@ -461,6 +488,12 @@ private fun HandwrittenNote(note: Note, wide: Boolean, viewModel: NotesViewModel
     val notepad: NotepadViewModel = hiltViewModel()
     val stored by viewModel.notes.collectAsStateWithLifecycle()
     val saved = stored.any { it.id == note.id }
+    // (2.73) The note to another device: the share sheet, or a file you pick.
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val saveTo = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(app.localmind.assistant.domain.ink.InkShare.MIME)) { uri ->
+        uri?.let { viewModel.saveNoteFile(note, it) }
+    }
     NotepadScreen(
         vm = notepad,
         inkId = note.ink,
@@ -474,6 +507,28 @@ private fun HandwrittenNote(note: Note, wide: Boolean, viewModel: NotesViewModel
         onInked = viewModel::keepHandwritten,
         extraMenu = { dismiss ->
             if (saved) {
+                MenuRow(Icons.Outlined.Share, "Send to another device") {
+                    dismiss()
+                    notepad.flush()
+                    scope.launch {
+                        viewModel.shareIntent(note)?.let { intent ->
+                            try {
+                                context.startActivity(intent)
+                            } catch (e: ActivityNotFoundException) {
+                                // Nothing on the device can take a file.
+                            }
+                        }
+                    }
+                }
+                MenuRow(Icons.Outlined.SaveAlt, "Save as a .slothnote file") {
+                    dismiss()
+                    notepad.flush()
+                    try {
+                        saveTo.launch(viewModel.noteFileName(note))
+                    } catch (e: ActivityNotFoundException) {
+                        // No file picker on the device: nothing to do.
+                    }
+                }
                 MenuRow(Icons.Outlined.PushPin, if (note.pinned) "Unpin" else "Pin to the top") { dismiss(); viewModel.togglePin() }
                 MenuRow(Icons.Outlined.DeleteOutline, "Delete the note") { dismiss(); viewModel.delete() }
             }

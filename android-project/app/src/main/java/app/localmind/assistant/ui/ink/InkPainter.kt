@@ -162,7 +162,7 @@ object InkPainter {
      * Page [index] of [doc] as a picture [widthPx] wide. [forReading]: black strokes on white with
      * no paper lines or highlighting, which is what the text reader reads best.
      */
-    fun picture(doc: InkDoc, index: Int, widthPx: Int, forReading: Boolean = false): Bitmap? {
+    fun picture(doc: InkDoc, index: Int, widthPx: Int, forReading: Boolean = false, clear: Boolean = false): Bitmap? {
         val page = doc.pages.getOrNull(index) ?: return null
         val w = widthPx.coerceIn(64, 4000)
         val scale = w / InkRules.PAGE_W
@@ -173,10 +173,11 @@ object InkPainter {
         canvas.concat(m)
         val paperArgb = if (forReading) WHITE else InkRules.paperArgb(doc)
         val dark = !forReading && InkRules.isDark(paperArgb)
-        if (forReading) {
-            canvas.drawColor(WHITE)
-        } else {
-            drawPaper(canvas, paperArgb, page, dark, scale)
+        when {
+            forReading -> canvas.drawColor(WHITE)
+            // (2.73) See-through: no paper or printed lines, only the writing (inked for this paper).
+            clear -> Unit
+            else -> drawPaper(canvas, paperArgb, page, dark, scale)
         }
         val renderer = CanvasStrokeRenderer.create()
         // (2.72) Layer by layer; for reading, every shown layer in plain black, as one.
