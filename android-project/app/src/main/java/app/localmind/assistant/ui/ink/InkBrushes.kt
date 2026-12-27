@@ -19,6 +19,12 @@ import kotlin.math.roundToInt
  * ([Stroke], what's drawn). Ink 1.0's stock brushes: the pressure pen (Pen, and Brush at a broad
  * width, which tapers with pressure), the marker (Marker and Shapes, and Pencil, thinner and a
  * little see-through) and the highlighter (see-through, and its own overlaps don't darken).
+ *
+ * (2.77.1) The pressure pen answers to pressure and to speed. A finger has no pressure, so speed
+ * alone set its width: a quick back-and-forth thinned to slivers and bulged at each turn (fins
+ * that fade at their ends), worst at Brush's broad width. Pen and Brush now use it only for a
+ * stylus (a stroke with pressure); a finger's stroke is the marker's even line, as drawn and as
+ * drawn again.
  */
 object InkBrushes {
     /** How closely a stroke's outline follows the points, in page units. */
@@ -32,9 +38,9 @@ object InkBrushes {
      * The brush for [tool] in [argb] at [size]. (2.72) The tool's own see-through (pencil,
      * highlighter), the colour's alpha and the stroke's [opacity] multiply.
      */
-    fun brush(tool: InkTool, argb: Int, size: Float, opacity: Float = 1f): Brush {
+    fun brush(tool: InkTool, argb: Int, size: Float, opacity: Float = 1f, stylus: Boolean = true): Brush {
         val family = when (tool) {
-            InkTool.PEN, InkTool.BRUSH -> pen
+            InkTool.PEN, InkTool.BRUSH -> if (stylus) pen else marker
             InkTool.HIGHLIGHTER -> highlighter
             else -> marker
         }
@@ -47,9 +53,12 @@ object InkBrushes {
         return Brush.createWithColorIntArgb(family, withAlpha(argb, alpha), size, EPSILON)
     }
 
-    /** [s]'s brush: its own colour when it has one, else its palette colour for this paper. */
-    fun brushFor(s: InkStroke, darkPaper: Boolean): Brush =
-        brush(s.tool, if (s.argb != 0) s.argb else InkRules.inkArgb(s.colour, darkPaper), s.size, s.opacity)
+    /**
+     * [s]'s brush: its own colour when it has one, else its palette colour for this paper.
+     * [stylus]: written with a pen (a finished stroke tells by its pressure; one being started is told).
+     */
+    fun brushFor(s: InkStroke, darkPaper: Boolean, stylus: Boolean = s.points.isEmpty() || s.points.all { it.pressure >= 0f }): Brush =
+        brush(s.tool, if (s.argb != 0) s.argb else InkRules.inkArgb(s.colour, darkPaper), s.size, s.opacity, stylus)
 
     private fun withAlpha(argb: Int, alpha: Int): Int = (argb and 0x00FFFFFF) or (alpha shl 24)
 
@@ -71,7 +80,7 @@ object InkBrushes {
                 orientationRadians = if (hasOrientation) p.orientation else StrokeInput.NO_ORIENTATION
             )
         }
-        Stroke(brushFor(s, darkPaper), batch)
+        Stroke(brushFor(s, darkPaper, stylus = hasPressure), batch)
     }.getOrNull()
 
     /** A stroke Ink drew, as the notepad keeps it: [meta]'s tool, colour and width with Ink's points. */

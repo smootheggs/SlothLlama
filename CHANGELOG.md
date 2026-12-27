@@ -4,6 +4,17 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 2.77.1 — 2026-12-26
+
+- **Fixed: Pen and Brush with a finger.** Ink's pressure pen answers to pressure and to speed,
+  and a finger has no pressure, so speed alone set the width: a quick back-and-forth thinned to
+  slivers and bulged at each turn, in fins that faded at their ends (worst with Brush, which is
+  broad). Pen and Brush keep the pressure pen for a stylus; a finger now draws the marker's even
+  line, live and when the page is drawn again. Strokes a finger drew before draw evenly now too;
+  nothing saved changes.
+- **Fixed: the notepad's top bar on a phone upright** ran under the status bar (the clock over
+  the title). It now sits below it, as every other page's bar does; on a tablet nothing moves.
+
 ## SlothLlama 2.77.0 — 2026-12-26
 
 **The notepad on a phone, Writing's full screen, and Writing's page colours**

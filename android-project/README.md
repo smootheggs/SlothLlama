@@ -1086,6 +1086,9 @@ Each test starts the whole app, so these tests run with 3 GB and a fresh JVM eve
   exported; files there older than an hour are cleared) or to a file you pick; **Import a
   handwritten note** reads one (at most 16 MB), checks it in full, gives it new ids and marks its
   words as outside text. Tested in InkToolsUnitTests.
+  (2.77.1) Pen and Brush use Ink's pressure pen (pressure- and speed-sensitive) only for a stylus;
+  a finger's stroke (no pressure) gets the marker's even line, live and when redrawn
+  (`InkBrushes.brush(…, stylus)`). The notepad's bar pads itself below the status bar.
   (2.77) On a narrow screen (under 640 dp) the row under the page drops the size dots (they're in
   the colour and width button) and shows the finger switch as its icon; every text in that row is
   one line, so nothing can wrap it taller.

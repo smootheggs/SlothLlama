@@ -354,7 +354,8 @@ class InkSurface(context: Context) : FrameLayout(context) {
                     inProgress.startStroke(
                         event = ev,
                         pointerId = pid,
-                        brush = InkBrushes.brushFor(meta, dark),
+                        // (2.77.1) The pressure pen for a pen only: a finger gets an even line.
+                        brush = InkBrushes.brushFor(meta, dark, stylus = type == MotionEvent.TOOL_TYPE_STYLUS),
                         motionEventToWorldTransform = Matrix(viewToWorld),
                         strokeToWorldTransform = Matrix()
                     )

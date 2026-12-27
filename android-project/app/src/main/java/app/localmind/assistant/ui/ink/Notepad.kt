@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
@@ -418,7 +419,10 @@ private fun NotepadBar(
     extraMenu: @Composable ColumnScope.(dismiss: () -> Unit) -> Unit
 ) {
     var menu by remember { mutableStateOf(false) }
-    Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+    // (2.77.1) Below the status bar, as SlothTopBar is (Material's top bar pads itself; this Row
+    // didn't, so on a phone upright the title ran under the clock). Beside the rail the page's
+    // sheet has already padded and used up the inset, so this adds nothing there.
+    Row(Modifier.fillMaxWidth().statusBarsPadding().heightIn(min = 64.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = onClose) {
             if (closeIsBack) Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back to notes", tint = P.Text)
             else Icon(Icons.Outlined.Close, contentDescription = "Close the note", tint = P.Text)
