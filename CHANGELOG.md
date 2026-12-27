@@ -259,6 +259,18 @@ newest five releases of each app).
 - **The notepad on a phone**: the tools fold into one button (the tool in hand ▾) that opens
   them in a row, in the bubble's Write tab too; the ink dot has a lighter ring so black ink shows.
 
+## SlothLobster 1.46.3 — 2026-12-27
+
+**Fixed: the Lobster stopped a few seconds after opening**
+
+- **The crash**: the reader that makes a story's clean text couldn't load on Android. One of its
+  patterns (for the classes a stylesheet hides, since 1.42) ended in a bare `}`, which Android's
+  pattern engine refuses though the tests' Java takes it. So the first story read clean (a
+  language corner, the paper) stopped the whole app. The `}` is escaped now, and the pattern
+  matches exactly as before.
+- **It can't come back unnoticed**: SlothLlama's check for such patterns now runs over the
+  Lobster's code on every build, and stops the build if it finds one.
+
 ## SlothLobster 1.46.2 — 2026-12-27
 
 - **A Deck tile with something new has a faint coral edge** (a catch brought back today, a watch

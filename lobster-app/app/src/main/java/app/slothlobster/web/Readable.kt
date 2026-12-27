@@ -70,7 +70,10 @@ object Readable {
     private val HIDDEN_CLASS_NAMES = listOf("sr-only", "visually-hidden", "visuallyhidden", "screen-reader-text", "a11y-hidden", "u-hidden", "is-hidden", "d-none")
     private const val MAX_HIDDEN_CLASSES = 200
     private val SAFE_CLASS = Regex("[A-Za-z_][A-Za-z0-9_-]{0,63}")
-    private val RULE = Regex("([^{}]{1,500})\\{([^{}]{0,2000})}")
+    // (1.46.3) The closing brace escaped: Android's ICU regex engine rejects a bare }, which the
+    // JVM (and so the unit tests) accepts. Unescaped, Readable couldn't load on a device, and the
+    // first story read clean took the whole Lobster down (1.42 to 1.46.2).
+    private val RULE = Regex("([^{}]{1,500})\\{([^{}]{0,2000})\\}")
 
     /**
      * (1.42) The classes a stylesheet hides: rules whose selector is a single class (".x",

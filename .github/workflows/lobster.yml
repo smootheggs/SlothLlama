@@ -11,6 +11,7 @@ on:
       - "lobster-app/**"
       - ".github/workflows/lobster.yml"
       - ".github/scripts/apk_check.py"
+      - "android-project/scripts/check-regex.pl"
   workflow_dispatch:
     inputs:
       # (2.27) The way out if the screen check itself is ever wrong: run the workflow by hand from
@@ -86,6 +87,12 @@ jobs:
             echo "::warning::SharedLook.kt differs between the apps"
             exit 1
           fi
+
+      # (1.46.3) Regexes Android's ICU engine rejects though the JVM takes them (a bare { or }):
+      # SlothLlama's check, run over the Lobster too. It stops the build: such a regex crashes
+      # the app the moment its class loads.
+      - name: Check every regex compiles on Android
+        run: perl android-project/scripts/check-regex.pl $(grep -rlE "Regex\(" --include=*.kt lobster-app/app/src)
 
       # (Lobster 1.35) Unsigned: the key lives only in the protected "release" environment.
       - name: Build APK (release, unsigned)

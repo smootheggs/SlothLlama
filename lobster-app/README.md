@@ -251,6 +251,9 @@ New in 1.3:
 
 New in 1.2:
 
+- (1.46.3) **Regexes are checked for Android**: CI runs `android-project/scripts/check-regex.pl`
+  over the Lobster (a bare `{` or `}` the JVM takes but Android's ICU engine refuses fails the
+  build). 1.42 to 1.46.2 crashed on `Readable`'s stylesheet rule for this reason.
 - (1.46.1) **The crash page**: after a crash, the next start opens on `ui/CrashFirst` (the error,
   Copy, Open the Lobster, Close) before the view model or any screen is made
   (`Diagnostics.unseen` / `markSeen`, the newest crash time kept in the `diagnostics` prefs).
