@@ -33,8 +33,12 @@ enum class WriteSize(val label: String, val scale: Float) { S("S", 0.88f), M("M"
 /** The space between lines, as a multiple of the text's size. */
 enum class WriteSpacing(val label: String, val lineHeight: Float) { SNUG("Snug", 1.35f), EASY("Easy", 1.6f), AIRY("Airy", 1.9f) }
 
-/** How wide the column of text runs at most, in dp (a phone is narrower anyway). */
-enum class WriteWidth(val label: String, val dp: Int) { NARROW("Narrow", 560), BOOK("Book", 720), WIDE("Wide", 960) }
+/**
+ * How wide the column of text runs at most, in dp (a phone is narrower anyway). (2.82) Book is
+ * 640: with the side padding, about 65 characters a line at the middle size, a book's measure
+ * (it was 720, nearer 80).
+ */
+enum class WriteWidth(val label: String, val dp: Int) { NARROW("Narrow", 560), BOOK("Book", 640), WIDE("Wide", 960) }
 
 data class WriteLook(
     val font: WriteFont = WriteFont.DEFAULT,

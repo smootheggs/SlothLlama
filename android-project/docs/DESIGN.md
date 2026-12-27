@@ -32,6 +32,10 @@ The rules the Home, Personas, Lobster, SlothDesk and SlothBooks pages follow. Ke
 
 ## Navigation and chips
 
+- (2.82) **Status bar icons**: a page with colours of its own (Atlas's White and Paper, the
+  Reader's white page) sets them only where it is under the status bar, a phone held upright
+  (`PageStatusBar`). Beside the rail the status bar is over the app's canvas, so they stay the app's.
+
 - Tabs (SlothDesk's Strategies / Ideas / Calculators) are plain text with a short moss underline:
   navigation is quieter than any button.
 - Two chip styles only: quiet chips (outlined, soft moss when picked) for filters and choices,
@@ -41,30 +45,26 @@ The rules the Home, Personas, Lobster, SlothDesk and SlothBooks pages follow. Ke
 
 ## Home
 
-Home is one page upright and two pages sideways (the tablet in landscape, an open foldable held
-sideways: from 720 dp wide when wider than tall). Each page is one screen tall; its sections
-spread over the height, 20–48 dp apart, and the page scrolls only if they can't fit.
+(1.74, as it is in 2.82; the pages from 1.34 to 1.44, with a quiet row along the foot, are gone.)
+Home is one page upright and two pages sideways (from 720 dp wide when wider than tall). Each
+page's sections spread over the height, 20–48 dp apart, and scroll only if they can't fit.
 
-- **Left page, you** (1.44): the hello with its status line, Continue and New chat,
-  **Favourites** (a chip per favourite persona, + to choose them in Personas), **Learn** (the
-  week's practice dots and the word tools as quiet links) and **A little Chinese**.
-- **Right page, places**: **Know** (Library, News, Atlas, Later) and **Weigh** (Markets and
-  Sports), with taller tiles. Neither page scrolls.
-- **The quiet row** runs under both pages, the full width, so its links fit on one line with
-  their names: Chats, Personas, Models, Notes, the Lobster, Ourjong, Arrange. (Until
-  1.44 it shared the right page and wrapped onto two lines.)
-- **Names**: plain on Home, the rooms' own inside. Library opens SlothBooks (and What the llama
+- **Upright**: the date, the hello with its status line, New chat ("Ask anything") with your last
+  chats (two on a phone, three beside it on a tablet), **Today**, the day's Chinese,
+  **Favourites**, **Pinned**.
+- **Sideways**: you on the left (the hello, chats, favourites, the day's Chinese), Today and
+  Pinned on the right, a hairline between them.
+- **Today fills itself** with the tiles that need you, from Learn, Know, The world and your
+  tools; Pinned holds the tiles you chose. Edit shows only what can be arranged.
+- **A place lights up when it needs you.** Unread news puts a moss count on The Sloth Express's
+  icon and a moss outline round it; a catch does the same in coral on SlothLobster; cards due
+  turn Flashcards moss; tickets to mark or ideas to review turn SlothDesk's line moss; (2.82) old
+  prices turn it amber, without lighting the tile. Calm things share one quiet line under the
+  hello, with a red dot when the backup failed.
+- **Names**: plain on tiles, the rooms' own inside. Library opens SlothBooks (and What the llama
   reads, its last tab); News opens The Sloth Express; Markets opens SlothDesk.
-- Upright, the same sections in that order on one page; the word sits beside the idiom when
-  there's room.
-- **A place lights up when it needs you; nothing shows twice.** Unread news puts a moss count on
-  The Sloth Express's icon and a moss outline round it; a catch does the same in coral on
-  SlothLobster; cards due turn Flashcards moss; tickets to mark or ideas to review turn SlothDesk's
-  line moss. Calm things (backup saved, nothing new from the Lobster) share one quiet line under
-  the hello, with a red dot when the backup failed.
-- **Arrange** is tap to swap: tap a tile, then the one to trade places with, in the same
-  section (Favourites, Know or Do). Tiles go dashed while arranging and the picked one turns
-  soft moss. The order is saved; a new tile keeps its place after the saved ones.
+- **Known gap**: a pinned tile that needs you shows in Today as well. The Home redesign (mockups
+  in 2.82's batch) settles it.
 
 ## Colour
 
@@ -96,16 +96,6 @@ description of what the tile is.
 
 The sloth on its llama for SlothLlama; coral for the Lobster. Small touches (a coffee, a lantern,
 sleepy z's) are decoration: hidden from TalkBack and switchable in Settings → Home.
-
-## Home, kept to one screen
-
-- No Today row (1.34): what needs you lights up its own tile instead (see Home above), and the
-  calm things are one line under the hello.
-- Know and Do are one row each: up to four tiles when each still gets 120 dp. The icon sits beside
-  the name whenever every name fits, at equal widths or, failing that, widths that follow the
-  names; only then does it go above. Know: Library, News (no line under it: its unread count
-  rides on the icon), Atlas, Later. Notes joined Chats, Personas and Models in the quiet row at
-  the bottom. The day's Chinese may still scroll; that's allowed.
 
 ## The Sloth Express
 
@@ -213,9 +203,10 @@ sleepy z's) are decoration: hidden from TalkBack and switchable in Settings → 
 
 ## Music
 
-- One page under Learn with six tabs as pills: Tuner, Metronome, Chords, Scales, Songbook, Ear.
+- One page under Learn with six tabs: Tuner, Metronome, Chords, Scales, Songbook, Ear. (2.82) They
+  are the page's tabs (plain words, the moss underline), so pills are left for the choices inside.
   Each tab is a few cards; the big number (the note, the tempo) is serif, moss when it's right.
-- The tuner's needle: ticks every 5 cents, the centre in moss; the needle's bar is amber when off
+- The tuner's needle: ticks every 5 cents (in the faint grey, for contrast), the centre in moss; the needle's bar is amber when off
   and moss within 5 cents. The words say which way to go ("tighten a little", "push the mouthpiece
   in"), never just a number.
 - Chord boxes are drawn from the shape (strings up, frets across, × and ○ above the nut, the fret

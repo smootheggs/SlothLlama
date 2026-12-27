@@ -104,20 +104,43 @@ class ReaderViewModel @Inject constructor(
     /** Text size, 0.8× to 1.8×. */
     val scale: StateFlow<Float> = _scale.asStateFlow()
 
-    private val _whitePage = MutableStateFlow(prefs.getBoolean(KEY_WHITE, false))
-    /** Read on a white page (the rest of the app stays as it is). */
-    val whitePage: StateFlow<Boolean> = _whitePage.asStateFlow()
+    private val _page = MutableStateFlow(pageFrom(prefs))
+    /**
+     * (2.82) The page's colour (the rest of the app stays as it is): as the app, white, cream or
+     * black, as Write's. Until 2.82 white or the app's; a white page carries over.
+     */
+    val page: StateFlow<app.localmind.assistant.ui.common.PageTone> = _page.asStateFlow()
 
-    fun toggleWhitePage() {
-        val v = !_whitePage.value
-        _whitePage.value = v
-        prefs.edit().putBoolean(KEY_WHITE, v).apply()
+    fun setPage(tone: app.localmind.assistant.ui.common.PageTone) {
+        _page.value = tone
+        prefs.edit().putString(KEY_PAGE, tone.name).apply()
     }
+
+    private val _width = MutableStateFlow(widthFrom(prefs))
+    /**
+     * (2.82) How wide the text runs at most, Write's three measures (Book, about 65 characters a
+     * line, to start); it grows with the text size, so a line holds about as many words at any size.
+     */
+    val width: StateFlow<app.localmind.assistant.domain.write.WriteWidth> = _width.asStateFlow()
+
+    fun setWidth(w: app.localmind.assistant.domain.write.WriteWidth) {
+        _width.value = w
+        prefs.edit().putString(KEY_WIDTH, w.name).apply()
+    }
+
+    private fun pageFrom(p: SharedPreferences): app.localmind.assistant.ui.common.PageTone =
+        app.localmind.assistant.ui.common.PageTone.of(p.getString(KEY_PAGE, null))
+            ?: if (p.getBoolean(KEY_WHITE, false)) app.localmind.assistant.ui.common.PageTone.WHITE else app.localmind.assistant.ui.common.PageTone.APP
+
+    private fun widthFrom(p: SharedPreferences): app.localmind.assistant.domain.write.WriteWidth =
+        app.localmind.assistant.domain.write.WriteWidth.entries.firstOrNull { it.name == p.getString(KEY_WIDTH, null) }
+            ?: app.localmind.assistant.domain.write.WriteWidth.BOOK
 
     // Two readers share these settings (the Reader and the Express's own), so a change in one shows in the other.
     private val prefsListener = SharedPreferences.OnSharedPreferenceChangeListener { p, key ->
         when (key) {
-            KEY_WHITE -> _whitePage.value = p.getBoolean(KEY_WHITE, false)
+            KEY_WHITE, KEY_PAGE -> _page.value = pageFrom(p)
+            KEY_WIDTH -> _width.value = widthFrom(p)
             KEY_SCALE -> _scale.value = p.getFloat(KEY_SCALE, 1f).coerceIn(MIN_SCALE, MAX_SCALE)
         }
     }
@@ -511,7 +534,10 @@ class ReaderViewModel @Inject constructor(
     companion object {
         private const val PREFS = "reader"
         private const val KEY_SCALE = "scale"
+        /** Before 2.82: white or not. Read once, for a page with no [KEY_PAGE] yet. */
         private const val KEY_WHITE = "white_page"
+        private const val KEY_PAGE = "reader_page"
+        private const val KEY_WIDTH = "reader_width"
         private const val KEY_RECENT = "recent"
         private const val POS = "pos:"
         private const val STEP = 0.1f

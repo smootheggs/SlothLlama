@@ -1,5 +1,6 @@
 package app.localmind.assistant.ui.music
 
+import app.localmind.assistant.ui.common.SlothButton
 import app.localmind.assistant.ui.theme.SlothShapes
 import androidx.compose.ui.semantics.Role
 import android.Manifest
@@ -11,7 +12,6 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -65,6 +65,7 @@ import app.localmind.assistant.domain.music.Heard
 import app.localmind.assistant.domain.music.Horn
 import app.localmind.assistant.domain.music.Music
 import app.localmind.assistant.ui.common.ChoicePill
+import app.localmind.assistant.ui.common.SlothTabs
 import app.localmind.assistant.ui.common.SlothTopBar
 import app.localmind.assistant.ui.common.SmallLabel
 import app.localmind.assistant.ui.theme.SlothFonts
@@ -75,7 +76,7 @@ import kotlin.math.roundToInt
 /**
  * Music, under Learn: a tuner (guitar tunings, chromatic, and saxophones' written notes), a
  * metronome with a speed trainer, chords and their shapes, scales on the neck, your songbook,
- * and ear training. Everything is played and heard on the tablet.
+ * and ear training. Everything is played and heard on this device.
  */
 @Composable
 fun MusicScreen(viewModel: MusicViewModel, onBack: () -> Unit) {
@@ -92,13 +93,13 @@ fun MusicScreen(viewModel: MusicViewModel, onBack: () -> Unit) {
         }
     }
     Column(Modifier.fillMaxSize().background(P.Canvas)) {
-        SlothTopBar(title = "Music", subtitle = "Played and heard on the tablet", onBack = onBack)
-        Row(
-            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 10.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            MusicTab.entries.forEach { t -> ChoicePill(t.label, tab == t, { viewModel.showTab(t) }) }
-        }
+        SlothTopBar(title = "Music", subtitle = "Played and heard on this device", onBack = onBack)
+        // (2.82) The six parts are the page's tabs: plain words with the moss underline, as
+        // SlothDesk's, so they no longer look like the choices (tunings, tempos) inside them.
+        SlothTabs(
+            items = MusicTab.entries.map { it.label }, chosen = tab.ordinal,
+            modifier = Modifier.padding(horizontal = 16.dp).padding(top = 4.dp)
+        ) { viewModel.showTab(MusicTab.entries[it]) }
         val scroll = rememberScrollState()
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
             Column(
@@ -193,9 +194,12 @@ private fun TunerTab(vm: MusicViewModel) {
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("A4 = $a4 Hz", color = P.Text, fontSize = 15.sp, modifier = Modifier.weight(1f))
-            TextButton(onClick = { vm.setA4(a4 - 1) }) { Text("−1", color = P.Accent) }
-            TextButton(onClick = { vm.setA4(440) }) { Text("440", color = P.Muted) }
-            TextButton(onClick = { vm.setA4(a4 + 1) }) { Text("+1", color = P.Accent) }
+            // (2.82) Outlined, so each reads as a button and is easy to hit.
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                SlothButton("−1", modifier = Modifier.semantics { contentDescription = "A4 down 1 hertz" }) { vm.setA4(a4 - 1) }
+                SlothButton("440", modifier = Modifier.semantics { contentDescription = "A4 back to 440 hertz" }) { vm.setA4(440) }
+                SlothButton("+1", modifier = Modifier.semantics { contentDescription = "A4 up 1 hertz" }) { vm.setA4(a4 + 1) }
+            }
         }
     }
 }
@@ -205,7 +209,8 @@ private fun TunerTab(vm: MusicViewModel) {
 private fun NoteReadout(heard: Heard?, horn: Horn, strings: List<Int>?) {
     val accent = P.Accent
     val warn = P.Warning
-    val tick = P.BorderStrong
+    // (2.82) The faint grey, not the border's: the ticks are read, so they need the contrast.
+    val tick = P.Faint
     val text = P.Text
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         if (heard == null) {

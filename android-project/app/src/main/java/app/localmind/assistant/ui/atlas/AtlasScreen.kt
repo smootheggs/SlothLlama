@@ -42,7 +42,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -56,7 +55,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -64,7 +62,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.localmind.assistant.data.atlas.AtlasWorld
 import app.localmind.assistant.domain.atlas.AtlasCountry
@@ -145,15 +142,9 @@ fun AtlasScreen(
         AtlasStyle.WHITE -> LightColors
         AtlasStyle.PAPER -> PaperColors
     }
-    // The status bar's icons follow the page: dark on White and Paper.
-    val view = LocalView.current
-    DisposableEffect(prefs.style, outer.isDark) {
-        val window = (view.context as? android.app.Activity)?.window
-        val bars = window?.let { WindowInsetsControllerCompat(it, view) }
-        val before = bars?.isAppearanceLightStatusBars
-        bars?.isAppearanceLightStatusBars = !colors.isDark
-        onDispose { if (before != null) bars?.isAppearanceLightStatusBars = before }
-    }
+    // The status bar's icons follow the page (dark on White and Paper), where the page is
+    // under the status bar; beside the rail they stay the app's (2.82).
+    app.localmind.assistant.ui.common.PageStatusBar(pageIsLight = !colors.isDark)
     SlothTheme(colors) {
         AtlasContent(viewModel, onBack, mapColors = MapColors.of(prefs.style), onWikipedia = onWikipedia)
     }

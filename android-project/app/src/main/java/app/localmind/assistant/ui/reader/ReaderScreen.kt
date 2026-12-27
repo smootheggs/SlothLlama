@@ -1,5 +1,9 @@
 package app.localmind.assistant.ui.reader
 
+import app.localmind.assistant.ui.theme.SlothType
+import androidx.compose.ui.semantics.selected
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.material.icons.outlined.Check
 import app.localmind.assistant.ui.theme.SlothShapes
 import app.localmind.assistant.domain.edition.Editions
 import app.localmind.assistant.domain.persona.BuiltInPersonas
@@ -89,12 +93,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import app.localmind.assistant.ui.theme.LocalSlothColors
-import app.localmind.assistant.ui.theme.LightColors
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.core.view.WindowInsetsControllerCompat
-import androidx.compose.ui.platform.LocalView
-import androidx.compose.material.icons.outlined.LightMode
-import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLayoutResult
@@ -146,7 +145,7 @@ fun ReaderScreen(
     val doc by viewModel.doc.collectAsStateWithLifecycle()
     val loading by viewModel.loading.collectAsStateWithLifecycle()
     val message by viewModel.message.collectAsStateWithLifecycle()
-    val white by viewModel.whitePage.collectAsStateWithLifecycle()
+    val page by viewModel.page.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     // Opened from the shelf (not from the Lobster page or the library): Back returns to the shelf.
     var viaShelf by rememberSaveable { mutableStateOf(false) }
@@ -158,7 +157,7 @@ fun ReaderScreen(
         }
     }
 
-    WhitePage(white, statusBar = true) {
+    ReaderPage(page, statusBar = true) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val wide = room().wide
             // A very large screen lying sideways (1.54) asks about the text beside it. (Worked
@@ -246,32 +245,15 @@ fun ReaderScreen(
  * beside the Express leaves the status bar to the paper.
  */
 @Composable
-internal fun WhitePage(white: Boolean, statusBar: Boolean, content: @Composable BoxScope.() -> Unit) {
-    val outer = LocalSlothColors.current
-    if (statusBar) {
-        val view = LocalView.current
-        DisposableEffect(white, outer.isDark) {
-            val window = view.context.findActivity()?.window
-            val bars = window?.let { WindowInsetsControllerCompat(it, view) }
-            val before = bars?.isAppearanceLightStatusBars
-            bars?.isAppearanceLightStatusBars = white || !outer.isDark
-            onDispose { if (before != null) bars?.isAppearanceLightStatusBars = before }
-        }
-    }
-    CompositionLocalProvider(LocalSlothColors provides if (white) LightColors else outer) {
+internal fun ReaderPage(page: app.localmind.assistant.ui.common.PageTone, statusBar: Boolean, content: @Composable BoxScope.() -> Unit) {
+    val colors = page.colors() ?: LocalSlothColors.current
+    // (2.82) Where the page is under the status bar; beside the rail the icons stay the app's.
+    app.localmind.assistant.ui.common.PageStatusBar(pageIsLight = !colors.isDark, enabled = statusBar)
+    CompositionLocalProvider(LocalSlothColors provides colors) {
         Box(Modifier.fillMaxSize().background(P.Canvas), content = content)
     }
 }
 
-/** The activity behind a context, if there is one. */
-private fun android.content.Context.findActivity(): android.app.Activity? {
-    var c: android.content.Context? = this
-    while (c is android.content.ContextWrapper) {
-        if (c is android.app.Activity) return c
-        c = c.baseContext
-    }
-    return null
-}
 
 // --- the shelf ---
 
@@ -419,8 +401,8 @@ internal fun Reading(
     initialFind: String = ""
 ) {
     // The page's own colours, wherever it's shown: on the Reader screen and in the Express alike.
-    val white by viewModel.whitePage.collectAsStateWithLifecycle()
-    WhitePage(white, statusBar = topOfScreen) {
+    val page by viewModel.page.collectAsStateWithLifecycle()
+    ReaderPage(page, statusBar = topOfScreen) {
         ReadingPage(viewModel, doc, onBack, onCatchToLibrary, onCatchToNotes, onCatchDismiss, onPlace, onOpenPage, onWikiLink, wikiTop, initialFind)
     }
 }
@@ -544,19 +526,15 @@ private fun ReadingPage(
                 }) {
                     Icon(Icons.Outlined.Headphones, contentDescription = if (listening) "Stop reading aloud" else "Read aloud", tint = if (listening) P.Accent else P.Muted)
                 }
-                val white by viewModel.whitePage.collectAsStateWithLifecycle()
-                if (phone) {
-                    PageMenu(
-                        white = white, canSmaller = scale > ReaderViewModel.MIN_SCALE, canBigger = scale < ReaderViewModel.MAX_SCALE,
-                        onWhite = viewModel::toggleWhitePage, onSmaller = viewModel::smaller, onBigger = viewModel::bigger
-                    )
-                } else {
-                    IconButton(onClick = viewModel::toggleWhitePage) {
-                        Icon(
-                            if (white) Icons.Outlined.DarkMode else Icons.Outlined.LightMode,
-                            contentDescription = if (white) "Black page" else "White page", tint = P.Muted
-                        )
-                    }
+                val page by viewModel.page.collectAsStateWithLifecycle()
+                val width by viewModel.width.collectAsStateWithLifecycle()
+                // (2.82) The page's colour and width (and, on a phone, the text size) in one menu.
+                PageMenu(
+                    page = page, width = width, sizes = phone,
+                    canSmaller = scale > ReaderViewModel.MIN_SCALE, canBigger = scale < ReaderViewModel.MAX_SCALE,
+                    onPage = viewModel::setPage, onWidth = viewModel::setWidth, onSmaller = viewModel::smaller, onBigger = viewModel::bigger
+                )
+                if (!phone) {
                     SizeButton("A−", enabled = scale > ReaderViewModel.MIN_SCALE) { viewModel.smaller() }
                     SizeButton("A+", enabled = scale < ReaderViewModel.MAX_SCALE) { viewModel.bigger() }
                 }
@@ -600,15 +578,18 @@ private fun ReadingPage(
                 }
             }
         }
-        HorizontalDivider(color = P.Border)
+        // (2.82) The line under the bar fills with moss as you read: how far through you are.
+        ReadingProgress(list)
 
         // (1.99) A Wikipedia article on a wide page keeps its contents beside it.
         val rail = wiki && roomForRail && heads.size >= 3
         Row(Modifier.weight(1f).fillMaxWidth()) {
         Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.TopCenter) {
+            // (2.82) The measure you chose, grown with the text so a line holds as many words.
+            val measure by viewModel.width.collectAsStateWithLifecycle()
             LazyColumn(
                 state = list,
-                modifier = Modifier.widthIn(max = 720.dp).fillMaxSize(),
+                modifier = Modifier.widthIn(max = (measure.dp * scale).dp).fillMaxSize(),
                 contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 48.dp),
                 verticalArrangement = Arrangement.spacedBy((12 * scale).dp)
             ) {
@@ -1070,8 +1051,10 @@ private fun ContentsRail(heads: List<Triple<Int, Int, String>>, here: Int?, onGo
 /** Aa on a phone: the white or black page and the text size, in one menu. */
 @Composable
 private fun PageMenu(
-    white: Boolean, canSmaller: Boolean, canBigger: Boolean,
-    onWhite: () -> Unit, onSmaller: () -> Unit, onBigger: () -> Unit
+    page: app.localmind.assistant.ui.common.PageTone, width: app.localmind.assistant.domain.write.WriteWidth, sizes: Boolean,
+    canSmaller: Boolean, canBigger: Boolean,
+    onPage: (app.localmind.assistant.ui.common.PageTone) -> Unit, onWidth: (app.localmind.assistant.domain.write.WriteWidth) -> Unit,
+    onSmaller: () -> Unit, onBigger: () -> Unit
 ) {
     var menuOpen by remember { mutableStateOf(false) }
     Box {
@@ -1082,16 +1065,57 @@ private fun PageMenu(
                 .wrapContentSize(Alignment.Center)
                 .semantics { contentDescription = "Page and text size" }
         )
+        // Choices keep the menu open, so you see the page change and can try another.
         DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }, modifier = Modifier.background(P.Elevated)) {
-            DropdownMenuItem(
-                text = { Text(if (white) "Black page" else "White page", color = P.Text) },
-                leadingIcon = { Icon(if (white) Icons.Outlined.DarkMode else Icons.Outlined.LightMode, contentDescription = null, tint = P.Muted) },
-                onClick = { menuOpen = false; onWhite() }
-            )
-            // The size steps keep the menu open, so a few taps find the right one.
-            DropdownMenuItem(text = { Text("Smaller text", color = if (canSmaller) P.Text else P.Faint) }, enabled = canSmaller, onClick = onSmaller)
-            DropdownMenuItem(text = { Text("Larger text", color = if (canBigger) P.Text else P.Faint) }, enabled = canBigger, onClick = onBigger)
+            Text("Page", color = P.Faint, style = SlothType.Small, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
+            app.localmind.assistant.ui.common.PageTone.entries.forEach { t ->
+                MenuChoice(t.label, on = t == page) { onPage(t) }
+            }
+            HorizontalDivider(color = P.Border)
+            Text("Width", color = P.Faint, style = SlothType.Small, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
+            app.localmind.assistant.domain.write.WriteWidth.entries.forEach { w ->
+                MenuChoice(w.label, on = w == width) { onWidth(w) }
+            }
+            if (sizes) {
+                HorizontalDivider(color = P.Border)
+                DropdownMenuItem(text = { Text("Smaller text", color = if (canSmaller) P.Text else P.Faint) }, enabled = canSmaller, onClick = onSmaller)
+                DropdownMenuItem(text = { Text("Larger text", color = if (canBigger) P.Text else P.Faint) }, enabled = canBigger, onClick = onBigger)
+            }
         }
+    }
+}
+
+/** (2.82) One choice in the page menu, ticked when it's the one in use. */
+@Composable
+private fun MenuChoice(label: String, on: Boolean, onClick: () -> Unit) {
+    DropdownMenuItem(
+        text = { Text(label, color = P.Text) },
+        trailingIcon = { if (on) Icon(Icons.Outlined.Check, contentDescription = null, tint = P.Accent) },
+        modifier = Modifier.semantics { selected = on },
+        onClick = onClick
+    )
+}
+
+/**
+ * (2.82) The hairline under the reader's bar, filling with moss from the left as you read: how
+ * far through the text the top of the screen is, full at the end. A line rather than a number.
+ */
+@Composable
+private fun ReadingProgress(list: androidx.compose.foundation.lazy.LazyListState) {
+    val through by remember(list) {
+        derivedStateOf {
+            val info = list.layoutInfo
+            val total = info.totalItemsCount
+            val last = info.visibleItemsInfo.lastOrNull()
+            when {
+                total <= 1 || last == null -> 0f
+                last.index == total - 1 && last.offset + last.size <= info.viewportEndOffset -> 1f
+                else -> (list.firstVisibleItemIndex.toFloat() / (total - 1)).coerceIn(0f, 1f)
+            }
+        }
+    }
+    Box(Modifier.fillMaxWidth().height(2.dp).background(P.Border).semantics { contentDescription = "${(through * 100).toInt()}% read" }) {
+        if (through > 0f) Box(Modifier.fillMaxWidth(through).fillMaxHeight().background(P.Accent))
     }
 }
 

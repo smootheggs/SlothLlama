@@ -232,7 +232,12 @@ fun HomeRoute(
                     else -> glance?.let { pricesAge(it.dataDate, todayDate) } ?: ""
                 },
                 onDesk,
-                if (ideasDue > 0 || ticketsToMark != null) Tone.ACCENT else Tone.QUIET,
+                when {
+                    ideasDue > 0 || ticketsToMark != null -> Tone.ACCENT
+                    // (2.82) Prices older than the desk calls fresh: the line in amber.
+                    glance != null && DeskMath.businessDaysBetween(glance.dataDate, todayDate) > FRESH_DAYS -> Tone.STALE
+                    else -> Tone.QUIET
+                },
                 key = "desk"
             )
         )

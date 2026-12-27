@@ -1,5 +1,8 @@
 package app.localmind.assistant.ui.music
 
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import app.localmind.assistant.ui.common.SlothButton
 import app.localmind.assistant.ui.theme.SlothShapes
 import androidx.compose.ui.semantics.Role
 import android.content.ClipboardManager
@@ -79,7 +82,7 @@ private fun SongList(songs: List<Song>, vm: MusicViewModel) {
         }
         Text(
             "Paste a chord sheet: chords over the words, or ChordPro. Move it to another key, put a capo on, and let it scroll " +
-                "while you play. Kept on the tablet, in backups.",
+                "while you play. Kept on this device, in backups.",
             color = P.Muted, fontSize = 14.sp, lineHeight = 20.sp
         )
         if (songs.isEmpty()) EmptyLine("No songs yet.")
@@ -164,9 +167,12 @@ private fun SongView(song: Song, vm: MusicViewModel, scroll: ScrollState) {
                 Text("Key" + (sounding?.let { ": starts on $it" } ?: ""), color = P.Text, fontSize = 15.sp)
                 Text(if (song.shift == 0) "as written" else if (song.shift > 0) "up ${song.shift}" else "down ${-song.shift}", color = P.Faint, fontSize = 13.sp)
             }
-            TextButton(onClick = { vm.saveSong(song.copy(shift = (song.shift - 1).coerceIn(-11, 11))) }) { Text("−1", color = P.Accent) }
-            TextButton(onClick = { vm.saveSong(song.copy(shift = 0)) }, enabled = song.shift != 0) { Text("Reset", color = P.Muted) }
-            TextButton(onClick = { vm.saveSong(song.copy(shift = (song.shift + 1).coerceIn(-11, 11))) }) { Text("+1", color = P.Accent) }
+            // (2.82) Outlined, as the tuner's A4 buttons.
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                SlothButton("−1", modifier = Modifier.semantics { contentDescription = "Shift down a semitone" }) { vm.saveSong(song.copy(shift = (song.shift - 1).coerceIn(-11, 11))) }
+                SlothButton("Reset", enabled = song.shift != 0) { vm.saveSong(song.copy(shift = 0)) }
+                SlothButton("+1", modifier = Modifier.semantics { contentDescription = "Shift up a semitone" }) { vm.saveSong(song.copy(shift = (song.shift + 1).coerceIn(-11, 11))) }
+            }
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {

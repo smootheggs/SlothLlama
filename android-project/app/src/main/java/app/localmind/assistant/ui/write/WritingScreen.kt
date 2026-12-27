@@ -99,11 +99,7 @@ import app.localmind.assistant.domain.write.WriteSize
 import app.localmind.assistant.domain.write.WriteSpacing
 import app.localmind.assistant.domain.write.WriteWidth
 import app.localmind.assistant.domain.write.WritingPage
-import app.localmind.assistant.domain.ink.Paper
-import androidx.compose.ui.graphics.Color
 import app.localmind.assistant.ui.common.Immersive
-import app.localmind.assistant.ui.theme.LightColors
-import app.localmind.assistant.ui.theme.OledColors
 import app.localmind.assistant.ui.theme.SlothTheme
 import app.localmind.assistant.ui.common.DateField
 import app.localmind.assistant.ui.common.SectionLabel
@@ -778,12 +774,8 @@ private fun DocumentPane(vm: WritingViewModel, p: Project, doc: OpenDoc, node: B
  */
 @Composable
 private fun PageColours(choice: WritingPage, content: @Composable () -> Unit) {
-    val colours = when (choice) {
-        WritingPage.APP -> null
-        WritingPage.WHITE -> LightColors
-        WritingPage.CREAM -> Color(Paper.CREAM.argb).let { c -> LightColors.copy(canvas = c, sheet = c) }
-        WritingPage.BLACK -> OledColors
-    }
+    // (2.82) The same four as the Reader's page.
+    val colours = (app.localmind.assistant.ui.common.PageTone.of(choice.name) ?: app.localmind.assistant.ui.common.PageTone.APP).colors()
     if (colours == null) content() else SlothTheme(colours, content)
 }
 

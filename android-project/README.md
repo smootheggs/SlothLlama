@@ -577,7 +577,9 @@ Each test starts the whole app, so these tests run with 3 GB and a fresh JVM eve
   tablet: the margins, the chance of each result, cover and total, fair odds, and the model
   against the market. F1: each driver's chance to win, reach the podium or score, from recent
   races and your factors. Paper only: nothing is ever bet. Your prices and factors are in backups.
-- **Music** (1.38). Home → Learn → Music, all played and heard on the tablet. **Tuner**: guitar
+- **Music** (1.38). Home → Learn → Music, all played and heard on the device. (2.82) Its six
+  parts are `SlothTabs` (plain words, the moss underline), not pills; the A4 and key-shift steps
+  are outlined buttons; the needle's ticks are the faint grey, for contrast. **Tuner**: guitar
   tunings (standard, Drop D, DADGAD, open G and D, half a step down) with each string's note to
   play, or chromatic; for saxophone it shows the note as written for alto, tenor or soprano, and
   which way to move the mouthpiece; A4 can be set. It listens only while it's open and keeps
@@ -935,7 +937,11 @@ Each test starts the whole app, so these tests run with 3 GB and a fresh JVM eve
 - **Reader.** Tap **Read** on a catch (the morning brief, a fetched page, research), a Library
   document or a note to read it in full: headings, lists and links laid out for reading, text
   size (A− / A+), a white page for daylight (the sun / moon button; it stays as you left it),
-  find in text, and it reopens where you stopped. Tap a link to have the Lobster
+  find in text, and it reopens where you stopped. (2.82) **Aa** holds the page's colour (as the
+  app, white, cream, black: `ui/common/PageTone`, shared with Write; a white page from before
+  carries over) and its **width** (Write's Narrow, Book, Wide; Book to start, about 65
+  characters a line), the width growing with the text size; on a phone the size steps too. The
+  hairline under the bar fills with moss as you read (`ReadingProgress`). Tap a link to have the Lobster
   fetch it, or pick several headlines with **+** and send them together; the reader itself never
   opens a link. Press and hold a paragraph to save it to Notes or ask a new chat to explain,
   simplify, translate or sum it up (the passage goes along as an attachment). Share sends the

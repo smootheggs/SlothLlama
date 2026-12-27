@@ -138,7 +138,8 @@ import kotlinx.coroutines.delay
  * something the Lobster brought, red for a problem. QUIET is nothing to do; OK is healthy (grey, with
  * a small green dot).
  */
-enum class Tone { ACCENT, LOBSTER, QUIET, OK, PROBLEM;
+/** (2.82) [STALE]: the line in amber (old prices), as the palette says; it doesn't light the tile. */
+enum class Tone { ACCENT, LOBSTER, QUIET, OK, PROBLEM, STALE;
     val needsYou: Boolean get() = this == ACCENT || this == LOBSTER || this == PROBLEM
 }
 
@@ -836,6 +837,7 @@ private fun toneColor(tone: Tone): Color = when (tone) {
     Tone.LOBSTER -> P.Lobster
     Tone.QUIET, Tone.OK -> P.Muted
     Tone.PROBLEM -> P.Danger
+    Tone.STALE -> P.Warning
 }
 
 @Composable
@@ -968,7 +970,11 @@ internal fun ThingTile(tile: HomeTile, stacked: Boolean, arranging: Boolean, pic
             if (line.isNotBlank()) {
                 // A lit tile's line keeps its own colour (the badge carries the count); a status line takes the accent.
                 Text(
-                    line, color = if (picked || (tile.tone == Tone.ACCENT && tile.badge == null)) P.Accent else P.Muted, fontSize = 13.sp,
+                    line, color = when {
+                        picked || (tile.tone == Tone.ACCENT && tile.badge == null) -> P.Accent
+                        tile.tone == Tone.STALE -> P.Warning
+                        else -> P.Muted
+                    }, fontSize = 13.sp,
                     lineHeight = 17.sp, maxLines = 2, overflow = TextOverflow.Ellipsis
                 )
             }

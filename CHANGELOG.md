@@ -4,6 +4,25 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 2.82.0 — 2026-12-27
+
+**Polish from the design review**
+
+- **The Reader's page, your way**: **Aa** now holds the page's colour (as the app, white, cream
+  or black, as Write's) and its width (Narrow, Book or Wide). Book, about 65 characters a line,
+  is the start, and the width grows with the text so a line holds as many words at any size. A
+  white page you'd chosen stays white.
+- **How far you've read**: the line under the Reader's bar fills with moss as you go.
+- **Write's Book width is a book's measure**: 640 dp, about 65 characters a line (it was 720).
+- **Fixed: the clock and battery vanished over the Atlas's Paper and White looks** (and the
+  Reader's white page) beside the rail: they turned dark over the black edge of the screen. They
+  follow the page only where it's under the status bar, a phone held upright.
+- **Music's tabs are tabs**: plain words with the moss underline, so they no longer look like the
+  tunings and tempos inside them. "Played and heard on this device", not "the tablet".
+- **Easier to hit, easier to see**: the tuner's −1, 440 and +1 and the songbook's key shift are
+  outlined buttons; the needle's ticks are brighter.
+- **Old prices show in amber** on the Markets tile, as the palette has always said.
+
 ## SlothLlama 2.81.1 — 2026-12-26
 
 **A finger's lines stay even once they're drawn**
