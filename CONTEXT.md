@@ -279,7 +279,9 @@ Wed"), **Continue** and **New chat**, **Favourites**, then three pillars and a q
   upright, A4 sideways, square, **long**, which grows). **Guides** (grid, dots) are drawn over the
   paper but never saved; **snap** puts a shape's ends on them. **Pressure feel**: light touch,
   normal, firm. **Filled** shapes. **The eyedropper** ("Pick from the page"). A **photo layer**
-  holds a picture to trace over. The file's **version 3** carries these.
+  holds a picture to trace over. The file's **version 3** carries these. (2.79) **The ruler**: a
+  straightedge guide, moved with one finger and turned with two; a line started at its edge
+  follows it.
 - **The Sloth Express** ("the edition", "the paper"): a newspaper the Lobster makes at set times
   from the user's feeds. Motto: "Slowly digesting a rapidly changing world". Its parts:
   - **Plan**: the edition's settings, sent to the Lobster as an order.

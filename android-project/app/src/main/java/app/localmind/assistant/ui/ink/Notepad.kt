@@ -347,6 +347,10 @@ private fun InkCanvas(ui: NotepadUi, vm: NotepadViewModel, modifier: Modifier) {
             override fun onPicked(argb: Int) {
                 vm.picked(argb)
             }
+
+            override fun onRuler(ruler: app.localmind.assistant.domain.ink.Ruler) {
+                vm.rulerMoved(ruler)
+            }
         }
     }
     AndroidView(
@@ -369,6 +373,7 @@ private fun InkCanvas(ui: NotepadUi, vm: NotepadViewModel, modifier: Modifier) {
             surface.fillShapes = ui.fillShapes
             surface.picking = ui.picking
             surface.photos = ui.doc?.photos.orEmpty()
+            surface.ruler = ui.ruler
             surface.show(page, ui.paperArgb, ui.selection, desk, accent, ui.penSeen)
         }
     )
@@ -523,6 +528,8 @@ private fun ToolRail(ui: NotepadUi, vm: NotepadViewModel, modifier: Modifier, on
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         InkTool.shown.forEach { t -> ToolButton(t, ui.tool == t, labelled = true) { vm.setTool(t) } }
+        // (2.79) The ruler, a tap away beside the page.
+        SlothChip("Ruler", on = ui.guides.ruler, textStyle = SlothType.Label, spoken = if (ui.guides.ruler) "Ruler: on" else "Ruler: off") { vm.setRuler(!ui.guides.ruler) }
         if (ui.tool == InkTool.SHAPES) {
             HorizontalDivider(color = P.Border, modifier = Modifier.width(40.dp).padding(vertical = 4.dp))
             ShapeKind.entries.forEach { k -> ShapeButton(k, ui.shape == k) { vm.setShape(k) } }
@@ -898,6 +905,20 @@ private fun SizeAndGuides(ui: NotepadUi, vm: NotepadViewModel) {
     val g = ui.guides
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         GuideKind.entries.forEach { k -> SlothChip(k.label, on = g.kind == k) { vm.setGuides(g.copy(kind = k)) } }
+    }
+    // (2.79) The ruler, with or without a grid or dots.
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text("Ruler", color = P.Text, style = SlothType.Body)
+            Text(
+                "A straightedge on the page: one finger moves it, a second turns it (it settles on 15° steps). Start a line at either long edge and it comes out straight along it. Hold it with a finger while the pen draws.",
+                color = P.Muted, style = SlothType.Small
+            )
+        }
+        Switch(
+            checked = g.ruler, onCheckedChange = vm::setRuler,
+            colors = SwitchDefaults.colors(checkedTrackColor = P.Accent, checkedThumbColor = P.OnAccent)
+        )
     }
     if (g.kind != GuideKind.NONE) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {

@@ -24,6 +24,8 @@ import app.localmind.assistant.domain.ink.InkGeometry
 import app.localmind.assistant.domain.ink.InkGuides
 import app.localmind.assistant.domain.ink.InkPage
 import app.localmind.assistant.domain.ink.InkPhoto
+import app.localmind.assistant.domain.ink.InkRulers
+import app.localmind.assistant.domain.ink.Ruler
 import app.localmind.assistant.domain.ink.InkPoint
 import app.localmind.assistant.domain.ink.InkTools
 import app.localmind.assistant.domain.ink.InkRules
@@ -68,6 +70,8 @@ class InkSurface(context: Context) : FrameLayout(context) {
         fun onStraightened(drawn: InkStroke, shape: InkStroke, kind: ShapeKind)
         /** (2.76) The eyedropper took the colour under the pen (opaque). */
         fun onPicked(argb: Int)
+        /** (2.79) The ruler was moved or turned and let go here. */
+        fun onRuler(ruler: Ruler)
     }
 
     var listener: Listener? = null
@@ -95,6 +99,11 @@ class InkSurface(context: Context) : FrameLayout(context) {
     var fillShapes: Boolean = false
     /** (2.76) The next touch picks a colour off the page instead of drawing. */
     var picking: Boolean = false
+    /** (2.79) Where the ruler lies (null: its first place on this page), when [Guides.ruler] is on. */
+    var ruler: Ruler? = null
+        set(value) {
+            if (field != value) { field = value; dry.invalidate() }
+        }
     /** (2.76) The note's photos, for its photo layers. */
     var photos: List<InkPhoto> = emptyList()
         set(value) {
@@ -134,7 +143,7 @@ class InkSurface(context: Context) : FrameLayout(context) {
     private var panY = Float.NaN
     private val margin = 12f * resources.displayMetrics.density
 
-    private enum class Role { DRAW, ERASE, LASSO, SHAPE, MOVE, SCALE, ROTATE, PAN, IGNORE }
+    private enum class Role { DRAW, ERASE, LASSO, SHAPE, MOVE, SCALE, ROTATE, PAN, IGNORE, RULER_MOVE, RULER_DRAW }
 
     private class Active(val role: Role, val pen: Boolean, val startX: Float = 0f, val startY: Float = 0f) {
         var strokeId: InProgressStrokeId? = null
@@ -164,6 +173,17 @@ class InkSurface(context: Context) : FrameLayout(context) {
     private var shapeStart: Pair<Float, Float>? = null
     private var moveDx = 0f
     private var moveDy = 0f
+    // (2.79) The ruler: where it lies as fingers move it, the fingers on it, and a line along its edge.
+    private var rulerLive: Ruler? = null
+    private var rulerStart: Ruler? = null
+    private val rulerFingers = LinkedHashMap<Int, Pair<Float, Float>>()
+    private var rulerGrip: FloatArray? = null
+    private var rulerEdge = 0
+    private var rulerFrom: Pair<Float, Float>? = null
+    private var rulerTo: Pair<Float, Float>? = null
+
+    /** The ruler as it lies now: being moved, or as set, or its first place. */
+    private fun rulerNow(): Ruler = rulerLive ?: ruler ?: InkRulers.start(pageW, pageH)
 
     // Two-finger moving and zooming.
     private var gestureFresh = true
@@ -310,12 +330,25 @@ class InkSurface(context: Context) : FrameLayout(context) {
                 penSeen = true
                 listener?.onPenSeen()
             }
-            // A palm or finger already down is taken back.
-            active.filterValues { !it.pen }.keys.toList().forEach { cancelPointer(it, e) }
+            // A palm or finger already down is taken back; (2.79) not one holding the ruler, which
+            // is how you keep it still while the pen draws along it.
+            active.filterValues { !it.pen && it.role != Role.RULER_MOVE }.keys.toList().forEach { cancelPointer(it, e) }
         } else {
             if (active.values.any { it.pen } || e.eventTime - lastPenAt < PALM_MS) {
                 active[pid] = Active(Role.IGNORE, pen = false)
                 return
+            }
+            // (2.79) A finger on the ruler picks it up; a second finger, anywhere, turns it.
+            if (guides.ruler) {
+                val (fx, fy) = world(e.getX(i), e.getY(i))
+                val holding = rulerFingers.size
+                if ((holding == 0 && active.isEmpty() && rulerNow().holds(fx, fy, units(8f))) || holding == 1) {
+                    active[pid] = Active(Role.RULER_MOVE, pen = false, fx, fy)
+                    rulerFingers[pid] = fx to fy
+                    gripRuler()
+                    dry.invalidate()
+                    return
+                }
             }
             val fingers = active.filterValues { !it.pen && it.role != Role.IGNORE }.keys.toList()
             if (fingers.isNotEmpty() || !fingerDraws) {
@@ -336,10 +369,12 @@ class InkSurface(context: Context) : FrameLayout(context) {
             eraserEnd || tool == InkTool.ERASER -> Role.ERASE
             tool == InkTool.SELECT -> handleAt(wx, wy) ?: if (selectionBox()?.contains(wx, wy, units(12f)) == true) Role.MOVE else Role.LASSO
             tool == InkTool.SHAPES -> Role.SHAPE
+            // (2.79) Starting at one of the ruler's long edges: a straight line along it.
+            guides.ruler && tool.inks && rulerNow().edgeNear(wx, wy, units(RULER_REACH_DP)) != null -> Role.RULER_DRAW
             else -> Role.DRAW
         }
         // (2.72) Nothing goes on a hidden or locked layer.
-        if ((role == Role.DRAW || role == Role.SHAPE) && !InkRules.canDrawOn(page, layer)) {
+        if ((role == Role.DRAW || role == Role.SHAPE || role == Role.RULER_DRAW) && !InkRules.canDrawOn(page, layer)) {
             active[pid] = Active(Role.IGNORE, pen)
             listener?.onLayerBlocked()
             return
@@ -395,9 +430,49 @@ class InkSurface(context: Context) : FrameLayout(context) {
                 moveDy = 0f
             }
             Role.SCALE, Role.ROTATE -> turn = selectionBox()?.let { b -> InkTools.Turn((b.left + b.right) / 2, (b.top + b.bottom) / 2) }
-            Role.PAN, Role.IGNORE -> Unit
+            Role.RULER_DRAW -> {
+                val r = rulerNow()
+                rulerEdge = r.edgeNear(wx, wy, units(RULER_REACH_DP)) ?: 1
+                val start = r.onEdge(rulerEdge, wx, wy)
+                rulerFrom = start
+                rulerTo = start
+            }
+            Role.PAN, Role.IGNORE, Role.RULER_MOVE -> Unit
         }
         dry.invalidate()
+    }
+
+    /**
+     * (2.79) The ruler held by the fingers on it now: where it lay, and where they were, so a
+     * finger lifted or added carries on from here without a jump.
+     */
+    private fun gripRuler() {
+        val r = rulerNow()
+        rulerStart = r
+        rulerLive = r
+        val f = rulerFingers.values.toList()
+        rulerGrip = when (f.size) {
+            0 -> null
+            1 -> floatArrayOf(f[0].first, f[0].second)
+            else -> floatArrayOf((f[0].first + f[1].first) / 2, (f[0].second + f[1].second) / 2, InkRulers.angleOf(f[0].first, f[0].second, f[1].first, f[1].second))
+        }
+    }
+
+    /** (2.79) The ruler where the fingers on it have taken it: moved by one, moved and turned by two. */
+    private fun followRuler() {
+        val start = rulerStart ?: return
+        val grip = rulerGrip ?: return
+        val f = rulerFingers.values.toList()
+        rulerLive = when {
+            f.size >= 2 && grip.size == 3 -> {
+                val mx = (f[0].first + f[1].first) / 2
+                val my = (f[0].second + f[1].second) / 2
+                val a = InkRulers.angleOf(f[0].first, f[0].second, f[1].first, f[1].second)
+                start.moved(mx - grip[0], my - grip[1]).turnedTo(start.angle + (a - grip[2]))
+            }
+            f.size == 1 && grip.size >= 2 -> start.moved(f[0].first - grip[0], f[0].second - grip[1])
+            else -> rulerLive
+        }
     }
 
     /** (2.73) The pen as set: its tool, colour (its own, or the palette's), width, see-through and layer. */
@@ -495,8 +570,14 @@ class InkSurface(context: Context) : FrameLayout(context) {
                 }
                 Role.PAN -> panning = true
                 Role.IGNORE -> Unit
+                Role.RULER_MOVE -> rulerFingers[pid] = world(e.getX(i), e.getY(i))
+                Role.RULER_DRAW -> {
+                    val (wx, wy) = world(e.getX(i), e.getY(i))
+                    rulerTo = rulerNow().onEdge(rulerEdge, wx, wy)
+                }
             }
         }
+        if (rulerFingers.isNotEmpty()) followRuler()
         if (panning) pan(e)
         dry.invalidate()
     }
@@ -606,6 +687,31 @@ class InkSurface(context: Context) : FrameLayout(context) {
             }
             Role.PAN -> gestureFresh = true
             Role.IGNORE -> Unit
+            Role.RULER_MOVE -> {
+                rulerFingers.remove(pid)
+                if (rulerFingers.isEmpty()) {
+                    val r = InkRulers.keep(rulerNow(), pageW, pageH)
+                    rulerLive = null
+                    rulerStart = null
+                    rulerGrip = null
+                    ruler = r
+                    listener?.onRuler(r)
+                } else {
+                    gripRuler()
+                }
+            }
+            Role.RULER_DRAW -> {
+                val from = rulerFrom
+                val to = rulerTo
+                rulerFrom = null
+                rulerTo = null
+                if (from != null && to != null && hypot(to.first - from.first, to.second - from.second) > units(4f)) {
+                    val ink = penStroke(tool).copy(points = InkRulers.line(from, to))
+                    strokes = strokes + ink
+                    measurePage()
+                    listener?.onStroke(ink)
+                }
+            }
         }
         dry.invalidate()
     }
@@ -641,6 +747,19 @@ class InkSurface(context: Context) : FrameLayout(context) {
             Role.SCALE, Role.ROTATE -> turn = null
             Role.PAN -> gestureFresh = true
             Role.IGNORE -> Unit
+            Role.RULER_MOVE -> {
+                rulerFingers.remove(pid)
+                if (rulerFingers.isEmpty()) {
+                    // Taken back: the ruler stays where it was.
+                    rulerLive = null
+                    rulerStart = null
+                    rulerGrip = null
+                } else gripRuler()
+            }
+            Role.RULER_DRAW -> {
+                rulerFrom = null
+                rulerTo = null
+            }
         }
     }
 
@@ -766,6 +885,14 @@ class InkSurface(context: Context) : FrameLayout(context) {
                 }
             }
             if (!drawingPick) drawGuides(canvas)
+            if (!drawingPick && guides.ruler) drawRuler(canvas)
+            val rf = rulerFrom
+            val rt = rulerTo
+            if (rf != null && rt != null) {
+                preview.color = if (argb != 0) argb else InkRules.inkArgb(colour, dark)
+                preview.strokeWidth = InkTools.width(tool, penWidth)
+                canvas.drawLine(rf.first, rf.second, rt.first, rt.second, preview)
+            }
             val w = units(1.5f)
             dash.color = accentArgb
             dash.strokeWidth = w
@@ -829,6 +956,40 @@ class InkSurface(context: Context) : FrameLayout(context) {
         }
 
         private val guide = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val rulerFill = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+        private val rulerLine = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+        private val rulerText = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER }
+
+        /** (2.79) The ruler: a see-through band with ticks along both long edges, and its angle while it turns. */
+        private fun drawRuler(canvas: Canvas) {
+            val r = rulerNow()
+            val half = Ruler.WIDTH / 2
+            val l = r.length / 2
+            canvas.save()
+            canvas.translate(r.cx, r.cy)
+            canvas.rotate(Math.toDegrees(r.angle.toDouble()).toFloat())
+            rulerFill.color = (accentArgb and 0xFFFFFF) or (0x26 shl 24)
+            canvas.drawRect(-l, -half, l, half, rulerFill)
+            rulerLine.color = (accentArgb and 0xFFFFFF) or (0xB0 shl 24)
+            rulerLine.strokeWidth = units(1f)
+            canvas.drawRect(-l, -half, l, half, rulerLine)
+            var a = -l
+            var k = 0
+            while (a <= l + 0.01f && k < 2000) {
+                val tick = if (k % 5 == 0) 14f else 7f
+                canvas.drawLine(a, -half, a, -half + tick, rulerLine)
+                canvas.drawLine(a, half, a, half - tick, rulerLine)
+                a += Ruler.TICK
+                k++
+            }
+            if (rulerFingers.isNotEmpty()) {
+                rulerText.color = accentArgb
+                rulerText.textSize = units(13f)
+                val d = r.degrees
+                canvas.drawText((if (d < 0) "−" else "") + "${kotlin.math.abs(d)}°", 0f, rulerText.textSize / 3, rulerText)
+            }
+            canvas.restore()
+        }
 
         /** (2.76) The grid or dots, over the paper and the writing, faint, never saved. */
         private fun drawGuides(canvas: Canvas) {
@@ -856,6 +1017,8 @@ class InkSurface(context: Context) : FrameLayout(context) {
 
     companion object {
         private const val OPAQUE = -0x1000000
+        /** (2.79) How near a long edge a pen must start for its line to follow the ruler. */
+        private const val RULER_REACH_DP = 14f
         /** How long after the pen lifts a touch is still taken for the palm. */
         private const val PALM_MS = 400L
         private const val MAX_ZOOM = 5f

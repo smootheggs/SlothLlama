@@ -112,8 +112,12 @@ class NotepadPrefs @Inject constructor(@ApplicationContext context: Context) {
 
     /** (2.76) Guides over the paper, on this device (they're never in a note). */
     var guides: Guides
-        get() = Guides(enumOr(prefs.getString(GUIDE_KIND, null), GuideKind.NONE), enumOr(prefs.getString(GUIDE_SPACING, null), GuideSpacing.M), prefs.getBoolean(GUIDE_SNAP, true))
-        set(v) = prefs.edit().putString(GUIDE_KIND, v.kind.name).putString(GUIDE_SPACING, v.spacing.name).putBoolean(GUIDE_SNAP, v.snap).apply()
+        get() = Guides(
+            enumOr(prefs.getString(GUIDE_KIND, null), GuideKind.NONE), enumOr(prefs.getString(GUIDE_SPACING, null), GuideSpacing.M),
+            prefs.getBoolean(GUIDE_SNAP, true), prefs.getBoolean(GUIDE_RULER, false)
+        )
+        set(v) = prefs.edit().putString(GUIDE_KIND, v.kind.name).putString(GUIDE_SPACING, v.spacing.name).putBoolean(GUIDE_SNAP, v.snap)
+            .putBoolean(GUIDE_RULER, v.ruler).apply()
 
     /** (2.76) How the pen's pressure feels. */
     var pressure: PressureFeel
@@ -146,6 +150,7 @@ class NotepadPrefs @Inject constructor(@ApplicationContext context: Context) {
         private const val GUIDE_KIND = "guide_kind"
         private const val GUIDE_SPACING = "guide_spacing"
         private const val GUIDE_SNAP = "guide_snap"
+        private const val GUIDE_RULER = "guide_ruler"
         private const val PRESSURE = "pressure_feel"
         private const val FILL_SHAPES = "fill_shapes"
         const val MIN_OPACITY = 0.1f

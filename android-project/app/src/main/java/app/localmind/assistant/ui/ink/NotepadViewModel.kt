@@ -89,7 +89,9 @@ data class NotepadUi(
     val fillShapes: Boolean = false,
     val picking: Boolean = false,
     /** (2.76) A photo is being read in. */
-    val addingPhoto: Boolean = false
+    val addingPhoto: Boolean = false,
+    /** (2.79) Where the ruler lies, once it's been moved (null: its first place on the page). */
+    val ruler: app.localmind.assistant.domain.ink.Ruler? = null
 ) {
     val current: InkPage? get() = doc?.pages?.getOrNull(page)
 
@@ -562,6 +564,12 @@ class NotepadViewModel @Inject constructor(
         prefs.guides = guides
         _ui.update { it.copy(guides = guides) }
     }
+
+    /** (2.79) The ruler on or off (it comes back where it lay). */
+    fun setRuler(on: Boolean) = setGuides(_ui.value.guides.copy(ruler = on))
+
+    /** (2.79) Where the ruler was moved or turned to. */
+    fun rulerMoved(r: app.localmind.assistant.domain.ink.Ruler) = _ui.update { it.copy(ruler = r) }
 
     fun setPressure(feel: PressureFeel) {
         prefs.pressure = feel

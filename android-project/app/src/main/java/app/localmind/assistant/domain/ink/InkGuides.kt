@@ -13,7 +13,13 @@ enum class GuideKind(val label: String) { NONE("None"), GRID("Grid"), DOTS("Dots
 /** How far apart the guides are, in page units (a page is 1,000 wide). */
 enum class GuideSpacing(val label: String, val units: Float) { S("S", 25f), M("M", 50f), L("L", 100f) }
 
-data class Guides(val kind: GuideKind = GuideKind.NONE, val spacing: GuideSpacing = GuideSpacing.M, val snap: Boolean = true) {
+data class Guides(
+    val kind: GuideKind = GuideKind.NONE,
+    val spacing: GuideSpacing = GuideSpacing.M,
+    val snap: Boolean = true,
+    /** (2.79) The ruler lies on the page ([Ruler]). */
+    val ruler: Boolean = false
+) {
     val snaps: Boolean get() = kind != GuideKind.NONE && snap
 }
 

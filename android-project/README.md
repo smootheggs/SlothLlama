@@ -1097,6 +1097,12 @@ Each test starts the whole app, so these tests run with 3 GB and a fresh JVM eve
   exported; files there older than an hour are cleared) or to a file you pick; **Import a
   handwritten note** reads one (at most 16 MB), checks it in full, gives it new ids and marks its
   words as outside text. Tested in InkToolsUnitTests.
+  (2.79) **The ruler** (`Ruler`, `InkRulers`; `Guides.ruler`): a band 64 units wide drawn only by
+  `InkSurface`. A finger that lands on it (8 dp of slack) takes it; a second finger, anywhere,
+  turns it about the two fingers' middle (snapping to 15° within 2.5°); the pose is kept in the
+  notepad's state, not the note. A pen (or a drawing finger) starting within 14 dp of a long edge
+  draws a straight stroke projected onto that edge, kept to the ruler's length. A pen coming down
+  no longer cancels a finger that's holding the ruler. Tested in InkRulerUnitTests.
   (2.77.1) Pen and Brush use Ink's pressure pen (pressure- and speed-sensitive) only for a stylus;
   a finger's stroke (no pressure) gets the marker's even line, live and when redrawn
   (`InkBrushes.brush(…, stylus)`). The notepad's bar pads itself below the status bar.

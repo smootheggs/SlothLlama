@@ -4,6 +4,20 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 2.79.0 — 2026-12-26
+
+**The notepad's ruler**
+
+- **A ruler on the page** (⋯ › Paper and lines › Guides › Ruler, or Ruler under the tools beside
+  the page on a tablet): a see-through straightedge with ticks along both long edges.
+- **One finger moves it, a second turns it**: anywhere on the screen once the first holds it.
+  It settles on 15° steps when it's close, and shows its angle while it turns.
+- **Start a line at either long edge** and it comes out straight along that edge, with the pen,
+  pencil, brush, marker or highlighter as set. Hold the ruler with a finger while the pen draws:
+  the finger keeps it still and isn't taken for a palm.
+- Like the grid and dots, it's never saved in the drawing or its pictures. It goes back to its
+  first place when the notepad opens again.
+
 ## SlothLlama 2.78.0 — 2026-12-26
 
 **Writing, part 3: Compile to Word, EPUB and PDF**
