@@ -331,6 +331,6 @@ class BackupManager @Inject constructor(
         private const val PBKDF2_ROUNDS = 310_000
         private const val CIPHER = "AES/GCM/NoPadding"
         /** Settings worth carrying over (appearance, Chinese, assistant, persona models; (2.20) the bubble's tabs; (2.21) the notepad's pen; (2.24) saved prompts, reply lengths). */
-        private val SETTINGS_FILES = listOf("appearance", "chinese_style", "assistant", "persona_models", "tutor_levels", "notes", "memory", "home", "core_words", "highlights", "bubble_tabs", "notepad", "prompts", "reply_length")
+        private val SETTINGS_FILES = listOf("appearance", "chinese_style", "assistant", "persona_models", "tutor_levels", "notes", "memory", "home", "core_words", "highlights", "bubble_tabs", "notepad", "prompts", "reply_length", "writing")
     }
 }

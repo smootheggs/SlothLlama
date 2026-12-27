@@ -1022,6 +1022,11 @@ Each test starts the whole app, so these tests run with 3 GB and a fresh JVM eve
   letters and digits only. Saves are taken in the order they were asked for (`WritingStore`), so
   a slow earlier save can't land after a later one. **Focus mode** keeps the cursor's line near
   the middle; the editor scrolls itself to keep the cursor in view. Tested in WritingToolsUnitTests.
+  (2.77) Focus mode is **full screen**: it asks the shell for the whole screen (`ui/common/Immersive`:
+  a composition local the shell reads), which hides the places (rail or bottom bar) and the system
+  bars until the page lets go. **The page's colour** (`WritingPage`, `WritingPrefs`, file
+  `writing`, in backups): the document pane is drawn in the app's light or OLED palette, or the
+  light one on the notepad's cream paper, whatever the app's own theme.
   (2.21) **Handwritten notes** (`ui/ink`). A note can be written by hand: Notes' pen button, or
   the bubble's **Write** tab (Write replaces Tones in the default tabs). A page is 1,000 × 1,414
   units (A4's shape) whatever the screen; the screen fits its width and zooms to 5×. The page is
@@ -1081,6 +1086,9 @@ Each test starts the whole app, so these tests run with 3 GB and a fresh JVM eve
   exported; files there older than an hour are cleared) or to a file you pick; **Import a
   handwritten note** reads one (at most 16 MB), checks it in full, gives it new ids and marks its
   words as outside text. Tested in InkToolsUnitTests.
+  (2.77) On a narrow screen (under 640 dp) the row under the page drops the size dots (they're in
+  the colour and width button) and shows the finger switch as its icon; every text in that row is
+  one line, so nothing can wrap it taller.
   (2.76) **Page sizes** (`PageSize`: A4 upright, A4 sideways, square, long): a page keeps its own;
   new pages take the one chosen last, and an empty page changes with it (a trace sheet stays A4).
   A long page is A4's width and as tall as its writing plus 500 units, up to 3,000 (`InkRules.height`).

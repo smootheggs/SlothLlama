@@ -177,6 +177,8 @@ class MainActivity : ComponentActivity() {
             val chineseStyle by chineseStyleStore.style.collectAsStateWithLifecycle()
             val thinking by assistantSettings.thinking.collectAsStateWithLifecycle()
             val colors = resolveColors(mode)
+            // (2.77) A page that asks for the whole screen (Writing's full screen).
+            val immersive = remember { app.localmind.assistant.ui.common.ImmersiveState() }
 
             // Privacy screen: no screenshots or recordings, and a blank card in Recents.
             DisposableEffect(privacyScreen) {
@@ -186,9 +188,11 @@ class MainActivity : ComponentActivity() {
             }
 
             // Full screen: the status bar and the tablet's taskbar hide; a swipe from the edge shows them for a moment.
-            DisposableEffect(fullScreen) {
+            // (2.77) So do they while a page asks for the whole screen.
+            val barsHidden = fullScreen || immersive.on
+            DisposableEffect(barsHidden) {
                 WindowInsetsControllerCompat(window, window.decorView).apply {
-                    if (fullScreen) {
+                    if (barsHidden) {
                         systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
                         hide(WindowInsetsCompat.Type.systemBars())
                     } else {
@@ -209,7 +213,10 @@ class MainActivity : ComponentActivity() {
 
             SlothTheme(colors) {
                 // Chinese characters in replies are drawn at the size chosen in Settings → Chinese.
-                CompositionLocalProvider(LocalChineseScale provides chineseStyle.charScale) {
+                CompositionLocalProvider(
+                    LocalChineseScale provides chineseStyle.charScale,
+                    app.localmind.assistant.ui.common.LocalImmersive provides immersive
+                ) {
                     // (2.1) One Ask sheet for every screen.
                     app.localmind.assistant.ui.ask.AskHost {
                         SlothRoot(
@@ -613,8 +620,9 @@ private fun SlothRoot(
     )
     // While your fifth place is open, it's the one marked, not the place it belongs to.
     val current = if (slot.selected && chosen != BarSlot.SETTINGS) null else placeOf(destination)
-    // The camera's preview has the screen to itself.
-    val navShown = destination != Destination.PHOTO
+    // The camera's preview has the screen to itself; (2.77) so does a page that asks for it.
+    val immersive = app.localmind.assistant.ui.common.LocalImmersive.current?.on == true
+    val navShown = destination != Destination.PHOTO && !immersive
     val keyboardUp = WindowInsets.isImeVisible
     val barShown = !railed && navShown && !keyboardUp
 

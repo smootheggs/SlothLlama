@@ -579,7 +579,7 @@ private fun ToolRow(ui: NotepadUi, vm: NotepadViewModel, onPaper: () -> Unit, co
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Box(Modifier.size(20.dp).clip(CircleShape).background(Color(penArgb(ui))).border(1.dp, P.Border, CircleShape))
-                Text(widthLabel(ui), color = P.Muted, style = SlothType.Small)
+                Text(widthLabel(ui), color = P.Muted, style = SlothType.Small, maxLines = 1, softWrap = false)
             }
         }
         IconButton(onClick = onPaper) { Icon(Icons.Outlined.Description, contentDescription = "Paper", tint = P.Muted) }
@@ -631,24 +631,29 @@ private fun Swatch(c: InkColour, ui: NotepadUi, vm: NotepadViewModel, dot: Dp = 
 
 /** The width and whether a finger draws, over the corner of a wide page. */
 @Composable
-private fun SizeBar(ui: NotepadUi, vm: NotepadViewModel, modifier: Modifier) {
+private fun SizeBar(ui: NotepadUi, vm: NotepadViewModel, modifier: Modifier, compact: Boolean = false) {
+    // (2.77) One line, always: squeezed, its words would wrap a letter at a time and the round
+    // ends would make it a tall circle. [compact] (a phone upright) leaves the sizes to the
+    // colour and width button above, and the finger switch to its icon.
     Row(
-        modifier.clip(SlothShapes.Round).background(P.Elevated).border(1.dp, P.Border, SlothShapes.Round).padding(horizontal = 8.dp),
+        modifier.heightIn(max = 52.dp).clip(SlothShapes.Round).background(P.Elevated).border(1.dp, P.Border, SlothShapes.Round).padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        if (ui.tool.inks || ui.tool == InkTool.SHAPES) {
-            Text("Size", color = P.Muted, style = SlothType.Small, modifier = Modifier.padding(start = 6.dp, end = 2.dp))
+        if (!compact && (ui.tool.inks || ui.tool == InkTool.SHAPES)) {
+            Text("Size", color = P.Muted, style = SlothType.Small, maxLines = 1, softWrap = false, modifier = Modifier.padding(start = 6.dp, end = 2.dp))
             InkSize.entries.forEach { s -> SizeDot(s, ui.size == s && ui.width == s.scale) { vm.setSize(s) } }
             VerticalDivider(color = P.Border, modifier = Modifier.height(20.dp).padding(horizontal = 4.dp))
         }
+        val finger = if (ui.fingerDraws) "Finger draws" else "Finger moves"
         Row(
-            Modifier.heightIn(min = 44.dp).clip(SlothShapes.Round).clickable(role = Role.Button) { vm.setFingerDraws(!ui.fingerDraws) }
+            Modifier.heightIn(min = 44.dp).widthIn(min = 44.dp).clip(SlothShapes.Round).clickable(role = Role.Button) { vm.setFingerDraws(!ui.fingerDraws) }
+                .semantics { contentDescription = "$finger. Tap to change." }
                 .padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
+            horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally)
         ) {
             Icon(Icons.Outlined.TouchApp, contentDescription = null, tint = if (ui.fingerDraws) P.Accent else P.Muted, modifier = Modifier.size(18.dp))
-            Text(if (ui.fingerDraws) "Finger draws" else "Finger moves", color = if (ui.fingerDraws) P.Accent else P.Muted, style = SlothType.Small)
+            if (!compact) Text(finger, color = if (ui.fingerDraws) P.Accent else P.Muted, style = SlothType.Small, maxLines = 1, softWrap = false)
         }
     }
 }
@@ -759,25 +764,34 @@ private fun PageThumb(doc: InkDoc, index: Int, on: Boolean, onClick: () -> Unit)
 @Composable
 private fun PageRow(ui: NotepadUi, vm: NotepadViewModel, onLayers: () -> Unit) {
     val doc = ui.doc ?: return
-    Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onClick = { vm.goToPage(ui.page - 1) }, enabled = ui.page > 0) {
-            Icon(Icons.Outlined.ChevronLeft, contentDescription = "Previous page", tint = if (ui.page > 0) P.Text else P.Border)
-        }
-        Text("Page ${ui.page + 1} of ${doc.pages.size}", color = P.Muted, style = SlothType.Small)
-        IconButton(onClick = { vm.goToPage(ui.page + 1) }, enabled = ui.page < doc.pages.lastIndex) {
-            Icon(Icons.Outlined.ChevronRight, contentDescription = "Next page", tint = if (ui.page < doc.pages.lastIndex) P.Text else P.Border)
-        }
-        Spacer(Modifier.weight(1f))
-        SizeBar(ui, vm, Modifier)
-        Spacer(Modifier.width(6.dp))
-        // (2.72) The page's layers, marked when the one chosen can't take ink.
-        IconButton(onClick = onLayers) {
-            Icon(
-                Icons.Outlined.Layers, contentDescription = "Layers" + (blockedLayer(ui)?.let { ": ${it.name} is ${if (!it.visible) "hidden" else "locked"}" } ?: ""),
-                tint = if (blockedLayer(ui) != null) P.Warning else P.Text
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        // (2.77) Read here: the Row below hides maxWidth. Under 640 dp (a phone upright) the row
+        // keeps to what fits: the sizes are in the colour and width button at the top.
+        val compact = maxWidth < 640.dp
+        Row(Modifier.fillMaxWidth().heightIn(min = 52.dp, max = 60.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = { vm.goToPage(ui.page - 1) }, enabled = ui.page > 0) {
+                Icon(Icons.Outlined.ChevronLeft, contentDescription = "Previous page", tint = if (ui.page > 0) P.Text else P.Border)
+            }
+            Text(
+                if (compact) "${ui.page + 1} / ${doc.pages.size}" else "Page ${ui.page + 1} of ${doc.pages.size}",
+                color = P.Muted, style = SlothType.Small, maxLines = 1, softWrap = false,
+                modifier = Modifier.semantics { contentDescription = "Page ${ui.page + 1} of ${doc.pages.size}" }
             )
+            IconButton(onClick = { vm.goToPage(ui.page + 1) }, enabled = ui.page < doc.pages.lastIndex) {
+                Icon(Icons.Outlined.ChevronRight, contentDescription = "Next page", tint = if (ui.page < doc.pages.lastIndex) P.Text else P.Border)
+            }
+            Spacer(Modifier.weight(1f))
+            SizeBar(ui, vm, Modifier, compact = compact)
+            Spacer(Modifier.width(6.dp))
+            // (2.72) The page's layers, marked when the one chosen can't take ink.
+            IconButton(onClick = onLayers) {
+                Icon(
+                    Icons.Outlined.Layers, contentDescription = "Layers" + (blockedLayer(ui)?.let { ": ${it.name} is ${if (!it.visible) "hidden" else "locked"}" } ?: ""),
+                    tint = if (blockedLayer(ui) != null) P.Warning else P.Text
+                )
+            }
+            IconButton(onClick = vm::addPage) { Icon(Icons.Outlined.Add, contentDescription = "Add a page", tint = P.Accent) }
         }
-        IconButton(onClick = vm::addPage) { Icon(Icons.Outlined.Add, contentDescription = "Add a page", tint = P.Accent) }
     }
 }
 

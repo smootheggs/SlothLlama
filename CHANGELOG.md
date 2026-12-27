@@ -4,6 +4,24 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 2.77.0 — 2026-12-26
+
+**The notepad on a phone, Writing's full screen, and Writing's page colours**
+
+- **Fixed: the notepad on a phone upright.** The row under the page held more than a phone's
+  width, so "Finger draws" wrapped a letter at a time, the size bar's round ends made it a tall
+  circle, the page lost height, and Layers and Add a page went off the edge. On a narrow screen
+  the row now keeps to what fits: the page arrows ("1 / 3"), the finger switch as its icon, Layers
+  and Add a page. The sizes are in the colour and width button at the top, as before. Nothing in
+  that row can wrap or grow taller any more.
+- **Writing's full screen (⛶)** now takes the whole screen: the binder, bars and inspector go as
+  before, and so do the app's places (the rail on the left, or the bar along the bottom) and the
+  phone's status and navigation bars (a swipe from the edge shows them for a moment). A tap at the
+  top, or Back, brings everything back.
+- **Writing's page colour** (⋯ › Export and settings › The page): as the app, white, cream (the
+  notepad's cream paper) or black. The editor, its mark bar, find's highlights and the word count
+  follow; the binder and the bars stay in the app's colours. On this device, in backups.
+
 ## SlothLlama 2.76.0 — 2026-12-26
 
 **The notepad's drawing tools, part 2: page sizes, guides, a photo to trace, fills, the eyedropper, pressure**

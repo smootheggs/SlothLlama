@@ -248,7 +248,9 @@ Wed"), **Continue** and **New chat**, **Favourites**, then three pillars and a q
   optional date and the **writing days** give the **pace**; **today's session** (a calendar day)
   counts the change in words; a document can have **its target**. **Find and replace** looks for
   text as typed. **Snapshots**: a document's text kept as it was ("Put it back"). **Focus mode**:
-  only the page. **Export**: the Draft or one document as Markdown or plain text. Coming:
+  only the page; (2.77) it's **full screen**, the app's places and the system bars hidden too.
+  **The page**: its colour (as the app, white, cream, black). **Export**: the Draft or one
+  document as Markdown or plain text. Coming:
   **Compile** (Word, EPUB, PDF). Say "Writing", "project", "binder"; avoid "Scrivener" in the app.
 
 - **Library** (1.44): one place for reading. Its tabs: SlothBooks' **Shelf**, **Papers** and

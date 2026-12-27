@@ -91,6 +91,13 @@ import app.localmind.assistant.domain.write.Pace
 import app.localmind.assistant.domain.write.Project
 import app.localmind.assistant.domain.write.Shape
 import app.localmind.assistant.domain.write.Snapshots
+import app.localmind.assistant.domain.write.WritingPage
+import app.localmind.assistant.domain.ink.Paper
+import androidx.compose.ui.graphics.Color
+import app.localmind.assistant.ui.common.Immersive
+import app.localmind.assistant.ui.theme.LightColors
+import app.localmind.assistant.ui.theme.OledColors
+import app.localmind.assistant.ui.theme.SlothTheme
 import app.localmind.assistant.ui.common.DateField
 import app.localmind.assistant.ui.common.SectionLabel
 import app.localmind.assistant.ui.common.SlothButton
@@ -272,6 +279,9 @@ private fun ProjectView(vm: WritingViewModel, p: Project, doc: OpenDoc?) {
         BackHandler(enabled = find != null) { vm.closeFind() }
         // Declared last, so it's the one Back reaches first.
         BackHandler(enabled = focus && doc != null) { focus = false }
+        // (2.77) Full screen: the app's places (the rail on the left, or the bar below) and the
+        // system's bars go too, while the page is the only thing shown.
+        Immersive(focus && doc != null)
         val node = doc?.let { Binder.find(p, it.id) }
         if (focus && doc != null) {
             Box(Modifier.fillMaxSize()) {
@@ -280,7 +290,7 @@ private fun ProjectView(vm: WritingViewModel, p: Project, doc: OpenDoc?) {
                 Box(
                     Modifier.fillMaxWidth().height(40.dp).align(Alignment.TopCenter)
                         .clickable(role = Role.Button) { focus = false }
-                        .semantics { contentDescription = "Leave focus mode" }
+                        .semantics { contentDescription = "Leave full screen" }
                 )
             }
         } else Column(Modifier.fillMaxSize()) {
@@ -296,7 +306,7 @@ private fun ProjectView(vm: WritingViewModel, p: Project, doc: OpenDoc?) {
                         Icon(Icons.Outlined.Search, contentDescription = if (find == null) "Find and replace" else "Close find", tint = if (find == null) P.Muted else P.Accent)
                     }
                     if (doc != null) IconButton(onClick = { vm.closeFind(); focus = true }) {
-                        Icon(Icons.Outlined.Fullscreen, contentDescription = "Focus mode", tint = P.Muted)
+                        Icon(Icons.Outlined.Fullscreen, contentDescription = "Full screen", tint = P.Muted)
                     }
                     ProjectMenu(
                         hasDoc = doc != null, phone = !roomForInspector,
@@ -570,6 +580,14 @@ private fun SettingsSheet(vm: WritingViewModel, p: Project, doc: OpenDoc?, onDis
             }
             Text("To a file you pick. Only the Draft goes in, not Notes or Research. Word, EPUB and PDF come later, with Compile.", style = SlothType.Small, color = P.Faint)
 
+            // (2.77) The page's colour, on this device, for every project.
+            SectionLabel("The page")
+            val pageColour by vm.page.collectAsStateWithLifecycle()
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                WritingPage.entries.forEach { c -> SlothChip(c.label, on = pageColour == c) { vm.setPage(c) } }
+            }
+            Text("For every project on this device. Full screen (⛶) is just the page, with the app's places and the phone's bars hidden too.", style = SlothType.Small, color = P.Faint)
+
             SectionLabel("Private")
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
@@ -621,7 +639,9 @@ private fun DocumentPane(vm: WritingViewModel, p: Project, doc: OpenDoc, node: B
     val target = node?.target ?: 0
     val words = if (target > 0) "${doc.words.grouped()} of ${target.grouped()} words" else "${doc.words.grouped()} words"
     val line = listOfNotNull(words, if (p.targets.draftOnly && node != null && Binder.rootOf(p, node.id) != Binder.DRAFT) null else todayLine(today)).joinToString(" · ")
-    Column(modifier) {
+    val pageColour by vm.page.collectAsStateWithLifecycle()
+    PageColours(pageColour) {
+    Column(modifier.background(P.Canvas)) {
         androidx.compose.runtime.key(doc.id) {
             WriterEditor(
                 doc.text, vm::edit, Modifier.weight(1f).fillMaxWidth(), focus = focus, title = node?.title ?: "Document",
@@ -637,6 +657,22 @@ private fun DocumentPane(vm: WritingViewModel, p: Project, doc: OpenDoc, node: B
             }
         }
     }
+    }
+}
+
+/**
+ * (2.77) The page in the colour you chose: the app's own (dark or light, as set), or white,
+ * cream or black whatever the app is; the editor, its bar and its foot follow.
+ */
+@Composable
+private fun PageColours(choice: WritingPage, content: @Composable () -> Unit) {
+    val colours = when (choice) {
+        WritingPage.APP -> null
+        WritingPage.WHITE -> LightColors
+        WritingPage.CREAM -> Color(Paper.CREAM.argb).let { c -> LightColors.copy(canvas = c, sheet = c) }
+        WritingPage.BLACK -> OledColors
+    }
+    if (colours == null) content() else SlothTheme(colours, content)
 }
 
 @Composable

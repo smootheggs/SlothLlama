@@ -25,6 +25,18 @@ data class Targets(
  * well as adding) and the [goal] set when it began. A session is a calendar day, midnight to
  * midnight where you are.
  */
+/**
+ * (2.77) The colour of Writing's page: as the app (dark or light, as set), white, cream (the
+ * notepad's cream paper) or black, whatever the app's own colours are.
+ */
+enum class WritingPage(val label: String) {
+    APP("As the app"), WHITE("White"), CREAM("Cream"), BLACK("Black");
+
+    companion object {
+        fun of(name: String?): WritingPage = entries.firstOrNull { it.name == name } ?: APP
+    }
+}
+
 @Serializable
 data class Session(val day: Long, val written: Int = 0, val goal: Int = 0, val reached: Boolean = false)
 

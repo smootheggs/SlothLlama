@@ -65,7 +65,15 @@ data class OpenDoc(val project: String, val id: String, val text: String, val sa
  * document in the editor, saved a moment after you stop typing and at once when you leave it.
  */
 @HiltViewModel
-class WritingViewModel @Inject constructor(private val store: WritingStore) : ViewModel() {
+class WritingViewModel @Inject constructor(
+    private val store: WritingStore,
+    private val prefs: app.localmind.assistant.data.write.WritingPrefs
+) : ViewModel() {
+    /** (2.77) The page's colour, on this device. */
+    val page: StateFlow<app.localmind.assistant.domain.write.WritingPage> = prefs.page
+
+    fun setPage(page: app.localmind.assistant.domain.write.WritingPage) = prefs.setPage(page)
+
     /** Projects not deleted, last changed first. */
     val projects: StateFlow<List<Project>> =
         store.projects.map { all -> all.filter { it.deletedAt == 0L } }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
