@@ -145,6 +145,8 @@ fun WriterEditor(
     Column(modifier) {
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
             val viewport = constraints.maxHeight
+            // Read here: inside the Box below, its scope hides maxHeight.
+            val pageHeight = maxHeight
             val padTop = if (focus) 48.dp else 12.dp
             // In focus mode the last line can still come up to the middle.
             val padBottom = if (focus) maxHeight / 2 else 24.dp
@@ -190,7 +192,7 @@ fun WriterEditor(
                 visualTransformation = styling,
                 onTextLayout = { layout = it },
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                modifier = Modifier.widthIn(max = if (focus) 680.dp else 760.dp).fillMaxWidth().heightIn(min = maxHeight)
+                modifier = Modifier.widthIn(max = if (focus) 680.dp else 760.dp).fillMaxWidth().heightIn(min = pageHeight)
                     .padding(start = if (focus) 28.dp else 20.dp, end = if (focus) 28.dp else 20.dp, top = padTop, bottom = padBottom)
                     .semantics { contentDescription = title }
                     .onPreviewKeyEvent { e ->

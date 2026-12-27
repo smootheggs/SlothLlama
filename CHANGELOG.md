@@ -30,6 +30,8 @@ newest five releases of each app).
   plain text, titles as headings and ✻ between documents if you like, marks left out of plain
   text if you like. To a file you pick; Notes and Research never go in.
 - On a phone, ⋯ › This document opens the inspector.
+- Fixed: 2.74.0 didn't compile (Writing read the screen's width from inside a row, where Compose's
+  layout scopes hide it), so no 2.74.0 APK was built; 2.75.0 carries everything in it.
 
 ## SlothLlama 2.74.0 — 2026-12-26
 

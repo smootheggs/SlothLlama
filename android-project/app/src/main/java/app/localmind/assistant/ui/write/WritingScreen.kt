@@ -265,6 +265,8 @@ private fun ProjectView(vm: WritingViewModel, p: Project, doc: OpenDoc?) {
     val today = Binder.today(p, day)
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val wide = room().wide
+        // Read here: inside a Row or the top bar's actions, the layout scopes hide maxWidth.
+        val roomForInspector = maxWidth >= 1100.dp
         BackHandler(enabled = !wide && doc != null) { vm.closeDoc() }
         BackHandler(enabled = wide || doc == null) { vm.closeProject() }
         BackHandler(enabled = find != null) { vm.closeFind() }
@@ -297,7 +299,7 @@ private fun ProjectView(vm: WritingViewModel, p: Project, doc: OpenDoc?) {
                         Icon(Icons.Outlined.Fullscreen, contentDescription = "Focus mode", tint = P.Muted)
                     }
                     ProjectMenu(
-                        hasDoc = doc != null, phone = !wide || maxWidth < 1100.dp,
+                        hasDoc = doc != null, phone = !roomForInspector,
                         onTargets = { targets = true }, onSnapshots = { vm.loadSnaps(); snapshots = true },
                         onAbout = { about = true }, onSettings = { settings = true }
                     )
@@ -316,7 +318,7 @@ private fun ProjectView(vm: WritingViewModel, p: Project, doc: OpenDoc?) {
                     if (f != null) {
                         VerticalDivider(color = P.Border)
                         FindPanel(vm, f, doc, Modifier.width(300.dp).fillMaxHeight())
-                    } else if (doc != null && node != null && maxWidth >= 1100.dp) {
+                    } else if (doc != null && node != null && roomForInspector) {
                         VerticalDivider(color = P.Border)
                         Inspector(vm, doc, node, Modifier.width(240.dp).fillMaxHeight(), onSnapshots = { vm.loadSnaps(); snapshots = true })
                     }
