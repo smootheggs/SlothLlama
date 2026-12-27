@@ -155,7 +155,9 @@ Details live elsewhere: `android-project/README.md` (what each part does), `docs
   you're on; **compact rail** is the rail without names. Moss is the Llama's one colour, coral the
   Lobster's; the main action is white ("inverse"). (Llama 2.4, Lobster 1.23) The **search sheet**
   floats over the app (Search everything); the **gear's menu** opens from the rail's foot; the
-  **writing box** is the chat box and the Deck's order box, one design. Avoid: "card" for the
+  **writing box** is the chat box and the Deck's order box, one design. (Lobster 1.46) The
+  Lobster's status dot is grey when awake and coral while it's diving: the two apps' story is
+  moss and coral, with no third colour. Avoid: "card" for the
   sheet, "tab bar" for the rail, "modal" or "palette" for the search sheet.
 - **The mailbox**: the link between them for everything they exchange. A shared folder (same
   tablet, or synced with Syncthing) of encrypted files. Avoid: "API", "sync", "server".
@@ -174,23 +176,29 @@ Details live elsewhere: `android-project/README.md` (what each part does), `docs
 
 ## Home
 
-Home is one screen upright (except for the day's Chinese, which may scroll). Its parts, top down:
-the date and almanac, the hello (with the **status line**: calm things such as "backup saved
-Wed"), **Continue** and **New chat**, **Favourites**, then three pillars and a quiet row.
+(1.74, written down as it is in 2.82.) **Home** is the first of the four places (Home, Chats,
+Learn, Know). Its parts: the date and almanac, the **hello** with its **status line** (calm
+things such as "backup saved Wed", a red dot when the backup failed), **New chat** ("Ask
+anything", the writing box) beside your last few chats (**Continue**), **Today**, the day's
+Chinese (**A little Chinese**), **Favourites** (a chip per favourite persona) and **Pinned**.
+Sideways (from 720 dp, wider than tall) it's two pages: you on the left (the hello, chats,
+favourites, the day's Chinese), Today and your pins on the right.
 
-- **Learn**: the tutors (as favourites and practice dots), Core words, Flashcards, Dictionary, Music.
-- **Know**: Library, News, Atlas, Later.
-- **Weigh** (was Do, until 1.37): Markets and Sports. (Llama 2.16) World, Projects, the calls
-  (Your record, price calls, picks) and the pasted briefing were retired with their data.
-- **Quiet row**: Chats, Personas, Models (with the model's name), Notes, the Lobster
-  (coral with a count when there's a catch), Ourjong (a separate mahjong app, opened from here),
-  Arrange.
-- **Plain names on Home, own names inside** (1.44): the tiles say what a place is (Library, News,
-  Markets); the place keeps its name on its top bar (SlothBooks, The Sloth Express, SlothDesk).
-  In talk and docs either works; the room's own name is preferred.
-- **Lit**: a tile that needs you shows it on the tile itself (a count on the icon, an accent
-  line). There is no "Today" row any more; nothing shows twice. (In code the count is
-  `HomeTile.badge`; a persona's **badge** is its mark, 普 or Au.)
+- **Today**: fills itself with every tile, from Learn, Know, The world and your tools, that
+  needs you (cards due, unread news, a catch, ideas to review), and what's waiting in Later.
+  "Nothing's waiting" when there's nothing.
+- **Pinned**: the tiles you chose, in your order (Edit). A pinned tile that also needs you shows
+  in Today too: the one place a thing can show twice (to be settled in the Home redesign).
+- **Learn** and **Know** are places of their own (the rail or the bar), each a page of tiles.
+  Know's sections: **Reading** (Library, News, Atlas, Later), **The world** (Markets, Sports)
+  and **Your own** (Notes, Write). Weigh was the old name of The world's pillar.
+- **Plain names on tiles, own names inside** (1.44): the tiles say what a place is (Library,
+  News, Markets); the place keeps its name on its top bar (SlothBooks, The Sloth Express,
+  SlothDesk).
+- **Lit**: a tile that needs you shows it on the tile itself (a count on the icon, an outline in
+  moss, or coral for the Lobster). (2.82) Old prices put the Markets tile's line in amber
+  without lighting it. (In code the count is `HomeTile.badge`; a persona's **badge** is its mark,
+  普 or Au.)
 
 ## Personas
 

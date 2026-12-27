@@ -188,6 +188,17 @@ newest five releases of each app).
   Nothing in Writing reaches either yet.
 - Targets, snapshots, find and replace, focus mode and export come in the next build.
 
+## SlothLobster 1.46.0 — 2026-12-27
+
+**Polish from the design review**
+
+- **The status dot speaks the two apps' colours**: a quiet grey when the Lobster is awake, coral
+  while it's diving into an order, faint when it naps. (It was sea teal, a third colour.)
+- **The Deck's Today numbers fit**: four across only when each has room (180 dp); on an upright
+  tablet or a phone they're two by two, so "2 waiting for SlothLlama" isn't cut short.
+- **An order says its kind once**: "Sports: nba" rather than "Sports: Sports: nba" in Coming up,
+  and the same in an order's title.
+
 ## SlothLobster 1.45.1 — 2026-12-26
 
 **Only the 64-bit ARM code, like SlothLlama**

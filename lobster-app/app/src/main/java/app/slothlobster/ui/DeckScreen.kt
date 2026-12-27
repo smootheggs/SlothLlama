@@ -84,7 +84,7 @@ fun mood(live: Live): Pair<String, Boolean> = when {
 }
 
 /** "Research · ECB rate decision" */
-fun jobTitle(job: Job): String = "${OrderKind.of(job.kind).label} · ${job.text.lineSequence().firstOrNull().orEmpty().take(90)}"
+fun jobTitle(job: Job): String = app.slothlobster.core.OrderLine.of(OrderKind.of(job.kind).label, job.text)
 
 @Composable
 fun DeckScreen(
@@ -115,7 +115,9 @@ fun DeckScreen(
     // One page: the parts spread over the height, scrolling only when they can't fit.
     BoxWithConstraints(modifier.fillMaxSize()) {
         val screen = maxHeight
-        val tilesAcross = if (maxWidth >= 600.dp) 4 else 2
+        // (1.46) Four across only when each tile gets 180 dp: on an upright tablet four were cut
+        // to "2 waiting for Sloth…" and "Search engines a…".
+        val tilesAcross = if ((maxWidth - 40.dp - 30.dp) / 4 >= 180.dp) 4 else 2
         Column(
             Modifier
                 .fillMaxWidth()
@@ -173,7 +175,7 @@ private fun StatusLine(saved: Saved, live: Live, now: Long, onPause: (Boolean) -
     }.joinToString(" · ")
     // (1.23.1) The dot sits by "Awake", in line with it; the details sit close under it.
     Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        StatusDot(on, Modifier.padding(top = 5.dp))
+        StatusDot(on, Modifier.padding(top = 5.dp), busy = live.workingId != null && live.mailboxReady && !live.paused)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(word, color = Sea.Text, fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium)
             if (details.isNotEmpty()) Text(details, color = Sea.Faint, fontSize = 13.sp, lineHeight = 18.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -331,7 +333,7 @@ private fun ComingUp(saved: Saved, now: Long, onOrders: () -> Unit, onWatches: (
         }
         saved.repeats.filter { it.enabled }.forEach { r ->
             val at = Repeats.next(r.everyDays, r.weekday, r.hour, r.minute, r.lastRunDay, calendar(now)).timeInMillis
-            val what = "${OrderKind.of(r.kind).label}: ${r.text.lineSequence().firstOrNull().orEmpty()}"
+            val what = app.slothlobster.core.OrderLine.of(OrderKind.of(r.kind).label, r.text, joint = ": ")
             add(Triple(at, "${RepeatRule(r.everyDays, r.weekday, r.hour, r.minute).describe()} · $what", LobsterIcons.Repeat) to onOrders)
         }
     }.sortedBy { it.first.first }.take(4)

@@ -245,13 +245,14 @@ fun StatTile(value: String, label: String, modifier: Modifier = Modifier, accent
     }
 }
 
+/** On: a quiet light grey; off: faint. (1.46) [busy] (diving): coral, the Lobster at work. */
 @Composable
-fun StatusDot(on: Boolean, modifier: Modifier = Modifier) {
+fun StatusDot(on: Boolean, modifier: Modifier = Modifier, busy: Boolean = false) {
     Box(
         modifier
             .size(10.dp)
             .clip(CircleShape)
-            .background(if (on) Sea.Awake else Sea.Faint)
+            .background(if (busy) Sea.Coral else if (on) Sea.Awake else Sea.Faint)
     )
 }
 

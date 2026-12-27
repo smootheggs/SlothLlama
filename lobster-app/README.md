@@ -239,7 +239,10 @@ New in 1.3:
   chat box; Send waits in grey with a faint arrow, and the kind chip is a 44-point target.
 - **A Deck that does more on one page**: give orders right there (research shows the searches it
   will run as you type), Today in numbers (brought back, watches, the next brief, search
-  engines answering), the job in hand with Send now, and what's coming up.
+  engines answering), the job in hand with Send now, and what's coming up. (1.46) The numbers are
+  four across only when each gets 180 dp, else two by two; an order's line names its kind once
+  (`core/OrderLine`: "Sports: nba", not "Sports · Sports: nba"; tested in OrderLineTests); the
+  status dot is grey when awake, coral while diving (`StatusDot(busy)`), faint otherwise.
 - **Better pages for research**: every search's results are weighed together; original sources
   (public bodies, universities, journals, documentation, established news) come first, answer
   farms, paywalled document sites and index pages last, one page per site.
