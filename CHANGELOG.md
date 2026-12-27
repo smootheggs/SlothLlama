@@ -259,6 +259,10 @@ newest five releases of each app).
 - **The notepad on a phone**: the tools fold into one button (the tool in hand ▾) that opens
   them in a row, in the bubble's Write tab too; the ink dot has a lighter ring so black ink shows.
 
+## SlothLobster 1.46.4 — 2026-12-27
+
+- The Deck's engines tile says **Search engines** (it was cut to "Search engines a…").
+
 ## SlothLobster 1.46.3 — 2026-12-27
 
 **Fixed: the Lobster stopped a few seconds after opening**

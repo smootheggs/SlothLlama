@@ -263,7 +263,7 @@ private fun TodayTiles(
             if (watches.isEmpty()) "Watch a page or topic" else "$checked of ${watches.size} checked today", if (changed > 0) Tone.CORAL else Tone.QUIET, onWatches),
         DeckTile(LobsterIcons.Clock, brief?.let { clockTime(it) } ?: "Off", "Daily brief",
             brief?.let { whenLabel(it, now) + " · ${s.feeds.size} feeds" } ?: "Turn it on in Settings", Tone.PLAIN, onSettings),
-        DeckTile(LobsterIcons.Globe, "${Search.ENGINES.size - down.size} of ${Search.ENGINES.size}", "Search engines answering",
+        DeckTile(LobsterIcons.Globe, "${Search.ENGINES.size - down.size} of ${Search.ENGINES.size}", "Search engines",
             if (down.isEmpty()) "All answering" else "${down.joinToString()} not answering", if (down.isEmpty()) Tone.QUIET else Tone.PROBLEM, onSettings)
     )
     Section("Today") {
