@@ -203,11 +203,13 @@ fun SettingsScreen(
     var groupName by rememberSaveable { mutableStateOf<String?>(null) }
     var query by rememberSaveable { mutableStateOf("") }
     val picked = groupName?.let { g -> SettingsGroups.Group.entries.firstOrNull { it.name == g } }
+
+    // (2.83.1) Measured here, around the whole page: room() reads a BoxWithConstraints' size, so it
+    // can't be asked before one (2.83's call above the page didn't compile).
+    BoxWithConstraints(Modifier.fillMaxSize().background(P.Canvas)) {
     val wideRoom = room().wide
     val inGroup = !wideRoom && (picked != null || query.isNotBlank())
     BackHandler(enabled = inGroup) { groupName = null; query = "" }
-
-    Box(Modifier.fillMaxSize().background(P.Canvas)) {
     Column(Modifier.fillMaxSize()) {
         SlothTopBar(
             title = if (inGroup && picked != null && query.isBlank()) picked.label else "Settings",

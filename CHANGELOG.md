@@ -207,6 +207,11 @@ newest five releases of each app).
   Nothing in Writing reaches either yet.
 - Targets, snapshots, find and replace, focus mode and export come in the next build.
 
+## SlothLlama 2.86.1 — 2026-12-27
+
+- **Fixed: the build.** 2.84's Settings asked how wide the page was before measuring it, so 2.84
+  to 2.86.0 didn't compile. Settings now measures the page around itself; nothing else changes.
+
 ## SlothLlama 2.86.0 — 2026-12-27
 
 **Phases 3 and 4 of the design review: names, print and fewer repeats**
