@@ -66,12 +66,32 @@ data class InkPoint(
     val orientation: Float = InkRules.NONE
 )
 
-/** A stroke: the tool and colour it was made with, its width in page units, and its points. */
+/**
+ * A stroke: the tool and colour it was made with, its width in page units, and its points.
+ * (2.72) Which layer it's on ([layer], an [InkLayer.id] of its page), how see-through it is
+ * ([opacity], 0 to 1, on top of its tool's own), and [argb]: a colour of its own, or 0 for
+ * [colour], which flips to suit the paper.
+ */
 data class InkStroke(
     val tool: InkTool,
     val colour: InkColour,
     val size: Float,
-    val points: List<InkPoint>
+    val points: List<InkPoint>,
+    val layer: String = InkRules.BASE_LAYER,
+    val opacity: Float = 1f,
+    val argb: Int = 0
+)
+
+/**
+ * (2.72) A layer of a page: drawn in the page's order (first at the bottom), hidden when not
+ * [visible], kept from the eraser and Select when [locked], and see-through by [opacity].
+ */
+data class InkLayer(
+    val id: String,
+    val name: String,
+    val visible: Boolean = true,
+    val locked: Boolean = false,
+    val opacity: Float = 1f
 )
 
 /**
@@ -82,7 +102,9 @@ data class InkPage(
     val id: String,
     val strokes: List<InkStroke> = emptyList(),
     val template: String = InkRules.BLANK,
-    val trace: TraceSheet? = null
+    val trace: TraceSheet? = null,
+    /** (2.72) Bottom first. Never empty: a page made before layers has the one [InkRules.BASE_LAYER]. */
+    val layers: List<InkLayer> = listOf(InkRules.baseLayer())
 )
 
 /** A handwritten note's pages. */
@@ -106,6 +128,12 @@ object InkRules {
     /** The bubble's handwriting before it's saved as a note. */
     const val DRAFT_ID = "draft"
     const val MAX_PAGES = 100
+    /** (2.72) The layer every page starts with, and every stroke made before layers is on. */
+    const val BASE_LAYER = "ink"
+    const val MAX_LAYERS = 12
+    const val MAX_LAYER_NAME = 40
+
+    fun baseLayer() = InkLayer(BASE_LAYER, "Ink")
 
     private val ID_FORM = Regex("^[A-Za-z0-9_-]{1,64}$")
 
@@ -152,6 +180,100 @@ object InkRules {
 
     fun newPage(id: String, template: String = BLANK) = InkPage(id, emptyList(), template)
 
+    // --- (2.72) layers ---------------------------------------------------------------------------
+
+    /** The layer [s] is drawn on: its own, or the bottom one when its page doesn't have that layer. */
+    fun layerOf(page: InkPage, s: InkStroke): InkLayer = page.layers.firstOrNull { it.id == s.layer } ?: page.layers.first()
+
+    /** The visible layers bottom to top, each with its strokes' indices in [InkPage.strokes]. */
+    fun layered(page: InkPage): List<Pair<InkLayer, List<Int>>> {
+        val byLayer = HashMap<String, MutableList<Int>>()
+        val first = page.layers.first().id
+        val known = page.layers.mapTo(HashSet()) { it.id }
+        page.strokes.forEachIndexed { i, s -> byLayer.getOrPut(if (s.layer in known) s.layer else first) { ArrayList() } += i }
+        return page.layers.filter { it.visible }.map { it to byLayer[it.id].orEmpty() }
+    }
+
+    /** The strokes the eraser and Select may touch: those on layers that are shown and not locked. */
+    fun editable(page: InkPage): Set<Int> {
+        val open = page.layers.filter { it.visible && !it.locked }.mapTo(HashSet()) { it.id }
+        val first = page.layers.first()
+        return page.strokes.indices.filterTo(HashSet()) { i ->
+            val id = page.strokes[i].layer
+            id in open || (page.layers.none { it.id == id } && first.visible && !first.locked)
+        }
+    }
+
+    /** True when a stroke can be drawn on layer [id] (it's there, shown and unlocked). */
+    fun canDrawOn(page: InkPage, id: String): Boolean = page.layers.any { it.id == id && it.visible && !it.locked }
+
+    /** True when the doc needs layers to be kept (more than the plain one, or a stroke's own colour or see-through). */
+    fun usesLayers(doc: InkDoc): Boolean = doc.pages.any { p ->
+        p.layers.size != 1 || p.layers[0] != baseLayer() ||
+            p.strokes.any { it.layer != BASE_LAYER || it.opacity != 1f || it.argb != 0 }
+    }
+
+    /** A name for a new layer: "Layer 2", "Layer 3"…, one the page doesn't have yet. */
+    fun nextLayerName(page: InkPage): String =
+        generateSequence(page.layers.size + 1) { it + 1 }.map { "Layer $it" }.first { n -> page.layers.none { it.name == n } }
+
+    /** A new layer just above [above] (or on top); none past [MAX_LAYERS]. */
+    fun addLayer(page: InkPage, id: String, above: String?): InkPage {
+        if (page.layers.size >= MAX_LAYERS || page.layers.any { it.id == id }) return page
+        val at = page.layers.indexOfFirst { it.id == above }.let { if (it < 0) page.layers.size else it + 1 }
+        return page.copy(layers = page.layers.toMutableList().apply { add(at, InkLayer(id, nextLayerName(page))) })
+    }
+
+    /** Layer [id] and its strokes gone; the last layer can't be (its strokes are cleared instead). */
+    fun removeLayer(page: InkPage, id: String): InkPage {
+        val layer = page.layers.firstOrNull { it.id == id } ?: return page
+        val strokes = page.strokes.filter { layerOf(page, it).id != layer.id }
+        return if (page.layers.size == 1) page.copy(strokes = strokes) else page.copy(strokes = strokes, layers = page.layers.filter { it.id != layer.id })
+    }
+
+    /** Layer [id] moved [by] places (up is +1: nearer the top). */
+    fun moveLayer(page: InkPage, id: String, by: Int): InkPage {
+        val from = page.layers.indexOfFirst { it.id == id }
+        val to = (from + by).coerceIn(0, page.layers.lastIndex)
+        if (from < 0 || from == to) return page
+        return page.copy(layers = page.layers.toMutableList().apply { add(to, removeAt(from)) })
+    }
+
+    fun changeLayer(page: InkPage, id: String, change: (InkLayer) -> InkLayer): InkPage =
+        page.copy(layers = page.layers.map { if (it.id == id) clean(change(it)) else it })
+
+    private fun clean(l: InkLayer) = l.copy(name = l.name.trim().take(MAX_LAYER_NAME).ifEmpty { "Layer" }, opacity = l.opacity.coerceIn(0f, 1f))
+
+    /** A copy of layer [id] and its strokes, just above it, as [newId]. */
+    fun duplicateLayer(page: InkPage, id: String, newId: String): InkPage {
+        if (page.layers.size >= MAX_LAYERS || page.layers.any { it.id == newId }) return page
+        val i = page.layers.indexOfFirst { it.id == id }
+        if (i < 0) return page
+        val layer = page.layers[i]
+        val copy = clean(layer.copy(id = newId, name = layer.name + " copy"))
+        val copies = page.strokes.filter { layerOf(page, it).id == layer.id }.map { it.copy(layer = newId) }
+        return page.copy(strokes = page.strokes + copies, layers = page.layers.toMutableList().apply { add(i + 1, copy) })
+    }
+
+    /**
+     * Layer [id] merged into the one below it: its strokes move down, above that layer's own, each
+     * keeping its look as nearly as it can (its see-through scaled by the two layers' opacities).
+     */
+    fun mergeDown(page: InkPage, id: String): InkPage {
+        val i = page.layers.indexOfFirst { it.id == id }
+        if (i <= 0) return page
+        val upper = page.layers[i]
+        val lower = page.layers[i - 1]
+        val ratio = if (lower.opacity <= 0f) 1f else upper.opacity / lower.opacity
+        // Strokes moved down go after the lower layer's own, so they're still drawn above them.
+        val (moved, rest) = page.strokes.partition { layerOf(page, it).id == upper.id }
+        val down = moved.map { it.copy(layer = lower.id, opacity = (it.opacity * ratio).coerceIn(0f, 1f)) }
+        return page.copy(strokes = rest + down, layers = page.layers.filter { it.id != upper.id })
+    }
+
+    /** The layer to draw on when a page opens: the top one that's shown and unlocked, else the top one. */
+    fun startLayer(page: InkPage): String = (page.layers.lastOrNull { it.visible && !it.locked } ?: page.layers.last()).id
+
     /** The doc with page [index] replaced by [change]'s result and the time moved on. */
     fun changePage(doc: InkDoc, index: Int, now: Long, change: (InkPage) -> InkPage): InkDoc {
         if (index !in doc.pages.indices) return doc
@@ -193,11 +315,11 @@ object InkRules {
 }
 
 /**
- * Undo and Redo for one doc: each step is a page's strokes before and after. Steps past [max] are
- * forgotten from the oldest end.
+ * Undo and Redo for one doc: each step is a page before and after (its strokes and, from 2.72,
+ * its layers). Steps past [max] are forgotten from the oldest end.
  */
 class InkHistory(private val max: Int = 100) {
-    data class Step(val pageId: String, val before: List<InkStroke>, val after: List<InkStroke>)
+    data class Step(val pageId: String, val before: InkPage, val after: InkPage)
 
     private val undo = ArrayDeque<Step>()
     private val redo = ArrayDeque<Step>()

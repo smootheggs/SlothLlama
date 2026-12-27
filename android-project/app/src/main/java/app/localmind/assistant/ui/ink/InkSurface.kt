@@ -50,6 +50,8 @@ class InkSurface(context: Context) : FrameLayout(context) {
         fun onSelect(indices: Set<Int>)
         fun onMove(indices: Set<Int>, dx: Float, dy: Float)
         fun onPenSeen()
+        /** (2.72) A stroke was started on a hidden or locked layer, so nothing was drawn. */
+        fun onLayerBlocked()
     }
 
     var listener: Listener? = null
@@ -60,6 +62,12 @@ class InkSurface(context: Context) : FrameLayout(context) {
     var size: InkSize = InkSize.MEDIUM
     var shape: ShapeKind = ShapeKind.LINE
     var fingerDraws: Boolean = true
+    /** (2.72) The layer new strokes go on. */
+    var layer: String = InkRules.BASE_LAYER
+        set(value) {
+            field = value
+            inProgress.alpha = page.layers.firstOrNull { it.id == value }?.opacity ?: 1f
+        }
     private var penSeen = false
 
     // What's on the page, from the screen.
@@ -96,6 +104,8 @@ class InkSurface(context: Context) : FrameLayout(context) {
 
     // The eraser's sweep, the lasso, the shape being drawn, the selection being moved.
     private val erasing = HashSet<Int>()
+    /** (2.72) The strokes the eraser and the lasso may take: on shown, unlocked layers. */
+    private var reachable: Set<Int> = emptySet()
     private val lasso = ArrayList<Float>()
     private var shapeEnd: Pair<Float, Float>? = null
     private var shapeStart: Pair<Float, Float>? = null
@@ -149,6 +159,7 @@ class InkSurface(context: Context) : FrameLayout(context) {
         }
         this.page = page
         this.strokes = page.strokes
+        inProgress.alpha = page.layers.firstOrNull { it.id == layer }?.opacity ?: 1f
         this.selection = selection.filterTo(HashSet()) { it in page.strokes.indices }
         if (cache.size > strokes.size + 64) {
             val keep = java.util.Collections.newSetFromMap(IdentityHashMap<InkStroke, Boolean>()).apply { addAll(strokes) }
@@ -254,11 +265,18 @@ class InkSurface(context: Context) : FrameLayout(context) {
             tool == InkTool.SHAPES -> Role.SHAPE
             else -> Role.DRAW
         }
+        // (2.72) Nothing goes on a hidden or locked layer.
+        if ((role == Role.DRAW || role == Role.SHAPE) && !InkRules.canDrawOn(page, layer)) {
+            active[pid] = Active(Role.IGNORE, pen)
+            listener?.onLayerBlocked()
+            return
+        }
         val a = Active(role, pen, wx, wy)
         active[pid] = a
+        if (role == Role.ERASE || role == Role.LASSO) reachable = InkRules.editable(page.copy(strokes = strokes))
         when (role) {
             Role.DRAW -> {
-                val meta = InkStroke(tool, colour, InkRules.strokeSize(tool, size), emptyList())
+                val meta = InkStroke(tool, colour, InkRules.strokeSize(tool, size), emptyList(), layer = layer)
                 val id = inProgress.startStroke(
                     event = e,
                     pointerId = pid,
@@ -365,7 +383,7 @@ class InkSurface(context: Context) : FrameLayout(context) {
                 erasing.clear()
             }
             Role.LASSO -> {
-                val found = InkGeometry.lassoed(strokes, lasso.toFloatArray())
+                val found = InkGeometry.lassoed(strokes, lasso.toFloatArray()) intersect reachable
                 lasso.clear()
                 selection = found
                 listener?.onSelect(found)
@@ -376,7 +394,10 @@ class InkSurface(context: Context) : FrameLayout(context) {
                 shapeStart = null
                 shapeEnd = null
                 if (s != null && end != null && hypot(end.first - s.first, end.second - s.second) > units(6f)) {
-                    val ink = InkStroke(InkTool.SHAPES, colour, InkRules.strokeSize(InkTool.SHAPES, size), InkGeometry.shapePoints(shape, s.first, s.second, end.first, end.second))
+                    val ink = InkStroke(
+                        InkTool.SHAPES, colour, InkRules.strokeSize(InkTool.SHAPES, size),
+                        InkGeometry.shapePoints(shape, s.first, s.second, end.first, end.second), layer = layer
+                    )
                     strokes = strokes + ink
                     listener?.onStroke(ink)
                 }
@@ -424,7 +445,7 @@ class InkSurface(context: Context) : FrameLayout(context) {
     }
 
     private fun eraseAt(x: Float, y: Float) {
-        erasing += InkGeometry.touched(strokes, x, y, units(ERASER_DP))
+        erasing += InkGeometry.touched(strokes, x, y, units(ERASER_DP)).filter { it in reachable }
     }
 
     // Drawing.
@@ -450,9 +471,10 @@ class InkSurface(context: Context) : FrameLayout(context) {
             canvas.drawRect(0f, 0f, InkRules.PAGE_W, InkRules.PAGE_H, edge)
             canvas.clipRect(0f, 0f, InkRules.PAGE_W, InkRules.PAGE_H)
             val moving = moveDx != 0f || moveDy != 0f
-            strokes.forEachIndexed { i, s ->
-                if (i in erasing) return@forEachIndexed
-                val ink = inkFor(s) ?: return@forEachIndexed
+            // (2.72) Layer by layer, each in its opacity; strokes just finished are already in [strokes].
+            InkPainter.forEachLayer(canvas, page.copy(strokes = strokes)) { i ->
+                if (i in erasing) return@forEachLayer
+                val ink = inkFor(strokes[i]) ?: return@forEachLayer
                 if (moving && i in selection) {
                     canvas.save()
                     canvas.translate(moveDx, moveDy)

@@ -44,6 +44,7 @@ import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Image
+import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material.icons.outlined.LayersClear
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.OpenInFull
@@ -108,6 +109,7 @@ import app.localmind.assistant.domain.ink.InkTool
 import app.localmind.assistant.domain.ink.Paper
 import app.localmind.assistant.domain.ink.ShapeKind
 import app.localmind.assistant.ui.common.SectionLabel
+import app.localmind.assistant.ui.common.Underlines
 import app.localmind.assistant.ui.common.SlothButton
 import app.localmind.assistant.ui.common.SlothChip
 import app.localmind.assistant.ui.common.SlothLink
@@ -167,6 +169,8 @@ fun NotepadScreen(
     var paperOpen by rememberSaveable { mutableStateOf(false) }
     var traceOpen by rememberSaveable { mutableStateOf(false) }
     var confirmRemove by rememberSaveable { mutableStateOf(false) }
+    var layersOpen by rememberSaveable { mutableStateOf(false) }
+    var strip by rememberSaveable { mutableStateOf(StripTab.PAGES) }
     val savePicture = rememberSavePicture(vm)
 
     BoxWithConstraints(modifier.fillMaxSize().background(P.Canvas)) {
@@ -181,6 +185,7 @@ fun NotepadScreen(
             )
             HorizontalDivider(color = P.Border)
             when {
+                ui.unreadable != null -> ui.unreadable?.let { UnreadablePages(it, Modifier.fillMaxSize()) }
                 ui.loading || (ui.doc == null && !ui.missing) -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator(color = P.Accent)
                 }
@@ -194,7 +199,8 @@ fun NotepadScreen(
                         SizeBar(ui, vm, Modifier.align(Alignment.BottomEnd).padding(16.dp))
                     }
                     VerticalDivider(color = P.Border)
-                    PageStrip(ui, vm, Modifier.width(140.dp).fillMaxHeight())
+                    PageStrip(ui, vm, strip, { strip = it }, onLayerActions = { id -> vm.pickLayer(id); layersOpen = true },
+                        modifier = Modifier.width(if (strip == StripTab.LAYERS) 220.dp else 140.dp).fillMaxHeight())
                 }
                 else -> Column(Modifier.fillMaxSize()) {
                     ToolRow(ui, vm, onPaper = { paperOpen = true })
@@ -204,7 +210,7 @@ fun NotepadScreen(
                         SelectionBar(ui, vm, Modifier.align(Alignment.TopCenter).padding(top = 8.dp))
                     }
                     HorizontalDivider(color = P.Border)
-                    PageRow(ui, vm)
+                    PageRow(ui, vm, onLayers = { layersOpen = true })
                 }
             }
         }
@@ -212,6 +218,7 @@ fun NotepadScreen(
     }
     if (paperOpen) PaperSheet(ui, vm, onDismiss = { paperOpen = false }, onTrace = { paperOpen = false; traceOpen = true })
     if (traceOpen) TraceBuilderSheet(vm, onDismiss = { traceOpen = false })
+    if (layersOpen && ui.current != null) LayersSheet(ui, vm, onDismiss = { layersOpen = false })
     ReadSheet(ui, vm, onUseText)
     if (confirmRemove) {
         AlertDialog(
@@ -305,6 +312,10 @@ private fun InkCanvas(ui: NotepadUi, vm: NotepadViewModel, modifier: Modifier) {
             override fun onPenSeen() {
                 vm.penSeen()
             }
+
+            override fun onLayerBlocked() {
+                vm.layerBlocked()
+            }
         }
     }
     AndroidView(
@@ -316,9 +327,24 @@ private fun InkCanvas(ui: NotepadUi, vm: NotepadViewModel, modifier: Modifier) {
             surface.size = ui.size
             surface.shape = ui.shape
             surface.fingerDraws = ui.fingerDraws
+            surface.layer = ui.activeLayer
             surface.show(page, ui.paperArgb, ui.selection, desk, accent, ui.penSeen)
         }
     )
+}
+
+/** (2.72) The note's file is here but this SlothLlama can't open it; it's kept as it is. */
+@Composable
+private fun UnreadablePages(why: app.localmind.assistant.data.ink.InkStore.Unreadable, modifier: Modifier) {
+    val newer = why == app.localmind.assistant.data.ink.InkStore.Unreadable.NEWER
+    Column(modifier.padding(32.dp), verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically), horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(if (newer) "Written with a newer SlothLlama" else "These pages can't be opened", color = P.Text, style = SlothType.Heading)
+        Text(
+            if (newer) "This note uses something this version can't show yet (layers need 2.72 or later). Update SlothLlama to open it; its file is kept as it is, and goes in backups."
+            else "Its file is damaged. It's kept as it is, and isn't written over; a backup with this note can bring it back.",
+            color = P.Muted, style = SlothType.Body
+        )
+    }
 }
 
 @Composable
@@ -583,17 +609,25 @@ private fun SelectionBar(ui: NotepadUi, vm: NotepadViewModel, modifier: Modifier
 
 // Pages.
 
+/** The tablet's right-hand strip: (2.72) its pages, or the open page's layers. */
 @Composable
-private fun PageStrip(ui: NotepadUi, vm: NotepadViewModel, modifier: Modifier) {
+private fun PageStrip(ui: NotepadUi, vm: NotepadViewModel, tab: StripTab, onTab: (StripTab) -> Unit, onLayerActions: (String) -> Unit, modifier: Modifier) {
     val doc = ui.doc ?: return
     Column(modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        SectionLabel("Pages")
-        LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            itemsIndexed(doc.pages, key = { _, p -> p.id }) { i, p ->
-                PageThumb(doc, i, i == ui.page) { vm.goToPage(i) }
+        Underlines(StripTab.entries.map { it.label }, tab.ordinal) { onTab(StripTab.entries[it]) }
+        when (tab) {
+            StripTab.PAGES -> {
+                LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    itemsIndexed(doc.pages, key = { _, p -> p.id }) { i, p ->
+                        PageThumb(doc, i, i == ui.page) { vm.goToPage(i) }
+                    }
+                }
+                SlothButton("+ Page", modifier = Modifier.fillMaxWidth()) { vm.addPage() }
+            }
+            StripTab.LAYERS -> Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+                LayerList(ui, vm, compact = true, onActions = onLayerActions)
             }
         }
-        SlothButton("+ Page", modifier = Modifier.fillMaxWidth()) { vm.addPage() }
     }
 }
 
@@ -601,7 +635,8 @@ private fun PageStrip(ui: NotepadUi, vm: NotepadViewModel, modifier: Modifier) {
 private fun PageThumb(doc: InkDoc, index: Int, on: Boolean, onClick: () -> Unit) {
     val page = doc.pages[index]
     // Drawn again when this page's strokes change (a new list), its lines or the paper.
-    val picture by produceState<ImageBitmap?>(null, page.id, System.identityHashCode(page.strokes), page.template, doc.paper, doc.paperArgb) {
+    // (2.72) The page itself: its layers' visibility and opacity change the picture too.
+    val picture by produceState<ImageBitmap?>(null, page.id, System.identityHashCode(page), page.template, doc.paper, doc.paperArgb) {
         value = withContext(Dispatchers.Default) { runCatching { InkPainter.picture(doc, index, THUMB_WIDTH)?.asImageBitmap() }.getOrNull() }
     }
     Box(
@@ -620,7 +655,7 @@ private fun PageThumb(doc: InkDoc, index: Int, on: Boolean, onClick: () -> Unit)
 }
 
 @Composable
-private fun PageRow(ui: NotepadUi, vm: NotepadViewModel) {
+private fun PageRow(ui: NotepadUi, vm: NotepadViewModel, onLayers: () -> Unit) {
     val doc = ui.doc ?: return
     Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = { vm.goToPage(ui.page - 1) }, enabled = ui.page > 0) {
@@ -633,6 +668,13 @@ private fun PageRow(ui: NotepadUi, vm: NotepadViewModel) {
         Spacer(Modifier.weight(1f))
         SizeBar(ui, vm, Modifier)
         Spacer(Modifier.width(6.dp))
+        // (2.72) The page's layers, marked when the one chosen can't take ink.
+        IconButton(onClick = onLayers) {
+            Icon(
+                Icons.Outlined.Layers, contentDescription = "Layers" + (blockedLayer(ui)?.let { ": ${it.name} is ${if (!it.visible) "hidden" else "locked"}" } ?: ""),
+                tint = if (blockedLayer(ui) != null) P.Warning else P.Text
+            )
+        }
         IconButton(onClick = vm::addPage) { Icon(Icons.Outlined.Add, contentDescription = "Add a page", tint = P.Accent) }
     }
 }

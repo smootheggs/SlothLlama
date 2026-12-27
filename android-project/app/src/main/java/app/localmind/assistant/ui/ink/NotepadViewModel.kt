@@ -65,9 +65,16 @@ data class NotepadUi(
     val reading: Boolean = false,
     val readText: String? = null,
     /** A line to show once. */
-    val message: String? = null
+    val message: String? = null,
+    /** (2.72) The layer chosen to draw on; see [activeLayer]. */
+    val layer: String = InkRules.BASE_LAYER,
+    /** (2.72) Why the note's file can't open here, when it can't. */
+    val unreadable: InkStore.Unreadable? = null
 ) {
     val current: InkPage? get() = doc?.pages?.getOrNull(page)
+
+    /** The layer new strokes go on: the one chosen, if this page has it, else the page's top open one. */
+    val activeLayer: String get() = current?.let { p -> layer.takeIf { id -> p.layers.any { it.id == id } } ?: InkRules.startLayer(p) } ?: InkRules.BASE_LAYER
     val paperArgb: Int get() = doc?.let(InkRules::paperArgb) ?: Paper.WHITE.argb
 }
 
@@ -107,11 +114,14 @@ class NotepadViewModel @Inject constructor(
         flush()
         openId = clean
         history.clear()
-        _ui.update { it.copy(doc = null, page = 0, loading = true, missing = false, selection = emptySet(), canUndo = false, canRedo = false, readText = null) }
+        _ui.update { it.copy(doc = null, page = 0, loading = true, missing = false, unreadable = null, selection = emptySet(), canUndo = false, canRedo = false, readText = null) }
         viewModelScope.launch {
-            val doc = store.load(clean) ?: if (create) store.blank(clean, prefs.paper, prefs.template) else null
+            val loaded = store.load(clean)
+            // (2.72) A file that's here but can't be read is never replaced by a blank page.
+            val why = if (loaded == null) store.unreadable(clean) else null
+            val doc = loaded ?: if (create && why == null) store.blank(clean, prefs.paper, prefs.template) else null
             if (openId != clean) return@launch
-            _ui.update { it.copy(doc = doc, loading = false, missing = doc == null) }
+            _ui.update { it.copy(doc = doc, loading = false, missing = doc == null && why == null, unreadable = why) }
         }
     }
 
@@ -120,14 +130,23 @@ class NotepadViewModel @Inject constructor(
 
     // Strokes.
 
-    private fun changePage(record: Boolean = true, change: (List<InkStroke>) -> List<InkStroke>) {
+    /** The open page changed by [change] (its strokes and, from 2.72, its layers), as one Undo step. */
+    private fun changePage(record: Boolean = true, change: (InkPage) -> InkPage) {
         val s = _ui.value
         val doc = s.doc ?: return
         val page = doc.pages.getOrNull(s.page) ?: return
-        val after = change(page.strokes)
-        if (after == page.strokes) return
-        if (record) history.record(InkHistory.Step(page.id, page.strokes, after))
-        setDoc(InkRules.changePage(doc, s.page, System.currentTimeMillis()) { it.copy(strokes = after) })
+        val after = change(page)
+        if (after == page) return
+        if (record) history.record(InkHistory.Step(page.id, page, after))
+        setDoc(InkRules.changePage(doc, s.page, System.currentTimeMillis()) { after })
+    }
+
+    private fun changeStrokes(change: (List<InkStroke>) -> List<InkStroke>) = changePage { it.copy(strokes = change(it.strokes)) }
+
+    /** Only strokes on layers that are shown and unlocked can be erased, selected or moved. */
+    private fun editable(indices: Set<Int>): Set<Int> {
+        val page = _ui.value.current ?: return emptySet()
+        return indices intersect InkRules.editable(page)
     }
 
     private fun setDoc(doc: InkDoc, selection: Set<Int> = emptySet()) {
@@ -140,15 +159,33 @@ class NotepadViewModel @Inject constructor(
         }
     }
 
-    fun addStroke(stroke: InkStroke) = changePage { it + stroke }
+    fun addStroke(stroke: InkStroke) {
+        val page = _ui.value.current ?: return
+        if (!InkRules.canDrawOn(page, stroke.layer)) {
+            layerBlocked()
+            return
+        }
+        changeStrokes { it + stroke }
+    }
 
-    fun erase(indices: Set<Int>) = changePage { list -> list.filterIndexed { i, _ -> i !in indices } }
+    /** (2.72) A stroke was started on a layer that's hidden or locked. */
+    fun layerBlocked() {
+        val s = _ui.value
+        val layer = s.current?.layers?.firstOrNull { it.id == s.activeLayer } ?: return
+        _ui.update { it.copy(message = "“${layer.name}” is ${if (!layer.visible) "hidden" else "locked"}: show or unlock it, or pick another layer.") }
+    }
 
-    fun select(indices: Set<Int>) = _ui.update { it.copy(selection = indices) }
+    fun erase(indices: Set<Int>) {
+        val ok = editable(indices)
+        if (ok.isNotEmpty()) changeStrokes { list -> list.filterIndexed { i, _ -> i !in ok } }
+    }
+
+    fun select(indices: Set<Int>) = _ui.update { it.copy(selection = editable(indices)) }
 
     fun moveSelection(indices: Set<Int>, dx: Float, dy: Float) {
-        changePage { list -> list.mapIndexed { i, s -> if (i in indices) InkGeometry.moved(s, dx, dy) else s } }
-        _ui.update { it.copy(selection = indices) }
+        val ok = editable(indices)
+        changeStrokes { list -> list.mapIndexed { i, s -> if (i in ok) InkGeometry.moved(s, dx, dy) else s } }
+        _ui.update { it.copy(selection = ok) }
     }
 
     fun deleteSelection() {
@@ -162,23 +199,97 @@ class NotepadViewModel @Inject constructor(
         val strokes = _ui.value.current?.strokes ?: return
         if (sel.isEmpty()) return
         val copies = sel.sorted().mapNotNull { strokes.getOrNull(it) }.map { InkGeometry.moved(it, 24f, 24f) }
-        changePage { it + copies }
+        changeStrokes { it + copies }
         _ui.update { it.copy(selection = (strokes.size until strokes.size + copies.size).toSet()) }
     }
 
-    fun clearPage() = changePage { emptyList() }
+    /** Clears the page, but (2.72) only layers that are shown and unlocked. */
+    fun clearPage() {
+        val page = _ui.value.current ?: return
+        val keep = InkRules.editable(page)
+        changeStrokes { list -> list.filterIndexed { i, _ -> i !in keep } }
+    }
 
     fun undo() = history.undo()?.let { step(it.pageId, it.before) }
 
     fun redo() = history.redo()?.let { step(it.pageId, it.after) }
 
-    private fun step(pageId: String, strokes: List<InkStroke>) {
+    private fun step(pageId: String, page: InkPage) {
         val doc = _ui.value.doc ?: return
         val index = doc.pages.indexOfFirst { it.id == pageId }
         if (index < 0) return
         _ui.update { it.copy(page = index) }
-        setDoc(InkRules.changePage(doc, index, System.currentTimeMillis()) { it.copy(strokes = strokes) })
+        setDoc(InkRules.changePage(doc, index, System.currentTimeMillis()) { page })
     }
+
+    // (2.72) Layers.
+
+    fun pickLayer(id: String) = _ui.update { it.copy(layer = id, selection = emptySet()) }
+
+    fun addLayer() {
+        val s = _ui.value
+        val page = s.current ?: return
+        if (page.layers.size >= InkRules.MAX_LAYERS) {
+            _ui.update { it.copy(message = "A page holds up to ${InkRules.MAX_LAYERS} layers.") }
+            return
+        }
+        val id = newLayerId()
+        changePage { InkRules.addLayer(it, id, above = s.activeLayer) }
+        pickLayer(id)
+    }
+
+    fun toggleVisible(id: String) = changePage { p -> InkRules.changeLayer(p, id) { it.copy(visible = !it.visible) } }
+
+    fun toggleLocked(id: String) = changePage { p -> InkRules.changeLayer(p, id) { it.copy(locked = !it.locked) } }
+
+    fun renameLayer(id: String, name: String) = changePage { p -> InkRules.changeLayer(p, id) { it.copy(name = name) } }
+
+    /** While the slider moves the page shows it ([record] false); one Undo step when it's let go. */
+    private var opacityBefore: InkPage? = null
+
+    fun setOpacity(id: String, opacity: Float, done: Boolean) {
+        val page = _ui.value.current ?: return
+        if (opacityBefore == null) opacityBefore = page
+        changePage(record = false) { p -> InkRules.changeLayer(p, id) { it.copy(opacity = opacity) } }
+        if (done) {
+            val before = opacityBefore
+            opacityBefore = null
+            val after = _ui.value.current
+            if (before != null && after != null) {
+                history.record(InkHistory.Step(after.id, before, after))
+                _ui.update { it.copy(canUndo = history.canUndo, canRedo = history.canRedo) }
+            }
+        }
+    }
+
+    fun moveLayer(id: String, by: Int) = changePage { InkRules.moveLayer(it, id, by) }
+
+    fun duplicateLayer(id: String) {
+        val page = _ui.value.current ?: return
+        if (page.layers.size >= InkRules.MAX_LAYERS) {
+            _ui.update { it.copy(message = "A page holds up to ${InkRules.MAX_LAYERS} layers.") }
+            return
+        }
+        val copy = newLayerId()
+        changePage { InkRules.duplicateLayer(it, id, copy) }
+        pickLayer(copy)
+    }
+
+    fun mergeDown(id: String) {
+        val page = _ui.value.current ?: return
+        val i = page.layers.indexOfFirst { it.id == id }
+        if (i <= 0) return
+        changePage { InkRules.mergeDown(it, id) }
+        pickLayer(page.layers[i - 1].id)
+    }
+
+    /** The layer and its strokes go (Undo brings them back); the last layer is only emptied. */
+    fun deleteLayer(id: String) {
+        changePage { InkRules.removeLayer(it, id) }
+        _ui.update { it.copy(selection = emptySet()) }
+    }
+
+    private fun newLayerId(): String = "L" + UUID.randomUUID().toString().replace("-", "").take(10)
 
     // The pen.
 

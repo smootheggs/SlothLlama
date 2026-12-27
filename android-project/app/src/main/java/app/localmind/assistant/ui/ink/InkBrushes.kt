@@ -12,6 +12,7 @@ import app.localmind.assistant.domain.ink.InkPoint
 import app.localmind.assistant.domain.ink.InkRules
 import app.localmind.assistant.domain.ink.InkStroke
 import app.localmind.assistant.domain.ink.InkTool
+import kotlin.math.roundToInt
 
 /**
  * (2.21) Between the notepad's own strokes ([InkStroke], what's saved) and Jetpack Ink's
@@ -27,21 +28,28 @@ object InkBrushes {
     private val marker: BrushFamily by lazy { StockBrushes.marker() }
     private val highlighter: BrushFamily by lazy { StockBrushes.highlighter(selfOverlap = SelfOverlap.DISCARD) }
 
-    fun brush(tool: InkTool, argb: Int, size: Float): Brush {
+    /**
+     * The brush for [tool] in [argb] at [size]. (2.72) The tool's own see-through (pencil,
+     * highlighter), the colour's alpha and the stroke's [opacity] multiply.
+     */
+    fun brush(tool: InkTool, argb: Int, size: Float, opacity: Float = 1f): Brush {
         val family = when (tool) {
             InkTool.PEN, InkTool.BRUSH -> pen
             InkTool.HIGHLIGHTER -> highlighter
             else -> marker
         }
-        val colour = when (tool) {
-            InkTool.PENCIL -> withAlpha(argb, 0xD0)
-            InkTool.HIGHLIGHTER -> withAlpha(argb, 0x6A)
-            else -> argb
+        val toolAlpha = when (tool) {
+            InkTool.PENCIL -> 0xD0
+            InkTool.HIGHLIGHTER -> 0x6A
+            else -> 0xFF
         }
-        return Brush.createWithColorIntArgb(family, colour, size, EPSILON)
+        val alpha = (toolAlpha * ((argb ushr 24) / 255f) * opacity.coerceIn(0f, 1f)).roundToInt().coerceIn(0, 255)
+        return Brush.createWithColorIntArgb(family, withAlpha(argb, alpha), size, EPSILON)
     }
 
-    fun brushFor(s: InkStroke, darkPaper: Boolean): Brush = brush(s.tool, InkRules.inkArgb(s.colour, darkPaper), s.size)
+    /** [s]'s brush: its own colour when it has one, else its palette colour for this paper. */
+    fun brushFor(s: InkStroke, darkPaper: Boolean): Brush =
+        brush(s.tool, if (s.argb != 0) s.argb else InkRules.inkArgb(s.colour, darkPaper), s.size, s.opacity)
 
     private fun withAlpha(argb: Int, alpha: Int): Int = (argb and 0x00FFFFFF) or (alpha shl 24)
 

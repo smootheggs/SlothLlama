@@ -4,6 +4,27 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 2.72.0 — 2026-12-26
+
+**Layers in handwritten notes**
+
+- Each page can have up to 12 layers. Draw on one without touching the others: sketch on one,
+  ink over it on another, then hide the sketch.
+- Each layer can be hidden, locked (the eraser, Select and Clear page leave it alone) and made
+  see-through, and renamed, duplicated, merged down, moved up or down, or deleted. Undo covers
+  all of it.
+- On the tablet sideways, the right-hand strip has Pages and Layers; long-press a layer for its
+  opacity and actions. Upright, the Layers button in the page bar opens them.
+- Drawing on a hidden or locked layer does nothing and says why, and the Layers button turns
+  amber.
+- Pictures of a page, its thumbnail and Read my writing show only the layers that are shown.
+- Notes without layers are saved exactly as before, so an older SlothLlama on another device
+  still opens them; a note with layers needs 2.72 or newer there.
+- (Safety) A note this version can't open, because a newer SlothLlama wrote it or its file is
+  damaged, now says so and is never written over. Backups carry such a file as it is.
+- The colour picker, width slider, partial eraser, resizing and rotating a selection, straight
+  lines by holding, page sizes, guides, a photo layer and more exports come in 2.73.
+
 ## SlothLlama 2.71.0 — 2026-12-26
 
 **Learn › Code: lessons, hints that climb, and code cards**

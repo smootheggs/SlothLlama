@@ -20,6 +20,7 @@ import app.localmind.assistant.domain.ink.TraceCell
 import app.localmind.assistant.domain.ink.TraceReadings
 import app.localmind.assistant.domain.ink.TraceRules
 import app.localmind.assistant.domain.ink.TraceSheet
+import kotlin.math.roundToInt
 
 /**
  * (2.21) Drawing a page: the paper and (2.22) its printed lines in page units on a canvas
@@ -178,13 +179,30 @@ object InkPainter {
             drawPaper(canvas, paperArgb, page, dark, scale)
         }
         val renderer = CanvasStrokeRenderer.create()
-        for (s in page.strokes) {
-            if (forReading && s.tool == InkTool.HIGHLIGHTER) continue
-            val drawn = if (forReading) s.copy(colour = InkColour.INK) else s
-            val ink = InkBrushes.toInk(drawn, dark) ?: continue
+        // (2.72) Layer by layer; for reading, every shown layer in plain black, as one.
+        forEachLayer(canvas, page, faded = !forReading) { i ->
+            val s = page.strokes[i]
+            if (forReading && s.tool == InkTool.HIGHLIGHTER) return@forEachLayer
+            val drawn = if (forReading) s.copy(colour = InkColour.INK, argb = 0, opacity = 1f) else s
+            val ink = InkBrushes.toInk(drawn, dark) ?: return@forEachLayer
             runCatching { renderer.draw(canvas, ink, m) }
         }
         return bitmap
+    }
+
+    /**
+     * (2.72) [page]'s shown layers bottom to top: [draw] gets each stroke's index, inside its
+     * layer's opacity when [faded] (drawn as one, so a layer's own strokes don't darken where
+     * they cross).
+     */
+    inline fun forEachLayer(canvas: Canvas, page: InkPage, faded: Boolean = true, draw: (Int) -> Unit) {
+        for ((layer, indices) in InkRules.layered(page)) {
+            if (indices.isEmpty() || (faded && layer.opacity <= 0f)) continue
+            val see = faded && layer.opacity < 1f
+            if (see) canvas.saveLayerAlpha(null, (layer.opacity * 255).roundToInt())
+            for (i in indices) draw(i)
+            if (see) canvas.restore()
+        }
     }
 
     private const val WHITE = -1

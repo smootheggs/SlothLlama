@@ -37,6 +37,11 @@ class InkStore @Inject constructor(@ApplicationContext context: Context) {
     private val docs = ConcurrentHashMap<String, InkDoc>()
     private val writer = Executors.newSingleThreadExecutor { r -> Thread(r, "ink-writer").apply { isDaemon = true } }
     private val json = Json { ignoreUnknownKeys = true }
+    /**
+     * (2.72) Notes whose file is here but couldn't be read (made by a newer SlothLlama, or
+     * damaged): never written over, so updating the app (or restoring a backup) can still open them.
+     */
+    private val unreadable = ConcurrentHashMap.newKeySet<String>()
 
     /** Bumped after every save, so thumbnails know to draw again. */
     private val _changed = MutableStateFlow(0L)
@@ -61,18 +66,41 @@ class InkStore @Inject constructor(@ApplicationContext context: Context) {
         docs[id]?.let { return it }
         val f = file(id) ?: return null
         if (!f.exists() || f.length() > InkCodec.MAX_BYTES) return null
-        val doc = runCatching { AtomicFile(f).readFully() }.getOrNull()?.let(InkCodec::decode)?.takeIf { it.id == id }
+        val bytes = runCatching { AtomicFile(f).readFully() }.getOrNull()
+        val doc = bytes?.let(InkCodec::decode)?.takeIf { it.id == id }
         if (doc == null) {
+            if (bytes != null) unreadable += id
             Log.w(TAG, "A handwritten note's file couldn't be read")
             return null
         }
+        unreadable -= id
         docs[id] = doc
         return doc
     }
 
+    /**
+     * (2.72) Why the note [id] can't open here: [Unreadable.NEWER] when its file is from a newer
+     * SlothLlama, [Unreadable.DAMAGED] when it's broken, or null when it opened (or isn't here).
+     */
+    suspend fun unreadable(id: String): Unreadable? = withContext(Dispatchers.IO) {
+        if (id !in unreadable) return@withContext null
+        val f = file(id) ?: return@withContext null
+        if (isNewer(id)) Unreadable.NEWER else Unreadable.DAMAGED
+    }
+
+    enum class Unreadable { NEWER, DAMAGED }
+
     /** Keeps [doc]: in memory now, on disk a moment later. */
-    fun save(doc: InkDoc) {
+    fun save(doc: InkDoc) = save(doc, replaceDamaged = false)
+
+    /** [replaceDamaged]: a whole copy (from a backup) may take the place of a broken file, never of a newer one. */
+    private fun save(doc: InkDoc, replaceDamaged: Boolean) {
         val f = file(doc.id) ?: return
+        if (doc.id in unreadable && !docs.containsKey(doc.id) && (!replaceDamaged || isNewer(doc.id))) {
+            Log.w(TAG, "Kept a handwritten note's file this version can't read, instead of writing over it")
+            return
+        }
+        unreadable -= doc.id
         docs[doc.id] = doc
         _changed.value = _changed.value + 1
         writer.execute { write(f, doc) }
@@ -96,6 +124,7 @@ class InkStore @Inject constructor(@ApplicationContext context: Context) {
     fun delete(id: String) {
         val f = file(id) ?: return
         docs.remove(id)
+        unreadable -= id
         _changed.value = _changed.value + 1
         writer.execute { AtomicFile(f).delete() }
     }
@@ -125,10 +154,26 @@ class InkStore @Inject constructor(@ApplicationContext context: Context) {
     @Serializable
     private data class Saved(val id: String, val data: String)
 
+    /** (2.72) True when [id]'s file says it's a version newer than this app reads. */
+    private fun isNewer(id: String): Boolean {
+        val f = file(id)?.takeIf { it.isFile } ?: return false
+        val head = runCatching { f.inputStream().use { s -> ByteArray(8).let { b -> b.copyOf(s.read(b).coerceAtLeast(0)) } } }.getOrNull() ?: return false
+        return (InkCodec.versionOf(head) ?: 0) > InkCodec.VERSION
+    }
+
+    /** (2.72) A file from a newer SlothLlama, as it is, so a backup carries it to where it can open. */
+    private fun newerFile(id: String): ByteArray? {
+        val f = file(id)?.takeIf { it.isFile && it.length() <= InkCodec.MAX_BYTES } ?: return null
+        val bytes = runCatching { AtomicFile(f).readFully() }.getOrNull() ?: return null
+        return bytes.takeIf { (InkCodec.versionOf(it) ?: 0) > InkCodec.VERSION }
+    }
+
     /** Every doc for a backup: its file's bytes in Base64. */
     suspend fun backupText(): String = withContext(Dispatchers.IO) {
         val ids = (dir.listFiles()?.mapNotNull { f -> f.name.takeIf { it.endsWith(".ink") }?.removeSuffix(".ink") }.orEmpty() + docs.keys).distinct()
-        val saved = ids.mapNotNull { id -> loadNow(id)?.let { Saved(id, Base64.getEncoder().encodeToString(InkCodec.encode(it))) } }
+        val saved = ids.mapNotNull { id ->
+            loadNow(id)?.let { Saved(id, Base64.getEncoder().encodeToString(InkCodec.encode(it))) } ?: newerFile(id)?.let { Saved(id, Base64.getEncoder().encodeToString(it)) }
+        }
         json.encodeToString(ListSerializer(Saved.serializer()), saved)
     }
 
@@ -149,7 +194,7 @@ class InkStore @Inject constructor(@ApplicationContext context: Context) {
             val bytes = runCatching { Base64.getDecoder().decode(s.data) }.getOrNull() ?: continue
             val doc = InkCodec.decode(bytes)?.takeIf { it.id == id } ?: continue
             val here = loadNow(id)
-            if (here == null || doc.updatedAt > here.updatedAt) { save(doc); taken++ }
+            if (here == null || doc.updatedAt > here.updatedAt) { save(doc, replaceDamaged = true); taken++ }
         }
         return taken
     }

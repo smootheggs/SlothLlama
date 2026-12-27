@@ -18,10 +18,18 @@ import kotlin.math.roundToInt
  * for each page, its strokes: tool, colour, width, which extras the points carry, the number of
  * points, then each point (x and y in tenths of a unit, the gap since the last point in ms, and
  * pressure, tilt and orientation as one byte each when carried). About 9 bytes a point.
+ *
+ * (2.72) Version 2 adds layers: each page's layers in the JSON (bottom first), and after each
+ * stroke's width its layer (an index into its page's layers), its opacity (a byte) and its own
+ * colour (ARGB, 0 for none). A note that uses none of that is still written as version 1, byte
+ * for byte as before, so a device on an older SlothLlama can still read it; only a note with
+ * layers needs 2.72 or newer.
  */
 object InkCodec {
     private val MAGIC = byteArrayOf('S'.code.toByte(), 'L'.code.toByte(), 'N'.code.toByte(), 'K'.code.toByte())
-    const val VERSION = 1
+    /** The newest version this app writes and reads. */
+    const val VERSION = 2
+    const val V1 = 1
     const val MAX_BYTES = 16 * 1024 * 1024
     const val MAX_META = 256 * 1024
     const val MAX_STROKES = 20_000
@@ -49,30 +57,48 @@ object InkCodec {
     )
 
     @Serializable
-    private data class PageMeta(val id: String, val template: String = InkRules.BLANK, val trace: TraceSheet? = null)
+    private data class PageMeta(
+        val id: String,
+        val template: String = InkRules.BLANK,
+        val trace: TraceSheet? = null,
+        /** (v2) Bottom first; absent in version 1. */
+        val layers: List<LayerMeta>? = null
+    )
+
+    @Serializable
+    private data class LayerMeta(val id: String, val name: String = "", val visible: Boolean = true, val locked: Boolean = false, val opacity: Float = 1f)
+
+    /** The version a file says it is (after the magic), or null if it isn't a notepad file. */
+    fun versionOf(bytes: ByteArray): Int? =
+        if (bytes.size > MAGIC.size && bytes.copyOf(MAGIC.size).contentEquals(MAGIC)) bytes[MAGIC.size].toInt() and 0xFF else null
 
     fun encode(doc: InkDoc): ByteArray {
+        val v2 = InkRules.usesLayers(doc)
         val bytes = ByteArrayOutputStream()
         DataOutputStream(bytes).use { out ->
             out.write(MAGIC)
-            out.writeByte(VERSION)
+            out.writeByte(if (v2) VERSION else V1)
             val meta = Meta(
                 id = doc.id, paper = doc.paper.name, paperArgb = doc.paperArgb, createdAt = doc.createdAt, updatedAt = doc.updatedAt,
-                pages = doc.pages.map { PageMeta(it.id, it.template, it.trace) }
+                pages = doc.pages.map { p ->
+                    PageMeta(p.id, p.template, p.trace, if (v2) p.layers.take(InkRules.MAX_LAYERS).map { LayerMeta(it.id, it.name, it.visible, it.locked, it.opacity) } else null)
+                }
             )
             val metaBytes = json.encodeToString(Meta.serializer(), meta).toByteArray(Charsets.UTF_8)
             out.writeInt(metaBytes.size)
             out.write(metaBytes)
             for (page in doc.pages) {
                 val strokes = page.strokes.filter { it.tool.inks && it.points.isNotEmpty() }.take(MAX_STROKES)
+                val layers = page.layers.take(InkRules.MAX_LAYERS)
                 out.writeInt(strokes.size)
-                for (s in strokes) writeStroke(out, s)
+                for (s in strokes) writeStroke(out, s, if (v2) layers.indexOfFirst { it.id == s.layer }.coerceAtLeast(0) else -1)
             }
         }
         return bytes.toByteArray()
     }
 
-    private fun writeStroke(out: DataOutputStream, s: InkStroke) {
+    /** [layer]: the stroke's layer index for version 2, or -1 for version 1. */
+    private fun writeStroke(out: DataOutputStream, s: InkStroke, layer: Int) {
         val points = s.points.take(MAX_POINTS)
         var flags = 0
         if (points.all { it.pressure >= 0f }) flags = flags or HAS_PRESSURE
@@ -81,6 +107,11 @@ object InkCodec {
         out.writeByte(s.tool.ordinal)
         out.writeByte(s.colour.ordinal)
         out.writeFloat(s.size.coerceIn(0.1f, MAX_SIZE))
+        if (layer >= 0) {
+            out.writeByte(layer)
+            out.writeByte(((if (s.opacity.isFinite()) s.opacity else 1f).coerceIn(0f, 1f) * 255).roundToInt())
+            out.writeInt(s.argb)
+        }
         out.writeByte(flags)
         out.writeInt(points.size)
         var lastT = 0
@@ -120,7 +151,8 @@ object InkCodec {
     private fun read(input: DataInputStream): InkDoc? {
         val magic = ByteArray(MAGIC.size).also { input.readFully(it) }
         if (!magic.contentEquals(MAGIC)) return null
-        if (input.readUnsignedByte() != VERSION) return null
+        val version = input.readUnsignedByte()
+        if (version != V1 && version != VERSION) return null
         val metaSize = input.readInt()
         if (metaSize !in 2..MAX_META) return null
         val meta = json.decodeFromString(Meta.serializer(), String(ByteArray(metaSize).also { input.readFully(it) }, Charsets.UTF_8))
@@ -130,25 +162,46 @@ object InkCodec {
         var total = 0
         val pages = meta.pages.map { pm ->
             val pageId = InkRules.validId(pm.id) ?: return null
+            val layers = if (version == V1) listOf(InkRules.baseLayer()) else layersOf(pm.layers) ?: return null
             val count = input.readInt()
             if (count !in 0..MAX_STROKES) return null
             val strokes = ArrayList<InkStroke>(count)
             repeat(count) {
-                val s = readStroke(input) ?: return null
+                val s = readStroke(input, if (version == V1) null else layers) ?: return null
                 total += s.points.size
                 if (total > MAX_TOTAL_POINTS) return null
                 strokes += s
             }
-            InkPage(pageId, strokes, pm.template.take(40), pm.trace?.let(TraceRules::clean))
+            InkPage(pageId, strokes, pm.template.take(40), pm.trace?.let(TraceRules::clean), layers)
         }
         return InkDoc(id, pages, paper, meta.paperArgb, meta.createdAt, meta.updatedAt)
     }
 
-    private fun readStroke(input: DataInputStream): InkStroke? {
+    /** A page's layers from version 2: 1 to [InkRules.MAX_LAYERS], each id plain and once only. */
+    private fun layersOf(list: List<LayerMeta>?): List<InkLayer>? {
+        if (list.isNullOrEmpty() || list.size > InkRules.MAX_LAYERS) return null
+        val ids = HashSet<String>()
+        return list.map { m ->
+            val id = InkRules.validId(m.id)?.takeIf(ids::add) ?: return null
+            val name = m.name.filter { !it.isISOControl() }.trim().take(InkRules.MAX_LAYER_NAME).ifEmpty { "Layer" }
+            InkLayer(id, name, m.visible, m.locked, if (m.opacity.isFinite()) m.opacity.coerceIn(0f, 1f) else 1f)
+        }
+    }
+
+    /** [layers]: the page's, for version 2 (the stroke names one by index), or null for version 1. */
+    private fun readStroke(input: DataInputStream, layers: List<InkLayer>?): InkStroke? {
         val tool = InkTool.entries.getOrNull(input.readUnsignedByte())?.takeIf { it.inks } ?: return null
         val colour = InkColour.entries.getOrNull(input.readUnsignedByte()) ?: return null
         val size = input.readFloat()
         if (!size.isFinite() || size <= 0f || size > MAX_SIZE) return null
+        var layer = InkRules.BASE_LAYER
+        var opacity = 1f
+        var argb = 0
+        if (layers != null) {
+            layer = layers.getOrNull(input.readUnsignedByte())?.id ?: return null
+            opacity = input.readUnsignedByte() / 255f
+            argb = input.readInt()
+        }
         val flags = input.readUnsignedByte()
         if (flags > 7) return null
         val n = input.readInt()
@@ -164,6 +217,6 @@ object InkCodec {
             val orientation = if (flags and HAS_ORIENTATION != 0) (input.readUnsignedByte().coerceAtMost(254) / 255.0 * 2 * PI).toFloat() else InkRules.NONE
             points += InkPoint(x.coerceIn(MIN_XY, MAX_XY), y.coerceIn(MIN_XY, MAX_XY), t, pressure, tilt, orientation)
         }
-        return InkStroke(tool, colour, size, points)
+        return InkStroke(tool, colour, size, points, layer, opacity, argb)
     }
 }

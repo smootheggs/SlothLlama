@@ -1025,6 +1025,21 @@ Each test starts the whole app, so these tests run with 3 GB and a fresh JVM eve
   until **Save to Notes** gives it a note. In backups (`ink`, each file in Base64); (2.35) Devices
   in step carries the pages too (below), and until they arrive the note says so on the other device. Rules in
   `InkRules`, `InkGeometry` and `InkCodec`, tested in InkUnitTests and NotesUnitTests.
+  (2.72) **Layers** (`InkLayer`, `ui/ink/LayersPanel`): up to 12 a page, bottom first. Each has a
+  name, an eye (hidden layers aren't drawn, in pictures and thumbnails too), a lock (kept from
+  the eraser, Select and Clear page) and an opacity (the layer drawn as one, then faded, so its
+  own strokes don't darken where they cross). A stroke names its layer; one naming a layer the
+  page lacks is on the bottom one. New strokes go on the chosen layer; a hidden or locked one
+  takes none and says why. Add (above the chosen one), rename, duplicate, merge down (opacity
+  carried into the strokes), move up or down, delete (the last layer is only cleared). Undo is
+  now a whole page per step, layers included. On the tablet sideways the right-hand strip has
+  Pages | Layers (long-press a layer for its actions); upright, the page bar's Layers button opens
+  a sheet. File version 2 (`InkCodec`) adds each page's layers and, per stroke, its layer index,
+  opacity and its own ARGB (0 = the palette colour; for the colour picker in 2.73); a note without
+  layers is still written as version 1, byte for byte, so an older SlothLlama reads it. A file
+  this version can't read (newer or damaged) is never written over: the note says why, backups
+  carry a newer file as it is, and a backup may replace a damaged one, never a newer one.
+  Tested in InkLayerUnitTests.
   (2.22) **Lines** (Paper → Lines): `InkTemplate` (a page stores its id; one this version doesn't
   know shows blank) laid out in page units by `InkTemplates` as lines, boxes, dots and labels with
   a weight (faint, line, strong, red accent, green) that `InkPainter` colours for light or dark
@@ -1247,7 +1262,9 @@ Each test starts the whole app, so these tests run with 3 GB and a fresh JVM eve
   all), positions clamped, and a file must carry the id it's filed under. Ids name files, so
   only letters, digits, - and _ pass, wherever they come from (a note, a backup, another device);
   anything else is dropped. A page leaves only as a PNG to a file you pick, and reading your
-  writing happens on the device.
+  writing happens on the device. (2.72) Layers in a file are checked too: 1 to 12 a page, ids
+  plain and once only, names cut to 40 characters without control characters, opacity clamped,
+  and a stroke's layer must be one of its page's.
 - **Outside text** (2.32). Text you didn't write (a page or findings the Lobster brought, a shared
   article, a file, a photo's text) is cleaned of what a reader can't see before it's kept or
   read: Unicode tag characters, zero-width and joiner characters, bidirectional overrides and

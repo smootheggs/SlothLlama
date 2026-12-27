@@ -159,24 +159,25 @@ class InkUnitTests {
     @Test
     fun undoAndRedoWalkTheSteps() {
         val h = InkHistory(max = 2)
-        val a = listOf(line(0f, 0f, 1f, 1f))
-        val b = a + line(2f, 2f, 3f, 3f)
-        val c = b + line(4f, 4f, 5f, 5f)
-        h.record(InkHistory.Step("p", emptyList(), a))
+        val none = InkPage("p")
+        val a = InkPage("p", listOf(line(0f, 0f, 1f, 1f)))
+        val b = a.copy(strokes = a.strokes + line(2f, 2f, 3f, 3f))
+        val c = b.copy(strokes = b.strokes + line(4f, 4f, 5f, 5f))
+        h.record(InkHistory.Step("p", none, a))
         h.record(InkHistory.Step("p", a, b))
         h.record(InkHistory.Step("p", b, c))
         assertEquals(b, h.undo()!!.before)
         assertEquals(a, h.undo()!!.before)
         assertNull(h.undo())
         assertEquals(b, h.redo()!!.after)
-        h.record(InkHistory.Step("p", b, emptyList()))
+        h.record(InkHistory.Step("p", b, none))
         assertFalse(h.canRedo)
     }
 
     @Test
     fun aStepThatChangesNothingIsntKept() {
         val h = InkHistory()
-        h.record(InkHistory.Step("p", emptyList(), emptyList()))
+        h.record(InkHistory.Step("p", InkPage("p"), InkPage("p")))
         assertFalse(h.canUndo)
     }
 
