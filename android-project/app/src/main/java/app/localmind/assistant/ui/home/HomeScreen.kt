@@ -260,6 +260,7 @@ fun HomeScreen(
     val lunar = remember(day) { IcuLunar() }
     // The calendar work runs once a day (and when a setting changes), not every tick.
     val dateLine = remember(day, s, traditional) { almanacLine(day, s, lunar, traditional) }
+    val shortDateLine = remember(day, s, traditional) { almanacLine(day, s, lunar, traditional, short = true) }
     val todayNote = remember(day, s.festivals) { if (s.festivals) SkyCalendar.next(day, lunar)?.takeIf { it.daysAway == 0 } else null }
     val birthday = remember(day, s.birthday) { s.isBirthday(day.monthValue, day.dayOfMonth, day.isLeapYear) }
     val greeting = remember(now / 3_600_000, s, extras.caught, extras.due, todayNote, birthday, traditional) {
@@ -281,12 +282,14 @@ fun HomeScreen(
     var editing by rememberSaveable { mutableStateOf(false) }
     BackHandler(enabled = editing) { editing = false }
 
-    val top: @Composable (Boolean) -> Unit = { _ ->
+    // (2.87) On a phone the almanac's line is shortened, and takes a second line rather than end in "…".
+    val top: @Composable (Boolean) -> Unit = { phone ->
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
             DateBlock(
                 clock = clockText(now),
                 chinese = chineseLine,
-                almanac = dateLine,
+                almanac = if (phone) shortDateLine else dateLine,
+                almanacLines = if (phone) 2 else 1,
                 rows = { almanac(day, hour, s, lunar, traditional) },
                 modifier = Modifier.weight(1f).padding(top = 4.dp)
             )
@@ -339,17 +342,18 @@ fun HomeScreen(
             }
         }
     }
-    val daily: @Composable (Boolean) -> Unit = { sideBySide ->
+    val daily: @Composable (Boolean, Boolean) -> Unit = { sideBySide, phone ->
         if (s.wordOfDay || s.idiomOfDay) {
             Column {
-                SectionLabel("A little Chinese")
+                SectionLabel("A little Chinese", if (phone) 6.dp else SECTION_LABEL_GAP)
                 DailyStrip(
                     word = word.takeIf { s.wordOfDay },
                     idiom = idiom.takeIf { s.idiomOfDay },
                     traditional = traditional,
                     script = script,
                     actions = actions,
-                    sideBySide = sideBySide
+                    sideBySide = sideBySide,
+                    phone = phone
                 )
             }
         }
@@ -493,7 +497,7 @@ fun HomeScreen(
                                     greetingBlock(true)
                                     mainActions(false)
                                     favouritesSection(false)
-                                    daily(false)
+                                    daily(false, false)
                                 }
                                 Box(Modifier.padding(horizontal = if (roomy) 32.dp else 20.dp, vertical = 8.dp).width(1.dp).fillMaxHeight().background(P.Card))
                                 HomePage(Modifier.weight(1f), top = 8.dp) {
@@ -508,7 +512,7 @@ fun HomeScreen(
                         mainActions(true)
                         favouritesSection(true)
                         placesSection()
-                        daily(true)
+                        daily(true, true)
                     }
                     else -> HomePage(
                         Modifier.widthIn(max = 760.dp).fillMaxWidth().padding(horizontal = 24.dp),
@@ -519,7 +523,7 @@ fun HomeScreen(
                         mainActions(false)
                         favouritesSection(false)
                         placesSection()
-                        daily(true)
+                        daily(true, false)
                     }
                 }
             }
@@ -572,6 +576,7 @@ private fun DateBlock(
     clock: String,
     chinese: String,
     almanac: AlmanacLine?,
+    almanacLines: Int,
     rows: () -> List<AlmanacRow>,
     modifier: Modifier
 ) {
@@ -587,8 +592,8 @@ private fun DateBlock(
             Text(chinese, color = P.Faint, fontSize = 15.sp, modifier = Modifier.padding(top = 4.dp))
             almanac?.let {
                 Text(
-                    it.text, color = if (it.special) P.Accent else P.Faint, fontSize = 13.sp,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp)
+                    it.text, color = if (it.special) P.Accent else P.Faint, fontSize = 13.sp, lineHeight = 18.sp,
+                    maxLines = almanacLines, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp)
                 )
             }
         }
@@ -687,11 +692,18 @@ private fun Sleepy(modifier: Modifier) {
 
 /**
  * The day's word and idiom as two quiet lines (side by side in portrait). The word has Listen and
- * a menu (flashcards, ask the teacher); a tap on the idiom tells its story.
+ * a menu (flashcards, ask the teacher); a tap on the idiom tells its story. (2.87) On a [phone] each
+ * is a small stack in half the width, and Listen moves into the word's menu: side by side as on a
+ * tablet, the two buttons left the reading and the meaning no room.
  */
 @Composable
-private fun DailyStrip(word: DailyWord?, idiom: Idiom?, traditional: Boolean, script: ChineseScript, actions: HomeActions, sideBySide: Boolean) {
-    if (sideBySide && word != null && idiom != null) {
+private fun DailyStrip(word: DailyWord?, idiom: Idiom?, traditional: Boolean, script: ChineseScript, actions: HomeActions, sideBySide: Boolean, phone: Boolean) {
+    if (phone && word != null && idiom != null) {
+        Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.Top) {
+            WordStack(word, traditional, script, actions, Modifier.weight(1f))
+            IdiomLine(idiom, traditional, actions, Modifier.weight(1f), stacked = true)
+        }
+    } else if (sideBySide && word != null && idiom != null) {
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
             WordLine(word, traditional, script, actions, Modifier.weight(1f))
             IdiomLine(idiom, traditional, actions, Modifier.weight(1f))
@@ -725,26 +737,72 @@ private fun WordLine(word: DailyWord, traditional: Boolean, script: ChineseScrip
                 Icon(Icons.Outlined.MoreHoriz, contentDescription = "More for $written", tint = P.Muted, modifier = Modifier.size(20.dp))
             }
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, modifier = Modifier.background(P.Elevated)) {
-                DropdownMenuItem(
-                    leadingIcon = { Icon(Icons.Outlined.LibraryAdd, contentDescription = null, tint = P.Muted) },
-                    text = { Text("Add to flashcards", color = P.Text) },
-                    onClick = { menu = false; actions.onAddWord(word) }
-                )
-                DropdownMenuItem(
-                    leadingIcon = { Icon(Icons.Outlined.School, contentDescription = null, tint = P.Muted) },
-                    text = { Text("Ask the ${language.label} teacher", color = P.Text) },
-                    onClick = { menu = false; actions.onAskWord(word) }
-                )
+                WordActions(word, language, actions) { menu = false }
             }
         }
     }
 }
 
+/** What you can do with the day's word: keep it, or ask its teacher. */
 @Composable
-private fun IdiomLine(idiom: Idiom, traditional: Boolean, actions: HomeActions, modifier: Modifier) {
+private fun WordActions(word: DailyWord, language: SpeechLanguage, actions: HomeActions, onPicked: () -> Unit) {
+    DropdownMenuItem(
+        leadingIcon = { Icon(Icons.Outlined.LibraryAdd, contentDescription = null, tint = P.Muted) },
+        text = { Text("Add to flashcards", color = P.Text) },
+        onClick = { onPicked(); actions.onAddWord(word) }
+    )
+    DropdownMenuItem(
+        leadingIcon = { Icon(Icons.Outlined.School, contentDescription = null, tint = P.Muted) },
+        text = { Text("Ask the ${language.label} teacher", color = P.Text) },
+        onClick = { onPicked(); actions.onAskWord(word) }
+    )
+}
+
+/** (2.87) The day's word on a phone: characters, reading, meaning; a tap says it whole, with Listen. */
+@Composable
+private fun WordStack(word: DailyWord, traditional: Boolean, script: ChineseScript, actions: HomeActions, modifier: Modifier) {
+    val language = if (word.cantonese) SpeechLanguage.CANTONESE else SpeechLanguage.MANDARIN
+    val written = word.written(traditional)
+    var open by remember { mutableStateOf(false) }
+    Box(modifier) {
+        DailyStack(written, languageMark(language, script), word.reading, word.meaning, "Say it, or more") { open = true }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }, modifier = Modifier.background(P.Elevated)) {
+            Column(Modifier.widthIn(max = 300.dp).padding(horizontal = 16.dp, vertical = 8.dp)) {
+                Text(written, color = P.Text, style = SlothType.Title)
+                Text(word.reading, color = P.Muted, style = SlothType.Small)
+                Text(word.meaning, color = P.Text, style = SlothType.Body, modifier = Modifier.padding(top = 4.dp))
+            }
+            DropdownMenuItem(
+                leadingIcon = { Icon(Icons.AutoMirrored.Filled.VolumeUp, contentDescription = null, tint = P.Muted) },
+                text = { Text("Say it", color = P.Text) },
+                onClick = { actions.onSpeak(written, language) }
+            )
+            WordActions(word, language, actions) { open = false }
+        }
+    }
+}
+
+/** (2.87) Characters over their reading and meaning, one line each: a day's word or idiom on a phone. */
+@Composable
+private fun DailyStack(written: String, mark: String, reading: String, meaning: String, tapLabel: String, onClick: () -> Unit) {
+    Column(
+        Modifier.fillMaxWidth().clip(SlothShapes.Field).clickable(role = Role.Button, onClickLabel = tapLabel, onClick = onClick).padding(vertical = 2.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(written, color = P.Text, style = SlothType.Title, maxLines = 1)
+            Text(mark, color = P.Faint, style = SlothType.Small, modifier = Modifier.clearAndSetSemantics {})
+        }
+        Text(reading, color = P.Muted, style = SlothType.Small, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(meaning, color = P.Text, style = SlothType.Small, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+@Composable
+private fun IdiomLine(idiom: Idiom, traditional: Boolean, actions: HomeActions, modifier: Modifier, stacked: Boolean = false) {
     var story by remember(idiom) { mutableStateOf(false) }
     Box(modifier) {
-        Row(
+        if (stacked) DailyStack(idiom.written(traditional), "成", idiom.pinyin, idiom.meaning, "Tell its story") { story = true }
+        else Row(
             Modifier
                 .fillMaxWidth()
                 .heightIn(min = 48.dp)

@@ -88,19 +88,19 @@ class ExpressBreakingUnitTests {
     }
 
     @Test
-    fun `the line under the masthead says when it was ready and how far the summaries are`() {
+    fun `the dateline opens to when it was ready and how far the summaries are`() {
         val made = now
         val e = EditionOut(id = "p", name = "Morning", made = made, started = made - 12 * 60_000L)
         assertEquals(12 * 60_000L, Timing.took(e))
         assertEquals(12, Timing.usualMinutes(listOf(9 * 60_000L, 12 * 60_000L, 45 * 60_000L)))
         assertNull(Timing.usualMinutes(emptyList()))
         assertEquals(
-            "Ready 09:12 · gathered from 09:00 (usually 12 min) · summaries 5 of 7 by 09:20",
-            Timing.readyLine(e, 12, 5, 7, made + 8 * 60_000L, utc)
+            listOf("Ready" to "09:12", "Gathered" to "from 09:00, 12 min (usually 12)", "Summaries" to "5 of 7, the last at 09:20", "To listen" to "about 9 min"),
+            Timing.details(e, 12, 5, 7, made + 8 * 60_000L, 9, utc)
         )
-        // From an older Lobster: only the summaries; with nothing to say, no line.
-        assertEquals("summaries 0 of 3", Timing.readyLine(e.copy(started = 0), null, 0, 3, 0, utc))
-        assertNull(Timing.readyLine(e.copy(started = 0), null, 0, 0, 0, utc))
+        // From an older Lobster: only the summaries; with nothing to say, nothing to open.
+        assertEquals(listOf("Summaries" to "0 of 3"), Timing.details(e.copy(started = 0), null, 0, 3, 0, 0, utc))
+        assertTrue(Timing.details(e.copy(started = 0), null, 0, 0, 0, 0, utc).isEmpty())
         assertEquals(0L, Timing.took(e.copy(started = 0)))
     }
 

@@ -90,9 +90,10 @@ data class AlmanacLine(val text: String, val special: Boolean)
 
 /**
  * The line under the date: today's festival or solar term, or the next one; the countdown to the
- * New Year in its last two months; and the sign the Sun is in. Null when there's nothing to show.
+ * New Year in its last two months; and the sign the Sun is in. Null when there's nothing to show. (2.87) [short], on a phone: "Goat year in 41
+ * days" and the Sun's sign as its symbol; the almanac a tap opens says it in full.
  */
-fun almanacLine(today: LocalDate, s: HomeSettings, lunar: LunarSource?, traditional: Boolean): AlmanacLine? {
+fun almanacLine(today: LocalDate, s: HomeSettings, lunar: LunarSource?, traditional: Boolean, short: Boolean = false): AlmanacLine? {
     val parts = ArrayList<String>()
     var special = false
     var note: SkyNote? = null
@@ -110,14 +111,18 @@ fun almanacLine(today: LocalDate, s: HomeSettings, lunar: LunarSource?, traditio
         val showingNewYear = note?.zh == "春节"
         when {
             days == null -> {}
-            showingNewYear -> parts[parts.lastIndex] = parts.last() + " · Year of the $animal"
+            showingNewYear -> parts[parts.lastIndex] = parts.last() + if (short) " · $animal year" else " · Year of the $animal"
             days == 0 -> parts += "Year of the $animal begins"
-            days <= 60 -> parts += "Year of the $animal in $days days"
+            days <= 60 -> parts += if (short) "$animal year in $days days" else "Year of the $animal in $days days"
         }
     }
     if (s.westernZodiac) {
         val sign = SkyCalendar.sunSign(today)
-        parts += if (SkyCalendar.signChanges(today)) "Sun enters ${sign.symbol} ${sign.name}" else "${sign.symbol} ${sign.name}"
+        parts += when {
+            SkyCalendar.signChanges(today) -> "Sun enters ${sign.symbol} ${sign.name}"
+            short -> sign.symbol
+            else -> "${sign.symbol} ${sign.name}"
+        }
     }
     return if (parts.isEmpty()) null else AlmanacLine(parts.joinToString(" · "), special)
 }

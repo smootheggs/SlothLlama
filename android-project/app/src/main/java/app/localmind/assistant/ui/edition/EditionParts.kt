@@ -1,5 +1,10 @@
 package app.localmind.assistant.ui.edition
 
+import androidx.compose.material.icons.outlined.ExpandMore
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
 import app.localmind.assistant.ui.theme.SlothShapes
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.foundation.combinedClickable
@@ -62,10 +67,11 @@ internal val SERIF = SlothFonts.Serif
 
 /**
  * The masthead: the paper's name, its motto in italics, a double rule, then the dateline (edition,
- * day, stories, listening time) between rules.
+ * day, stories, listening time) between rules. (2.87) With [details] (when it was ready, how long it
+ * took to gather, its summaries), a tap on the dateline opens them in a small card under it.
  */
 @Composable
-internal fun Masthead(line: String, compact: Boolean) {
+internal fun Masthead(line: String, compact: Boolean, details: List<Pair<String, String>> = emptyList()) {
     Column(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Text("The Sloth Express", color = P.Text, lineHeight = 24.sp, fontSize = if (compact) 30.sp else 38.sp, fontFamily = SERIF, textAlign = TextAlign.Center)
         Text(
@@ -76,12 +82,34 @@ internal fun Masthead(line: String, compact: Boolean) {
         HorizontalDivider(color = P.BorderStrong)
         Spacer(Modifier.height(2.dp))
         HorizontalDivider(color = P.BorderStrong)
-        Text(
-            line, color = P.Faint, fontSize = 11.sp, letterSpacing = 1.6.sp, textAlign = TextAlign.Center,
-            modifier = Modifier.padding(vertical = 5.dp)
-        )
+        if (details.isEmpty()) Dateline(line, Modifier.padding(vertical = 5.dp)) else Box {
+            var open by remember { mutableStateOf(false) }
+            Row(
+                Modifier.heightIn(min = 44.dp).clip(SlothShapes.Row)
+                    .clickable(role = Role.Button, onClickLabel = "When it was gathered") { open = true }.padding(horizontal = 8.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Dateline(line, Modifier.weight(1f, fill = false))
+                Icon(Icons.Outlined.ExpandMore, contentDescription = null, tint = P.Faint, modifier = Modifier.size(16.dp))
+            }
+            DropdownMenu(expanded = open, onDismissRequest = { open = false }, modifier = Modifier.background(P.Elevated)) {
+                Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    details.forEach { (name, what) ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Text(name, color = P.Faint, style = SlothType.Small, modifier = Modifier.width(80.dp))
+                            Text(what, color = P.Text, style = SlothType.Small)
+                        }
+                    }
+                }
+            }
+        }
         HorizontalDivider(color = P.BorderStrong)
     }
+}
+
+@Composable
+private fun Dateline(line: String, modifier: Modifier = Modifier) {
+    Text(line, color = P.Faint, fontSize = 11.sp, letterSpacing = 1.6.sp, textAlign = TextAlign.Center, modifier = modifier)
 }
 
 /** A section's head: a rule, its name in small capitals, a note and whatever goes on the right. */

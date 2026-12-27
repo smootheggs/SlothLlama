@@ -1,5 +1,12 @@
 package app.localmind.assistant.ui.write
 
+import app.localmind.assistant.ui.common.room
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
+import app.localmind.assistant.ui.common.Room
+import app.localmind.assistant.ui.common.RailAside
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.foundation.layout.isImeVisible
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.Spacer
 import android.content.ClipData
 import android.content.ClipDescription
@@ -110,7 +117,6 @@ import app.localmind.assistant.ui.common.SlothField
 import app.localmind.assistant.ui.common.SlothPanel
 import app.localmind.assistant.ui.common.SlothTopBar
 import app.localmind.assistant.ui.common.Toggle
-import app.localmind.assistant.ui.common.room
 import app.localmind.assistant.ui.theme.SlothFonts
 import app.localmind.assistant.ui.theme.SlothShapes
 import app.localmind.assistant.ui.theme.SlothType
@@ -263,6 +269,7 @@ private fun NewProjectDialog(onDone: (String?, Shape) -> Unit) {
 
 // --- a project -----------------------------------------------------------------------------------
 
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
 private fun ProjectView(vm: WritingViewModel, p: Project, doc: OpenDoc?) {
     var settings by rememberSaveable { mutableStateOf(false) }
@@ -274,11 +281,21 @@ private fun ProjectView(vm: WritingViewModel, p: Project, doc: OpenDoc?) {
     var snapshots by rememberSaveable { mutableStateOf(false) }
     var about by rememberSaveable { mutableStateOf(false) }
     var focus by rememberSaveable { mutableStateOf(false) }
+    // (2.87) The binder button beside the arrow: on a wide page it folds the binder away, on a
+    // narrow one it opens the binder over the document.
+    var binderShown by rememberSaveable { mutableStateOf(true) }
+    var binderSheet by rememberSaveable { mutableStateOf(false) }
+    val window = LocalConfiguration.current
+    val typing = WindowInsets.isImeVisible
     val find by vm.find.collectAsStateWithLifecycle()
     val day = LocalDate.now().toEpochDay()
     val today = Binder.today(p, day)
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val wide = room().wide
+        val here = room()
+        val wide = here.wide
+        // The rail steps aside on a tablet held upright, and while you type. Not where its width
+        // would turn one pane into two: that would rebuild the page under the keyboard.
+        RailAside(window.screenHeightDp > window.screenWidthDp || (typing && doc != null && (wide || here == Room.PHONE_SIDEWAYS)))
         // Read here: inside a Row or the top bar's actions, the layout scopes hide maxWidth.
         val roomForInspector = maxWidth >= 1100.dp
         BackHandler(enabled = !wide && doc != null) { vm.closeDoc() }
@@ -308,6 +325,16 @@ private fun ProjectView(vm: WritingViewModel, p: Project, doc: OpenDoc?) {
                 else listOfNotNull("${Binder.draftWords(p).grouped()} words in Draft", todayLine(today), if (p.private) "private" else null, crumbs)
                     .joinToString(" · "),
                 onBack = { if (!wide && doc != null) vm.closeDoc() else vm.closeProject() },
+                // (2.87) Without a document the binder is the page itself, so there's nothing to open.
+                beside = if (wide || doc != null) ({
+                    IconButton(onClick = { if (wide) binderShown = !binderShown else binderSheet = true }) {
+                        Icon(
+                            Icons.AutoMirrored.Outlined.MenuBook,
+                            contentDescription = if (!wide) "Open the binder" else if (binderShown) "Hide the binder" else "Show the binder",
+                            tint = if (wide && binderShown) P.Accent else P.Muted
+                        )
+                    }
+                }) else null,
                 actions = {
                     IconButton(onClick = { if (find == null) vm.openFind() else vm.closeFind() }) {
                         Icon(Icons.Outlined.Search, contentDescription = if (find == null) "Find and replace" else "Close find", tint = if (find == null) P.Muted else P.Accent)
@@ -324,8 +351,11 @@ private fun ProjectView(vm: WritingViewModel, p: Project, doc: OpenDoc?) {
             )
             if (wide) {
                 Row(Modifier.fillMaxSize()) {
-                    BinderPane(vm, p, doc?.id, Modifier.width(260.dp).fillMaxHeight(), onActions = { actionsFor = it }, onTrash = { trashOpen = true })
-                    VerticalDivider(color = P.Border)
+                    // With no document open the binder always shows: it's the only way to one.
+                    if (binderShown || doc == null) {
+                        BinderPane(vm, p, doc?.id, Modifier.width(260.dp).fillMaxHeight(), onActions = { actionsFor = it }, onTrash = { trashOpen = true })
+                        VerticalDivider(color = P.Border)
+                    }
                     Box(Modifier.weight(1f).fillMaxHeight()) {
                         if (doc != null) DocumentPane(vm, p, doc, node, today, find, Modifier.fillMaxSize())
                         else NoDocument(Modifier.fillMaxSize())
@@ -344,6 +374,16 @@ private fun ProjectView(vm: WritingViewModel, p: Project, doc: OpenDoc?) {
                 find?.let { f -> FindPanel(vm, f, doc, Modifier.fillMaxWidth().heightIn(max = 320.dp), compact = true) }
                 if (doc != null) DocumentPane(vm, p, doc, node, today, find, Modifier.fillMaxSize())
                 else BinderPane(vm, p, null, Modifier.fillMaxSize(), onActions = { actionsFor = it }, onTrash = { trashOpen = true })
+            }
+        }
+        // (2.87) The binder over the document, to go from one to another without leaving the page.
+        if (binderSheet && !wide && doc != null) {
+            ModalBottomSheet(onDismissRequest = { binderSheet = false }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = P.Canvas) {
+                BinderPane(
+                    vm, p, doc.id, Modifier.fillMaxWidth().fillMaxHeight(0.8f).navigationBarsPadding(),
+                    onActions = { binderSheet = false; actionsFor = it }, onTrash = { binderSheet = false; trashOpen = true },
+                    onOpened = { binderSheet = false }
+                )
             }
         }
     }
@@ -402,7 +442,7 @@ private fun NoDocument(modifier: Modifier) {
 
 @OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
-private fun BinderPane(vm: WritingViewModel, p: Project, openDoc: String?, modifier: Modifier, onActions: (String) -> Unit, onTrash: () -> Unit) {
+private fun BinderPane(vm: WritingViewModel, p: Project, openDoc: String?, modifier: Modifier, onActions: (String) -> Unit, onTrash: () -> Unit, onOpened: () -> Unit = {}) {
     val open by vm.openFolders.collectAsStateWithLifecycle()
     val rows = remember(p, open) { Binder.rows(p, open) }
     Column(modifier) {
@@ -415,7 +455,7 @@ private fun BinderPane(vm: WritingViewModel, p: Project, openDoc: String?, modif
                     Modifier.fillMaxWidth().heightIn(min = 44.dp).clip(SlothShapes.Row).background(if (on) P.AccentSoft else P.Canvas)
                         .combinedClickable(
                             role = Role.Button,
-                            onClick = { if (n.isFolder) vm.toggleFolder(n.id) else vm.openDoc(n.id) },
+                            onClick = { if (n.isFolder) vm.toggleFolder(n.id) else { vm.openDoc(n.id); onOpened() } },
                             onLongClick = { onActions(n.id) },
                             onLongClickLabel = "Actions for ${n.title}"
                         )
@@ -462,7 +502,7 @@ private fun BinderPane(vm: WritingViewModel, p: Project, openDoc: String?, modif
         HorizontalDivider(color = P.Border)
         FlowRow(Modifier.padding(8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             val near = openDoc ?: Binder.DRAFT
-            SlothButton("+ Document") { vm.add(near, folder = false) }
+            SlothButton("+ Document") { vm.add(near, folder = false); onOpened() }
             SlothButton("+ Folder") { vm.add(near, folder = true) }
         }
     }

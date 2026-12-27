@@ -1,5 +1,7 @@
 package app.localmind.assistant.ui.chat.components
 
+import app.localmind.assistant.ui.theme.SlothType
+import androidx.compose.foundation.layout.heightIn
 import app.localmind.assistant.ui.theme.SlothShapes
 import androidx.compose.ui.semantics.Role
 import android.graphics.BitmapFactory
@@ -142,6 +144,35 @@ fun DocumentChip(doc: DocumentText, onRemove: (() -> Unit)? = null, modifier: Mo
             Spacer(Modifier.width(4.dp))
             RemoveButton("Remove ${doc.name}", onRemove)
         }
+    }
+}
+
+/**
+ * (2.87) A prompt that came with a card, folded: the card's name, the first of the words, and a tap
+ * for all of it. Outside text keeps its coral icon and edge, as on [DocumentChip].
+ */
+@Composable
+fun CardPrompt(doc: DocumentText, words: String, onUnfold: () -> Unit) {
+    val outside = !doc.own
+    Row(
+        Modifier
+            .widthIn(max = 360.dp)
+            .heightIn(min = 48.dp)
+            .clip(SlothShapes.Field)
+            .background(P.Elevated)
+            .border(1.dp, if (outside) P.Lobster.copy(alpha = 0.45f) else P.Border, SlothShapes.Field)
+            .clickable(role = Role.Button, onClickLabel = "Show the whole message", onClick = onUnfold)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(Icons.Outlined.Description, contentDescription = null, tint = if (outside) P.Lobster else P.Accent, modifier = Modifier.size(20.dp))
+        Spacer(Modifier.width(10.dp))
+        Column(Modifier.weight(1f, fill = false)) {
+            Text(doc.name + if (outside) " · outside text" else "", color = P.Text, style = SlothType.Small, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(words.trim().lineSequence().firstOrNull().orEmpty(), color = P.Faint, style = SlothType.Small, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        Spacer(Modifier.width(6.dp))
+        Icon(Icons.Outlined.ExpandMore, contentDescription = null, tint = P.Faint, modifier = Modifier.size(18.dp))
     }
 }
 

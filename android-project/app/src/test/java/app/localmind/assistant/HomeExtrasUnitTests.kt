@@ -157,6 +157,11 @@ class HomeExtrasUnitTests {
         val turning = almanacLine(d(2026, 11, 22), all, lunar, traditional = false)
         assertEquals("Today: 小雪 Minor Snow · Sun enters ♐︎ Sagittarius", turning?.text)
         assertTrue(turning!!.special)
+        // (2.87) On a phone: the Sun's sign as its symbol, and the New Year in fewer words.
+        assertEquals("小雪 Minor Snow in 3 days · ♏︎", almanacLine(d(2026, 11, 19), all, lunar, traditional = false, short = true)?.text)
+        val nearer = FakeLunar(mapOf(d(2027, 2, 6) to LunarDay(1, 1, false)), other = LunarDay(11, 19, false))
+        val winter = almanacLine(d(2026, 12, 27), all, nearer, traditional = false, short = true)!!.text
+        assertTrue(winter, winter.startsWith("春节 ") && winter.contains(" in 41 days · Goat year · ♑"))
         val none = all.copy(festivals = false, chineseZodiac = false, westernZodiac = false)
         assertNull(almanacLine(d(2026, 11, 19), none, lunar, traditional = false))
     }

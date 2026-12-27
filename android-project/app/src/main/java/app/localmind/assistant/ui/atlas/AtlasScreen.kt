@@ -1,5 +1,9 @@
 package app.localmind.assistant.ui.atlas
 
+import app.localmind.assistant.ui.common.Toggle
+import app.localmind.assistant.ui.common.SlothChip
+import app.localmind.assistant.ui.common.SectionLabel
+import androidx.compose.material.icons.outlined.Tune
 import app.localmind.assistant.ui.theme.SlothShapes
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
@@ -150,32 +154,29 @@ fun AtlasScreen(
     }
 }
 
-/** Night, White or Paper: three small toggles in the top bar. */
+/**
+ * (2.87) How the map looks, in one place: Night, White or Paper, the language of its names, and
+ * the shaded relief. They were three toggles in the bar and two pills among the regions. Choices
+ * keep it open, so you see the map change behind it. What's *on* the map (stories, books) stays on
+ * the map's own corner, where its counts and colours read as a key.
+ */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun LookSwitch(style: AtlasStyle, onPick: (AtlasStyle) -> Unit) {
-    Row(
-        Modifier.padding(end = 4.dp).clip(RoundedCornerShape(20.dp)).border(1.dp, P.Border, RoundedCornerShape(20.dp)).padding(2.dp),
-        horizontalArrangement = Arrangement.spacedBy(2.dp)
-    ) {
-        AtlasStyle.entries.forEach { s ->
-            val on = s == style
-            Box(
-                Modifier
-                    .size(width = 44.dp, height = 36.dp)
-                    .clip(SlothShapes.Card)
-                    .background(if (on) P.AccentSoft else Color.Transparent)
-                    .selectable(selected = on, role = Role.RadioButton) { onPick(s) }
-                    .semantics { contentDescription = "${s.label} map" },
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    when (s) {
-                        AtlasStyle.NIGHT -> Icons.Outlined.DarkMode
-                        AtlasStyle.WHITE -> Icons.Outlined.LightMode
-                        AtlasStyle.PAPER -> Icons.Outlined.Description
-                    },
-                    contentDescription = null, tint = if (on) P.Accent else P.Muted, modifier = Modifier.size(20.dp)
-                )
+private fun MapOptions(style: AtlasStyle, labels: String, relief: Boolean, vm: AtlasViewModel) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { open = true }) { Icon(Icons.Outlined.Tune, contentDescription = "Map options", tint = P.Text) }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }, modifier = Modifier.background(P.Elevated)) {
+            Column(Modifier.widthIn(max = 300.dp).padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                SectionLabel("Look")
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    AtlasStyle.entries.forEach { s -> SlothChip(s.label, on = s == style, spoken = "${s.label} map") { vm.setStyle(s) } }
+                }
+                SectionLabel("Names in")
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    AtlasFacts.LABELS.forEach { (code, label) -> SlothChip(label, on = code == labels) { vm.setLabels(code) } }
+                }
+                Toggle("Shaded relief", relief) { vm.setRelief(it) }
             }
         }
     }
@@ -201,7 +202,6 @@ private fun AtlasContent(vm: AtlasViewModel, onBack: () -> Unit, mapColors: MapC
     val quiz by vm.quiz.collectAsStateWithLifecycle()
     val relief by vm.relief.collectAsStateWithLifecycle()
     var page by rememberSaveable { mutableStateOf(AtlasPage.MAP) }
-    var labelsMenu by remember { mutableStateOf(false) }
 
     // Back from the paper or the Library: what's pinned may have changed.
     LaunchedEffect(Unit) { vm.refresh() }
@@ -233,23 +233,13 @@ private fun AtlasContent(vm: AtlasViewModel, onBack: () -> Unit, mapColors: MapC
                         val worldCard = arrival == null && (info == null || info?.country?.a3 != picked)
                         if (!worldCard) IconButton(onClick = { page = AtlasPage.SEARCH }) { Icon(Icons.Outlined.Search, contentDescription = "Search places", tint = P.Text) }
                         IconButton(onClick = { page = AtlasPage.QUIZ }) { Icon(Icons.Outlined.Quiz, contentDescription = "Quiz", tint = P.Text) }
-                        LookSwitch(prefs.style) { vm.setStyle(it) }
+                        MapOptions(prefs.style, prefs.labels, prefs.relief, vm)
                     }
                 )
                 Row(
                     Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 4.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Box {
-                        Pill("Names: " + (AtlasFacts.LABELS.firstOrNull { it.first == prefs.labels }?.second ?: "English"), selected = prefs.labels != "en", quiet = true, small = true) { labelsMenu = true }
-                        DropdownMenu(expanded = labelsMenu, onDismissRequest = { labelsMenu = false }) {
-                            AtlasFacts.LABELS.forEach { (code, label) ->
-                                DropdownMenuItem(text = { Text(label) }, onClick = { vm.setLabels(code); labelsMenu = false })
-                            }
-                        }
-                    }
-                    Pill(if (prefs.relief) "Relief on" else "Relief off", selected = prefs.relief, quiet = true, small = true) { vm.setRelief(!prefs.relief) }
-                    Spacer(Modifier.width(12.dp))
                     AtlasFacts.REGIONS.forEach { r -> Pill(r, selected = region == r, quiet = true, small = true) { vm.showRegion(r) } }
                 }
                 if (w == null) {

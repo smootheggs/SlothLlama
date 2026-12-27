@@ -16,6 +16,10 @@ import androidx.compose.runtime.staticCompositionLocalOf
 class ImmersiveState {
     var on by mutableStateOf(false)
         internal set
+
+    /** (2.87) Only the rail steps aside, for a page of writing; the system's bars stay. */
+    var railAside by mutableStateOf(false)
+        internal set
 }
 
 val LocalImmersive = staticCompositionLocalOf<ImmersiveState?> { null }
@@ -27,5 +31,19 @@ fun Immersive(on: Boolean) {
     DisposableEffect(state, on) {
         state.on = on
         onDispose { state.on = false }
+    }
+}
+
+/**
+ * (2.87) Asks the rail to step aside while [on] (Write, held upright or while you type), so the
+ * page has its width. The page's sheet and the system's bars stay as they are, and on a phone held
+ * upright, where there's no rail, nothing changes.
+ */
+@Composable
+fun RailAside(on: Boolean) {
+    val state = LocalImmersive.current ?: return
+    DisposableEffect(state, on) {
+        state.railAside = on
+        onDispose { state.railAside = false }
     }
 }

@@ -941,6 +941,11 @@ Each test starts the whole app, so these tests run with 3 GB and a fresh JVM eve
   slip). Prices come from the Lobster (a Prices order, once or every day; ETFs need a free Tiingo
   key in the Lobster) or a prices file from Colab. "Ask about this" attaches a report to a chat,
   which explains it; the numbers are always worked out in code. Nothing connects to a broker.
+- (2.87) **The rest of the design review**: `RailAside` and Write's binder button; `room()` by the
+  window's height; `QuietBar` (domain/reader); `Timing.details` behind the Express's dateline;
+  `ChartAxis` (domain/desk) for the Markets charts; `CardPrompt` and `shortModelName` in chats;
+  `InstrumentPicker`; the Atlas's `MapOptions` and `AtlasFacts.labelOrder`; `WordStack` on a phone's
+  Home. Tests: QuietBar, ChartAxis, ModelNames, Atlas, ExpressBreaking, HomeExtras.
 - (2.86) **Titles and repeats**: `titleFor` (domain/chat/ChatTitles) names a chat after its
   attachment when the first words only point at it (ChatTitlesUnitTests); `Summaries.worthShowing`
   (domain/edition) drops a feed summary that repeats the headline (SummariesUnitTests). The

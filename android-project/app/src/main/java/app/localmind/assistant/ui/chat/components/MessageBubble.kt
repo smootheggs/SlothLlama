@@ -1,5 +1,9 @@
 package app.localmind.assistant.ui.chat.components
 
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import app.localmind.assistant.domain.chat.pointsAtAttached
 import app.localmind.assistant.ui.theme.SlothShapes
 import androidx.compose.ui.semantics.Role
 import android.content.ClipData
@@ -119,6 +123,15 @@ fun UserMessageBubble(message: ChatMessage, onEdit: () -> Unit, modifier: Modifi
     ) {
         // Photos and documents ride inside the text; show them as a picture and a chip.
         val parsed = remember(message.content) { Attachments.parse(message.content) }
+        // (2.87) A card's own prompt ("From this card only: …") folds to one small card named after
+        // it: the words are the app's, so they needn't fill the chat. A tap shows them.
+        val card = parsed.documents.singleOrNull()?.takeIf { parsed.photos.isEmpty() && pointsAtAttached(parsed.text) }
+        var unfolded by rememberSaveable(message.id) { mutableStateOf(false) }
+        if (card != null && !unfolded) {
+            CardPrompt(card, parsed.text) { unfolded = true }
+            ActionIcon(Icons.Outlined.Edit, "Edit message", Modifier.padding(top = 2.dp), onClick = onEdit)
+            return@Column
+        }
         parsed.photos.forEach { name ->
             PhotoThumbnail(name, maxSide = 240.dp, modifier = Modifier.padding(bottom = 6.dp))
         }

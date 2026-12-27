@@ -537,7 +537,6 @@ private fun DrawScope.drawLabels(
         val name = AtlasFacts.label(c.english, c.names, lang).let { if (english) it.uppercase() else it }
         place(name, screen(c.label[0], c.label[1], pan, scale), countryStyle(c.labelRank, true))
     }
-    val order = world.countries.sortedBy { it.labelRank }
     if (k >= 2.2f) {
         val ring = 3f * density
         val capitals = world.capitals.sortedWith(compareBy({ it.a3 != picked }, { world.byA3[it.a3]?.labelRank ?: 9 }))
@@ -551,7 +550,7 @@ private fun DrawScope.drawLabels(
             if (k >= 3.2f && (rank <= rankLimit || p.a3 == picked)) place(AtlasFacts.label(p.name, p.names, lang), at, capitalStyle, side = true)
         }
     }
-    for (c in order) {
+    for (c in world.labelOrder) {
         if (c.a3 == picked || c.label.size < 2 || c.labelRank > rankLimit) continue
         val name = AtlasFacts.label(c.english, c.names, lang).let { if (english) it.uppercase() else it }
         place(name, screen(c.label[0], c.label[1], pan, scale), countryStyle(c.labelRank, false))

@@ -1,5 +1,6 @@
 package app.localmind.assistant.ui.common
 
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -17,13 +18,17 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.sp
 import app.localmind.assistant.ui.theme.SlothPalette as P
 
-/** Flat top bar for secondary screens: back arrow, title, optional actions, hairline below. */
+/**
+ * Flat top bar for secondary screens: back arrow, title, optional actions, hairline below. (2.87)
+ * [beside] sits right after the arrow, for a way to move about inside the page (Write's binder).
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SlothTopBar(
     title: String,
     onBack: () -> Unit,
     subtitle: String? = null,
+    beside: (@Composable () -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {}
 ) {
     Column {
@@ -40,8 +45,11 @@ fun SlothTopBar(
                 }
             },
             navigationIcon = {
-                IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = P.Text)
+                Row {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = P.Text)
+                    }
+                    beside?.invoke()
                 }
             },
             actions = actions,

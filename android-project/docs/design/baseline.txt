@@ -1,4 +1,4 @@
-text_sizes=1168
+text_sizes=1166
 hex_colours=74
 toasts=1
-corners=33
+corners=31

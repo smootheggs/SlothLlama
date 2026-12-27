@@ -1,5 +1,6 @@
 package app.localmind.assistant.ui.notes
 
+import androidx.compose.ui.draw.shadow
 import app.localmind.assistant.ui.common.slidingRow
 import android.content.ActivityNotFoundException
 import android.content.Intent
@@ -213,6 +214,8 @@ fun NotesScreen(viewModel: NotesViewModel, onBack: () -> Unit, onRead: (String) 
     BoxWithConstraints(Modifier.fillMaxSize().background(P.Canvas)) {
         val wide = room().wide
         val open = editing
+        // (2.87) On a phone, New note is a button under your thumb; the bar keeps the other ways in.
+        val phone = room().phone && !wide
         val leave: () -> Unit = { viewModel.close(); onBack() }
         val read: (String) -> Unit = { id -> viewModel.flush(); onRead(id) }
         when {
@@ -245,18 +248,36 @@ fun NotesScreen(viewModel: NotesViewModel, onBack: () -> Unit, onRead: (String) 
                     else NoteEditor(open, wide = false, viewModel = viewModel, onRead = read)
                 }
             }
-            else -> Column(Modifier.fillMaxSize()) {
-                NotesBar(viewModel, onBack = leave, onFloat = floatNotes, onExport = export, onWriteDown = writeDown, onRecord = { recordingOpen = true }, onImport = importNote)
-                WritingBar(viewModel)
-                RecordingBar(viewModel, onOpen = { recordingOpen = true })
-                NoteList(viewModel, selectedId = null)
+            else -> {
+                Column(Modifier.fillMaxSize()) {
+                    NotesBar(viewModel, onBack = leave, onFloat = floatNotes, onExport = export, onWriteDown = writeDown, onRecord = { recordingOpen = true }, onImport = importNote, newNote = !phone)
+                    WritingBar(viewModel)
+                    RecordingBar(viewModel, onOpen = { recordingOpen = true })
+                    NoteList(viewModel, selectedId = null)
+                }
+                if (phone) NewNoteButton(Modifier.align(Alignment.BottomEnd).padding(16.dp)) { viewModel.new() }
             }
         }
-        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).imePadding())
+        // Undo sits above the button, not over it.
+        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).imePadding().padding(bottom = if (phone && open == null) 72.dp else 0.dp))
     }
 }
 
 private val LIST_PANE = 400.dp
+
+/** (2.87) A phone's New note, at the bottom right over the list (which leaves it room at its end). */
+@Composable
+private fun NewNoteButton(modifier: Modifier, onClick: () -> Unit) {
+    Row(
+        modifier.shadow(6.dp, SlothShapes.Round).clip(SlothShapes.Round).background(P.Accent)
+            .clickable(role = Role.Button, onClick = onClick)
+            .heightIn(min = 52.dp).padding(start = 16.dp, end = 20.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Icon(Icons.Outlined.Add, contentDescription = null, tint = P.OnAccent, modifier = Modifier.size(20.dp))
+        Text("New note", color = P.OnAccent, style = SlothType.Body)
+    }
+}
 
 @Composable
 private fun NotesBar(
@@ -266,7 +287,9 @@ private fun NotesBar(
     onExport: () -> Unit,
     onWriteDown: () -> Unit,
     onRecord: () -> Unit,
-    onImport: () -> Unit
+    onImport: () -> Unit,
+    /** Off on a phone, where it's the button at the bottom right. */
+    newNote: Boolean = true
 ) {
     var menu by remember { mutableStateOf(false) }
     val notes by viewModel.notes.collectAsStateWithLifecycle()
@@ -286,7 +309,7 @@ private fun NotesBar(
             IconButton(onClick = viewModel::newHandwritten) {
                 Icon(InkIcons.Pen, contentDescription = "Write by hand", tint = P.Muted)
             }
-            SlothButton("New note", primary = true) { viewModel.new() }
+            if (newNote) SlothButton("New note", primary = true) { viewModel.new() }
             Box {
                 IconButton(onClick = { menu = true }) { Icon(Icons.Outlined.MoreVert, contentDescription = "More", tint = P.Muted) }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, modifier = Modifier.background(P.Elevated)) {

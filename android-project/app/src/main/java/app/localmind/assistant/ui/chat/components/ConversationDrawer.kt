@@ -108,7 +108,8 @@ fun ConversationDrawerContent(
         }
         SearchField(searchQuery, onSearchQueryChange)
 
-        LazyColumn(Modifier.weight(1f).padding(top = 4.dp)) {
+        // (2.87) A little air between the chats, so each reads as its own.
+        LazyColumn(Modifier.weight(1f).padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             if (conversations.isEmpty()) {
                 item {
                     Text(
@@ -276,13 +277,13 @@ fun ConversationDrawerItem(
         Row(
             Modifier
                 .fillMaxWidth()
-                .heightIn(min = 60.dp)
+                .heightIn(min = 64.dp)
                 .clip(SlothShapes.Field)
                 // (2.4) The open chat is a filled grey block, as in SlothLobster's lists.
                 .background(if (isActive) P.Elevated else Color.Transparent)
                 .clickable(role = Role.Button, onClick = onSelect)
                 .semantics { selected = isActive }
-                .padding(start = 10.dp, end = 2.dp, top = 6.dp, bottom = 6.dp),
+                .padding(start = 10.dp, end = 2.dp, top = 8.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(Modifier.size(36.dp).clip(CircleShape).background(if (isActive) P.Card else P.Elevated), contentAlignment = Alignment.Center) {

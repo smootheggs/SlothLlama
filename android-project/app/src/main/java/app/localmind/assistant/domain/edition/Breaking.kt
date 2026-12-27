@@ -111,7 +111,7 @@ object Breaking {
 
 /**
  * (2.12) When a paper was ready, how long it took to gather and how far its summaries have got:
- * the line under the masthead. Lobster 1.29 says when gathering began ([EditionOut.started]).
+ * (2.87) a tap on the dateline shows it. Lobster 1.29 says when gathering began ([EditionOut.started]).
  */
 object Timing {
 
@@ -127,17 +127,20 @@ object Timing {
     fun took(e: EditionOut): Long = if (e.started in 1 until e.made) e.made - e.started else 0
 
     /**
-     * "Ready 06:59 · gathered from 06:47 (usually 12 min) · summaries 7 of 7 by 07:06". Parts it
-     * can't say are left out; null when there's nothing to say beyond the masthead.
+     * (2.87) What the dateline opens to, as a name and what to say: when the paper was ready, when
+     * gathering began and how long it took, its summaries, and how long it takes to hear. Rows it
+     * can't fill are left out; empty when there's nothing to say beyond the masthead.
      */
-    fun readyLine(e: EditionOut, usual: Int?, written: Int, total: Int, lastWritten: Long, zone: ZoneId): String? {
+    fun details(e: EditionOut, usual: Int?, written: Int, total: Int, lastWritten: Long, listenMinutes: Int, zone: ZoneId): List<Pair<String, String>> {
         fun clock(ms: Long) = Instant.ofEpochMilli(ms).atZone(zone).format(DateTimeFormatter.ofPattern("HH:mm", Locale.ROOT))
-        val parts = ArrayList<String>()
-        if (e.started > 0 && e.started < e.made) {
-            parts += "Ready ${clock(e.made)}"
-            parts += "gathered from ${clock(e.started)}" + if (usual != null) " (usually $usual min)" else ""
+        return buildList {
+            val took = took(e)
+            if (took > 0) {
+                add("Ready" to clock(e.made))
+                add("Gathered" to "from ${clock(e.started)}, ${((took + 30_000) / 60_000).coerceAtLeast(1)} min" + if (usual != null) " (usually $usual)" else "")
+            }
+            if (total > 0) add("Summaries" to "$written of $total" + if (written > 0 && lastWritten > 0) ", the last at ${clock(lastWritten)}" else "")
+            if (listenMinutes > 0) add("To listen" to "about $listenMinutes min")
         }
-        if (total > 0) parts += "summaries $written of $total" + if (written > 0 && lastWritten > 0) " by ${clock(lastWritten)}" else ""
-        return parts.takeIf { it.isNotEmpty() }?.joinToString(" · ")
     }
 }

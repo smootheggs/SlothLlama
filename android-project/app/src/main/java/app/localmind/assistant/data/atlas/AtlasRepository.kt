@@ -1,5 +1,6 @@
 package app.localmind.assistant.data.atlas
 
+import app.localmind.assistant.domain.atlas.AtlasFacts
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -37,6 +38,8 @@ class AtlasWorld(
     val byA3: Map<String, AtlasCountry> = countries.associateBy { it.a3 }
     val indexOf: Map<String, Int> = countries.withIndex().associate { (i, c) -> c.a3 to i }
     val capitals: List<AtlasPlace> = places.filter { it.kind == "capital" }
+    /** (2.87) Which names the map places first; worked out once, not on every frame. */
+    val labelOrder: List<AtlasCountry> = AtlasFacts.labelOrder(countries) { outlines.getOrNull(it)?.areaKm2 ?: 0.0 }
 }
 
 /** A country's subdivisions and their outlines, in the same order. */

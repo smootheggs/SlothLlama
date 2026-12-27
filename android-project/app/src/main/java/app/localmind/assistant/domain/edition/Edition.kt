@@ -819,7 +819,12 @@ object Editions {
     ).filter { it.isNotBlank() }.joinToString(" · ")
 
     /** The masthead's line: "MORNING EDITION · FRIDAY 20 NOVEMBER 2026 · 24 STORIES · 9 MIN". */
-    fun masthead(e: EditionOut, zone: ZoneId, listenMinutes: Int): String {
+    fun masthead(e: EditionOut, zone: ZoneId, listenMinutes: Int, short: Boolean = false): String {
+        // (2.87) On a phone, one line: "MORNING · SUN 27 DEC · 42 STORIES". The rest is a tap away.
+        if (short) {
+            val day = Instant.ofEpochMilli(e.made).atZone(zone).format(DateTimeFormatter.ofPattern("EEE d MMM", Locale.ENGLISH))
+            return listOf(label(e.name).removeSuffix(" edition"), day, "${stories(e).size} stories").joinToString(" · ").uppercase(Locale.ENGLISH)
+        }
         val day = Instant.ofEpochMilli(e.made).atZone(zone).format(DateTimeFormatter.ofPattern("EEEE d MMMM yyyy", Locale.ENGLISH))
         val parts = listOf(label(e.name), day, "${stories(e).size} stories") + if (listenMinutes > 0) listOf("$listenMinutes min") else emptyList()
         return parts.joinToString(" · ").uppercase(Locale.ENGLISH)

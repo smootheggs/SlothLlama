@@ -37,6 +37,18 @@ class AtlasUnitTests {
         AtlasFiles.shapes("PK\u0003\u0004".toByteArray())
     }
 
+    /** (2.87) With the ranks tied, the larger country's name gets the room, not the earlier letter's. */
+    @Test
+    fun `the world's largest countries are named first`() {
+        val order = AtlasFacts.labelOrder(countries) { EqualEarth.areaKm2(EqualEarth.project(shapes[it])) }.map { it.a3 }
+        assertEquals(countries.size, order.size)
+        assertEquals("RUS", order.first())
+        assertTrue(listOf("CHN", "CAN", "USA", "BRA", "AUS").all { it in order.take(8) })
+        assertTrue(order.indexOf("BEL") > order.indexOf("DEU"))
+        // A rank still comes before any size: Kazakhstan's is lower than Belgium's.
+        assertTrue(order.indexOf("KAZ") > order.indexOf("BEL"))
+    }
+
     @Test
     fun `areas measured on the equal-area map are about right`() {
         fun area(a3: String) = EqualEarth.areaKm2(EqualEarth.project(shapes[countries.indexOfFirst { it.a3 == a3 }]))

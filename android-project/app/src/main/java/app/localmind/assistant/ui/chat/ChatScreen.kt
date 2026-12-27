@@ -1,5 +1,6 @@
 package app.localmind.assistant.ui.chat
 
+import app.localmind.assistant.domain.chat.shortModelName
 import app.localmind.assistant.ui.theme.SlothType
 import app.localmind.assistant.ui.theme.SlothShapes
 import androidx.compose.ui.semantics.semantics
@@ -673,10 +674,10 @@ private fun ContextMeterLine(meter: ContextMeter) {
     }
 }
 
-/** "● Qwen2.5-3B-Instruct" — a small coloured dot shows whether the model is ready. */
 /**
  * (1.75) The model as a chip: its state as a dot (moss writing, green ready, amber none loaded,
- * red trouble) and its name, or "Writing…". A tap opens Models, to change it.
+ * red trouble) and its name, or "Writing…". A tap opens Models, to change it. (2.87) On a phone ([compact]) the name is cut to
+ * its family and size, so the chat's title has the room; TalkBack still says the whole name.
  */
 @Composable
 private fun ModelChip(uiState: ChatUiState, compact: Boolean, onClick: () -> Unit) {
@@ -692,6 +693,8 @@ private fun ModelChip(uiState: ChatUiState, compact: Boolean, onClick: () -> Uni
         uiState.activeModelName.isBlank() -> "Choose a model"
         else -> uiState.activeModelName
     }
+    // Only a model's name is shortened, never "Loading…" or "No model found".
+    val shown = if (compact && uiState.modelStatus == ModelRuntimeStatus.READY && !uiState.isGenerating) shortModelName(name) else name
     Row(
         Modifier
             .heightIn(min = 44.dp)
@@ -702,7 +705,7 @@ private fun ModelChip(uiState: ChatUiState, compact: Boolean, onClick: () -> Uni
     ) {
         Row(
             Modifier
-                .widthIn(max = if (compact) 150.dp else 260.dp)
+                .widthIn(max = if (compact) 124.dp else 260.dp)
                 .clip(SlothShapes.Round)
                 .border(1.dp, P.Control, SlothShapes.Round)
                 .padding(start = 10.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
@@ -710,7 +713,7 @@ private fun ModelChip(uiState: ChatUiState, compact: Boolean, onClick: () -> Uni
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             Box(Modifier.size(7.dp).clip(CircleShape).background(dot))
-            Text(name, color = P.Muted, style = SlothType.Small, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+            Text(shown, color = P.Muted, style = SlothType.Small, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
             Icon(Icons.Outlined.ExpandMore, contentDescription = null, tint = P.Muted, modifier = Modifier.size(16.dp))
         }
     }

@@ -645,6 +645,8 @@ private fun SlothRoot(
     // The camera's preview has the screen to itself; (2.77) so does a page that asks for it.
     val immersive = app.localmind.assistant.ui.common.LocalImmersive.current?.on == true
     val navShown = destination != Destination.PHOTO && !immersive
+    // (2.87) Write asks the rail alone to step aside (upright, or while you type).
+    val railAside = app.localmind.assistant.ui.common.LocalImmersive.current?.railAside == true
     val keyboardUp = WindowInsets.isImeVisible
     // (2.82) On a phone the bar is for the places (Home, Chats, Learn, Know and your fifth): a
     // page you went into has its back arrow and the screen's whole height, as Android's own
@@ -665,7 +667,7 @@ private fun SlothRoot(
         }
     ) {
         Row(Modifier.fillMaxSize()) {
-            if (railed && navShown) {
+            if (railed && navShown && !railAside) {
                 SlothRail(
                     current = current, settingsOpen = underSettings(destination), counts = counts,
                     compact = room == Room.PHONE_SIDEWAYS,
@@ -704,7 +706,8 @@ private fun SlothRoot(
                     Modifier.weight(1f).fillMaxWidth().then(
                         if (sheeted) {
                             Modifier.statusBarsPadding()
-                                .padding(top = 4.dp, end = SharedLook.SheetGap, bottom = SharedLook.SheetGap)
+                                // (2.87) With the rail aside, the sheet keeps the same gap on its left.
+                                .padding(start = if (railAside) SharedLook.SheetGap else 0.dp, top = 4.dp, end = SharedLook.SheetGap, bottom = SharedLook.SheetGap)
                                 .clip(RoundedCornerShape(SharedLook.SheetCorner))
                                 .background(P.Sheet)
                         } else {

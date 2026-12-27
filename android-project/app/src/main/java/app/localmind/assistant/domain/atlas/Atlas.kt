@@ -728,6 +728,15 @@ object AtlasFacts {
         }
     }
 
+    /**
+     * (2.87) The order the map's names are placed in, the first to come getting the room: Natural
+     * Earth's rank, then the larger country ([areaKm2], by place in the list). Its ranks are broad
+     * (Belgium's is Russia's), and until 2.87 ties fell to the alphabet: at the world's size a phone
+     * named Belgium and Ethiopia but not Russia or the United States.
+     */
+    fun labelOrder(countries: List<AtlasCountry>, areaKm2: (Int) -> Double): List<AtlasCountry> =
+        countries.indices.sortedWith(compareBy<Int> { countries[it].labelRank }.thenByDescending { areaKm2(it) }).map { countries[it] }
+
     val REGIONS = listOf("World", "Africa", "Americas", "Asia", "Europe", "Oceania")
 
     fun inRegion(c: AtlasCountry, region: String): Boolean = when (region) {

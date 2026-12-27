@@ -27,9 +27,13 @@ fun autoTitle(line: String, max: Int = AUTO_TITLE_MAX): String {
 fun titleFor(words: String, attachmentName: String?): String {
     val first = words.trim().lines().firstOrNull { it.isNotBlank() }.orEmpty()
     val name = attachmentName?.trim().orEmpty()
-    if (name.isNotEmpty() && (first.isEmpty() || POINTS_AT_ATTACHED.containsMatchIn(first))) return autoTitle(name)
+    if (name.isNotEmpty() && (first.isEmpty() || pointsAtAttached(first))) return autoTitle(name)
     return autoTitle(first.ifEmpty { "New Chat" })
 }
+
+/** (2.87) Whether the words open by pointing at what's attached, as a card's own prompt does. */
+fun pointsAtAttached(words: String): Boolean =
+    words.trim().lines().firstOrNull { it.isNotBlank() }?.let { POINTS_AT_ATTACHED.containsMatchIn(it) } == true
 
 private val POINTS_AT_ATTACHED = Regex(
     "^(from|using|with|based on|according to)\\s+(only\\s+)?(this|these|the|the attached)\\s+(card|cards|document|documents|page|text|file|notes?|headlines)\\b",

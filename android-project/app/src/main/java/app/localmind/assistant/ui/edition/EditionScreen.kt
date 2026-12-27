@@ -529,6 +529,7 @@ private fun Paper(
     val now = remember(e.id) { System.currentTimeMillis() }
     val read = remember(s.read) { s.read.toSet() }
     val line = remember(e) { Editions.masthead(e, ZoneId.systemDefault(), Editions.listenMinutes(e)) }
+    val shortLine = remember(e) { Editions.masthead(e, ZoneId.systemDefault(), 0, short = true) }
     // (2.15) The paper is a lazy list: only the rows on screen are built, each kept by its own key,
     // so a long paper scrolls as lightly as a short one. Where you were is kept for each paper.
     val list = rememberSaveable(e.id, saver = LazyListState.Saver) { LazyListState() }
@@ -567,10 +568,11 @@ private fun Paper(
     val banner = remember(breakingList) { Breaking.banner(breakingList, System.currentTimeMillis()) }
     // (2.12) When it was ready, how long it took, and how far its summaries have got.
     val took by vm.took.collectAsStateWithLifecycle()
-    val ready = remember(e.id, s.briefs, took, setup.summaries, roundupWordsAll(setup)) {
+    // (2.87) Kept behind the dateline: a tap opens it.
+    val details = remember(e, s.briefs, took, setup.summaries, roundupWordsAll(setup)) {
         val targets = Briefs.targets(e, setup.summaries, Roundups.words(setup))
         val written = targets.count { s.brief(Editions.storyKey(it)) != null }
-        Timing.readyLine(e, Timing.usualMinutes(took), written, targets.size, s.briefs.maxOfOrNull { it.at } ?: 0, ZoneId.systemDefault())
+        Timing.details(e, Timing.usualMinutes(took), written, targets.size, s.briefs.maxOfOrNull { it.at } ?: 0, Editions.listenMinutes(e), ZoneId.systemDefault())
     }
     // (2.14) How each story's outlets lean, and which are seen mostly from one side.
     val ratingsFile by vm.fileRatings.collectAsStateWithLifecycle()
@@ -734,15 +736,7 @@ private fun Paper(
                 })
             }
             add(PaperEntry("masthead", "masthead") {
-                Column {
-                    Masthead(line, compact = !wide)
-                    ready?.let { r ->
-                        Text(
-                            r, color = P.Faint, style = SlothType.Small,
-                            textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 4.dp)
-                        )
-                    }
-                }
+                Masthead(if (wide) line else shortLine, compact = !wide, details = details)
             })
             // (2.13) The moving ticker, when it has symbols.
             if (setup.plan.ticker.symbols.isNotEmpty()) add(PaperEntry("ticker", "ticker") { TickerBand(quotes, setup) { symbolOpen = it } })

@@ -24,6 +24,8 @@ class EditionUnitTests {
         assertEquals("Weekend edition", Editions.label("Weekend edition"))
         val e = EditionOut(id = "x", name = "Edition", made = 0)
         assertTrue(Editions.masthead(e, java.time.ZoneOffset.UTC, 0).startsWith("EXTRA EDITION · "))
+        // (2.87) A phone's dateline is short enough for one line.
+        assertEquals("EXTRA · THU 1 JAN · 0 STORIES", Editions.masthead(e, java.time.ZoneOffset.UTC, 9, short = true))
         assertTrue(Editions.deskCard(e, emptyList()).startsWith("The extra edition's markets"))
     }
 

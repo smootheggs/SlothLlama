@@ -1,5 +1,8 @@
 package app.localmind.assistant.ui.desk
 
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.platform.LocalDensity
+import app.localmind.assistant.domain.desk.ChartAxis
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -16,7 +19,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -142,10 +144,11 @@ private fun YieldsPart(
             }
         }
     } else {
+        // (2.87) On a phone the curve is a card of its own, right under the yields it draws.
         YieldRows(y.date, rows)
+        Curve(y, card = true)
         RatesAndRatios(overnight, rateRows, ratios, ratioRows, ratesNotAsked)
-        Curve(y)
-        History(y)
+        History(y, card = true)
         Asks(summary, "US yields", onAsk)
     }
 }
@@ -154,7 +157,7 @@ private fun YieldsPart(
 private fun RatesAndRatios(overnight: List<Markets.Overnight>, rateRows: List<Row3>, ratios: List<Markets.Ratio>, ratioRows: List<Row3>, ratesNotAsked: Boolean) {
     if (rateRows.isNotEmpty()) RowsCard("Overnight, ${overnight.maxOf { it.date }}", rateRows)
     else if (ratesNotAsked) Text(
-        "Overnight rates (SOFR, fed funds, €STR, SONIA): tap Update to add them to the order (SlothLobster 1.45).",
+        "Overnight rates (SOFR, fed funds, €STR, SONIA): tap Ask the Lobster to add them to the order (SlothLobster 1.45).",
         color = P.Faint, style = SlothType.Small, modifier = Modifier.padding(top = 12.dp)
     )
     if (ratioRows.isNotEmpty()) RowsCard("Gold ratios, ${ratios.maxOf { it.date }}", ratioRows)
@@ -168,19 +171,24 @@ private fun YieldRows(date: String, rows: List<Row3>) = RowsCard("US Treasury, $
 @Composable
 private fun RowsCard(title: String, rows: List<Row3>) {
     Heading(title)
+    // (2.87) The moves in a column of their own, kept on the rows without one, so the values line up
+    // whatever moved. Wide enough for the card's longest, measured, so it grows with the font size.
+    val measurer = rememberTextMeasurer()
+    val moves = rows.mapNotNull { it.change }.maxOfOrNull { measurer.measure(it, SlothType.Small).size.width } ?: 0
+    val column = with(LocalDensity.current) { moves.toDp() } + 12.dp
     Column(Modifier.fillMaxWidth().clip(SlothShapes.Card).background(P.Card).padding(horizontal = 14.dp, vertical = 6.dp)) {
         rows.forEach { r ->
             Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(r.label, color = P.Muted, style = SlothType.Body, modifier = Modifier.weight(1f))
                 Text(r.value, color = P.Text, style = SlothType.Data)
-                r.change?.let { Text("  $it", color = P.Faint, style = SlothType.Small) }
+                if (moves > 0) Text(r.change.orEmpty(), color = P.Faint, style = SlothType.Small, textAlign = TextAlign.End, maxLines = 1, modifier = Modifier.width(column))
             }
         }
     }
 }
 
 @Composable
-private fun Curve(y: Markets.Yields) {
+private fun Curve(y: Markets.Yields, card: Boolean = false) {
     val tenors = Markets.TENORS.filter { it in y.nominal }
     if (tenors.size < 3) return
     Heading("The curve: ${y.date}${y.monthAgo?.let { " against ${it.date}" } ?: ""}")
@@ -188,24 +196,33 @@ private fun Curve(y: Markets.Yields) {
     val then = y.monthAgo?.let { m -> Line(tenors.map { m.rates[it] }, P.Muted, dashed = true, name = m.date) }
     val spoken = "Yield curve on ${y.date}: " + tenors.joinToString(", ") { t -> "$t ${y.nominal[t]?.let(::pct)}" } +
         (y.monthAgo?.let { m -> ". A month before: " + tenors.joinToString(", ") { t -> "$t ${m.rates[t]?.let(::pct) ?: "none"}" } } ?: "")
-    Lines(listOfNotNull(now, then), tenors, spoken)
+    ChartBox(card) { Lines(listOfNotNull(now, then), tenors, spoken) }
+}
+
+/** A chart as it is beside the figures, or (a phone) in a card like theirs. */
+@Composable
+private fun ChartBox(card: Boolean, content: @Composable () -> Unit) {
+    if (card) Box(Modifier.fillMaxWidth().clip(SlothShapes.Card).background(P.Card).padding(start = 4.dp, end = 10.dp, top = 10.dp, bottom = 10.dp)) { content() }
+    else content()
 }
 
 @Composable
-private fun History(y: Markets.Yields) {
+private fun History(y: Markets.Yields, card: Boolean = false) {
     if (y.history10.size < 10) return
     Heading("10-year, nominal and real, ${y.history10.first().first} to ${y.history10.last().first}")
     val dates = y.history10.map { it.first }
     val real = y.historyReal10.toMap()
     val spoken = "10-year yield from ${pct(y.history10.first().second)} to ${pct(y.history10.last().second)}" +
         (real[dates.last()]?.let { "; real from ${real[dates.first()]?.let(::pct) ?: "none"} to ${pct(it)}" } ?: "")
-    Lines(
-        listOf(
-            Line(y.history10.map { it.second }, P.Accent, dashed = false, name = "10Y"),
-            Line(dates.map { real[it] }, P.Warning, dashed = true, name = "10Y real")
-        ),
-        listOf(dates.first(), dates[dates.size / 2], dates.last()), spoken, spreadLabels = true
-    )
+    ChartBox(card) {
+        Lines(
+            listOf(
+                Line(y.history10.map { it.second }, P.Accent, dashed = false, name = "10Y"),
+                Line(dates.map { real[it] }, P.Warning, dashed = true, name = "10Y real")
+            ),
+            emptyList(), spoken, dates = dates
+        )
+    }
 }
 
 // --- positions ---
@@ -292,7 +309,7 @@ private fun PositionDetail(p: Markets.Position, onAsk: (String, String) -> Unit)
         }
         val spoken = "${p.contract.name} net positions by group, ${dates.first()} to ${dates.last()}: " +
             groups.joinToString("; ") { g -> "$g ${p.history[g]?.lastOrNull()?.second?.let(::contracts) ?: "none"}" }
-        Lines(lines, listOf(dates.first(), dates[dates.size / 2], dates.last()), spoken, spreadLabels = true)
+        Lines(lines, emptyList(), spoken, dates = dates)
     }
     Column(Modifier.fillMaxWidth().padding(top = 8.dp).clip(SlothShapes.Card).background(P.Card).padding(horizontal = 14.dp, vertical = 6.dp)) {
         listOfNotNull(
@@ -335,14 +352,16 @@ private fun Asks(text: String, title: String, onAsk: (String, String) -> Unit) {
 private class Line(val values: List<Double?>, val color: Color, val dashed: Boolean, val name: String)
 
 /**
- * A few lines over the same x positions, with [labels] under them (spread evenly when
- * [spreadLabels], one per point otherwise) and a legend. [spoken] says what they show to TalkBack.
+ * A few lines over the same x positions, with [labels] under them (one per point), or (2.87) with
+ * [dates] the months they cross, each ruled. Lines across at round values, and a legend that shows
+ * each line as it's drawn. [spoken] says what they show to TalkBack.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Lines(lines: List<Line>, labels: List<String>, spoken: String, spreadLabels: Boolean = false) {
+private fun Lines(lines: List<Line>, labels: List<String>, spoken: String, dates: List<String>? = null) {
     val measurer = rememberTextMeasurer(cacheSize = 32)
     val grid = P.Border
+    val zero = P.BorderStrong
     val tick = SlothType.Small.copy(color = P.Faint)
     Column(Modifier.fillMaxWidth().semantics(mergeDescendants = true) { contentDescription = spoken }) {
         Canvas(Modifier.fillMaxWidth().height(170.dp)) {
@@ -359,12 +378,17 @@ private fun Lines(lines: List<Line>, labels: List<String>, spoken: String, sprea
             val n = lines.maxOf { it.values.size }.coerceAtLeast(2)
             fun px(i: Int) = left + w * i / (n - 1)
             fun py(v: Double) = top + h - ((v - lo) / (hi - lo) * h).toFloat()
-            for (t in listOf(lo + (hi - lo) * 0.1, (lo + hi) / 2, hi - (hi - lo) * 0.1)) {
-                drawLine(grid.copy(alpha = 0.5f), Offset(left, py(t)), Offset(left + w, py(t)), 1f)
-                val text = measurer.measure(axis(t, hi - lo), tick)
+            val step = ChartAxis.step(lo, hi)
+            for (t in ChartAxis.lines(lo, hi, step)) {
+                drawLine(grid, Offset(left, py(t)), Offset(left + w, py(t)), 1f)
+                val text = measurer.measure(ChartAxis.label(t, step), tick)
                 drawText(text, topLeft = Offset(left - text.size.width - 4.dp.toPx(), py(t) - text.size.height / 2))
             }
-            if (lo < 0 && hi > 0) drawLine(grid, Offset(left, py(0.0)), Offset(left + w, py(0.0)), 1f)
+            if (lo < 0 && hi > 0) drawLine(zero, Offset(left, py(0.0)), Offset(left + w, py(0.0)), 1f)
+            // Under a month of dates has no month to mark: its ends, then.
+            val marks = if (dates == null) labels.mapIndexed { i, l -> ChartAxis.Tick(i, l) }
+            else ChartAxis.months(dates, (w / 56.dp.toPx()).toInt()).ifEmpty { listOf(ChartAxis.Tick(0, dates.first()), ChartAxis.Tick(dates.lastIndex, dates.last())) }
+            if (dates != null) marks.forEach { m -> drawLine(grid.copy(alpha = 0.6f), Offset(px(m.at), top), Offset(px(m.at), top + h + 3.dp.toPx()), 1f) }
             lines.forEach { l ->
                 val effect = if (l.dashed) PathEffect.dashPathEffect(floatArrayOf(8f, 6f)) else null
                 for (i in 1 until l.values.size) {
@@ -373,19 +397,25 @@ private fun Lines(lines: List<Line>, labels: List<String>, spoken: String, sprea
                     drawLine(l.color, Offset(px(i - 1), py(a)), Offset(px(i), py(b)), 2.dp.toPx(), pathEffect = effect)
                 }
             }
-            labels.forEachIndexed { k, label ->
-                val i = if (spreadLabels) (if (labels.size == 1) 0 else (n - 1) * k / (labels.size - 1)) else k
-                val text = measurer.measure(label, tick)
-                val x = (px(i) - text.size.width / 2).coerceIn(left - 8.dp.toPx(), size.width - text.size.width)
+            marks.forEach { m ->
+                val text = measurer.measure(m.label, tick)
+                val x = (px(m.at) - text.size.width / 2).coerceIn(left - 8.dp.toPx(), size.width - text.size.width)
                 drawText(text, topLeft = Offset(x, top + h + 4.dp.toPx()))
             }
         }
         if (lines.size > 1) {
             FlowRow(Modifier.padding(start = 44.dp, top = 2.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 lines.forEach { l ->
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(8.dp).clip(CircleShape).background(l.color))
-                        Text(" ${l.name}" + if (l.dashed) " (dashed)" else "", color = P.Faint, style = SlothType.Small)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        // (2.87) The line itself, dashes and all, not a dot.
+                        Canvas(Modifier.size(width = 22.dp, height = 10.dp)) {
+                            val y = size.height / 2
+                            drawLine(
+                                l.color, Offset(0f, y), Offset(size.width, y), 2.dp.toPx(),
+                                pathEffect = if (l.dashed) PathEffect.dashPathEffect(floatArrayOf(8f, 6f)) else null
+                            )
+                        }
+                        Text(l.name, color = P.Faint, style = SlothType.Small)
                     }
                 }
             }
@@ -395,11 +425,6 @@ private fun Lines(lines: List<Line>, labels: List<String>, spoken: String, sprea
 
 private fun pct(v: Double) = "%.2f%%".format(Locale.US, v).replace('-', '−')
 private fun bp(v: Double) = "%+.0f bp".format(Locale.US, v).replace('-', '−')
-private fun axis(v: Double, span: Double) = when {
-    span >= 20_000 -> "%.0fk".format(Locale.US, v / 1000)
-    span >= 1 -> "%.1f".format(Locale.US, v)
-    else -> "%.2f".format(Locale.US, v)
-}.replace('-', '−')
 
 /** 190000 → "+190k", −50300 → "−50.3k"; [signed] false for counts that can't be negative. */
 private fun contracts(v: Long, signed: Boolean = true): String {

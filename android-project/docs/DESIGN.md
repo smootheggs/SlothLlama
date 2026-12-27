@@ -42,6 +42,15 @@ The rules the Home, Personas, Lobster, SlothDesk and SlothBooks pages follow. Ke
   Flashcards, Notes' kinds): plain words, the moss underline. Pills and chips are for choices
   and filters within a part. A sideways row of chips is `slidingRow()` (faded where there's more).
 - (2.85) **Coral marks outside text** on a chat's attachments, and anything that asks the Lobster.
+- (2.87) **A page's room** (`room()`) is its width with the *window's* height, so the keyboard never
+  turns two panes into one. A page of writing may ask the rail to step aside (`RailAside`), but
+  never where the rail's width would change the page from one pane to two.
+- (2.87) **A reading page's bar** steps aside as you read on (`QuietBar`); four icons in it at most,
+  the rest under the text or in a menu.
+- (2.87) **Charts** are ruled at round values (`ChartAxis`), time runs in months, and a legend shows
+  the line itself, dashes and all. Changes sit in a column of their own beside their values.
+- (2.87) **A page's one main action on a phone** may be a filled button at the bottom right (New
+  note); then the bar doesn't have it too.
 - Two chip styles only: quiet chips (outlined, soft moss when picked) for filters and choices,
   and the one filled moss button per card for the main action. A filled pill is never a tab.
 - Text fields on one line have a fixed height (48 dp) and a hint smaller than typed text, so

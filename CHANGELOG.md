@@ -4,6 +4,32 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 2.87.0 — 2026-12-27
+
+**The rest of the design review**
+
+- **Write gives the page the room**: the rail steps aside on a tablet held upright and while you
+  type. A **binder button** beside ← folds the binder away on a wide page, and on a narrow one
+  opens it over the document, so you can go from one to another without leaving.
+- **Fixed: pages could swap their panes while you typed** on a tablet held sideways. The keyboard
+  shortens the page, and it was then taken for a phone on its side. This covers every page with two
+  panes, Notes and Write among them.
+- **The Reader's bar steps aside as you read on** and comes back when you scroll up a little. On a
+  tablet it has four icons rather than seven: the text size is in **Aa** and Share is under the text.
+- **The Express's dateline opens**: tap it for when the paper was ready, how long it took to gather
+  and its summaries, which were a line of their own. On a phone it's one short line.
+- **SlothDesk › Markets**: the day's moves in a column of their own; charts ruled at round values
+  with the months marked, and a legend that shows each line as it's drawn. On a phone the curve is
+  a card right under the yields.
+- **Chats**: a card's own prompt folds to a small card (a tap shows it all), the list has more air,
+  and a phone's model chip says "Qwen2.5 3B".
+- **Notes**: on a phone, **New note** is a button at the bottom right.
+- **Music**: one **Instrument** picker for the guitar's tunings, the saxophones and anything else.
+- **Atlas**: **Map options** holds the look, the names' language and the relief. Zoomed right out,
+  the largest countries are named first: a phone had room for Belgium but not for Russia.
+- **Home on a phone**: the day's word and idiom fit side by side, and the lunar line is no longer
+  cut off.
+
 ## SlothLobster 1.46.5 — 2026-12-27
 
 **Listen and the recents, tidied**

@@ -1,5 +1,12 @@
 package app.localmind.assistant.ui.reader
 
+import app.localmind.assistant.domain.reader.QuietBar
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.animation.AnimatedVisibility
 import app.localmind.assistant.ui.common.slidingRow
 import app.localmind.assistant.ui.theme.SlothType
 import androidx.compose.ui.semantics.selected
@@ -64,7 +71,6 @@ import androidx.compose.material.icons.outlined.Headphones
 import androidx.compose.material.icons.outlined.Pause
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
@@ -514,7 +520,23 @@ private fun ReadingPage(
     val phone = maxWidth < PHONE_PANE
     // (1.99) Wide enough for a Wikipedia article's contents beside it (read here: the Column below can't see this scope).
     val roomForRail = maxWidth >= RAIL_PANE
-    Column(Modifier.fillMaxSize()) {
+    // (2.87) The bar steps aside as you read on and comes back when you scroll up a little (or
+    // reach the top, or look for something). Only your own scrolling moves it: reading aloud and
+    // jumps to a heading leave it be. The progress line stays, below the status bar.
+    val slop = with(LocalDensity.current) { 24.dp.toPx() }
+    var barAside by remember(doc.key) { mutableStateOf(false) }
+    val watchScroll = remember(doc.key) {
+        val bar = QuietBar(slop)
+        object : NestedScrollConnection {
+            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+                barAside = bar.moved(consumed.y)
+                return Offset.Zero
+            }
+        }
+    }
+    val atTop by remember(list) { derivedStateOf { list.firstVisibleItemIndex == 0 && list.firstVisibleItemScrollOffset < slop } }
+    Column(Modifier.fillMaxSize().statusBarsPadding().nestedScroll(watchScroll)) {
+        AnimatedVisibility(visible = !barAside || atTop || finding) {
         SlothTopBar(
             title = if (express) "Read clean" else if (wiki) "Wikipedia" else "Reader",
             subtitle = doc.meta,
@@ -532,16 +554,12 @@ private fun ReadingPage(
                 }
                 val page by viewModel.page.collectAsStateWithLifecycle()
                 val width by viewModel.width.collectAsStateWithLifecycle()
-                // (2.82) The page's colour and width (and, on a phone, the text size) in one menu.
+                // (2.82) The page's colour, width and (2.87, on a tablet too) text size in one menu.
                 PageMenu(
-                    page = page, width = width, sizes = phone,
+                    page = page, width = width,
                     canSmaller = scale > ReaderViewModel.MIN_SCALE, canBigger = scale < ReaderViewModel.MAX_SCALE,
                     onPage = viewModel::setPage, onWidth = viewModel::setWidth, onSmaller = viewModel::smaller, onBigger = viewModel::bigger
                 )
-                if (!phone) {
-                    SizeButton("A−", enabled = scale > ReaderViewModel.MIN_SCALE) { viewModel.smaller() }
-                    SizeButton("A+", enabled = scale < ReaderViewModel.MAX_SCALE) { viewModel.bigger() }
-                }
                 if (heads.size >= 3) {
                     IconButton(onClick = { showContents = true }) {
                         Icon(Icons.AutoMirrored.Outlined.ViewList, contentDescription = "Contents", tint = P.Muted)
@@ -550,13 +568,9 @@ private fun ReadingPage(
                 IconButton(onClick = { finding = !finding }) {
                     Icon(Icons.Outlined.Search, contentDescription = "Find in text", tint = if (finding) P.Accent else P.Muted)
                 }
-                if (!phone) {
-                    IconButton(onClick = shareMarkdown) {
-                        Icon(Icons.Outlined.Share, contentDescription = "Share as Markdown", tint = P.Muted)
-                    }
-                }
             }
         )
+        }
         if (finding) {
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
@@ -767,6 +781,8 @@ private fun ReadingPage(
                     Spacer(Modifier.width(12.dp))
                     Action("Dismiss", muted = true) { onCatchDismiss(doc.ref) }
                 }
+                // (2.87) Down from the top bar, which had seven icons on a tablet.
+                Action("Share", muted = true) { shareMarkdown() }
             }
         }
     }
@@ -1054,10 +1070,10 @@ private fun ContentsRail(heads: List<Triple<Int, Int, String>>, here: Int?, onGo
     }
 }
 
-/** Aa on a phone: the white or black page and the text size, in one menu. */
+/** Aa: the page's colour, its width and the text size, in one menu. */
 @Composable
 private fun PageMenu(
-    page: app.localmind.assistant.ui.common.PageTone, width: app.localmind.assistant.domain.write.WriteWidth, sizes: Boolean,
+    page: app.localmind.assistant.ui.common.PageTone, width: app.localmind.assistant.domain.write.WriteWidth,
     canSmaller: Boolean, canBigger: Boolean,
     onPage: (app.localmind.assistant.ui.common.PageTone) -> Unit, onWidth: (app.localmind.assistant.domain.write.WriteWidth) -> Unit,
     onSmaller: () -> Unit, onBigger: () -> Unit
@@ -1082,11 +1098,9 @@ private fun PageMenu(
             app.localmind.assistant.domain.write.WriteWidth.entries.forEach { w ->
                 MenuChoice(w.label, on = w == width) { onWidth(w) }
             }
-            if (sizes) {
-                HorizontalDivider(color = P.Border)
-                DropdownMenuItem(text = { Text("Smaller text", color = if (canSmaller) P.Text else P.Faint) }, enabled = canSmaller, onClick = onSmaller)
-                DropdownMenuItem(text = { Text("Larger text", color = if (canBigger) P.Text else P.Faint) }, enabled = canBigger, onClick = onBigger)
-            }
+            HorizontalDivider(color = P.Border)
+            DropdownMenuItem(text = { Text("Smaller text", color = if (canSmaller) P.Text else P.Faint) }, enabled = canSmaller, onClick = onSmaller)
+            DropdownMenuItem(text = { Text("Larger text", color = if (canBigger) P.Text else P.Faint) }, enabled = canBigger, onClick = onBigger)
         }
     }
 }
@@ -1150,20 +1164,6 @@ private fun PhoneActions(main: List<Pair<String, () -> Unit>>, more: List<Pair<S
             }
         }
     }
-}
-
-@Composable
-private fun SizeButton(label: String, enabled: Boolean, onClick: () -> Unit) {
-    Text(
-        label,
-        color = if (enabled) P.Muted else P.Faint,
-        fontSize = 15.sp,
-        fontWeight = FontWeight.Medium,
-        modifier = Modifier
-            .clip(SlothShapes.Row)
-            .clickable(role = Role.Button, enabled = enabled, onClick = onClick)
-            .padding(horizontal = 8.dp, vertical = 8.dp)
-    )
 }
 
 @Composable

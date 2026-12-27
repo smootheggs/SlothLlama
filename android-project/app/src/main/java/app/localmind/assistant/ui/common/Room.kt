@@ -42,8 +42,14 @@ enum class Room {
     }
 }
 
-/** The room of the space this box was given. */
-fun BoxWithConstraintsScope.room(): Room = Room.of(maxWidth, maxHeight)
+/**
+ * The room of the space this box was given: its own width, with the *window's* height. (2.87) The
+ * keyboard shortens a page; measured by the page's height, a tablet on its side (about 800 dp tall)
+ * became "a phone on its side" as you typed, and pages like Notes and Write swapped two panes for
+ * one under the keyboard. Only a phone's window is that short.
+ */
+@Composable
+fun BoxWithConstraintsScope.room(): Room = Room.of(maxWidth, LocalConfiguration.current.screenHeightDp.dp)
 
 /** The room of the whole window, for a screen that decides before it lays anything out. */
 @Composable

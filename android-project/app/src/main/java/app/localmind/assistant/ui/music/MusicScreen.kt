@@ -1,5 +1,15 @@
 package app.localmind.assistant.ui.music
 
+import androidx.compose.ui.semantics.selected
+import androidx.compose.material.icons.outlined.ExpandMore
+import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.Icons
+import androidx.compose.material3.Icon
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenu
+import app.localmind.assistant.ui.theme.SlothType
+import app.localmind.assistant.domain.music.Tuning
 import app.localmind.assistant.ui.common.SlothButton
 import app.localmind.assistant.ui.theme.SlothShapes
 import androidx.compose.ui.semantics.Role
@@ -148,10 +158,7 @@ private fun TunerTab(vm: MusicViewModel) {
         onDispose { listener.stop() }
     }
 
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Music.TUNINGS.forEach { t -> ChoicePill(t.name, !chromatic && horn == Horn.CONCERT && tuning == t, { vm.setHorn(Horn.CONCERT); vm.setTuning(t) }) }
-        ChoicePill("Chromatic", chromatic || horn != Horn.CONCERT, { vm.setChromatic(true) })
-    }
+    InstrumentPicker(vm, tuning, chromatic, horn)
     Panel {
         if (!allowed) {
             Text("The tuner needs the microphone. It listens only while this page is open, and keeps nothing.", color = P.Muted, fontSize = 15.sp, lineHeight = 22.sp)
@@ -186,13 +193,6 @@ private fun TunerTab(vm: MusicViewModel) {
     }
     Panel {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            SmallLabel("Saxophone", Modifier.weight(1f))
-            Text("shows the note as written for your horn", color = P.Faint, fontSize = 13.sp)
-        }
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Horn.entries.forEach { h -> ChoicePill(h.label, horn == h, { vm.setHorn(h); if (h != Horn.CONCERT) vm.setChromatic(true) }) }
-        }
-        Row(verticalAlignment = Alignment.CenterVertically) {
             Text("A4 = $a4 Hz", color = P.Text, fontSize = 15.sp, modifier = Modifier.weight(1f))
             // (2.82) Outlined, so each reads as a button and is easy to hit.
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -202,6 +202,60 @@ private fun TunerTab(vm: MusicViewModel) {
             }
         }
     }
+}
+
+/**
+ * (2.87) What you're tuning, in one place: a guitar in one of its tunings, a saxophone (the note as
+ * written for it), or anything else, note by note. Until 2.87 the guitar's tunings were chips above
+ * the tuner and the saxophones a second set below it, each able to undo the other.
+ */
+@Composable
+private fun InstrumentPicker(vm: MusicViewModel, tuning: Tuning, chromatic: Boolean, horn: Horn) {
+    var open by remember { mutableStateOf(false) }
+    val now = when {
+        horn != Horn.CONCERT -> "Saxophone · ${horn.label}"
+        chromatic -> "Any instrument"
+        else -> "Guitar · ${tuning.name}"
+    }
+    Box {
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(SlothShapes.Field).background(P.Card).border(1.dp, P.Control, SlothShapes.Field)
+                .clickable(role = Role.Button, onClickLabel = "Choose the instrument") { open = true }.padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Text("Instrument", color = P.Muted, style = SlothType.Body)
+            Text(now, color = P.Text, style = SlothType.Body, modifier = Modifier.weight(1f))
+            Icon(Icons.Outlined.ExpandMore, contentDescription = null, tint = P.Muted)
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }, modifier = Modifier.background(P.Elevated)) {
+            InstrumentGroup("Guitar")
+            Music.TUNINGS.forEach { t ->
+                InstrumentItem(t.name, on = !chromatic && horn == Horn.CONCERT && tuning == t) { open = false; vm.setHorn(Horn.CONCERT); vm.setTuning(t) }
+            }
+            HorizontalDivider(color = P.Border)
+            InstrumentGroup("Saxophone, the note as written")
+            Horn.entries.filter { it != Horn.CONCERT }.forEach { h ->
+                InstrumentItem(h.label, on = horn == h) { open = false; vm.setHorn(h); vm.setChromatic(true) }
+            }
+            HorizontalDivider(color = P.Border)
+            InstrumentItem("Any instrument, every note", on = chromatic && horn == Horn.CONCERT) { open = false; vm.setHorn(Horn.CONCERT); vm.setChromatic(true) }
+        }
+    }
+}
+
+@Composable
+private fun InstrumentGroup(name: String) {
+    Text(name, color = P.Faint, style = SlothType.Small, modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 2.dp))
+}
+
+@Composable
+private fun InstrumentItem(name: String, on: Boolean, onClick: () -> Unit) {
+    DropdownMenuItem(
+        text = { Text(name, color = P.Text, style = SlothType.Body) },
+        trailingIcon = { if (on) Icon(Icons.Outlined.Check, contentDescription = null, tint = P.Accent) },
+        modifier = Modifier.semantics { selected = on },
+        onClick = onClick
+    )
 }
 
 /** The note heard, large; how far off, on a needle; and which way to turn (or move the mouthpiece). */
