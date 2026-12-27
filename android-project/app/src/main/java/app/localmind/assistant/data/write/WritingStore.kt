@@ -261,9 +261,12 @@ class WritingStore @Inject constructor(@ApplicationContext context: Context) {
     // --- export ---------------------------------------------------------------------------------
 
     /** [text] written to a file you picked (the system's file picker gave [uri]). */
-    suspend fun exportTo(uri: Uri, text: String) = withContext(Dispatchers.IO) {
+    suspend fun exportTo(uri: Uri, text: String) = exportTo(uri) { it.write(text.toByteArray(Charsets.UTF_8)) }
+
+    /** (2.78) A compiled file written to the one you picked: [write] gets its stream. */
+    suspend fun exportTo(uri: Uri, write: (java.io.OutputStream) -> Unit) = withContext(Dispatchers.IO) {
         val out = resolver.openOutputStream(uri, "wt") ?: error("That file couldn't be opened.")
-        out.use { it.write(text.toByteArray(Charsets.UTF_8)) }
+        out.use(write)
     }
 
     /** Hidden and kept for [Binder.TRASH_DAYS]: "Recently deleted" can bring it back. */

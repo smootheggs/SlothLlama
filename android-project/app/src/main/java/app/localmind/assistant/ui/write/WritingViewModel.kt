@@ -487,6 +487,51 @@ class WritingViewModel @Inject constructor(
         }
     }
 
+    // --- compile (2.78) --------------------------------------------------------------------------
+
+    /** What Compile makes. */
+    enum class BookFormat(val label: String, val mime: String, val extension: String) {
+        DOCX("Word (.docx)", app.localmind.assistant.domain.write.Docx.MIME, "docx"),
+        EPUB("EPUB", app.localmind.assistant.domain.write.Epub.MIME, "epub"),
+        PDF("PDF", app.localmind.assistant.data.write.BookPdf.MIME, "pdf")
+    }
+
+    fun setCompile(s: app.localmind.assistant.domain.write.CompileSettings) = change { Binder.setCompile(it, s, now()) }
+
+    /** The Draft ([whole]) or the open document, compiled as [format] into the file at [uri]. */
+    fun compile(uri: Uri, whole: Boolean, format: BookFormat) {
+        val p = project.value ?: return
+        val d = _doc.value
+        flush()
+        viewModelScope.launch {
+            runCatching {
+                val book = if (whole) {
+                    val ids = Binder.documents(p.draft)
+                    val texts = ids.associateWith { textOf(p, it) }
+                    app.localmind.assistant.domain.write.Books.fromDraft(p, p.compile) { texts[it].orEmpty() }
+                } else {
+                    val open = d ?: error("No document is open.")
+                    val node = Binder.find(p, open.id) ?: error("That document has gone.")
+                    app.localmind.assistant.domain.write.Books.fromDocument(node.title, open.text, p.compile)
+                }
+                val now = System.currentTimeMillis()
+                when (format) {
+                    BookFormat.DOCX -> { val bytes = app.localmind.assistant.domain.write.Docx.write(book, now); store.exportTo(uri) { it.write(bytes) } }
+                    BookFormat.EPUB -> { val bytes = app.localmind.assistant.domain.write.Epub.write(book, p.id, now); store.exportTo(uri) { it.write(bytes) } }
+                    BookFormat.PDF -> store.exportTo(uri) { app.localmind.assistant.data.write.BookPdf.write(book, it) }
+                }
+                book.words
+            }.onSuccess { say("Compiled ${it.grouped()} words as ${format.label}.") }.onFailure { say("Couldn't compile: ${it.message}") }
+        }
+    }
+
+    /** A file name for [format] from the book's title. */
+    fun compileName(whole: Boolean, format: BookFormat): String {
+        val p = project.value ?: return "Writing.${format.extension}"
+        val title = p.compile.title.ifBlank { if (whole) p.title else _doc.value?.let { d -> Binder.find(p, d.id)?.title } ?: p.title }
+        return Compile.fileName(title, plain = false).removeSuffix(".md") + "." + format.extension
+    }
+
     // --- export (2.75) ---------------------------------------------------------------------------
 
     /** The Draft ([whole]) or the open document, written to the file at [uri]. */

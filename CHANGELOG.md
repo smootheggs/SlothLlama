@@ -4,6 +4,22 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 2.78.0 — 2026-12-26
+
+**Writing, part 3: Compile to Word, EPUB and PDF**
+
+- ⋯ › Export and settings › Export now offers **Word (.docx)**, **EPUB** and **PDF** beside
+  Markdown and plain text, for the Draft or the document you have open.
+- **What carries over**: folder and document titles as headings, your own headings, quotes,
+  lists (bullets and your own numbers, indents too), bold, italic and code, ✻ between documents.
+- **Options, kept with the project**: a title page (its title, and "By" if you like), serif or
+  sans, the page (A5, A4 or Letter, for PDF and Word), each top-level folder on a new page (a new
+  chapter in an EPUB), titles as headings, ✻ between documents.
+- **Made on this device**: Word and EPUB are written by the app itself (every bit of text
+  escaped for XML); the PDF is real text laid out by Android, with page numbers, a paragraph
+  running on across pages and a heading never left alone at the foot of one. Nothing is fetched.
+- Notes and Research never go in.
+
 ## SlothLlama 2.77.1 — 2026-12-26
 
 - **Fixed: Pen and Brush with a finger.** Ink's pressure pen answers to pressure and to speed,

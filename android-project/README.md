@@ -1022,6 +1022,17 @@ Each test starts the whole app, so these tests run with 3 GB and a fresh JVM eve
   letters and digits only. Saves are taken in the order they were asked for (`WritingStore`), so
   a slow earlier save can't land after a later one. **Focus mode** keeps the cursor's line near
   the middle; the editor scrolls itself to keep the cursor in view. Tested in WritingToolsUnitTests.
+  (2.78) **Compile** (`Book`, `Books`, `Docx`, `Epub` in domain/write; `BookPdf` in data/write):
+  the Draft (binder order) or one document becomes a `Book` of blocks (headings, paragraphs,
+  quotes, list items with their own marks and indents, separators, page breaks) with runs of
+  bold, italic and code, from the editor's own `Markup` spans, a line a block. Word: Office Open
+  XML (document, styles with Heading 1–6, Title and Quote, core properties, the page size and
+  margins). EPUB 3: the `mimetype` entry first and stored, container, package, a contents page,
+  a title page and a chapter per page break. Every piece of text goes through `Xml.text`
+  (characters XML can't hold dropped, lone surrogates too, & < > " ' escaped). PDF: `PdfDocument`
+  with `StaticLayout`, real text, page numbers, paragraphs split across pages by line. Settings
+  (`CompileSettings`) live in the project file and are cleaned when read. Tested in
+  WritingCompileUnitTests (each file unzipped and parsed as XML, with hostile text in it).
   (2.77) Focus mode is **full screen**: it asks the shell for the whole screen (`ui/common/Immersive`:
   a composition local the shell reads), which hides the places (rail or bottom bar) and the system
   bars until the page lets go. **The page's colour** (`WritingPage`, `WritingPrefs`, file

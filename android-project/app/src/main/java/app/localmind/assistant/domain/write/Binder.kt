@@ -57,7 +57,9 @@ data class Project(
     /** (2.75) What it's aiming for: words, a date, the days you write, today's goal. */
     val targets: Targets = Targets(),
     /** (2.75) Today's writing: the words it changed by and its goal. */
-    val session: Session? = null
+    val session: Session? = null,
+    /** (2.78) How it compiles to Word, EPUB and PDF. */
+    val compile: CompileSettings = CompileSettings()
 ) {
     val draft: BinderNode get() = roots.first { it.id == Binder.DRAFT }
 }
@@ -252,6 +254,9 @@ object Binder {
         return next.copy(session = s.copy(goal = goal, reached = goal > 0 && s.written >= goal))
     }
 
+    /** (2.78) How the project compiles, each value kept sensible. */
+    fun setCompile(p: Project, s: CompileSettings, now: Long): Project = p.copy(compile = Books.clean(s), updatedAt = now)
+
     /** (2.75) The root (Draft, Notes or Research) [id] is under. */
     fun rootOf(p: Project, id: String): String? = path(p, id).firstOrNull()?.id
 
@@ -383,6 +388,7 @@ object Binder {
             roots = p.roots.map(::clean),
             trash = p.trash.map { it.copy(node = clean(it.node), from = validId(it.from) ?: DRAFT) },
             targets = Pace.clean(p.targets),
+            compile = Books.clean(p.compile),
             session = p.session?.let { s ->
                 s.copy(written = s.written.coerceIn(-Pace.MAX_WORDS, Pace.MAX_WORDS), goal = s.goal.coerceIn(0, Pace.MAX_WORDS))
             }

@@ -85,7 +85,9 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.localmind.assistant.domain.write.Binder
 import app.localmind.assistant.domain.write.BinderNode
+import app.localmind.assistant.domain.write.Books
 import app.localmind.assistant.domain.write.Compile
+import app.localmind.assistant.domain.write.CompileSettings
 import app.localmind.assistant.domain.write.Find
 import app.localmind.assistant.domain.write.Pace
 import app.localmind.assistant.domain.write.Project
@@ -548,6 +550,8 @@ private fun SettingsSheet(vm: WritingViewModel, p: Project, doc: OpenDoc?, onDis
     var deleting by rememberSaveable { mutableStateOf(false) }
     var whole by rememberSaveable { mutableStateOf(true) }
     var plain by rememberSaveable { mutableStateOf(false) }
+    // (2.78) Compile: null for Markdown or plain text, else Word, EPUB or PDF.
+    var book by rememberSaveable { mutableStateOf<WritingViewModel.BookFormat?>(null) }
     var headings by rememberSaveable { mutableStateOf(true) }
     var separator by rememberSaveable { mutableStateOf(true) }
     var strip by rememberSaveable { mutableStateOf(false) }
@@ -555,6 +559,9 @@ private fun SettingsSheet(vm: WritingViewModel, p: Project, doc: OpenDoc?, onDis
     val options = Compile.Options(plain = plain, headings = headings, separator = separator && all, stripMarks = plain && strip)
     val markdown = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/markdown")) { uri -> uri?.let { vm.export(it, all, options) } }
     val text = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri -> uri?.let { vm.export(it, all, options) } }
+    val docx = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(WritingViewModel.BookFormat.DOCX.mime)) { uri -> uri?.let { vm.compile(it, all, WritingViewModel.BookFormat.DOCX) } }
+    val epub = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(WritingViewModel.BookFormat.EPUB.mime)) { uri -> uri?.let { vm.compile(it, all, WritingViewModel.BookFormat.EPUB) } }
+    val pdf = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(WritingViewModel.BookFormat.PDF.mime)) { uri -> uri?.let { vm.compile(it, all, WritingViewModel.BookFormat.PDF) } }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = P.Card) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 20.dp).navigationBarsPadding(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(p.title, style = SlothType.Title, color = P.Text, modifier = Modifier.semantics { heading() })
@@ -565,20 +572,38 @@ private fun SettingsSheet(vm: WritingViewModel, p: Project, doc: OpenDoc?, onDis
                 SlothChip("The Draft", on = all) { whole = true }
                 if (doc != null) SlothChip("This document", on = !all) { whole = false }
             }
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                SlothChip("Markdown (.md)", on = !plain) { plain = false }
-                SlothChip("Plain text (.txt)", on = plain) { plain = true }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                SlothChip("Markdown (.md)", on = book == null && !plain) { book = null; plain = false }
+                SlothChip("Plain text (.txt)", on = book == null && plain) { book = null; plain = true }
+                WritingViewModel.BookFormat.entries.forEach { f -> SlothChip(f.label, on = book == f) { book = f } }
             }
-            Toggle("Folder and document titles as headings", headings) { headings = it }
-            if (all) Toggle("A blank line and ${Compile.SEPARATOR} between documents", separator) { separator = it }
-            if (plain) Toggle("Leave out the marks (# > * and the like)", strip) { strip = it }
             val words = if (all) Binder.draftWords(p) else doc?.words ?: 0
-            SlothButton("Export ${words.grouped()} words", primary = true) {
-                val title = if (all) p.title else doc?.let { d -> Binder.find(p, d.id)?.title } ?: p.title
-                val name = Compile.fileName(title, plain)
-                if (plain) text.launch(name) else markdown.launch(name)
+            val chosen = book
+            if (chosen == null) {
+                Toggle("Folder and document titles as headings", headings) { headings = it }
+                if (all) Toggle("A blank line and ${Compile.SEPARATOR} between documents", separator) { separator = it }
+                if (plain) Toggle("Leave out the marks (# > * and the like)", strip) { strip = it }
+                SlothButton("Export ${words.grouped()} words", primary = true) {
+                    val title = if (all) p.title else doc?.let { d -> Binder.find(p, d.id)?.title } ?: p.title
+                    val name = Compile.fileName(title, plain)
+                    if (plain) text.launch(name) else markdown.launch(name)
+                }
+                Text("To a file you pick. Only the Draft goes in, not Notes or Research.", style = SlothType.Small, color = P.Faint)
+            } else {
+                CompileOptions(vm, p, chosen, all)
+                SlothButton("Compile ${words.grouped()} words", primary = true) {
+                    val name = vm.compileName(all, chosen)
+                    when (chosen) {
+                        WritingViewModel.BookFormat.DOCX -> docx.launch(name)
+                        WritingViewModel.BookFormat.EPUB -> epub.launch(name)
+                        WritingViewModel.BookFormat.PDF -> pdf.launch(name)
+                    }
+                }
+                Text(
+                    "Made on this device, to a file you pick. Only the Draft goes in, not Notes or Research. Headings, quotes, lists, bold and italic carry over.",
+                    style = SlothType.Small, color = P.Faint
+                )
             }
-            Text("To a file you pick. Only the Draft goes in, not Notes or Research. Word, EPUB and PDF come later, with Compile.", style = SlothType.Small, color = P.Faint)
 
             // (2.77) The page's colour, on this device, for every project.
             SectionLabel("The page")
@@ -613,6 +638,38 @@ private fun SettingsSheet(vm: WritingViewModel, p: Project, doc: OpenDoc?, onDis
         }
     }
     if (renaming) RenameDialog(p.title, onDone = { t -> renaming = false; if (t != null) vm.renameProject(t) })
+}
+
+/** (2.78) How the project compiles: kept with it, so next time it's the same. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun CompileOptions(vm: WritingViewModel, p: Project, format: WritingViewModel.BookFormat, whole: Boolean) {
+    val c = p.compile
+    var title by rememberSaveable(p.id) { mutableStateOf(c.title) }
+    var author by rememberSaveable(p.id) { mutableStateOf(c.author) }
+    Toggle("A title page", c.titlePage) { vm.setCompile(p.compile.copy(titlePage = it)) }
+    if (c.titlePage) {
+        SlothField(value = title, onChange = { t -> title = t; vm.setCompile(p.compile.copy(title = t)) }, label = "Title", placeholder = p.title, max = Binder.MAX_TITLE)
+        SlothField(value = author, onChange = { a -> author = a; vm.setCompile(p.compile.copy(author = a)) }, label = "By (if you like)", max = CompileSettings.MAX_NAME)
+    }
+    SectionLabel("Font")
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        SlothChip("Serif", on = c.font == CompileSettings.SERIF) { vm.setCompile(p.compile.copy(font = CompileSettings.SERIF)) }
+        SlothChip("Sans", on = c.font == CompileSettings.SANS) { vm.setCompile(p.compile.copy(font = CompileSettings.SANS)) }
+    }
+    if (format != WritingViewModel.BookFormat.EPUB) {
+        SectionLabel("Page")
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Books.PAGES.forEach { size -> SlothChip(if (size == "LETTER") "Letter" else size, on = c.page == size) { vm.setCompile(p.compile.copy(page = size)) } }
+        }
+    } else {
+        Text("An EPUB fits the reader's screen; each new page below starts a chapter.", style = SlothType.Small, color = P.Faint)
+    }
+    Toggle("Folder and document titles as headings", c.headings) { vm.setCompile(p.compile.copy(headings = it)) }
+    if (whole) {
+        Toggle("Each folder at the top of the Draft on a new page", c.newPagePerFolder) { vm.setCompile(p.compile.copy(newPagePerFolder = it)) }
+        Toggle("${Compile.SEPARATOR} between documents", c.separator) { vm.setCompile(p.compile.copy(separator = it)) }
+    }
 }
 
 @Composable
