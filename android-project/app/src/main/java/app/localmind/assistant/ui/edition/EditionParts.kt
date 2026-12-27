@@ -152,7 +152,7 @@ internal fun StoryRow(
                     story.title, color = if (read) P.Faint else P.Text, fontFamily = SERIF,
                     fontSize = if (big) 23.sp else 17.sp, lineHeight = if (big) 29.sp else 23.sp
                 )
-                if (story.summary.isNotBlank() && !read) {
+                if (app.localmind.assistant.domain.edition.Summaries.worthShowing(story.title, story.summary) && !read) {
                     Text(story.summary, color = P.Muted, fontSize = 14.sp, lineHeight = 20.sp, maxLines = if (big) 4 else 2, overflow = TextOverflow.Ellipsis)
                 }
                 if (note != null) Text(note, color = P.Muted, style = SlothType.Small, fontWeight = FontWeight.Medium)

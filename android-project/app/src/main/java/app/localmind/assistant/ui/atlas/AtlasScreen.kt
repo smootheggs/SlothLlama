@@ -229,7 +229,9 @@ private fun AtlasContent(vm: AtlasViewModel, onBack: () -> Unit, mapColors: MapC
                     subtitle = "Natural Earth · borders as held on the ground",
                     onBack = onBack,
                     actions = {
-                        IconButton(onClick = { page = AtlasPage.SEARCH }) { Icon(Icons.Outlined.Search, contentDescription = "Search places", tint = P.Text) }
+                        // (2.86) Not while the world's card shows its own search bar: one way in at a time.
+                        val worldCard = arrival == null && (info == null || info?.country?.a3 != picked)
+                        if (!worldCard) IconButton(onClick = { page = AtlasPage.SEARCH }) { Icon(Icons.Outlined.Search, contentDescription = "Search places", tint = P.Text) }
                         IconButton(onClick = { page = AtlasPage.QUIZ }) { Icon(Icons.Outlined.Quiz, contentDescription = "Quiz", tint = P.Text) }
                         LookSwitch(prefs.style) { vm.setStyle(it) }
                     }

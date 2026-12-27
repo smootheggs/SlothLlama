@@ -1134,7 +1134,7 @@ private fun Corners(
             val segs = heads[Editions.storyKey(st)]
             if (lang?.isChinese == true && segs != null) RubyText(segs, readings, traditional, 24.sp)
             else Text(st.title, color = P.Text, fontSize = 18.sp, lineHeight = 24.sp, fontFamily = SERIF)
-            if (st.summary.isNotBlank()) Text(st.summary, color = P.Muted, fontSize = 14.sp, lineHeight = 20.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (app.localmind.assistant.domain.edition.Summaries.worthShowing(st.title, st.summary)) Text(st.summary, color = P.Muted, fontSize = 14.sp, lineHeight = 20.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
             val share = known[Editions.storyKey(st)]?.let { c -> "${knownPercent(c.share(countGrammar))} known · ${c.newWords.size} new" }
             val small = listOfNotNull(Editions.smallPrint(st, now), share, if (st.paras.isNotEmpty()) "read it here ›" else "headline only").filter { it.isNotBlank() }.joinToString(" · ")
             Row(verticalAlignment = Alignment.CenterVertically) {

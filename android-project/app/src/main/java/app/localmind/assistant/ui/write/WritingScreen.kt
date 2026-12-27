@@ -1,5 +1,6 @@
 package app.localmind.assistant.ui.write
 
+import androidx.compose.foundation.layout.Spacer
 import android.content.ClipData
 import android.content.ClipDescription
 import android.content.ClipboardManager
@@ -415,7 +416,8 @@ private fun BinderPane(vm: WritingViewModel, p: Project, openDoc: String?, modif
                         .combinedClickable(
                             role = Role.Button,
                             onClick = { if (n.isFolder) vm.toggleFolder(n.id) else vm.openDoc(n.id) },
-                            onLongClick = { onActions(n.id) }
+                            onLongClick = { onActions(n.id) },
+                            onLongClickLabel = "Actions for ${n.title}"
                         )
                         .semantics { selected = on; contentDescription = (if (n.isFolder) "Folder " else if (n.fresh) "New jot " else "Document ") + n.title }
                         .padding(start = (8 + row.depth * 16).dp, end = 4.dp),
@@ -442,7 +444,10 @@ private fun BinderPane(vm: WritingViewModel, p: Project, openDoc: String?, modif
                         },
                         style = SlothType.Small, color = P.Faint
                     )
-                    IconButton(onClick = { onActions(n.id) }) { Icon(Icons.Outlined.MoreVert, contentDescription = "Actions for ${n.title}", tint = P.Faint) }
+                    // (2.86) ⋯ on the open row only: a column of them down every row was noise. Any row's
+                    // actions are a long press away (labelled for TalkBack).
+                    if (on) IconButton(onClick = { onActions(n.id) }) { Icon(Icons.Outlined.MoreVert, contentDescription = "Actions for ${n.title}", tint = P.Faint) }
+                    else Spacer(Modifier.width(8.dp))
                 }
             }
             item {

@@ -18,3 +18,20 @@ fun autoTitle(line: String, max: Int = AUTO_TITLE_MAX): String {
     val body = if (space >= max / 2) cut.substring(0, space) else cut
     return body.trimEnd(' ', ',', ';', ':', '-', '–', '—') + "…"
 }
+
+/**
+ * (2.86) The title for a chat's first message: when it opens by pointing at what's attached ("From
+ * this card only: …", "Using the attached document, …") and something is, the attachment's name
+ * ("Desk card · Extra edition"), rather than the instruction. Otherwise [autoTitle] of the words.
+ */
+fun titleFor(words: String, attachmentName: String?): String {
+    val first = words.trim().lines().firstOrNull { it.isNotBlank() }.orEmpty()
+    val name = attachmentName?.trim().orEmpty()
+    if (name.isNotEmpty() && (first.isEmpty() || POINTS_AT_ATTACHED.containsMatchIn(first))) return autoTitle(name)
+    return autoTitle(first.ifEmpty { "New Chat" })
+}
+
+private val POINTS_AT_ATTACHED = Regex(
+    "^(from|using|with|based on|according to)\\s+(only\\s+)?(this|these|the|the attached)\\s+(card|cards|document|documents|page|text|file|notes?|headlines)\\b",
+    RegexOption.IGNORE_CASE
+)

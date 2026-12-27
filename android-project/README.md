@@ -941,6 +941,11 @@ Each test starts the whole app, so these tests run with 3 GB and a fresh JVM eve
   slip). Prices come from the Lobster (a Prices order, once or every day; ETFs need a free Tiingo
   key in the Lobster) or a prices file from Colab. "Ask about this" attaches a report to a chat,
   which explains it; the numbers are always worked out in code. Nothing connects to a broker.
+- (2.86) **Titles and repeats**: `titleFor` (domain/chat/ChatTitles) names a chat after its
+  attachment when the first words only point at it (ChatTitlesUnitTests); `Summaries.worthShowing`
+  (domain/edition) drops a feed summary that repeats the headline (SummariesUnitTests). The
+  Reader's title and headings are serif; Write's binder shows ⋯ on the open row; Flashcards' flip
+  hint shows on the first card; the Atlas's top search hides beside the world card's.
 - (2.85) **One kind of tab** (`SlothTabs` on the shelf and in Flashcards; Notes' kinds above its
   notebooks); outside documents in coral (`DocumentChip`); `slidingRow()` for chip rows; text
   links at least 48 dp wide.

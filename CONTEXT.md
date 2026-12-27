@@ -164,7 +164,7 @@ Details live elsewhere: `android-project/README.md` (what each part does), `docs
   sheet, "tab bar" for the rail, "modal" for the search sheet. (Llama 2.84) The search
   sheet's **Go to and do** is its **command palette** (places and actions; none sends). The
   **pen palette** is the big tablet's strip of **pen presets** on the page's right edge.
-  (Llama 2.85) **Coral** also marks **outside text** on a chat's attachments. **Settings groups**: Look & layout, Models & memory, Privacy, devices & backups, Learning &
+  (Llama 2.86) A chat that starts from a card is named after the card. (Llama 2.85) **Coral** also marks **outside text** on a chat's attachments. **Settings groups**: Look & layout, Models & memory, Privacy, devices & backups, Learning &
   voice, About.
 - **The mailbox**: the link between them for everything they exchange. A shared folder (same
   tablet, or synced with Syncthing) of encrypted files. Avoid: "API", "sync", "server".

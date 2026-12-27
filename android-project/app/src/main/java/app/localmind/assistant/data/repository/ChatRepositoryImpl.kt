@@ -519,10 +519,10 @@ class ChatRepositoryImpl @Inject constructor(
     }.flowOn(Dispatchers.IO)
 
     private fun deriveAutoTitle(prompt: String): String {
-        // Photos and documents are carried in the text; the title uses what was typed.
-        val clean = app.localmind.assistant.domain.attachments.Attachments.summary(prompt)
-            .trim().lines().firstOrNull { it.isNotBlank() } ?: "New Chat"
-        return app.localmind.assistant.domain.chat.autoTitle(clean)
+        // Photos and documents are carried in the text; the title uses what was typed, or (2.86) the
+        // attachment's name when the words only point at it ("From this card only: …").
+        val parsed = app.localmind.assistant.domain.attachments.Attachments.parse(prompt)
+        return app.localmind.assistant.domain.chat.titleFor(parsed.text, parsed.documents.firstOrNull()?.name)
     }
 
     private fun ConversationEntity.toDomain(): Conversation = Conversation(

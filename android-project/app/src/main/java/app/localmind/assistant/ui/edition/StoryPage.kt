@@ -296,7 +296,7 @@ private fun Head(story: EdStory, kicker: String?, coverage: Coverage, now: Long)
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (!kicker.isNullOrBlank()) Text(kicker, color = P.Accent, style = SlothType.Section)
         Text(story.title, color = P.Text, style = SlothType.Display.copy(fontFamily = SERIF, fontWeight = FontWeight.Normal))
-        if (story.summary.isNotBlank()) Text(story.summary, color = P.Muted, style = SlothType.Body)
+        if (app.localmind.assistant.domain.edition.Summaries.worthShowing(story.title, story.summary)) Text(story.summary, color = P.Muted, style = SlothType.Body)
         Text(Editions.smallPrint(story, now, outlets = false), color = P.Faint, style = SlothType.Small)
         CoverageView(coverage, Coverages.sources(story))
     }

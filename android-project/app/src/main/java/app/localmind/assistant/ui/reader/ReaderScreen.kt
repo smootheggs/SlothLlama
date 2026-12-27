@@ -599,7 +599,8 @@ private fun ReadingPage(
             ) {
                 item(key = "title") {
                     Column {
-                        Text(doc.title, color = P.Text, fontSize = (24 * scale).sp, lineHeight = (31 * scale).sp, fontWeight = FontWeight.SemiBold)
+                        // (2.86) The title in the body's serif too.
+                        Text(doc.title, color = P.Text, fontSize = (24 * scale).sp, lineHeight = (31 * scale).sp, fontWeight = FontWeight.SemiBold, fontFamily = SlothFonts.Serif)
                         Text("${doc.meta} · about ${readingMinutes(Editions.withoutAsides(doc.text))} min", color = P.Faint, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp))
                         if (express) {
                             ExpressActions(doc, onShelf, onOpenPage, onSave = viewModel::keepClean)
@@ -830,7 +831,8 @@ private fun BlockView(
         is ReaderBlock.Heading -> {
             val size = when (block.level) { 1 -> 22; 2 -> 20; else -> 17 }
             Tappable(
-                text, block.links, P.Text, (size * scale).sp, (size * 1.35f * scale).sp, FontWeight.SemiBold, null,
+                // (2.86) Headings in the body's serif, so the page reads as one piece of print.
+                text, block.links, P.Text, (size * scale).sp, (size * 1.35f * scale).sp, FontWeight.SemiBold, serif,
                 Modifier.padding(top = (8 * scale).dp), onLink, onHold
             )
         }

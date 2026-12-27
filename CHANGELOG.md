@@ -207,6 +207,20 @@ newest five releases of each app).
   Nothing in Writing reaches either yet.
 - Targets, snapshots, find and replace, focus mode and export come in the next build.
 
+## SlothLlama 2.86.0 — 2026-12-27
+
+**Phases 3 and 4 of the design review: names, print and fewer repeats**
+
+- **A chat from a card is named after the card** ("Desk card · Extra edition"), not "From this
+  card only: in three short…". Any first message that only points at what's attached does the same.
+- **The paper doesn't say things twice**: a story's feed summary that's only its headline again
+  (with an outlet's name or "…") is left out, on the paper, in the corners and on the story's page.
+- **The Reader reads as print**: its title and headings are in the body's serif.
+- **Write's binder is quieter**: ⋯ on the open row only; any row's actions are a long press away.
+- **Flashcards**: "Tap the card to flip it" on a session's first card only, and **Good** (what Space
+  and Enter give) has a faint fill, setting it apart from Easy.
+- **Atlas**: one search at a time. The top bar's search hides while the world's card shows its own.
+
 ## SlothLlama 2.85.0 — 2026-12-27
 
 **One kind of tab, the Lobster's coral where it belongs, and easier taps**

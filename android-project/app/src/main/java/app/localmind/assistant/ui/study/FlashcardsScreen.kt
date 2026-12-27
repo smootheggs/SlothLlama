@@ -454,7 +454,8 @@ private fun CardFace(r: ReviewView, showReading: Boolean, typed: Boolean, big: B
                 modifier = Modifier.fillMaxWidth()
             )
         }
-        if (!r.revealed && !typed) {
+        // (2.86) Said on a session's first card only: after that you know.
+        if (!r.revealed && !typed && r.done == 0) {
             Text("Tap the card to flip it", color = P.Faint, fontSize = 13.sp)
         }
         if (r.revealed) {
@@ -571,9 +572,12 @@ private fun Grades(r: ReviewView, vertical: Boolean, vm: FlashcardsViewModel) {
         Grade.entries.forEachIndexed { i, g ->
             val tint = tints.getValue(g)
             val on = g == suggested
+            // (2.86) Good is what Space and Enter give when nothing's suggested: a faint fill says so,
+            // and sets it apart from Easy beside it.
+            val usual = suggested == null && g == Grade.GOOD
             Column(
                 m.heightIn(min = if (vertical) 64.dp else 66.dp).clip(SlothShapes.Card)
-                    .background(if (on) tint.copy(alpha = 0.14f) else Color.Transparent)
+                    .background(if (on) tint.copy(alpha = 0.14f) else if (usual) tint.copy(alpha = 0.08f) else Color.Transparent)
                     .border(if (on) 2.dp else 1.dp, tint.copy(alpha = if (on) 1f else 0.7f), SlothShapes.Card)
                     .clickable(role = Role.Button) { vm.grade(g) }
                     .semantics { contentDescription = "${g.label}, key ${i + 1}" + (r.hints[g]?.let { ", back in $it" } ?: "") }
