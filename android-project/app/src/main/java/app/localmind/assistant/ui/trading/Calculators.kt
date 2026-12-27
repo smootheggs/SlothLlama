@@ -1,5 +1,6 @@
 package app.localmind.assistant.ui.trading
 
+import app.localmind.assistant.ui.common.slidingRow
 import app.localmind.assistant.ui.theme.SlothShapes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -61,7 +62,7 @@ internal class Sheet(
 @Composable
 internal fun Calculators(inputs: CalcInputs, facts: DeskFacts?, wide: Boolean, onAsk: (String, String) -> Unit, onEconometrics: (() -> Unit)? = null) {
     val calc = Calc.entries.firstOrNull { it.name == inputs.get("calc") } ?: Calc.FORWARD
-    Row(Modifier.padding(top = 16.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    Row(Modifier.padding(top = 16.dp).slidingRow(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Calc.entries.forEach { c -> Pill(c.label, selected = c == calc, quiet = true, small = true) { inputs.set("calc", c.name) } }
     }
     var sheet: Sheet? = null
@@ -357,7 +358,7 @@ private fun CurrencyCalc(inputs: CalcInputs, facts: DeskFacts?): Sheet? {
     val pair = if (usdBase) "USD/$ccy" else "$ccy/USD"
     val basis = MetalsMath.basisFor(ccy)
     About("Metal priced in another currency, spot and forward, through the FX swap, and the metal's own swap rate in that currency.")
-    Row(Modifier.padding(top = 10.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    Row(Modifier.padding(top = 10.dp).slidingRow(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         CURRENCIES.forEach { c -> Pill(c, selected = c == ccy, quiet = true, small = true) { inputs.set("ccy.ccy", c) } }
     }
     Field("Metal spot (USD/oz)", inputs.get("ccy.spot"), "", number = true) { inputs.set("ccy.spot", it) }
@@ -422,10 +423,10 @@ private fun LocalCalc(inputs: CalcInputs): Sheet? {
     val ccy = inputs.get("loc.ccy", "CNY")
     val unit = unitOf(inputs.get("loc.unit"), WeightUnit.GRAM)
     About("A local price (Shanghai per gram, Hong Kong per tael, India per gram…) against London: the premium or discount, in USD per ounce.")
-    Row(Modifier.padding(top = 10.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    Row(Modifier.padding(top = 10.dp).slidingRow(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         LOCAL_CCY.forEach { c -> Pill(c, selected = c == ccy, quiet = true, small = true) { inputs.set("loc.ccy", c) } }
     }
-    Row(Modifier.padding(top = 8.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    Row(Modifier.padding(top = 8.dp).slidingRow(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         LOCAL_UNITS.forEach { u -> Pill("per ${u.label}", selected = u == unit, quiet = true, small = true) { inputs.set("loc.unit", u.name) } }
     }
     Field("Local price ($ccy per ${unit.label})", inputs.get("loc.price"), "", number = true) { inputs.set("loc.price", it) }
@@ -457,7 +458,7 @@ private fun LocalCalc(inputs: CalcInputs): Sheet? {
 private fun WeightsCalc(inputs: CalcInputs): Sheet? {
     val unit = unitOf(inputs.get("wt.unit"), WeightUnit.KILOGRAM)
     Field("Amount", inputs.get("wt.amount"), "", number = true) { inputs.set("wt.amount", it) }
-    Row(Modifier.padding(top = 10.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    Row(Modifier.padding(top = 10.dp).slidingRow(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         WeightUnit.entries.forEach { u -> Pill(u.label, selected = u == unit, quiet = true, small = true) { inputs.set("wt.unit", u.name) } }
     }
     Field("Fineness (optional)", inputs.get("wt.fine"), "0.9999, 0.995…", number = true) { inputs.set("wt.fine", it) }
@@ -483,7 +484,7 @@ private fun PositionCalc(inputs: CalcInputs): Sheet? {
     val metal = inputs.get("pos.metal", "Gold")
     val unit = unitOf(inputs.get("pos.unit"), WeightUnit.TROY_OUNCE)
     val long = inputs.get("pos.side", "long") == "long"
-    Row(Modifier.padding(top = 14.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    Row(Modifier.padding(top = 14.dp).slidingRow(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         METALS.forEach { m -> Pill(m, selected = m == metal, quiet = true, small = true) { inputs.set("pos.metal", m) } }
     }
     Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {

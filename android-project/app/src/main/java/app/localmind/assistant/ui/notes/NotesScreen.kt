@@ -1,5 +1,6 @@
 package app.localmind.assistant.ui.notes
 
+import app.localmind.assistant.ui.common.slidingRow
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.text.format.DateUtils
@@ -338,6 +339,12 @@ private fun NoteList(viewModel: NotesViewModel, selectedId: String?) {
 
     Column(Modifier.fillMaxSize()) {
         SearchField(query, viewModel::search, Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp))
+        // (2.85) The kinds of note are the list's tabs, so they come first; the notebooks below them
+        // are a narrower filter, as chips.
+        Underlines(
+            NoteFilter.entries.map { it.label }, filter.ordinal,
+            modifier = Modifier.padding(horizontal = 16.dp)
+        ) { viewModel.pickFilter(NoteFilter.entries[it]) }
         // Notebooks only when there's more than one to choose between.
         if (notebooks.size > 2) {
             LazyRow(
@@ -353,10 +360,6 @@ private fun NoteList(viewModel: NotesViewModel, selectedId: String?) {
                 }
             }
         }
-        Underlines(
-            NoteFilter.entries.map { it.label }, filter.ordinal,
-            modifier = Modifier.padding(horizontal = 16.dp)
-        ) { viewModel.pickFilter(NoteFilter.entries[it]) }
         when {
             all.isEmpty() -> Text(
                 "No notes yet. Tap New note, or save a passage from the Reader, a photo's text, a shared page " +
@@ -720,7 +723,7 @@ private fun NoteEditor(note: Note, wide: Boolean, viewModel: NotesViewModel, onR
         }
         HorizontalDivider(color = P.Border)
         Row(
-            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 10.dp),
+            Modifier.fillMaxWidth().slidingRow().padding(horizontal = 12.dp, vertical = 10.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             // (2.1) Answered beside the note, with whoever you pick.

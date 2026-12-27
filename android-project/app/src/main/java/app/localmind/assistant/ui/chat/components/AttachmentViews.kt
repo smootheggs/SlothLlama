@@ -108,20 +108,25 @@ fun PhotoThumbnail(name: String, maxSide: Dp, modifier: Modifier = Modifier) {
     }
 }
 
-/** A document as a compact chip: name, size, and an optional remove button. */
+/**
+ * A document as a compact chip: name, size, and an optional remove button. (2.85) Outside text (a
+ * page, a file, a catch: not [DocumentText.own]) carries the Lobster's coral, on its icon and a
+ * faint edge, and says so, so a glance tells your own words from someone else's (the house rule).
+ */
 @Composable
 fun DocumentChip(doc: DocumentText, onRemove: (() -> Unit)? = null, modifier: Modifier = Modifier) {
     val shape = SlothShapes.Field
+    val outside = !doc.own
     Row(
         modifier
             .widthIn(max = 360.dp)
             .clip(shape)
             .background(P.Elevated)
-            .border(1.dp, P.Border, shape)
+            .border(1.dp, if (outside) P.Lobster.copy(alpha = 0.45f) else P.Border, shape)
             .padding(start = 10.dp, end = if (onRemove != null) 4.dp else 12.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(Icons.Outlined.Description, contentDescription = null, tint = P.Accent, modifier = Modifier.size(20.dp))
+        Icon(Icons.Outlined.Description, contentDescription = null, tint = if (outside) P.Lobster else P.Accent, modifier = Modifier.size(20.dp))
         Spacer(Modifier.width(8.dp))
         Column(Modifier.weight(1f, fill = false)) {
             Text(doc.name, color = P.Text, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -129,6 +134,7 @@ fun DocumentChip(doc: DocumentText, onRemove: (() -> Unit)? = null, modifier: Mo
                 if (doc.pages > 0) add("${doc.pages} page${if (doc.pages == 1) "" else "s"}")
                 add("%,d characters".format(doc.text.length))
                 if (doc.truncated) add("first part only")
+                if (outside) add("outside text")
             }.joinToString(" · ")
             Text(detail, color = P.Faint, fontSize = 11.sp, maxLines = 1)
         }

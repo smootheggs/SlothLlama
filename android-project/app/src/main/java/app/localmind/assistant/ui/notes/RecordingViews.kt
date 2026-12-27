@@ -1,5 +1,6 @@
 package app.localmind.assistant.ui.notes
 
+import app.localmind.assistant.ui.common.slidingRow
 import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -122,7 +123,7 @@ internal fun RecordingDialog(viewModel: NotesViewModel, onDismiss: () -> Unit) {
                 )
 
                 Text("LANGUAGE", color = P.Faint, style = SlothType.Label)
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.slidingRow(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Recordings.LANGUAGES.forEach { (code, name) ->
                         app.localmind.assistant.ui.trading.Pill(name, selected = code == language, quiet = true, small = true) {
                             if (idle) viewModel.setRecordingLanguage(code)

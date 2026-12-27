@@ -941,6 +941,9 @@ Each test starts the whole app, so these tests run with 3 GB and a fresh JVM eve
   slip). Prices come from the Lobster (a Prices order, once or every day; ETFs need a free Tiingo
   key in the Lobster) or a prices file from Colab. "Ask about this" attaches a report to a chat,
   which explains it; the numbers are always worked out in code. Nothing connects to a broker.
+- (2.85) **One kind of tab** (`SlothTabs` on the shelf and in Flashcards; Notes' kinds above its
+  notebooks); outside documents in coral (`DocumentChip`); `slidingRow()` for chip rows; text
+  links at least 48 dp wide.
 - **Reader.** Tap **Read** on a catch (the morning brief, a fetched page, research), a Library
   document or a note to read it in full: headings, lists and links laid out for reading, text
   size (A− / A+), a white page for daylight (the sun / moon button; it stays as you left it),

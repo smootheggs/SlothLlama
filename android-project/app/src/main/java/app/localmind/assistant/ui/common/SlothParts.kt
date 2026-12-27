@@ -1,5 +1,7 @@
 package app.localmind.assistant.ui.common
 
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.composed
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -142,7 +144,8 @@ fun SlothButton(text: String, primary: Boolean = false, modifier: Modifier = Mod
 @Composable
 fun SlothLink(text: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Box(
-        modifier.heightIn(min = 44.dp).clip(SlothShapes.Row).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 6.dp),
+        // (2.85) At least 48 wide too: a short word ("Edit") was a 36 dp target.
+        modifier.heightIn(min = 44.dp).widthIn(min = 48.dp).clip(SlothShapes.Row).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 6.dp),
         contentAlignment = Alignment.Center
     ) { Text(text, color = P.Accent, style = SlothType.Small) }
 }
@@ -293,6 +296,16 @@ fun SlothTabs(items: List<String>, chosen: Int, modifier: Modifier = Modifier, o
             }
         }
     }
+}
+
+/**
+ * (2.85) A row of chips that slides sideways, faded at an edge where there's more ([fadeEdges]),
+ * so a chip is never cut off hard by the margin. For rows of choices, not code (a faded edge could
+ * hide a character).
+ */
+fun Modifier.slidingRow(): Modifier = composed {
+    val state = androidx.compose.foundation.rememberScrollState()
+    this.fadeEdges(state).horizontalScroll(state)
 }
 
 /**

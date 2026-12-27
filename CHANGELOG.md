@@ -207,6 +207,21 @@ newest five releases of each app).
   Nothing in Writing reaches either yet.
 - Targets, snapshots, find and replace, focus mode and export come in the next build.
 
+## SlothLlama 2.85.0 — 2026-12-27
+
+**One kind of tab, the Lobster's coral where it belongs, and easier taps**
+
+- **Tabs look like tabs everywhere**: the Reader's shelf (Later, Catch, Library, Notes) and
+  Flashcards' Review and Browse are plain words with the moss underline, as SlothDesk's and
+  Music's. In Notes the kinds of note (All, Pinned, Quotes, Lists, By hand) come first, above the
+  notebooks. Pills are left for choices and filters.
+- **Outside text in coral**: a page, a file or a catch attached to a chat has a coral icon and
+  edge and says "outside text"; your own (a note, a desk card) stays moss.
+- **The Desk's update asks the Lobster, and says so**: "Ask the Lobster", in its coral.
+- **Rows of chips fade at the edge** where there's more to slide to (the Ask sheet, recordings,
+  a note's tools, the Reader's actions, the calculators), rather than a chip cut off hard.
+- **Easier to hit**: every text link is at least 48 dp wide ("Edit" was 36).
+
 ## SlothLlama 2.84.0 — 2026-12-27
 
 **Search that goes places, Settings in four groups, and a pen palette**

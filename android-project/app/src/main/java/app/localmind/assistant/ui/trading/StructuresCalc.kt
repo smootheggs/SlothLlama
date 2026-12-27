@@ -1,5 +1,6 @@
 package app.localmind.assistant.ui.trading
 
+import app.localmind.assistant.ui.common.slidingRow
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -59,7 +60,7 @@ internal fun StructuresCalc(inputs: CalcInputs, facts: DeskFacts?): Sheet? {
     val market = market(inputs, facts)
 
     SubLabel("Start from")
-    Row(Modifier.padding(top = 4.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    Row(Modifier.padding(top = 4.dp).slidingRow(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Structures.Preset.entries.forEach { p ->
             Pill(p.label, selected = inputs.get("st.preset") == p.name, quiet = true, small = true) {
                 if (market == null) return@Pill

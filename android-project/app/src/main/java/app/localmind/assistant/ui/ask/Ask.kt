@@ -1,5 +1,6 @@
 package app.localmind.assistant.ui.ask
 
+import app.localmind.assistant.ui.common.slidingRow
 import app.localmind.assistant.ui.theme.SlothShapes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -156,7 +157,7 @@ private fun AskBody(subject: AskSubject, vm: AskViewModel, onClose: (() -> Unit)
         }
 
         Text("Who answers", color = P.Faint, style = SlothType.Small)
-        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.slidingRow(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             state.row.forEach { id ->
                 byId[id]?.let { p -> Person(p, selected = id == state.selected) { vm.pick(id) } }
             }

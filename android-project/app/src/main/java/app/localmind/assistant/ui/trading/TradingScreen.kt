@@ -551,11 +551,12 @@ internal fun FilledButton(label: String, enabled: Boolean = true, onClick: () ->
 }
 
 @Composable
-internal fun QuietButton(label: String, muted: Boolean = false, onClick: () -> Unit) {
+internal fun QuietButton(label: String, muted: Boolean = false, lobster: Boolean = false, onClick: () -> Unit) {
     Box(
         Modifier.heightIn(min = 44.dp).clip(SlothShapes.Round).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 12.dp),
         contentAlignment = Alignment.Center
     ) {
-        Text(label, color = if (muted) P.Faint else P.Accent, fontSize = 14.sp)
+        // (2.85) [lobster]: it asks the Lobster (an order in the mailbox), so it's in its coral.
+        Text(label, color = when { muted -> P.Faint; lobster -> P.Lobster; else -> P.Accent }, fontSize = 14.sp)
     }
 }

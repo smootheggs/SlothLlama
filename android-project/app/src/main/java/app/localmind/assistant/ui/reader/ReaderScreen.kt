@@ -1,5 +1,6 @@
 package app.localmind.assistant.ui.reader
 
+import app.localmind.assistant.ui.common.slidingRow
 import app.localmind.assistant.ui.theme.SlothType
 import androidx.compose.ui.semantics.selected
 import androidx.compose.runtime.derivedStateOf
@@ -314,17 +315,20 @@ private fun Shelf(viewModel: ReaderViewModel, selectedKey: String?, onOpen: (Rea
     }.filter { filter.isBlank() || it.title.contains(filter.trim(), true) || it.detail.contains(filter.trim(), true) }
 
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-        Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            ShelfTab.entries.forEach { t ->
-                val count = when (t) {
+        // (2.85) The shelf's four parts are its tabs (plain words, the moss underline), not chips:
+        // the chips below (To read, Archive) are a filter within one.
+        val counts = ShelfTab.entries.map { t ->
+                when (t) {
                     ShelfTab.LATER -> toRead.size
                     ShelfTab.CATCH -> mailbox.catch.count { it.item != null && it.item.kind != "prices" && it.item.kind != "sports" && it.item.kind != "world" && it.item.kind != "markets" }
                     ShelfTab.LIBRARY -> library.orEmpty().count { it.kind == LibraryKind.DOCUMENT }
                     ShelfTab.NOTES -> notes.size
                 }
-                Chip(if (count > 0) "${t.label} · $count" else t.label, t == tab) { tabName = t.name; archive = false }
-            }
         }
+        app.localmind.assistant.ui.common.SlothTabs(
+            items = ShelfTab.entries.mapIndexed { i, t -> if (counts[i] > 0) "${t.label} · ${counts[i]}" else t.label },
+            chosen = tab.ordinal, modifier = Modifier.padding(top = 10.dp)
+        ) { i -> tabName = ShelfTab.entries[i].name; archive = false }
         if (tab == ShelfTab.LATER) {
             val archived = later.count { it.archived }
             Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -742,7 +746,7 @@ private fun ReadingPage(
             PhoneActions(main, more)
         } else {
             Row(
-                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 6.dp),
+                Modifier.fillMaxWidth().slidingRow().padding(horizontal = 12.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Action("Ask") { ask.open(askAbout(doc, viewModel)) }

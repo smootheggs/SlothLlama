@@ -38,6 +38,10 @@ The rules the Home, Personas, Lobster, SlothDesk and SlothBooks pages follow. Ke
 
 - Tabs (SlothDesk's Strategies / Ideas / Calculators) are plain text with a short moss underline:
   navigation is quieter than any button.
+- (2.85) **Tabs are `SlothTabs`** wherever a page has parts (SlothDesk, Music, the Reader's shelf,
+  Flashcards, Notes' kinds): plain words, the moss underline. Pills and chips are for choices
+  and filters within a part. A sideways row of chips is `slidingRow()` (faded where there's more).
+- (2.85) **Coral marks outside text** on a chat's attachments, and anything that asks the Lobster.
 - Two chip styles only: quiet chips (outlined, soft moss when picked) for filters and choices,
   and the one filled moss button per card for the main action. A filled pill is never a tab.
 - Text fields on one line have a fixed height (48 dp) and a hint smaller than typed text, so

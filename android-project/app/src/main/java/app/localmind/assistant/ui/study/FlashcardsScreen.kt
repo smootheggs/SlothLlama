@@ -160,13 +160,10 @@ fun FlashcardsScreen(viewModel: FlashcardsViewModel, onBack: () -> Unit) {
 
 @Composable
 private fun Tabs(browse: Boolean, due: Int, cards: Int, modifier: Modifier, onBrowse: (Boolean) -> Unit) {
-    Row(
-        modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).border(1.dp, P.BorderStrong, RoundedCornerShape(26.dp)).padding(4.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp)
-    ) {
-        Segment("Review · $due due", !browse, Modifier.weight(1f)) { onBrowse(false) }
-        Segment("Browse · $cards cards", browse, Modifier.weight(1f)) { onBrowse(true) }
-    }
+    // (2.85) The page's tabs, as SlothDesk's: plain words with the moss underline, not a pill.
+    app.localmind.assistant.ui.common.SlothTabs(
+        items = listOf("Review · $due due", "Browse · $cards cards"), chosen = if (browse) 1 else 0, modifier = modifier
+    ) { onBrowse(it == 1) }
 }
 
 @Composable

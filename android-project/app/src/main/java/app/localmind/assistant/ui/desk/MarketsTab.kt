@@ -76,7 +76,7 @@ internal fun MarketsTab(vm: MarketsViewModel, wide: Boolean, snackbar: SnackbarH
         Pill("Yields", selected = part == "yields", quiet = true, small = true) { part = "yields" }
         Pill("Positions", selected = part == "positions", quiet = true, small = true) { part = "positions" }
         Spacer(Modifier.weight(1f))
-        if (asked.backfill) QuietButton("Update") { vm.askLobster() }
+        if (asked.backfill) QuietButton("Ask the Lobster", lobster = true) { vm.askLobster() }
     }
     if (yields == null && positions.isEmpty()) {
         Text(
