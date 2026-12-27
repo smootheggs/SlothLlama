@@ -381,24 +381,24 @@ class InkSurface(context: Context) : FrameLayout(context) {
      * line, box or oval, it's taken off the top layer and drawn as that shape, which follows the
      * pen until it lifts (a line's end; a box or oval keeps its fit).
      */
-    private val holdCheck = Runnable {
-        val a = active[heldPid] ?: return@Runnable
-        if (a.role != Role.DRAW || heldShape != null) return@Runnable
+    private val holdCheck: Runnable = Runnable { checkHold() }
+
+    private fun checkHold() {
+        val a = active[heldPid] ?: return
+        if (a.role != Role.DRAW || heldShape != null) return
         val still = android.os.SystemClock.uptimeMillis() - heldLastMove
         if (still < HOLD_MS - 20) {
             // It moved since: look again once it could have been still long enough.
-            postDelayed(holdCheckAgain, HOLD_MS - still)
-            return@Runnable
+            postDelayed(holdCheck, HOLD_MS - still)
+            return
         }
-        val straight = InkTools.straighten(held) ?: return@Runnable
+        val straight = InkTools.straighten(held) ?: return
         a.strokeId?.let { id -> inProgress.cancelStroke(id, null); metas.remove(id) }
         a.strokeId = null
         heldShape = straight
         performHapticFeedback(android.view.HapticFeedbackConstants.CONFIRM)
         dry.invalidate()
     }
-
-    private val holdCheckAgain = Runnable { holdCheck.run() }
 
     private fun move(e: MotionEvent) {
         var panning = false
@@ -490,7 +490,6 @@ class InkSurface(context: Context) : FrameLayout(context) {
         when (a.role) {
             Role.DRAW -> {
                 removeCallbacks(holdCheck)
-                removeCallbacks(holdCheckAgain)
                 val shape = heldShape
                 val meta = heldMeta
                 if (shape != null && meta != null && pid == heldPid) {
@@ -559,8 +558,7 @@ class InkSurface(context: Context) : FrameLayout(context) {
                 }
                 if (pid == heldPid) {
                     removeCallbacks(holdCheck)
-                    removeCallbacks(holdCheckAgain)
-                    heldShape = null
+                        heldShape = null
                     heldPid = -1
                     held.clear()
                 }
