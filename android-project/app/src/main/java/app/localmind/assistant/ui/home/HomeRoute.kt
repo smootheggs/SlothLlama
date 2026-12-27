@@ -7,6 +7,7 @@ import android.text.format.DateUtils
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.Code
+import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.outlined.MusicNote
 import androidx.compose.material.icons.outlined.GridView
@@ -79,6 +80,8 @@ fun HomeRoute(
     onMusic: () -> Unit = {},
     /** (2.70) Learn › Code: exercises to write, tested in Termux. */
     onCode: () -> Unit = {},
+    /** (2.74) Writing: long drafts in projects. */
+    onWriting: () -> Unit = {},
     /** (1.77) The Pinyin table. */
     onPinyin: () -> Unit = {},
     /** (1.91) Practice: the tutors' corrections, and [practiceWorth] habits worth a card. */
@@ -205,6 +208,7 @@ fun HomeRoute(
             )
         }
         add(HomeTile(Icons.Outlined.Public, "Atlas", "", onAtlas, key = "atlas"))
+        add(HomeTile(Icons.Outlined.EditNote, "Writing", "", onWriting, key = "writing"))
         val toRead = laterItems.filter { !it.archived }
         add(
             HomeTile(

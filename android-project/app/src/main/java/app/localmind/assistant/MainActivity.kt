@@ -291,7 +291,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private enum class Destination { HOME, LEARN, KNOW, CHAT, PERSONAS, MODELS, BENCHMARK, SAFETY, SETTINGS, FLASHCARDS, DICTIONARY, LIBRARY, NOTES, LOBSTER, READER, DESK, CORE, BOOKS, EDITION, ATLAS, MUSIC, SPORTS, CALC, ECON, PHOTO, PINYIN, SEARCH, DEVICES, PRACTICE, WIKI, CODE }
+private enum class Destination { HOME, LEARN, KNOW, CHAT, PERSONAS, MODELS, BENCHMARK, SAFETY, SETTINGS, FLASHCARDS, DICTIONARY, LIBRARY, NOTES, LOBSTER, READER, DESK, CORE, BOOKS, EDITION, ATLAS, MUSIC, SPORTS, CALC, ECON, PHOTO, PINYIN, SEARCH, DEVICES, PRACTICE, WIKI, CODE, WRITE }
 
 /**
  * (1.73) Which place a screen belongs to, for the rail and the bar. Models, Personas, the benchmark
@@ -304,7 +304,7 @@ private fun placeOf(d: Destination): Place? = when (d) {
     Destination.LEARN, Destination.FLASHCARDS, Destination.DICTIONARY, Destination.CORE, Destination.MUSIC, Destination.PHOTO,
     Destination.PINYIN, Destination.PRACTICE, Destination.CODE -> Place.LEARN
     Destination.KNOW, Destination.LIBRARY, Destination.BOOKS, Destination.NOTES, Destination.EDITION, Destination.ATLAS, Destination.WIKI,
-    Destination.READER, Destination.DESK, Destination.SPORTS, Destination.ECON -> Place.KNOW
+    Destination.READER, Destination.DESK, Destination.SPORTS, Destination.ECON, Destination.WRITE -> Place.KNOW
     Destination.PERSONAS, Destination.MODELS, Destination.BENCHMARK, Destination.SAFETY, Destination.SETTINGS, Destination.SEARCH,
     Destination.DEVICES -> null
 }
@@ -703,6 +703,7 @@ private fun SlothRoot(
                                 onAtlas = { navigate(Destination.ATLAS) },
                                 onMusic = { navigate(Destination.MUSIC) },
                                 onCode = { navigate(Destination.CODE) },
+                                onWriting = { navigate(Destination.WRITE) },
                                 onSports = { navigate(Destination.SPORTS) },
                                 onNotes = { navigate(Destination.NOTES) },
                                 onCalc = { calcTools = false; navigate(Destination.CALC) },
@@ -860,6 +861,7 @@ private fun SlothRoot(
                             )
                             Destination.MUSIC -> app.localmind.assistant.ui.music.MusicScreen(viewModel = hiltViewModel(), onBack = goHome)
                             Destination.CODE -> app.localmind.assistant.ui.code.CodeScreen(viewModel = hiltViewModel(), onBack = goHome)
+                            Destination.WRITE -> app.localmind.assistant.ui.write.WritingScreen(viewModel = hiltViewModel(), onBack = goHome)
                             Destination.SPORTS -> app.localmind.assistant.ui.sports.SportsScreen(viewModel = hiltViewModel(), onBack = goHome)
                             Destination.CALC -> app.localmind.assistant.ui.calc.CalcScreen(
                                 viewModel = hiltViewModel(), graphViewModel = hiltViewModel(), onBack = goHome,

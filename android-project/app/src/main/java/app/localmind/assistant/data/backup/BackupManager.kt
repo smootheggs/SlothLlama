@@ -69,7 +69,9 @@ data class BackupContents(
     /** (1.80) Notes (notes/notes.json). Older backups carry them in [settings] instead. */
     val notes: String? = null,
     /** (2.21) Handwritten notes' pages (files/ink), each file's bytes in Base64. */
-    val ink: String? = null
+    val ink: String? = null,
+    /** (2.74) Writing's projects (files/writing): each binder and its documents' text. */
+    val writing: String? = null
 )
 
 /** Names of the models and Library files, which are too large to go into a backup. */
@@ -120,7 +122,8 @@ class BackupManager @Inject constructor(
     private val study: app.localmind.assistant.data.study.StudyBook,
     private val sports: app.localmind.assistant.data.sports.SportsStore,
     private val highlights: app.localmind.assistant.data.reading.HighlightStore,
-    private val ink: app.localmind.assistant.data.ink.InkStore
+    private val ink: app.localmind.assistant.data.ink.InkStore,
+    private val writing: app.localmind.assistant.data.write.WritingStore
 ) {
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
@@ -144,7 +147,8 @@ class BackupManager @Inject constructor(
             study = runCatching { study.backupText() }.getOrNull(),
             sports = runCatching { sports.backupText() }.getOrNull(),
             notes = runCatching { notes.backupText() }.getOrNull(),
-            ink = runCatching { ink.backupText() }.getOrNull()
+            ink = runCatching { ink.backupText() }.getOrNull(),
+            writing = runCatching { writing.backupText() }.getOrNull()
         )
         val payload = gzip(json.encodeToString(BackupContents.serializer(), contents).toByteArray())
         val bytes = if (password.isNullOrEmpty()) header(encrypted = false) + payload else seal(payload, password)
@@ -188,6 +192,7 @@ class BackupManager @Inject constructor(
         notes.reload()
         contents.notes?.let { runCatching { notes.mergeBackup(it) } }
         contents.ink?.let { runCatching { ink.mergeBackup(it) } }
+        contents.writing?.let { runCatching { writing.mergeBackup(it) } }
         home.reload()
         highlights.reload()
         contents.desk?.let { runCatching { desk.mergeBackup(it) } }

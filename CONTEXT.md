@@ -239,6 +239,14 @@ Wed"), **Continue** and **New chat**, **Favourites**, then three pillars and a q
 
 ## Know
 
+- **Writing** (2.74): long drafts in **projects**. A project's **binder** holds **folders** and
+  **documents** under three fixed folders: **Draft** (what counts and is exported), **Notes** and
+  **Research**. A new project starts from a **shape** (blank, manifesto, non-fiction, novel).
+  Documents are **Markdown**, shown styled (the **marks** greyed). The **inspector** shows a
+  document's words and **its notes**. **Trash** and **Recently deleted** keep things 30 days.
+  **Private**: kept out of the model and the library. Coming: **targets**, **snapshots**, **focus
+  mode**, **compile**. Say "Writing", "project", "binder"; avoid "Scrivener" in the app.
+
 - **Library** (1.44): one place for reading. Its tabs: SlothBooks' **Shelf**, **Papers** and
   **Insights**, and **What the llama reads**: the files and offline Wikipedia SlothLlama itself
   searches when a chat asks (until 1.44 this alone was "the Library"; it's still that from a

@@ -995,6 +995,19 @@ Each test starts the whole app, so these tests run with 3 GB and a fresh JVM eve
   Note, or your first tab if Note is hidden; a tutor's on Chat. Look up's tone link still opens
   Tones when it's hidden, shown at the end of the row while you're there. Kept in app
   preferences (`bubble_tabs`, in backups); rules in `BubbleTabRules`, tested in BubbleUnitTests.
+  (2.74) **Writing** (`ui/write`, `domain/write`, `data/write/WritingStore`): projects of long
+  writing under Know. A project's file (`files/writing/<id>/project.json`, `Binder`) holds the
+  binder: Draft, Notes and Research (fixed), folders and documents (up to 5,000 items, 12 deep),
+  each document's word count and time, its notes, and the trash; each document's Markdown is its
+  own file (`docs/<id>.md`, up to 2 MB). Every file is written whole (`Durable`); a project file
+  is read back with ids, roots, kinds, depth and size checked and titles cleaned. Deleted items
+  and projects are kept 30 days. The editor (`WriterEditor`) styles Markdown as it's shown
+  (`Markup`: headings, quotes, lists, emphasis, code; marks greyed; the text itself stays plain),
+  continues lists on Enter, and saves 0.8 s after the last key and at once on leaving
+  (`WritingStore.saveLater`, so leaving can't lose it). Words: runs of letters or digits (with ' and
+  - inside), each Chinese or Japanese character one (`Words`). In backups (`writing`): a project
+  in both keeps the copy changed last, and the other's extra documents go to its trash.
+  Private (out of the model and the library) by default. Tested in WritingUnitTests.
   (2.21) **Handwritten notes** (`ui/ink`). A note can be written by hand: Notes' pen button, or
   the bubble's **Write** tab (Write replaces Tones in the default tabs). A page is 1,000 × 1,414
   units (A4's shape) whatever the screen; the screen fits its width and zooms to 5×. The page is
@@ -1284,6 +1297,12 @@ Each test starts the whole app, so these tests run with 3 GB and a fresh JVM eve
   can't replace one), and its words count as outside text. Sending one hands the share sheet a
   single file from `cache/shared` through a FileProvider that isn't exported and reaches nothing
   else.
+- **Writing's files are data** (2.74). A project file is read by the app's own Kotlin with every
+  id checked (letters, digits, - and _ only, so an id can't name another file), the three
+  fixed folders, kinds, depth (12) and size (5,000 items, 4 MB) checked, and titles cleaned of
+  control characters; a document is read up to 2 MB. Backups are checked the same way before
+  anything is written, and a merge never deletes a document. Nothing in a project reaches the
+  model or the library.
 - **Outside text** (2.32). Text you didn't write (a page or findings the Lobster brought, a shared
   article, a file, a photo's text) is cleaned of what a reader can't see before it's kept or
   read: Unicode tag characters, zero-width and joiner characters, bidirectional overrides and

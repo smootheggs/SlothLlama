@@ -4,6 +4,33 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 2.74.0 — 2026-12-26
+
+**Writing: somewhere for long drafts**
+
+- A new **Writing** tile under Know, for manifestos, essays and books. Each project is a
+  **binder**: folders and documents under Draft (what counts), Notes and Research.
+- **Start from a shape:** blank, a manifesto (preamble, principles, demands, a close),
+  non-fiction (chapters, a proposal and an outline) or a novel (parts, chapters, scenes,
+  characters, places). It's only a start: rename, move or delete any of it.
+- **The binder:** tap a folder to open it, a document to write in it. An item's ⋯ (or a long
+  press) adds a document or folder beside or inside it, renames it, moves it up or down, into
+  the folder above or out of its folder, moves it anywhere, or puts it in the trash. Word
+  counts on every line, and the project's at the top.
+- **The editor:** plain Markdown, shown styled as you type: # headings, > quotes, - and 1.
+  lists (Enter carries a list on), *italics*, **bold**, with the marks greyed. A bar above the
+  keyboard puts them a tap away; Ctrl+B and Ctrl+I on a keyboard. Undo and redo. It saves itself
+  a moment after you stop, and at once when you leave.
+- **Sideways on the tablet:** binder, document and, with room, its inspector (words, when it
+  changed, and its own notes). Upright: the binder, then the document full screen.
+- **Nothing is lost:** deleted documents and projects wait 30 days in the trash (and under
+  Recently deleted), files are written whole so a crash keeps the last good copy, and
+  projects are in your backups. Restoring a backup over a project keeps the copy changed last,
+  and the other copy's documents go into its trash rather than away.
+- **Private by default:** each project is marked to stay out of the model and the library.
+  Nothing in Writing reaches either yet.
+- Targets, snapshots, find and replace, focus mode and export come in the next build.
+
 ## SlothLobster 1.45.1 — 2026-12-26
 
 **Only the 64-bit ARM code, like SlothLlama**
@@ -41,7 +68,7 @@ newest five releases of each app).
 - **More ways to save a page:** a see-through PNG (no paper), SVG for the page (each layer a
   group; lines evenly wide), and a PDF of every page.
 - Page sizes, guides, a photo layer to trace over, filled shapes, the eyedropper and pressure
-  settings come in 2.74.
+  settings come in a later build.
 
 ## SlothLlama 2.72.0 — 2026-12-26
 
