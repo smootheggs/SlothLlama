@@ -953,7 +953,16 @@ Each test starts the whole app, so these tests run with 3 GB and a fresh JVM eve
   opens a link. Press and hold a paragraph to save it to Notes or ask a new chat to explain,
   simplify, translate or sum it up (the passage goes along as an attachment). Share sends the
   text as Markdown. On a tablet held sideways the catch, the Library and Notes sit beside it.
-- **Search everything** (1.86). The rail's Search (and the phone bar's, when chosen) opens one box
+- **Search everything** (1.86). (2.84) Also a command palette: `domain/search/Commands`
+  (places and actions, each with its words and where it lives; matched by title start, word start,
+  then any word; tested in CommandsUnitTests) shown as **Go to and do** above the results;
+  `runCommand` in MainActivity opens the page or changes the look or rail, never anything that
+  sends. Ctrl+K opens it (`onPreviewKeyEvent` on the frame). (2.84) **Settings** have four groups
+  and a search (`domain/settings/SettingsGroups`, a section's group by its title and words;
+  `LocalSettingsView` decides which `Section`s draw; tested in SettingsGroupsUnitTests). (2.84) The
+  **pen palette** on a wide notepad once a pen's been seen (`PenPalette`; presets in
+  `domain/ink/PenPresets`, kept as a checked line in `NotepadPrefs`, tested in
+  PenPresetsUnitTests; `InkSurface.Listener.onDrawing` fades it). The rail's Search (and the phone bar's, when chosen) opens one box
   for notes, chats, SlothBooks, Library documents, dictionary words, flashcards and Atlas places
   (`EverythingSearch`): each searched at once and on its own (one that fails or takes over 4 s is
   left out), case and accents ignored, a few of each or one kind in full, best first. A result

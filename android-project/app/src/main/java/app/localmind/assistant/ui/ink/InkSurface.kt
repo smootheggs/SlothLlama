@@ -72,9 +72,12 @@ class InkSurface(context: Context) : FrameLayout(context) {
         fun onPicked(argb: Int)
         /** (2.79) The ruler was moved or turned and let go here. */
         fun onRuler(ruler: Ruler)
+        /** (2.83) A stroke began ([on]) or every drawing pointer lifted: the pen palette fades meanwhile. */
+        fun onDrawing(on: Boolean) {}
     }
 
     var listener: Listener? = null
+    private var drawing = false
 
     // What the pen does now.
     var tool: InkTool = InkTool.PEN
@@ -309,6 +312,12 @@ class InkSurface(context: Context) : FrameLayout(context) {
             MotionEvent.ACTION_MOVE -> move(e)
             MotionEvent.ACTION_POINTER_UP, MotionEvent.ACTION_UP -> up(e, e.actionIndex)
             MotionEvent.ACTION_CANCEL -> cancelAll(e)
+        }
+        // (2.83) Tell the page when drawing starts and stops (only on a change).
+        val drawingNow = active.values.any { it.role == Role.DRAW || it.role == Role.RULER_DRAW }
+        if (drawingNow != drawing) {
+            drawing = drawingNow
+            listener?.onDrawing(drawingNow)
         }
         return true
     }

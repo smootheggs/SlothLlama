@@ -1,5 +1,17 @@
 package app.localmind.assistant.ui.settings
 
+import androidx.compose.material3.IconButton
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.material3.VerticalDivider
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.activity.compose.BackHandler
+import app.localmind.assistant.domain.settings.SettingsGroups
 import app.localmind.assistant.ui.theme.SlothShapes
 import androidx.compose.ui.semantics.Role
 import app.localmind.assistant.data.settings.AssistantSettingsStore
@@ -186,12 +198,24 @@ fun SettingsScreen(
         scope.launch { diagnostics = vm.diagnosticsReport() }
     }
 
+    // (2.83) Four groups and a search: a phone shows the groups, then a group's sections; a wide
+    // screen shows the groups beside the open one's sections. ← and Back go up to the groups first.
+    var groupName by rememberSaveable { mutableStateOf<String?>(null) }
+    var query by rememberSaveable { mutableStateOf("") }
+    val picked = groupName?.let { g -> SettingsGroups.Group.entries.firstOrNull { it.name == g } }
+    val wideRoom = room().wide
+    val inGroup = !wideRoom && (picked != null || query.isNotBlank())
+    BackHandler(enabled = inGroup) { groupName = null; query = "" }
+
     Box(Modifier.fillMaxSize().background(P.Canvas)) {
     Column(Modifier.fillMaxSize()) {
-        SlothTopBar(title = "Settings", onBack = onBack)
-        // Landscape: two columns of sections instead of one narrow strip.
+        SlothTopBar(
+            title = if (inGroup && picked != null && query.isBlank()) picked.label else "Settings",
+            subtitle = if (inGroup) "Settings" else null,
+            onBack = { if (inGroup) { groupName = null; query = "" } else onBack() }
+        )
         BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-            val twoColumns = room().wide
+            val twoColumns = wideRoom
             val leftSections: @Composable () -> Unit = {
                 Section("Appearance") {
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -558,18 +582,29 @@ fun SettingsScreen(
                 }
             }
             val sectionColumn = Modifier.padding(horizontal = 20.dp, vertical = 24.dp)
+            val sections: @Composable () -> Unit = { leftSections(); rightSections() }
+            val nothing = query.isNotBlank() && !SettingsGroups.anyMatch(query)
             if (twoColumns) {
-                Row(
-                    Modifier
-                        .widthIn(max = 1280.dp)
-                        .fillMaxWidth()
-                        .verticalScroll(rememberScrollState())
-                        .navigationBarsPadding()
-                        .padding(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(16.dp)
-                ) {
-                    Column(Modifier.weight(1f).then(sectionColumn), verticalArrangement = Arrangement.spacedBy(28.dp)) { leftSections() }
-                    Column(Modifier.weight(1f).then(sectionColumn), verticalArrangement = Arrangement.spacedBy(28.dp)) { rightSections() }
+                val shown = picked ?: SettingsGroups.Group.LOOK
+                Row(Modifier.widthIn(max = 1280.dp).fillMaxSize().padding(horizontal = 16.dp)) {
+                    Column(
+                        Modifier.width(320.dp).fillMaxHeight().verticalScroll(rememberScrollState()).navigationBarsPadding()
+                            .padding(vertical = 20.dp, horizontal = 4.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        SettingsSearch(query) { query = it }
+                        SettingsGroups.Group.entries.forEach { g ->
+                            GroupRow(g, on = query.isBlank() && g == shown) { groupName = g.name; query = "" }
+                        }
+                    }
+                    VerticalDivider(color = P.Border)
+                    Column(
+                        Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).navigationBarsPadding().then(sectionColumn),
+                        verticalArrangement = Arrangement.spacedBy(28.dp)
+                    ) {
+                        if (nothing) NoSetting(query)
+                        CompositionLocalProvider(LocalSettingsView provides SettingsGroups.View(shown, query)) { sections() }
+                    }
                 }
             } else {
                 Column(
@@ -579,10 +614,15 @@ fun SettingsScreen(
                         .verticalScroll(rememberScrollState())
                         .navigationBarsPadding()
                         .then(sectionColumn),
-                    verticalArrangement = Arrangement.spacedBy(28.dp)
+                    verticalArrangement = Arrangement.spacedBy(if (inGroup) 28.dp else 4.dp)
                 ) {
-                    leftSections()
-                    rightSections()
+                    SettingsSearch(query) { query = it }
+                    if (!inGroup) {
+                        SettingsGroups.Group.entries.forEach { g -> GroupRow(g, on = false) { groupName = g.name } }
+                    } else {
+                        if (nothing) NoSetting(query)
+                        CompositionLocalProvider(LocalSettingsView provides SettingsGroups.View(picked, query)) { sections() }
+                    }
                 }
             }
         }
@@ -670,6 +710,8 @@ fun SettingsScreen(
 
 @Composable
 internal fun Section(title: String, content: @Composable () -> Unit) {
+    // (2.83) Only the sections of the group that's open, or that the search finds.
+    if (!LocalSettingsView.current.shows(title)) return
     Column {
         Text(
             title, color = P.Muted, style = app.localmind.assistant.ui.theme.SlothType.Section,
@@ -677,6 +719,52 @@ internal fun Section(title: String, content: @Composable () -> Unit) {
         )
         content()
     }
+}
+
+/** (2.83) Which of Settings' sections are shown; everything, outside the Settings page. */
+internal val LocalSettingsView = androidx.compose.runtime.compositionLocalOf { SettingsGroups.View(all = true) }
+
+/** (2.83) Find a setting: by a section's name or the words of what's in it. */
+@Composable
+private fun SettingsSearch(query: String, onChange: (String) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().padding(bottom = 8.dp).heightIn(min = 48.dp).clip(SlothShapes.Round).border(1.dp, P.Control, SlothShapes.Round)
+            .padding(horizontal = 14.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Icon(Icons.Outlined.Search, contentDescription = null, tint = P.Faint, modifier = Modifier.size(18.dp))
+        androidx.compose.foundation.text.BasicTextField(
+            value = query, onValueChange = { onChange(it.take(60).replace('\n', ' ')) }, singleLine = true,
+            textStyle = app.localmind.assistant.ui.theme.SlothType.Body.copy(color = P.Text),
+            cursorBrush = androidx.compose.ui.graphics.SolidColor(P.Accent),
+            modifier = Modifier.weight(1f).semantics { contentDescription = "Find a setting" },
+            decorationBox = { inner ->
+                Box { if (query.isEmpty()) Text("Find a setting", color = P.Faint, style = app.localmind.assistant.ui.theme.SlothType.Body); inner() }
+            }
+        )
+        if (query.isNotEmpty()) IconButton(onClick = { onChange("") }) { Icon(Icons.Outlined.Close, contentDescription = "Clear", tint = P.Muted) }
+    }
+}
+
+/** (2.83) One of the four groups (and About): its name and what's in it; picked, a soft block. */
+@Composable
+private fun GroupRow(g: SettingsGroups.Group, on: Boolean, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(SlothShapes.Card).background(if (on) P.Card else P.Canvas)
+            .clickable(role = Role.Button, onClick = onClick).semantics { selected = on }.padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(g.label, color = P.Text, style = app.localmind.assistant.ui.theme.SlothType.Body)
+            Text(g.about, color = P.Faint, style = app.localmind.assistant.ui.theme.SlothType.Small, maxLines = 2)
+        }
+        Text("›", color = P.Faint, style = app.localmind.assistant.ui.theme.SlothType.Body)
+    }
+}
+
+@Composable
+private fun NoSetting(query: String) {
+    Text("No setting matches \"${query.trim()}\". Try another word.", color = P.Muted, style = app.localmind.assistant.ui.theme.SlothType.Body)
 }
 
 /** A miniature preview of the theme: canvas, a user bubble and two text lines. */

@@ -1,5 +1,9 @@
 package app.localmind.assistant
 
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import app.localmind.assistant.ui.common.RailMenuItem
 import androidx.compose.foundation.shape.RoundedCornerShape
 import app.localmind.assistant.ui.theme.LocalSlothColors
@@ -596,6 +600,21 @@ private fun SlothRoot(
         }
     }
     val openSettings: () -> Unit = { setStack(listOf(Destination.HOME.name, Destination.SETTINGS.name)) }
+    // (2.83) A command from Search: a page opened as its tile or menu would, or one of the gear's
+    // settings. None of them sends or acts outside the app.
+    val runCommand: (String) -> Unit = { id ->
+        when (id) {
+            "do:new-chat" -> { chatViewModel.createNewConversation(); goToChat() }
+            "do:compact-rail" -> onCompactRailChange(!compactRail)
+            "do:theme-dark" -> onThemeModeChange(ThemeMode.OLED)
+            "do:theme-light" -> onThemeModeChange(ThemeMode.LIGHT)
+            "go:SETTINGS" -> openSettings()
+            "go:HOME" -> setStack(listOf(Destination.HOME.name))
+            "go:READER" -> { reader.close(); navigate(Destination.READER) }
+            "go:CALC" -> { calcTools = false; navigate(Destination.CALC) }
+            else -> Destination.entries.firstOrNull { "go:" + it.name == id }?.let { navigate(it) }
+        }
+    }
     // (1.74) The fifth place, chosen in Settings → Home: Settings to start. The Lobster's slot
     // falls back to Settings while the Lobster is off.
     val homePrefsVm: app.localmind.assistant.ui.home.HomeViewModel = hiltViewModel()
@@ -637,7 +656,14 @@ private fun SlothRoot(
     // edge to edge); padding here also covers pages, snackbars and buttons that don't pad themselves.
     var crashReportOpen by remember { mutableStateOf(false) }
     if (crashReportOpen) app.localmind.assistant.ui.settings.CrashReportDialog(onDismiss = { crashReportOpen = false })
-    Box(Modifier.fillMaxSize().background(P.Canvas).navigationBarsPadding()) {
+    // (2.83) Ctrl+K opens Search everything (the command palette) from anywhere, with a keyboard.
+    Box(
+        Modifier.fillMaxSize().background(P.Canvas).navigationBarsPadding().onPreviewKeyEvent { e ->
+            val k = e.type == androidx.compose.ui.input.key.KeyEventType.KeyDown && e.isCtrlPressed && e.key == androidx.compose.ui.input.key.Key.K
+            if (k) openSearch()
+            k
+        }
+    ) {
         Row(Modifier.fillMaxSize()) {
             if (railed && navShown) {
                 SlothRail(
@@ -835,7 +861,7 @@ private fun SlothRoot(
                                 )
                             }
                             Destination.SEARCH -> app.localmind.assistant.ui.search.SearchScreen(
-                                viewModel = searchVm, onBack = goBack, onOpen = openHit, onSeeAll = seeAll
+                                viewModel = searchVm, onBack = goBack, onOpen = openHit, onSeeAll = seeAll, onCommand = runCommand
                             )
                             Destination.NOTES -> NotesScreen(
                                 viewModel = notesViewModel,
@@ -945,7 +971,8 @@ private fun SlothRoot(
                     onSeeAll = { kind, q ->
                         searchSheet = false
                         seeAll(kind, q)
-                    }
+                    },
+                    onCommand = { id -> searchSheet = false; runCommand(id) }
                 )
             }
         }

@@ -158,7 +158,11 @@ Details live elsewhere: `android-project/README.md` (what each part does), `docs
   **writing box** is the chat box and the Deck's order box, one design. (Lobster 1.46) The
   Lobster's status dot is grey when awake and coral while it's diving: the two apps' story is
   moss and coral, with no third colour. Avoid: "card" for the
-  sheet, "tab bar" for the rail, "modal" or "palette" for the search sheet.
+  sheet, "tab bar" for the rail, "modal" for the search sheet. (Llama 2.84) The search
+  sheet's **Go to and do** is its **command palette** (places and actions; none sends). The
+  **pen palette** is the big tablet's strip of **pen presets** on the page's right edge.
+  **Settings groups**: Look & layout, Models & memory, Privacy, devices & backups, Learning &
+  voice, About.
 - **The mailbox**: the link between them for everything they exchange. A shared folder (same
   tablet, or synced with Syncthing) of encrypted files. Avoid: "API", "sync", "server".
 - **The hand-off** (Llama 1.43, Lobster 1.11): the one other link, on the same tablet only. The

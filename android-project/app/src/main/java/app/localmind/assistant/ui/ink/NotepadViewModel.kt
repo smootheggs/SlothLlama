@@ -63,6 +63,8 @@ data class NotepadUi(
     val shape: ShapeKind = ShapeKind.LINE,
     val fingerDraws: Boolean = true,
     val penSeen: Boolean = false,
+    /** (2.83) The pens on the big tablet's palette. */
+    val presets: List<app.localmind.assistant.domain.ink.PenPreset> = emptyList(),
     val selection: Set<Int> = emptySet(),
     val canUndo: Boolean = false,
     val canRedo: Boolean = false,
@@ -120,7 +122,7 @@ class NotepadViewModel @Inject constructor(
         NotepadUi(
             tool = prefs.tool, colour = prefs.colour(prefs.tool), size = prefs.size(prefs.tool), shape = prefs.shape,
             fingerDraws = prefs.fingerDraws, penSeen = prefs.penSeen,
-            argb = prefs.argb(prefs.tool), width = prefs.width(prefs.tool), opacity = prefs.opacity(prefs.tool), recent = prefs.recent,
+            argb = prefs.argb(prefs.tool), width = prefs.width(prefs.tool), opacity = prefs.opacity(prefs.tool), recent = prefs.recent, presets = prefs.presets,
             eraseMode = prefs.eraseMode, eraserSize = prefs.eraserSize,
             pageSize = prefs.pageSize, guides = prefs.guides, pressure = prefs.pressure, fillShapes = prefs.fillShapes
         )
@@ -394,6 +396,28 @@ class NotepadViewModel @Inject constructor(
         prefs.setArgb(tool, opaque)
         val recent = if (keep) InkTools.remember(_ui.value.recent, opaque).also { prefs.recent = it } else _ui.value.recent
         _ui.update { it.copy(argb = opaque, recent = recent) }
+    }
+
+    /** (2.83) A preset from the palette: its tool, then its colour and width for that tool. */
+    fun usePreset(p: app.localmind.assistant.domain.ink.PenPreset) {
+        setTool(p.tool)
+        if (p.argb != 0) setCustomColour(p.argb, keep = false) else setColour(p.colour)
+        setWidth(p.width)
+    }
+
+    /** (2.83) The pen in hand kept on the palette (a drawing tool only). */
+    fun keepPreset() {
+        val u = _ui.value
+        if (!u.tool.inks) return
+        val next = app.localmind.assistant.domain.ink.PenPresets.add(u.presets, app.localmind.assistant.domain.ink.PenPreset(u.tool, u.colour, u.argb, u.width))
+        prefs.presets = next
+        _ui.update { it.copy(presets = next) }
+    }
+
+    fun removePreset(index: Int) {
+        val next = app.localmind.assistant.domain.ink.PenPresets.remove(_ui.value.presets, index)
+        prefs.presets = next
+        _ui.update { it.copy(presets = next) }
     }
 
     fun setSize(size: InkSize) {

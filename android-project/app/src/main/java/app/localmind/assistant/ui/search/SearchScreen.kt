@@ -1,5 +1,9 @@
 package app.localmind.assistant.ui.search
 
+import androidx.compose.ui.semantics.heading
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material.icons.outlined.ArrowOutward
+import androidx.compose.material.icons.outlined.Bolt
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -75,7 +79,9 @@ fun SearchScreen(
     viewModel: SearchViewModel,
     onBack: () -> Unit,
     onOpen: (SearchHit) -> Unit,
-    onSeeAll: (SearchKind, String) -> Unit
+    onSeeAll: (SearchKind, String) -> Unit,
+    /** (2.83) Opens or does a command ([app.localmind.assistant.domain.search.Commands]); null: none shown. */
+    onCommand: ((String) -> Unit)? = null
 ) {
     val query by viewModel.query.collectAsStateWithLifecycle()
     val kind by viewModel.kind.collectAsStateWithLifecycle()
@@ -106,7 +112,11 @@ fun SearchScreen(
                         }
                     }
                 }
+                // (2.83) Go to and do: the places and actions the words name, above your things.
+                val commands = remember(query) { if (onCommand == null) emptyList() else app.localmind.assistant.domain.search.Commands.match(query) }
+                if (commands.isNotEmpty() && onCommand != null) CommandList(commands, onCommand)
                 when {
+                    current == null && commands.isNotEmpty() -> Unit
                     current == null -> Recent(recent, onPick = viewModel::setQuery, onClear = viewModel::clearRecent)
                     groups.isEmpty() && current.searching -> Note("Searching…")
                     groups.isEmpty() -> Note("Nothing found for \"${current.query.trim()}\". Try fewer words, or another spelling.")
@@ -114,6 +124,34 @@ fun SearchScreen(
                 }
             }
         }
+    }
+}
+
+/**
+ * (2.83) The commands for the words typed: each a row with its icon, its name and where it lives
+ * (so you learn the way), a tap to open or do it.
+ */
+@Composable
+private fun CommandList(commands: List<app.localmind.assistant.domain.search.Command>, onCommand: (String) -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 12.dp)) {
+        Text("Go to and do", color = P.Muted, style = SlothType.Section, modifier = Modifier.padding(bottom = 4.dp).semantics { heading() })
+        commands.forEach { c ->
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(SlothShapes.Row)
+                    .clickable(role = Role.Button) { onCommand(c.id) }.padding(horizontal = 8.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Icon(
+                    if (c.kind == app.localmind.assistant.domain.search.Command.Kind.DO) Icons.Outlined.Bolt else Icons.Outlined.ArrowOutward,
+                    contentDescription = null, tint = P.Muted, modifier = Modifier.size(20.dp)
+                )
+                Column(Modifier.weight(1f)) {
+                    Text(c.title, color = P.Text, style = SlothType.Body, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(c.where, color = P.Faint, style = SlothType.Small, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+        }
+        HorizontalDivider(color = P.Border, modifier = Modifier.padding(top = 8.dp))
     }
 }
 
@@ -136,7 +174,7 @@ private fun SearchBox(query: String, onChange: (String) -> Unit, onDone: () -> U
             modifier = Modifier.weight(1f).padding(horizontal = 12.dp).semantics { contentDescription = "Search everything" },
             decorationBox = { inner ->
                 Box {
-                    if (query.isEmpty()) Text("Notes, chats, books, words, places…", color = P.Faint, style = SlothType.Body, maxLines = 1)
+                    if (query.isEmpty()) Text("Notes, chats, books, places, things to do…", color = P.Faint, style = SlothType.Body, maxLines = 1)
                     inner()
                 }
             }

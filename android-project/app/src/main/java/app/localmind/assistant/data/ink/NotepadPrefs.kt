@@ -61,6 +61,11 @@ class NotepadPrefs @Inject constructor(@ApplicationContext context: Context) {
         get() = prefs.getString(RECENT, "").orEmpty().split(',').mapNotNull { it.toLongOrNull(16)?.toInt() }.take(InkTools.MAX_RECENT)
         set(v) = prefs.edit().putString(RECENT, v.take(InkTools.MAX_RECENT).joinToString(",") { Integer.toHexString(it) }).apply()
 
+    /** (2.83) The big tablet's pen presets (the defaults until any are changed). */
+    var presets: List<app.localmind.assistant.domain.ink.PenPreset>
+        get() = app.localmind.assistant.domain.ink.PenPresets.decode(prefs.getString(PRESETS, null))
+        set(v) = prefs.edit().putString(PRESETS, app.localmind.assistant.domain.ink.PenPresets.encode(v)).apply()
+
     var eraseMode: InkTools.EraseMode
         get() = enumOr(prefs.getString(ERASE_MODE, null), InkTools.EraseMode.WHOLE)
         set(v) = prefs.edit().putString(ERASE_MODE, v.name).apply()
@@ -135,6 +140,7 @@ class NotepadPrefs @Inject constructor(@ApplicationContext context: Context) {
     companion object {
         const val FILE = "notepad"
         private const val TOOL = "tool"
+        private const val PRESETS = "pen_presets"
         private const val SHAPE = "shape"
         private const val FINGER = "finger_draws"
         private const val PEN_SEEN = "pen_seen"

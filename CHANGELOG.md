@@ -207,6 +207,22 @@ newest five releases of each app).
   Nothing in Writing reaches either yet.
 - Targets, snapshots, find and replace, focus mode and export come in the next build.
 
+## SlothLlama 2.84.0 — 2026-12-27
+
+**Search that goes places, Settings in four groups, and a pen palette**
+
+- **Search everything is a command palette**: type a place or a thing to do ("drill",
+  "compile", "safety", "vulkan") and **Go to and do** lists it above your things, with where it
+  lives, so you learn the way. Pages open as their tiles do; the look and the compact rail switch
+  right there. Nothing in it sends or acts outside the app. **Ctrl+K** opens it with a keyboard.
+- **Settings in four groups**: Look & layout, Models & memory, Privacy, devices & backups, and
+  Learning & voice (and About), with **Find a setting** on top. A phone shows the groups, then
+  one group's settings (← goes back to the groups); a wide screen shows them side by side.
+  Every setting is where it was saved, unchanged.
+- **The pen palette** (a big screen, once you've used a pen): your pens on the right edge of
+  the page, one tap each, with the eraser and the lasso. **+** keeps the pen in hand, hold a pen
+  to take it off (five at most). It fades while the pen draws and comes back when it lifts.
+
 ## SlothLlama 2.83.0 — 2026-12-27
 
 **Home in one grid, a quieter bubble, and phone fixes**

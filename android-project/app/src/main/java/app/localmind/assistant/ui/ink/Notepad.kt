@@ -1,5 +1,8 @@
 package app.localmind.assistant.ui.ink
 
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.runtime.rememberUpdatedState
 import android.content.ActivityNotFoundException
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -206,9 +209,12 @@ fun NotepadScreen(
                     ToolRail(ui, vm, Modifier.fillMaxHeight(), onMore = { colourOpen = true })
                     VerticalDivider(color = P.Border)
                     Box(Modifier.weight(1f).fillMaxHeight()) {
-                        InkCanvas(ui, vm, Modifier.fillMaxSize())
+                        var drawing by remember { mutableStateOf(false) }
+                        InkCanvas(ui, vm, Modifier.fillMaxSize(), onDrawing = { drawing = it })
                         SelectionBar(ui, vm, Modifier.align(Alignment.TopCenter).padding(top = 12.dp))
                         SizeBar(ui, vm, Modifier.align(Alignment.BottomEnd).padding(16.dp))
+                        // (2.83) With a pen on a big screen: your pens on the right edge, faded while you draw.
+                        if (ui.penSeen) PenPalette(ui, vm, drawing, Modifier.align(Alignment.CenterEnd).padding(end = 12.dp))
                     }
                     VerticalDivider(color = P.Border)
                     PageStrip(ui, vm, strip, { strip = it }, onLayerActions = { id -> vm.pickLayer(id); layersOpen = true },
@@ -300,7 +306,8 @@ fun WritePane(
 // The page.
 
 @Composable
-private fun InkCanvas(ui: NotepadUi, vm: NotepadViewModel, modifier: Modifier) {
+private fun InkCanvas(ui: NotepadUi, vm: NotepadViewModel, modifier: Modifier, onDrawing: (Boolean) -> Unit = {}) {
+    val drawingNow = rememberUpdatedState(onDrawing)
     // (2.76) Back puts the eyedropper away without picking.
     BackHandler(enabled = ui.picking) { vm.stopPicking() }
     val page = ui.current ?: return
@@ -350,6 +357,10 @@ private fun InkCanvas(ui: NotepadUi, vm: NotepadViewModel, modifier: Modifier) {
 
             override fun onRuler(ruler: app.localmind.assistant.domain.ink.Ruler) {
                 vm.rulerMoved(ruler)
+            }
+
+            override fun onDrawing(on: Boolean) {
+                drawingNow.value(on)
             }
         }
     }
@@ -622,6 +633,44 @@ private fun ToolRow(ui: NotepadUi, vm: NotepadViewModel, onPaper: () -> Unit, co
     }
     }
     if (options) OptionsSheet(ui, vm, onDismiss = { options = false })
+}
+
+/**
+ * (2.83) The big tablet's pen palette, on the right edge of the page: your pens (a tap takes one;
+ * hold to take it off), the eraser and the lasso, and + to keep the pen in hand. It fades to 30%
+ * while the pen draws and comes back when it lifts, so it never hides the line you're making.
+ */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+private fun PenPalette(ui: NotepadUi, vm: NotepadViewModel, drawing: Boolean, modifier: Modifier) {
+    val alpha by androidx.compose.animation.core.animateFloatAsState(if (drawing) 0.3f else 1f, label = "palette")
+    val dark = InkRules.isDark(ui.paperArgb)
+    Column(
+        modifier.graphicsLayer { this.alpha = alpha }.clip(SlothShapes.Round).background(P.Elevated).border(1.dp, P.Control, SlothShapes.Round)
+            .padding(vertical = 8.dp, horizontal = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        ui.presets.forEachIndexed { i, p ->
+            val on = ui.tool == p.tool && ui.argb == p.argb && (p.argb != 0 || ui.colour == p.colour) && ui.width == p.width
+            val argb = if (p.argb != 0) p.argb else InkRules.inkArgb(p.colour, dark)
+            Box(
+                Modifier.size(48.dp).clip(CircleShape).background(if (on) P.AccentSoft else Color.Transparent)
+                    .border(if (on) 1.5.dp else 0.dp, if (on) P.Accent else Color.Transparent, CircleShape)
+                    .combinedClickable(role = Role.Button, onClick = { vm.usePreset(p) }, onLongClick = { vm.removePreset(i) })
+                    .semantics { selected = on; contentDescription = "${p.tool.label}, ${p.colour.label}. Hold to take it off" },
+                contentAlignment = Alignment.Center
+            ) {
+                val dot = (10 + 6 * p.width).coerceIn(10f, 28f).dp
+                Box(Modifier.size(dot).clip(CircleShape).background(Color(argb)).border(1.dp, P.Muted, CircleShape))
+            }
+        }
+        HorizontalDivider(color = P.Border, modifier = Modifier.width(28.dp))
+        ToolButton(InkTool.ERASER, ui.tool == InkTool.ERASER, labelled = false) { vm.setTool(InkTool.ERASER) }
+        ToolButton(InkTool.SELECT, ui.tool == InkTool.SELECT, labelled = false) { vm.setTool(InkTool.SELECT) }
+        if (ui.tool.inks) {
+            IconButton(onClick = vm::keepPreset) { Icon(Icons.Outlined.Add, contentDescription = "Keep this pen on the palette", tint = P.Muted) }
+        }
+    }
 }
 
 @Composable
