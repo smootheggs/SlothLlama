@@ -44,4 +44,16 @@ class HomeArrangeUnitTests {
     fun `the default favourites are personas that exist`() {
         assertTrue(HomeSettings.DEFAULT_FAVOURITES.all { id -> BuiltInPersonas.all.any { it.id == id } })
     }
+
+    /** (2.87.1) Write's pin, lost when it moved and changed its key in 2.80, comes back once. */
+    @Test
+    fun `Write comes back to Home's pins`() {
+        assertEquals(HomeSettings.DEFAULT_PINNED, HomeSettings.pins(null, writeBack = false))
+        assertEquals(listOf("notes", "write", "atlas"), HomeSettings.pins("notes,writing,atlas", writeBack = false))
+        assertEquals(listOf("calculator", "notes", "write", "atlas"), HomeSettings.pins("calculator,notes,atlas", writeBack = false))
+        assertEquals(listOf("atlas", "write"), HomeSettings.pins("atlas", writeBack = false))
+        // Taken off since, or nothing pinned at all: left as you have it.
+        assertEquals(listOf("notes", "atlas"), HomeSettings.pins("notes,atlas", writeBack = true))
+        assertEquals(emptyList<String>(), HomeSettings.pins("", writeBack = false))
+    }
 }

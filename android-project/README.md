@@ -941,6 +941,8 @@ Each test starts the whole app, so these tests run with 3 GB and a fresh JVM eve
   slip). Prices come from the Lobster (a Prices order, once or every day; ETFs need a free Tiingo
   key in the Lobster) or a prices file from Colab. "Ask about this" attaches a report to a chat,
   which explains it; the numbers are always worked out in code. Nothing connects to a broker.
+- (2.87.1) **Home's Markets line** is the age of the prices (`PriceBundle.lastClose`), not of the
+  journal's last ticket; **Write** can be pinned again (`HomeSettings.pins` brings an old pin back).
 - (2.87) **The rest of the design review**: `RailAside` and Write's binder button; `room()` by the
   window's height; `QuietBar` (domain/reader); `Timing.details` behind the Express's dateline;
   `ChartAxis` (domain/desk) for the Markets charts; `CardPrompt` and `shortModelName` in chats;

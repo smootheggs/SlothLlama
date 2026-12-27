@@ -4,6 +4,15 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 2.87.1 — 2026-12-27
+
+- **Fixed: Markets said "Prices 38 days old" after you'd updated them.** Home read the date of the
+  last paper ticket, not of the prices. It reads the prices now. Over a weekend or a holiday it
+  says the day they run to ("Prices to 24 Dec"), and "New prices to take in" when the Lobster has
+  brought some and SlothDesk hasn't been opened since.
+- **Write is back in Home's pins**, after Notes. It lost its pin when it moved to Know › Your own in
+  2.80, and couldn't be pinned again. Take it off in Edit and it stays off.
+
 ## SlothLlama 2.87.0 — 2026-12-27
 
 **The rest of the design review**

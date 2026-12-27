@@ -117,6 +117,7 @@ fun HomeRoute(
     val meaningOn by home.meaningOn.collectAsStateWithLifecycle()
     val settings by home.settings.collectAsStateWithLifecycle()
     val desk by home.deskState.collectAsStateWithLifecycle()
+    val pricesTo by home.pricesTo.collectAsStateWithLifecycle()
     val written by home.written.collectAsStateWithLifecycle()
     val lastByPersona by home.lastByPersona.collectAsStateWithLifecycle()
     val reviews by home.reviews.collectAsStateWithLifecycle()
@@ -139,6 +140,8 @@ fun HomeRoute(
     val lobsterLine = lobster?.let { lobsterStatus(it, now) }
     val glance = deskGlance(desk)
     val caught = lobster?.catch?.size ?: 0
+    // (2.87.1) Prices the Lobster has brought that SlothDesk takes in when it's next opened.
+    val pricesWaiting = lobster?.catch?.any { it.item?.kind == "prices" } == true
     // Today's edition, until it's a day old: what's unread lights up The Sloth Express.
     val freshPaper = paper?.takeIf { now - it.edition.made < 20L * 60 * 60 * 1000 }
     val unreadNews = freshPaper?.let { it.stories.size - it.readCount }?.takeIf { it > 0 }
@@ -229,13 +232,16 @@ fun HomeRoute(
                     ideasDue == 1 -> "1 idea to review"
                     ideasDue > 1 -> "$ideasDue ideas to review"
                     ticketsToMark != null -> if (ticketsToMark == 1) "1 ticket to mark" else "$ticketsToMark tickets to mark"
-                    else -> glance?.let { pricesAge(it.dataDate, todayDate) } ?: ""
+                    pricesWaiting -> "New prices to take in"
+                    // (2.87.1) From the prices themselves. It read the paper journal's last ticket,
+                    // so with nothing on paper it went on ageing however often you updated them.
+                    else -> pricesTo?.let { pricesAge(it, todayDate) } ?: ""
                 },
                 onDesk,
                 when {
                     ideasDue > 0 || ticketsToMark != null -> Tone.ACCENT
                     // (2.82) Prices older than the desk calls fresh: the line in amber.
-                    glance != null && DeskMath.businessDaysBetween(glance.dataDate, todayDate) > FRESH_DAYS -> Tone.STALE
+                    !pricesWaiting && pricesTo?.let { DeskMath.businessDaysBetween(it, todayDate) > FRESH_DAYS } == true -> Tone.STALE
                     else -> Tone.QUIET
                 },
                 key = "desk"
@@ -359,7 +365,8 @@ fun HomeRoute(
         tools.filter { it.tone.needsYou }.forEach { add(TodayItem(if (it.key == "lobster") "Lobster" else "Yours", it)) }
     }
     // Pinned: any place, by its key, in your order. What isn't pinned can be.
-    val pinnable = (tools + knowArranged + actArranged + learn).distinctBy { it.key }
+    // (2.87.1) Write too: it left this list when it moved to Your own (2.80), and Home lost its pin.
+    val pinnable = (tools + writeTile + knowArranged + actArranged + learn).distinctBy { it.key }
     val pinned = settings.pinned.mapNotNull { key -> pinnable.firstOrNull { it.key == key } }
 
     HomeScreen(
@@ -449,12 +456,15 @@ internal fun askIdiom(idiom: Idiom, traditional: Boolean): String =
         "how it's used today, and one natural example sentence with pinyin and English."
 
 /** A count for a tile's badge: "24", or "99+". */
-/** (1.72.1) How old the desk's prices are, in days rather than a date to work out. */
+/**
+ * (1.72.1) How old the desk's prices are, in days rather than a date to work out. (2.87.1) Over a
+ * weekend or a holiday they're the latest there are, so the day they run to is said instead.
+ */
 internal fun pricesAge(dataDate: LocalDate, today: LocalDate): String =
     when (val d = java.time.temporal.ChronoUnit.DAYS.between(dataDate, today)) {
         in Long.MIN_VALUE..0L -> "Prices from today"
         1L -> "Prices from yesterday"
-        else -> "Prices $d days old"
+        else -> if (DeskMath.businessDaysBetween(dataDate, today) <= FRESH_DAYS) "Prices to ${shortDate(dataDate.toString())}" else "Prices $d days old"
     }
 
 private fun badgeCount(n: Int): String = if (n > 99) "99+" else n.toString()

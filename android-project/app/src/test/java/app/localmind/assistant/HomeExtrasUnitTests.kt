@@ -337,6 +337,21 @@ class TitleAndAgeUnitTests {
         assertEquals("Prices from today", app.localmind.assistant.ui.home.pricesAge(today, today))
         assertEquals("Prices from yesterday", app.localmind.assistant.ui.home.pricesAge(today.minusDays(1), today))
         assertEquals("Prices 10 days old", app.localmind.assistant.ui.home.pricesAge(LocalDate.of(2026, 11, 19), today))
+        // (2.87.1) Christmas and a weekend: Thursday's close is the latest there is.
+        assertEquals(
+            "Prices to " + app.localmind.assistant.ui.home.shortDate("2026-12-24"),
+            app.localmind.assistant.ui.home.pricesAge(LocalDate.of(2026, 12, 24), LocalDate.of(2026, 12, 27))
+        )
+    }
+
+    /** (2.87.1) How old the prices are comes from the prices, not from the journal. */
+    @Test fun theLastCloseIsThePrices() {
+        fun s(kind: String, vararg days: String) = app.localmind.assistant.data.desk.PriceSeries(kind = kind, dates = days.toList())
+        val b = app.localmind.assistant.data.desk.PriceBundle(
+            series = mapOf("GLD" to s("bars", "2026-12-22", "2026-12-23"), "SLV" to s("bars", "2026-12-24"), "DTB3" to s("rate", "2026-12-26"))
+        )
+        assertEquals(LocalDate.of(2026, 12, 24), app.localmind.assistant.data.desk.PriceBundle.lastClose(b))
+        assertNull(app.localmind.assistant.data.desk.PriceBundle.lastClose(app.localmind.assistant.data.desk.PriceBundle()))
     }
 }
 

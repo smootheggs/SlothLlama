@@ -1,5 +1,6 @@
 package app.localmind.assistant.ui.home
 
+import app.localmind.assistant.data.desk.PriceBundle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.localmind.assistant.data.backup.AutoBackup
@@ -49,6 +50,11 @@ class HomeViewModel @Inject constructor(
     val settings: StateFlow<HomeSettings> = prefs.settings
 
     val deskState: StateFlow<DeskState> = desk.state
+
+    /** (2.87.1) The day of the Desk's latest close: how old its prices are, whatever the journal says. */
+    val pricesTo: StateFlow<java.time.LocalDate?> = desk.prices
+        .map { b -> b?.let { PriceBundle.lastClose(it) } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     private val since = System.currentTimeMillis() - 8 * DAY
 

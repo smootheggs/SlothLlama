@@ -51,7 +51,21 @@ data class HomeSettings(
     }
 
     companion object {
-        val DEFAULT_PINNED = listOf("calculator", "notes", "lobster", "edition", "atlas")
+        val DEFAULT_PINNED = listOf("calculator", "notes", "write", "lobster", "edition", "atlas")
+
+        /**
+         * The pins kept as [saved] (null: never changed, so the usual ones; empty: none, by
+         * choice). (2.87.1) Write was called "writing" until 2.80, and couldn't be pinned from then
+         * until now: the old pin counts as the new one, and without either Write joins after Notes,
+         * once ([writeBack]: it already has, or you've changed Home since).
+         */
+        fun pins(saved: String?, writeBack: Boolean): List<String> {
+            if (saved == null) return DEFAULT_PINNED
+            val kept = saved.split(',').map { it.trim() }.filter { it.isNotEmpty() }.map { if (it == "writing") "write" else it }.distinct()
+            if (writeBack || kept.isEmpty() || "write" in kept) return kept
+            val at = kept.indexOf("notes").let { if (it < 0) kept.size else it + 1 }
+            return kept.take(at) + "write" + kept.drop(at)
+        }
 
         val DEFAULT_FAVOURITES = listOf(
             "persona-trader", "persona-librarian", "persona-mandarin-partner", "persona-cantonese-partner", "persona-general-assistant"
@@ -128,6 +142,7 @@ class HomePrefs @Inject constructor(@ApplicationContext context: Context) {
             .putString("know_order", next.knowOrder.joinToString(","))
             .putString("do_order", next.doOrder.joinToString(","))
             .putString("pinned", next.pinned.joinToString(","))
+            .putBoolean("write_back", true)
             .putString("bar_slot", next.barSlot.name)
             .apply()
         _settings.value = next
@@ -159,8 +174,7 @@ class HomePrefs @Inject constructor(@ApplicationContext context: Context) {
             favourites = prefs.getString("favourites", null)?.let { split(it) } ?: d.favourites,
             knowOrder = prefs.getString("know_order", null)?.let { split(it) }.orEmpty(),
             doOrder = prefs.getString("do_order", null)?.let { split(it) }.orEmpty(),
-            // An empty string is a choice (nothing pinned); only a missing one means the default.
-            pinned = prefs.getString("pinned", null)?.let { split(it) } ?: d.pinned,
+            pinned = HomeSettings.pins(prefs.getString("pinned", null), prefs.getBoolean("write_back", false)),
             barSlot = BarSlot.entries.firstOrNull { it.name == prefs.getString("bar_slot", null) } ?: d.barSlot
         )
     }

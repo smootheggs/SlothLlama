@@ -156,6 +156,10 @@ data class PriceBundle(
         fun merge(older: PriceBundle?, newer: PriceBundle): PriceBundle =
             if (older == null) newer else newer.copy(series = older.series + newer.series)
 
+        /** (2.87.1) The latest day with a close, of any price series (rows are kept oldest first); null without prices. */
+        fun lastClose(b: PriceBundle): LocalDate? =
+            b.series.values.filter { it.kind == "bars" }.mapNotNull { s -> s.dates.lastOrNull()?.let(::date) }.maxOrNull()
+
         /** What the strategies read, or null without the T-bill rate and at least one price series. */
         fun toDeskData(b: PriceBundle): DeskData? {
             val prices = b.series.filterValues { it.kind == "bars" }.mapValues { (_, s) ->
