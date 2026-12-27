@@ -2,6 +2,7 @@ package app.localmind.assistant.ui.ink
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.DashPathEffect
 import android.graphics.Matrix
@@ -17,8 +18,12 @@ import androidx.ink.rendering.android.canvas.CanvasStrokeRenderer
 import androidx.ink.strokes.Stroke
 import app.localmind.assistant.domain.ink.InkBox
 import app.localmind.assistant.domain.ink.InkColour
+import app.localmind.assistant.domain.ink.GuideKind
+import app.localmind.assistant.domain.ink.Guides
 import app.localmind.assistant.domain.ink.InkGeometry
+import app.localmind.assistant.domain.ink.InkGuides
 import app.localmind.assistant.domain.ink.InkPage
+import app.localmind.assistant.domain.ink.InkPhoto
 import app.localmind.assistant.domain.ink.InkPoint
 import app.localmind.assistant.domain.ink.InkTools
 import app.localmind.assistant.domain.ink.InkRules
@@ -26,6 +31,7 @@ import app.localmind.assistant.domain.ink.InkSize
 import app.localmind.assistant.domain.ink.InkStroke
 import app.localmind.assistant.domain.ink.InkTool
 import app.localmind.assistant.domain.ink.Paper
+import app.localmind.assistant.domain.ink.PressureFeel
 import app.localmind.assistant.domain.ink.ShapeKind
 import java.util.IdentityHashMap
 import kotlin.math.hypot
@@ -60,6 +66,8 @@ class InkSurface(context: Context) : FrameLayout(context) {
         fun onTurn(indices: Set<Int>, turn: InkTools.Turn)
         /** (2.73) A stroke held still at its end, as drawn and as the shape it became. */
         fun onStraightened(drawn: InkStroke, shape: InkStroke, kind: ShapeKind)
+        /** (2.76) The eyedropper took the colour under the pen (opaque). */
+        fun onPicked(argb: Int)
     }
 
     var listener: Listener? = null
@@ -76,6 +84,22 @@ class InkSurface(context: Context) : FrameLayout(context) {
     var penOpacity: Float = 1f
     var eraseMode: InkTools.EraseMode = InkTools.EraseMode.WHOLE
     var eraserSize: InkTools.EraserSize = InkTools.EraserSize.MEDIUM
+    /** (2.76) Guides over the paper (never saved), and whether shapes snap to them. */
+    var guides: Guides = Guides()
+        set(value) {
+            if (field != value) { field = value; dry.invalidate() }
+        }
+    /** (2.76) How the pen's pressure becomes ink, applied as it's written. */
+    var feel: PressureFeel = PressureFeel.NORMAL
+    /** (2.76) Boxes and ovals from Shapes come out filled. */
+    var fillShapes: Boolean = false
+    /** (2.76) The next touch picks a colour off the page instead of drawing. */
+    var picking: Boolean = false
+    /** (2.76) The note's photos, for its photo layers. */
+    var photos: List<InkPhoto> = emptyList()
+        set(value) {
+            if (field !== value) { field = value; dry.invalidate() }
+        }
 
     /** (2.72) The layer new strokes go on. */
     var layer: String = InkRules.BASE_LAYER
@@ -91,6 +115,9 @@ class InkSurface(context: Context) : FrameLayout(context) {
     private var paperArgb = Paper.WHITE.argb
     private var dark = false
     private var selection: Set<Int> = emptySet()
+    /** (2.76) The page's size in units: a long page's height follows its writing. */
+    private var pageW = InkRules.PAGE_W
+    private var pageH = InkRules.PAGE_H
     private var deskArgb = Paper.GREY.argb
     private var accentArgb = InkColour.GREEN.onDark
 
@@ -155,6 +182,7 @@ class InkSurface(context: Context) : FrameLayout(context) {
             }
             // Drawn underneath in this same frame, then taken off the top layer: no flicker.
             this@InkSurface.strokes = this@InkSurface.strokes + added
+            measurePage()
             dry.invalidate()
             inProgress.removeFinishedStrokes(strokes.keys)
             added.forEach { listener?.onStroke(it) }
@@ -191,6 +219,18 @@ class InkSurface(context: Context) : FrameLayout(context) {
             val keep = java.util.Collections.newSetFromMap(IdentityHashMap<InkStroke, Boolean>()).apply { addAll(strokes) }
             cache.keys.retainAll(keep)
         }
+        measurePage()
+    }
+
+    /** (2.76) The page's width and height as it is now (a long page grows as it's written on). */
+    private fun measurePage() {
+        val p = page.copy(strokes = strokes)
+        val w = InkRules.width(p)
+        val h = InkRules.height(p)
+        if (w != pageW || h != pageH) {
+            pageW = w
+            pageH = h
+        }
         updateMatrix()
     }
 
@@ -198,7 +238,7 @@ class InkSurface(context: Context) : FrameLayout(context) {
 
     // The page on screen.
 
-    private fun scale(): Float = ((width - 2 * margin).coerceAtLeast(1f) / InkRules.PAGE_W) * zoom
+    private fun scale(): Float = ((width - 2 * margin).coerceAtLeast(1f) / pageW) * zoom
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
@@ -208,11 +248,11 @@ class InkSurface(context: Context) : FrameLayout(context) {
     private fun updateMatrix() {
         if (width == 0 || height == 0) return
         val s = scale()
-        val pageW = InkRules.PAGE_W * s
-        val pageH = InkRules.PAGE_H * s
-        panX = if (pageW + 2 * margin <= width) (width - pageW) / 2 else panX.coerceIn(width - pageW - margin, margin)
+        val shownW = pageW * s
+        val shownH = pageH * s
+        panX = if (shownW + 2 * margin <= width) (width - shownW) / 2 else panX.coerceIn(width - shownW - margin, margin)
         if (panY.isNaN()) panY = margin
-        panY = if (pageH + 2 * margin <= height) margin else panY.coerceIn(height - pageH - margin, margin)
+        panY = if (shownH + 2 * margin <= height) margin else panY.coerceIn(height - shownH - margin, margin)
         worldToView.reset()
         worldToView.postScale(s, s)
         worldToView.postTranslate(panX, panY)
@@ -257,6 +297,13 @@ class InkSurface(context: Context) : FrameLayout(context) {
         val pid = e.getPointerId(i)
         val type = e.getToolType(i)
         val pen = type == MotionEvent.TOOL_TYPE_STYLUS || type == MotionEvent.TOOL_TYPE_ERASER
+        // (2.76) The eyedropper: the colour under the pen or finger, as it's shown.
+        if (picking && active.isEmpty()) {
+            active[pid] = Active(Role.IGNORE, pen)
+            picking = false
+            listener?.onPicked(colourAt(e.getX(i), e.getY(i)))
+            return
+        }
         if (pen) {
             lastPenAt = e.eventTime
             if (!penSeen) {
@@ -303,13 +350,15 @@ class InkSurface(context: Context) : FrameLayout(context) {
         when (role) {
             Role.DRAW -> {
                 val meta = penStroke(tool)
-                val id = inProgress.startStroke(
-                    event = e,
-                    pointerId = pid,
-                    brush = InkBrushes.brushFor(meta, dark),
-                    motionEventToWorldTransform = Matrix(viewToWorld),
-                    strokeToWorldTransform = Matrix()
-                )
+                val id = withFeel(e) { ev ->
+                    inProgress.startStroke(
+                        event = ev,
+                        pointerId = pid,
+                        brush = InkBrushes.brushFor(meta, dark),
+                        motionEventToWorldTransform = Matrix(viewToWorld),
+                        strokeToWorldTransform = Matrix()
+                    )
+                }
                 a.strokeId = id
                 metas[id] = meta
                 held.clear()
@@ -336,8 +385,9 @@ class InkSurface(context: Context) : FrameLayout(context) {
                 lasso += wy
             }
             Role.SHAPE -> {
-                shapeStart = wx to wy
-                shapeEnd = wx to wy
+                val start = if (guides.snaps) InkGuides.snap(wx, guides.spacing) to InkGuides.snap(wy, guides.spacing) else wx to wy
+                shapeStart = start
+                shapeEnd = start
             }
             Role.MOVE -> {
                 moveDx = 0f
@@ -356,7 +406,7 @@ class InkSurface(context: Context) : FrameLayout(context) {
         val stylus = e.getToolType(i) == MotionEvent.TOOL_TYPE_STYLUS
         return InkPoint(
             wx, wy, t,
-            pressure = if (stylus) e.getPressure(i).coerceIn(0f, 1f) else InkRules.NONE,
+            pressure = if (stylus) feel.apply(e.getPressure(i).coerceIn(0f, 1f)) else InkRules.NONE,
             tilt = if (stylus) e.getAxisValue(MotionEvent.AXIS_TILT, i).coerceIn(0f, (Math.PI / 2).toFloat()) else InkRules.NONE,
             orientation = if (stylus) ((e.getOrientation(i) + 2 * Math.PI.toFloat()) % (2 * Math.PI.toFloat())) else InkRules.NONE
         )
@@ -407,7 +457,7 @@ class InkSurface(context: Context) : FrameLayout(context) {
             val a = active[pid] ?: continue
             when (a.role) {
                 Role.DRAW -> {
-                    a.strokeId?.let { inProgress.addToStroke(e, pid, it, null) }
+                    a.strokeId?.let { id -> withFeel(e) { ev -> inProgress.addToStroke(ev, pid, id, null) } }
                     if (pid == heldPid) trackHeld(e, i)
                 }
                 Role.ERASE -> {
@@ -425,7 +475,10 @@ class InkSurface(context: Context) : FrameLayout(context) {
                         lasso += wy
                     }
                 }
-                Role.SHAPE -> shapeEnd = world(e.getX(i), e.getY(i))
+                Role.SHAPE -> shapeEnd = world(e.getX(i), e.getY(i)).let { (x, y) ->
+                    // (2.76) Onto the guides, when they snap.
+                    if (guides.snaps) InkGuides.snap(x, guides.spacing) to InkGuides.snap(y, guides.spacing) else x to y
+                }
                 Role.MOVE -> {
                     val (wx, wy) = world(e.getX(i), e.getY(i))
                     moveDx = wx - a.startX
@@ -494,11 +547,13 @@ class InkSurface(context: Context) : FrameLayout(context) {
                 val meta = heldMeta
                 if (shape != null && meta != null && pid == heldPid) {
                     val drawn = meta.copy(points = held.toList())
-                    val made = meta.copy(points = InkGeometry.shapePoints(shape.kind, shape.x0, shape.y0, shape.x1, shape.y1))
+                    val ends = InkGuides.snapEnds(guides, shape.x0, shape.y0, shape.x1, shape.y1)
+                    val made = meta.copy(points = InkGeometry.shapePoints(shape.kind, ends[0], ends[1], ends[2], ends[3]))
                     strokes = strokes + made
+                    measurePage()
                     listener?.onStraightened(drawn, made, shape.kind)
                 } else {
-                    a.strokeId?.let { inProgress.finishStroke(e, pid, it) }
+                    a.strokeId?.let { id -> withFeel(e) { ev -> inProgress.finishStroke(ev, pid, id) } }
                 }
                 if (pid == heldPid) {
                     heldShape = null
@@ -524,15 +579,21 @@ class InkSurface(context: Context) : FrameLayout(context) {
                 shapeStart = null
                 shapeEnd = null
                 if (s != null && end != null && hypot(end.first - s.first, end.second - s.second) > units(6f)) {
-                    val ink = penStroke(InkTool.SHAPES).copy(points = InkGeometry.shapePoints(shape, s.first, s.second, end.first, end.second))
+                    val e4 = InkGuides.snapEnds(guides, s.first, s.second, end.first, end.second)
+                    val closed = shape == ShapeKind.RECT || shape == ShapeKind.ELLIPSE
+                    val ink = penStroke(InkTool.SHAPES).copy(
+                        points = InkGeometry.shapePoints(shape, e4[0], e4[1], e4[2], e4[3]),
+                        filled = fillShapes && closed
+                    )
                     strokes = strokes + ink
+                    measurePage()
                     listener?.onStroke(ink)
                 }
             }
             Role.MOVE -> {
                 val box = selectionBox()
                 if (box != null && (moveDx != 0f || moveDy != 0f)) {
-                    val (dx, dy) = InkGeometry.keepOnPage(box, moveDx, moveDy)
+                    val (dx, dy) = InkGeometry.keepOnPage(box, moveDx, moveDy, pageW, pageH)
                     listener?.onMove(selection, dx, dy)
                 }
                 moveDx = 0f
@@ -601,6 +662,47 @@ class InkSurface(context: Context) : FrameLayout(context) {
         }
     }
 
+    /**
+     * (2.76) [use] given [e] with the pen's pressure bent by [feel] (a copy, recycled after), or
+     * [e] itself when the feel is Normal, so the line drawn live is the line that's kept.
+     */
+    private fun <T> withFeel(e: MotionEvent, use: (MotionEvent) -> T): T {
+        if (feel == PressureFeel.NORMAL) return use(e)
+        val n = e.pointerCount
+        val props = Array(n) { MotionEvent.PointerProperties().also { p -> e.getPointerProperties(it, p) } }
+        fun coords(h: Int): Array<MotionEvent.PointerCoords> = Array(n) { i ->
+            MotionEvent.PointerCoords().also { c ->
+                if (h < 0) e.getPointerCoords(i, c) else e.getHistoricalPointerCoords(i, h, c)
+                if (e.getToolType(i) == MotionEvent.TOOL_TYPE_STYLUS) c.pressure = feel.apply(c.pressure.coerceIn(0f, 1f))
+            }
+        }
+        val history = e.historySize
+        val copy = MotionEvent.obtain(
+            e.downTime, if (history > 0) e.getHistoricalEventTime(0) else e.eventTime, e.action, n, props,
+            coords(if (history > 0) 0 else -1), e.metaState, e.buttonState, e.xPrecision, e.yPrecision, e.deviceId, e.edgeFlags, e.source, e.flags
+        )
+        for (h in 1 until history) copy.addBatch(e.getHistoricalEventTime(h), coords(h), e.metaState)
+        if (history > 0) copy.addBatch(e.eventTime, coords(-1), e.metaState)
+        return try { use(copy) } finally { copy.recycle() }
+    }
+
+    /** (2.76) The colour shown at (x, y) on the screen: the page drawn into one pixel there, guides left out. */
+    private fun colourAt(x: Float, y: Float): Int {
+        val pixel = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)
+        return try {
+            val c = Canvas(pixel)
+            c.translate(-x, -y)
+            drawingPick = true
+            dry.draw(c)
+            pixel.getPixel(0, 0) or OPAQUE
+        } finally {
+            drawingPick = false
+            pixel.recycle()
+        }
+    }
+
+    private var drawingPick = false
+
     // Drawing.
 
     private inner class Dry(context: Context) : View(context) {
@@ -620,21 +722,24 @@ class InkSurface(context: Context) : FrameLayout(context) {
             canvas.drawColor(deskArgb)
             canvas.save()
             canvas.concat(worldToView)
-            InkPainter.drawPaper(canvas, paperArgb, page, dark, scale())
+            InkPainter.drawPaper(canvas, paperArgb, page, dark, scale(), pageW, pageH)
             edge.color = if (dark) 0x33FFFFFF else 0x22000000
             edge.strokeWidth = units(1f)
-            canvas.drawRect(0f, 0f, InkRules.PAGE_W, InkRules.PAGE_H, edge)
-            canvas.clipRect(0f, 0f, InkRules.PAGE_W, InkRules.PAGE_H)
+            canvas.drawRect(0f, 0f, pageW, pageH, edge)
+            canvas.clipRect(0f, 0f, pageW, pageH)
             val moving = moveDx != 0f || moveDy != 0f
             // (2.72) Layer by layer, each in its opacity; strokes just finished are already in [strokes].
             val turning = turn?.takeIf { !it.isNone }
-            InkPainter.forEachLayer(canvas, page.copy(strokes = strokes)) { i ->
+            InkPainter.forEachLayer(canvas, page.copy(strokes = strokes), onLayer = { layer ->
+                InkPainter.drawPhoto(canvas, layer, photos, pageW, pageH)
+            }) { i ->
                 if (i in erasing) return@forEachLayer
                 parts[i]?.let { pieces ->
                     pieces.forEach { p -> inkFor(p)?.let { renderer.draw(canvas, it, worldToView) } }
                     return@forEachLayer
                 }
-                val ink = inkFor(strokes[i]) ?: return@forEachLayer
+                val stroke = strokes[i]
+                val ink = inkFor(stroke) ?: return@forEachLayer
                 if (turning != null && i in selection) {
                     turnMatrix.reset()
                     turnMatrix.postScale(turning.scale, turning.scale, turning.cx, turning.cy)
@@ -643,6 +748,7 @@ class InkSurface(context: Context) : FrameLayout(context) {
                     canvas.concat(turnMatrix)
                     moved.set(worldToView)
                     moved.preConcat(turnMatrix)
+                    InkPainter.drawFill(canvas, stroke, dark)
                     renderer.draw(canvas, ink, moved)
                     canvas.restore()
                 } else if (moving && i in selection) {
@@ -650,12 +756,15 @@ class InkSurface(context: Context) : FrameLayout(context) {
                     canvas.translate(moveDx, moveDy)
                     moved.set(worldToView)
                     moved.preTranslate(moveDx, moveDy)
+                    InkPainter.drawFill(canvas, stroke, dark)
                     renderer.draw(canvas, ink, moved)
                     canvas.restore()
                 } else {
+                    InkPainter.drawFill(canvas, stroke, dark)
                     renderer.draw(canvas, ink, worldToView)
                 }
             }
+            if (!drawingPick) drawGuides(canvas)
             val w = units(1.5f)
             dash.color = accentArgb
             dash.strokeWidth = w
@@ -706,6 +815,9 @@ class InkSurface(context: Context) : FrameLayout(context) {
             val end = shapeEnd
             if (s != null && end != null) {
                 val pts = InkGeometry.shapePoints(shape, s.first, s.second, end.first, end.second)
+                if (fillShapes && (shape == ShapeKind.RECT || shape == ShapeKind.ELLIPSE)) {
+                    InkPainter.drawFill(canvas, penStroke(InkTool.SHAPES).copy(points = pts, filled = true), dark)
+                }
                 path.reset()
                 pts.forEachIndexed { k, p -> if (k == 0) path.moveTo(p.x, p.y) else path.lineTo(p.x, p.y) }
                 preview.color = if (argb != 0) argb else InkRules.inkArgb(colour, dark)
@@ -714,9 +826,35 @@ class InkSurface(context: Context) : FrameLayout(context) {
             }
             canvas.restore()
         }
+
+        private val guide = Paint(Paint.ANTI_ALIAS_FLAG)
+
+        /** (2.76) The grid or dots, over the paper and the writing, faint, never saved. */
+        private fun drawGuides(canvas: Canvas) {
+            val g = guides
+            if (g.kind == GuideKind.NONE) return
+            guide.color = (accentArgb and 0xFFFFFF) or (if (g.kind == GuideKind.DOTS) 0x99 shl 24 else 0x55 shl 24)
+            val xs = InkGuides.lines(pageW, g.spacing)
+            val ys = InkGuides.lines(pageH, g.spacing)
+            when (g.kind) {
+                GuideKind.GRID -> {
+                    guide.style = Paint.Style.STROKE
+                    guide.strokeWidth = units(1f)
+                    for (x in xs) canvas.drawLine(x, 0f, x, pageH, guide)
+                    for (y in ys) canvas.drawLine(0f, y, pageW, y, guide)
+                }
+                GuideKind.DOTS -> {
+                    guide.style = Paint.Style.FILL
+                    val r = units(1.6f)
+                    for (x in xs) for (y in ys) canvas.drawCircle(x, y, r, guide)
+                }
+                GuideKind.NONE -> Unit
+            }
+        }
     }
 
     companion object {
+        private const val OPAQUE = -0x1000000
         /** How long after the pen lifts a touch is still taken for the palm. */
         private const val PALM_MS = 400L
         private const val MAX_ZOOM = 5f

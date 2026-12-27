@@ -1081,6 +1081,25 @@ Each test starts the whole app, so these tests run with 3 GB and a fresh JVM eve
   exported; files there older than an hour are cleared) or to a file you pick; **Import a
   handwritten note** reads one (at most 16 MB), checks it in full, gives it new ids and marks its
   words as outside text. Tested in InkToolsUnitTests.
+  (2.76) **Page sizes** (`PageSize`: A4 upright, A4 sideways, square, long): a page keeps its own;
+  new pages take the one chosen last, and an empty page changes with it (a trace sheet stays A4).
+  A long page is A4's width and as tall as its writing plus 500 units, up to 3,000 (`InkRules.height`).
+  Lines are laid out for each size (`InkTemplates.marks(t, w, h)`). **Guides** (`Guides`, grid or
+  dots, 25, 50 or 100 units apart) are drawn by `InkSurface` only, never into the note or its
+  pictures; with **snap**, a shape's ends land on the nearest guide point. **Pressure feel**
+  (`PressureFeel`: light p^0.6, normal, firm p^1.6) bends a pen's pressure as it's written (each
+  event copied with the new pressure for Ink's live stroke), so what's kept matches what was
+  drawn. **Filled shapes** (`InkStroke.filled`): boxes and ovals from Shapes filled in their colour
+  and see-through; touched anywhere inside; a cut one loses its fill. **The eyedropper** draws the
+  screen into one pixel where you tap (guides left out). **Photo layers** (`InkLayer.photo`,
+  `InkPhoto`, `ui/ink/InkPhotos`): the system photo picker (no permission); the picture is read
+  (at most 40 MB), turned upright, scaled to 2,048 px and written again as JPEG, so none of the
+  original file's details (place, camera, time) come with it; up to 12 a note, 3 MB each, 10 MB
+  in all, kept inside the note's file so backups, other devices and a sent note carry them. A
+  photo layer starts at the bottom, locked and half see-through, and can't be merged down. The
+  file's **version 3** carries page sizes, fills and photos; other notes are written as before.
+  Exports draw them all (PDF pages in each page's shape; SVG embeds the JPEG). Tested in
+  InkDrawingUnitTests.
   (2.22) **Lines** (Paper → Lines): `InkTemplate` (a page stores its id; one this version doesn't
   know shows blank) laid out in page units by `InkTemplates` as lines, boxes, dots and labels with
   a weight (faint, line, strong, red accent, green) that `InkPainter` colours for light or dark
@@ -1310,7 +1329,10 @@ Each test starts the whole app, so these tests run with 3 GB and a fresh JVM eve
   control characters, its sizes checked to the byte), becomes a new note with ids of its own (it
   can't replace one), and its words count as outside text. Sending one hands the share sheet a
   single file from `cache/shared` through a FileProvider that isn't exported and reaches nothing
-  else.
+  else. (2.76) Photos in a note's file are checked before any decoder sees them: at most 12, ids
+  plain and once only, 1 to 2,048 px a side, 3 MB each and 10 MB in all, and JPEG by their first
+  bytes; only then does Android's image decoder read them, never bigger than the file says. A
+  layer naming a photo that isn't there shows none.
 - **Writing's files are data** (2.74). A project file is read by the app's own Kotlin with every
   id checked (letters, digits, - and _ only, so an id can't name another file), the three
   fixed folders, kinds, depth (12) and size (5,000 items, 4 MB) checked, and titles cleaned of

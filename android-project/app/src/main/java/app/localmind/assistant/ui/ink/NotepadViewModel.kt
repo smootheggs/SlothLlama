@@ -10,6 +10,7 @@ import app.localmind.assistant.data.local.LocalMindDao
 import app.localmind.assistant.data.ink.NotepadPrefs
 import app.localmind.assistant.data.ocr.TextReader
 import app.localmind.assistant.data.tools.NotesStore
+import app.localmind.assistant.domain.ink.Guides
 import app.localmind.assistant.domain.ink.InkColour
 import app.localmind.assistant.domain.ink.InkDoc
 import app.localmind.assistant.domain.ink.InkGeometry
@@ -22,7 +23,9 @@ import app.localmind.assistant.domain.ink.InkTemplate
 import app.localmind.assistant.domain.ink.InkTool
 import app.localmind.assistant.domain.ink.InkTools
 import app.localmind.assistant.domain.ink.InkSvg
+import app.localmind.assistant.domain.ink.PageSize
 import app.localmind.assistant.domain.ink.Paper
+import app.localmind.assistant.domain.ink.PressureFeel
 import app.localmind.assistant.domain.ink.ShapeKind
 import app.localmind.assistant.domain.notes.Note
 import app.localmind.assistant.domain.ocr.OcrScript
@@ -78,7 +81,15 @@ data class NotepadUi(
     val opacity: Float = 1f,
     val recent: List<Int> = emptyList(),
     val eraseMode: InkTools.EraseMode = InkTools.EraseMode.WHOLE,
-    val eraserSize: InkTools.EraserSize = InkTools.EraserSize.MEDIUM
+    val eraserSize: InkTools.EraserSize = InkTools.EraserSize.MEDIUM,
+    /** (2.76) The size new pages take, the guides, the pressure feel, filled shapes, and the eyedropper waiting for a tap. */
+    val pageSize: PageSize = PageSize.A4,
+    val guides: Guides = Guides(),
+    val pressure: PressureFeel = PressureFeel.NORMAL,
+    val fillShapes: Boolean = false,
+    val picking: Boolean = false,
+    /** (2.76) A photo is being read in. */
+    val addingPhoto: Boolean = false
 ) {
     val current: InkPage? get() = doc?.pages?.getOrNull(page)
 
@@ -108,7 +119,8 @@ class NotepadViewModel @Inject constructor(
             tool = prefs.tool, colour = prefs.colour(prefs.tool), size = prefs.size(prefs.tool), shape = prefs.shape,
             fingerDraws = prefs.fingerDraws, penSeen = prefs.penSeen,
             argb = prefs.argb(prefs.tool), width = prefs.width(prefs.tool), opacity = prefs.opacity(prefs.tool), recent = prefs.recent,
-            eraseMode = prefs.eraseMode, eraserSize = prefs.eraserSize
+            eraseMode = prefs.eraseMode, eraserSize = prefs.eraserSize,
+            pageSize = prefs.pageSize, guides = prefs.guides, pressure = prefs.pressure, fillShapes = prefs.fillShapes
         )
     )
     val ui: StateFlow<NotepadUi> = _ui.asStateFlow()
@@ -515,7 +527,7 @@ class NotepadViewModel @Inject constructor(
             _ui.update { it.copy(message = "A note holds up to ${InkRules.MAX_PAGES} pages.") }
             return
         }
-        setDoc(InkRules.addPage(doc, s.page, store.newPageId(), System.currentTimeMillis()))
+        setDoc(InkRules.addPage(doc, s.page, store.newPageId(), System.currentTimeMillis(), s.pageSize))
         _ui.update { it.copy(page = s.page + 1) }
     }
 
@@ -530,6 +542,89 @@ class NotepadViewModel @Inject constructor(
     }
 
     fun clearMessage() = _ui.update { it.copy(message = null) }
+
+    // (2.76) Page sizes, guides, pressure, fills, the eyedropper and photos.
+
+    /** New pages take [size]; so does this one while it's empty. */
+    fun setPageSize(size: PageSize) {
+        prefs.pageSize = size
+        val s = _ui.value
+        _ui.update { it.copy(pageSize = size) }
+        val page = s.current ?: return
+        when {
+            page.trace != null -> _ui.update { it.copy(message = "A trace sheet stays A4. New pages will be ${size.label}.") }
+            !InkRules.isEmpty(page) -> _ui.update { it.copy(message = "New pages will be ${size.label}. This one already has writing, so it keeps its size.") }
+            else -> changePage { InkRules.resize(it, size) }
+        }
+    }
+
+    fun setGuides(guides: Guides) {
+        prefs.guides = guides
+        _ui.update { it.copy(guides = guides) }
+    }
+
+    fun setPressure(feel: PressureFeel) {
+        prefs.pressure = feel
+        _ui.update { it.copy(pressure = feel) }
+    }
+
+    fun setFillShapes(on: Boolean) {
+        prefs.fillShapes = on
+        _ui.update { it.copy(fillShapes = on) }
+    }
+
+    /** The next tap on the page picks its colour. */
+    fun startPicking() = _ui.update { it.copy(picking = true, message = "Tap the page where the colour is.") }
+
+    fun stopPicking() = _ui.update { it.copy(picking = false) }
+
+    /** The eyedropper's colour, as the pen's own (and among the recent ones). */
+    fun picked(argb: Int) {
+        _ui.update { it.copy(picking = false) }
+        if (!_ui.value.tool.inks) setTool(InkTool.PEN)
+        setCustomColour(argb)
+        _ui.update { it.copy(message = "Picked #%06X.".format(argb and 0xFFFFFF)) }
+    }
+
+    /**
+     * The picture at [uri] read in (turned upright, scaled, written again as JPEG, its file's
+     * details left behind) and put on the open page as a locked photo layer at the bottom.
+     */
+    fun addPhoto(uri: Uri) {
+        val s = _ui.value
+        val doc = s.doc ?: return
+        val page = s.current ?: return
+        if (page.layers.size >= InkRules.MAX_LAYERS) {
+            _ui.update { it.copy(message = "A page holds up to ${InkRules.MAX_LAYERS} layers.") }
+            return
+        }
+        if (doc.photos.size >= InkRules.MAX_PHOTOS) {
+            _ui.update { it.copy(message = "A note holds up to ${InkRules.MAX_PHOTOS} photos.") }
+            return
+        }
+        _ui.update { it.copy(addingPhoto = true) }
+        viewModelScope.launch {
+            val photo = withContext(Dispatchers.IO) { runCatching { InkPhotos.fromPicker(context.contentResolver, uri) } }
+            _ui.update { it.copy(addingPhoto = false) }
+            photo.onFailure { e -> _ui.update { it.copy(message = (e as? InkPhotos.PhotoProblem)?.message ?: "That picture couldn't come in.") } }
+            val ph = photo.getOrNull() ?: return@launch
+            val cur = _ui.value
+            val d = cur.doc ?: return@launch
+            if (d.id != doc.id) return@launch
+            if (!InkRules.roomForPhoto(d, ph.jpeg.size)) {
+                _ui.update { it.copy(message = "There's no room for another photo in this note.") }
+                return@launch
+            }
+            val before = d.pages.getOrNull(cur.page) ?: return@launch
+            val layerId = newLayerId()
+            val next = InkRules.addPhoto(d, cur.page, ph, layerId, System.currentTimeMillis())
+            if (next === d) return@launch
+            // The page's change can be undone (the photo's bytes stay in the note until it's saved without it).
+            next.pages.getOrNull(cur.page)?.let { after -> history.record(InkHistory.Step(before.id, before, after)) }
+            setDoc(next)
+            _ui.update { it.copy(message = "Photo added under the ink: locked and half see-through, to trace over. Unlock it in Layers to move its opacity.") }
+        }
+    }
 
     // Saving.
 
@@ -621,11 +716,16 @@ class NotepadViewModel @Inject constructor(
                     val pdf = android.graphics.pdf.PdfDocument()
                     try {
                         doc.pages.indices.forEach { i ->
-                            val page = pdf.startPage(android.graphics.pdf.PdfDocument.PageInfo.Builder(PDF_W, PDF_H, i + 1).create())
-                            val bitmap = InkPainter.picture(doc, i, PDF_PICTURE_WIDTH)
+                            // (2.76) Each page in its own shape: A4's width (or height, sideways), the other side to match.
+                            val p = doc.pages[i]
+                            val wide = InkRules.width(p) > InkRules.PAGE_W
+                            val pw = if (wide) PDF_H else PDF_W
+                            val ph = (pw * InkRules.height(p) / InkRules.width(p)).toInt().coerceAtLeast(1)
+                            val page = pdf.startPage(android.graphics.pdf.PdfDocument.PageInfo.Builder(pw, ph, i + 1).create())
+                            val bitmap = InkPainter.picture(doc, i, if (wide) PDF_PICTURE_WIDTH * PDF_H / PDF_W else PDF_PICTURE_WIDTH)
                             if (bitmap != null) {
                                 try {
-                                    val dst = android.graphics.Rect(0, 0, PDF_W, PDF_H)
+                                    val dst = android.graphics.Rect(0, 0, pw, ph)
                                     page.canvas.drawBitmap(bitmap, null, dst, android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG))
                                 } finally {
                                     bitmap.recycle()

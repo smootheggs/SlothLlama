@@ -4,6 +4,32 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 2.76.0 — 2026-12-26
+
+**The notepad's drawing tools, part 2: page sizes, guides, a photo to trace, fills, the eyedropper, pressure**
+
+- **Page sizes** (⋯ › Paper and lines › Size): A4 upright as before, A4 sideways, square, or
+  **long**, which grows down as you write (to about twice A4). New pages take the size you chose;
+  an empty page changes with it; a page with writing keeps its own. Lines fit each size.
+- **Guides**: a grid or dots over the paper (S, M or L apart) to line things up, never saved in
+  the drawing or its pictures. **Snap to them** puts a shape's ends on the nearest guide, from
+  Shapes or a line held still to straighten.
+- **A photo to trace over** (Layers › + Photo): pick a picture and it goes on the page as its own
+  layer at the bottom, locked and half see-through. It's turned upright, scaled down and saved
+  again, so its place, camera and date don't come with it. It goes where the note goes: backups,
+  your other devices, a sent note, and every export.
+- **Filled shapes**: Shapes › Filled fills boxes and ovals with their colour; see-through makes
+  the fill lighter. The eraser takes a filled shape anywhere inside it.
+- **The eyedropper** (colour sheet › Pick from the page): tap anywhere to take that colour.
+  Back puts it away.
+- **Pressure** (colour sheet): light touch, normal or firm, for a pen. A stroke keeps the look
+  it was drawn with.
+- Exports follow: PNG and PDF pages in each page's shape (sideways pages are sideways in the PDF),
+  SVG with the photo and fills.
+- A note with any of these is saved as version 3 of the file; one without them is saved exactly
+  as before. 2.75 and older can't open a version 3 note and keep it untouched until they're updated.
+- The ruler from the mockup comes in the next drawing build.
+
 ## SlothLlama 2.75.0 — 2026-12-26
 
 **Writing, part 2: targets, snapshots, find and replace, focus mode, export**

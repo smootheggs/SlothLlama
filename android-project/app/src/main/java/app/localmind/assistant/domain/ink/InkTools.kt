@@ -30,13 +30,16 @@ object InkTools {
      */
     fun erasePart(s: InkStroke, x: Float, y: Float, radius: Float): List<InkStroke> {
         if (!InkGeometry.touches(s, x, y, radius)) return listOf(s)
+        // (2.76) A filled shape rubbed inside but not on its line keeps its line, and loses its fill.
+        val line = s.copy(filled = false)
+        if (s.filled && !InkGeometry.touches(line, x, y, radius)) return listOf(line)
         val reach = radius + s.size / 2
         val pieces = ArrayList<InkStroke>()
         var run = ArrayList<InkPoint>()
         fun close() {
             if (run.size >= 2) {
                 val t0 = run.first().t
-                pieces += s.copy(points = run.map { it.copy(t = it.t - t0) })
+                pieces += s.copy(points = run.map { it.copy(t = it.t - t0) }, filled = false)
             }
             run = ArrayList()
         }

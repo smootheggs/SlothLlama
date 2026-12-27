@@ -1,6 +1,7 @@
 package app.localmind.assistant.ui.ink
 
 import android.content.ActivityNotFoundException
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
@@ -13,6 +14,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -103,6 +106,8 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.localmind.assistant.domain.ink.GuideKind
+import app.localmind.assistant.domain.ink.GuideSpacing
 import app.localmind.assistant.domain.ink.InkColour
 import app.localmind.assistant.domain.ink.InkDoc
 import app.localmind.assistant.domain.ink.InkRules
@@ -110,6 +115,7 @@ import app.localmind.assistant.domain.ink.InkSize
 import app.localmind.assistant.domain.ink.InkStroke
 import app.localmind.assistant.domain.ink.InkTool
 import app.localmind.assistant.domain.ink.InkTools
+import app.localmind.assistant.domain.ink.PageSize
 import app.localmind.assistant.domain.ink.Paper
 import app.localmind.assistant.domain.ink.ShapeKind
 import app.localmind.assistant.ui.common.SectionLabel
@@ -294,6 +300,8 @@ fun WritePane(
 
 @Composable
 private fun InkCanvas(ui: NotepadUi, vm: NotepadViewModel, modifier: Modifier) {
+    // (2.76) Back puts the eyedropper away without picking.
+    BackHandler(enabled = ui.picking) { vm.stopPicking() }
     val page = ui.current ?: return
     val desk = P.Canvas.toArgb()
     val accent = P.Accent.toArgb()
@@ -334,6 +342,10 @@ private fun InkCanvas(ui: NotepadUi, vm: NotepadViewModel, modifier: Modifier) {
             override fun onStraightened(drawn: InkStroke, shape: InkStroke, kind: ShapeKind) {
                 vm.straightened(drawn, shape, kind)
             }
+
+            override fun onPicked(argb: Int) {
+                vm.picked(argb)
+            }
         }
     }
     AndroidView(
@@ -351,6 +363,11 @@ private fun InkCanvas(ui: NotepadUi, vm: NotepadViewModel, modifier: Modifier) {
             surface.penOpacity = ui.opacity
             surface.eraseMode = ui.eraseMode
             surface.eraserSize = ui.eraserSize
+            surface.guides = ui.guides
+            surface.feel = ui.pressure
+            surface.fillShapes = ui.fillShapes
+            surface.picking = ui.picking
+            surface.photos = ui.doc?.photos.orEmpty()
             surface.show(page, ui.paperArgb, ui.selection, desk, accent, ui.penSeen)
         }
     )
@@ -505,6 +522,9 @@ private fun ToolRail(ui: NotepadUi, vm: NotepadViewModel, modifier: Modifier, on
         if (ui.tool == InkTool.SHAPES) {
             HorizontalDivider(color = P.Border, modifier = Modifier.width(40.dp).padding(vertical = 4.dp))
             ShapeKind.entries.forEach { k -> ShapeButton(k, ui.shape == k) { vm.setShape(k) } }
+            SlothChip("Filled", on = ui.fillShapes, textStyle = SlothType.Label, spoken = if (ui.fillShapes) "Filled shapes: on" else "Filled shapes: off") {
+                vm.setFillShapes(!ui.fillShapes)
+            }
         }
         if (ui.tool.inks || ui.tool == InkTool.SHAPES) {
             HorizontalDivider(color = P.Border, modifier = Modifier.width(40.dp).padding(vertical = 4.dp))
@@ -721,7 +741,8 @@ private fun PageThumb(doc: InkDoc, index: Int, on: Boolean, onClick: () -> Unit)
         value = withContext(Dispatchers.Default) { runCatching { InkPainter.picture(doc, index, THUMB_WIDTH)?.asImageBitmap() }.getOrNull() }
     }
     Box(
-        Modifier.fillMaxWidth().aspectRatio(InkRules.PAGE_W / InkRules.PAGE_H).clip(SlothShapes.Row)
+        // (2.76) In the page's own shape.
+        Modifier.fillMaxWidth().aspectRatio(InkRules.width(page) / InkRules.height(page)).clip(SlothShapes.Row)
             .background(Color(InkRules.paperArgb(doc)))
             .border(if (on) 2.dp else 1.dp, if (on) P.Accent else P.Border, SlothShapes.Row)
             .clickable(role = Role.Button, onClick = onClick)
@@ -784,6 +805,8 @@ private fun OptionsSheet(ui: NotepadUi, vm: NotepadViewModel, onDismiss: () -> U
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     ShapeKind.entries.forEach { k -> SlothChip(k.label, on = ui.shape == k) { vm.setShape(k) } }
                 }
+                // (2.76) Boxes and ovals filled with their colour (its see-through too).
+                FillRow(ui, vm)
             }
             if (ui.tool.inks || ui.tool == InkTool.SHAPES) {
                 SectionLabel("Colour")
@@ -819,6 +842,63 @@ private fun OptionsSheet(ui: NotepadUi, vm: NotepadViewModel, onDismiss: () -> U
     }
 }
 
+/** (2.76) Filled boxes and ovals, on or off. */
+@Composable
+private fun FillRow(ui: NotepadUi, vm: NotepadViewModel) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text("Filled", color = P.Text, style = SlothType.Body)
+            Text("Boxes and ovals filled with their colour; see-through makes the fill lighter.", color = P.Muted, style = SlothType.Small)
+        }
+        Switch(
+            checked = ui.fillShapes, onCheckedChange = vm::setFillShapes,
+            colors = SwitchDefaults.colors(checkedTrackColor = P.Accent, checkedThumbColor = P.OnAccent)
+        )
+    }
+}
+
+/** (2.76) The page's size (new pages, and this one while it's empty), and guides over the paper. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun SizeAndGuides(ui: NotepadUi, vm: NotepadViewModel) {
+    val page = ui.current
+    Text("Size", color = P.Text, style = SlothType.Heading, modifier = Modifier.padding(top = 8.dp).semantics { heading() })
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        PageSize.entries.forEach { s -> SlothChip(s.label, on = ui.pageSize == s) { vm.setPageSize(s) } }
+    }
+    Text(
+        when {
+            page == null -> "For new pages."
+            page.trace != null -> "For new pages: a trace sheet stays A4."
+            InkRules.isEmpty(page) -> "For new pages, and this one while it's empty. This page: ${page.size.label}."
+            else -> "For new pages. This page has writing, so it stays ${page.size.label}."
+        } + if (ui.pageSize == PageSize.LONG) " A long page grows as you write, to about twice A4." else "",
+        color = P.Muted, style = SlothType.Small
+    )
+    Text("Guides", color = P.Text, style = SlothType.Heading, modifier = Modifier.padding(top = 8.dp).semantics { heading() })
+    Text("Drawn over the paper to line things up; never saved in the drawing or its pictures.", color = P.Muted, style = SlothType.Small)
+    val g = ui.guides
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        GuideKind.entries.forEach { k -> SlothChip(k.label, on = g.kind == k) { vm.setGuides(g.copy(kind = k)) } }
+    }
+    if (g.kind != GuideKind.NONE) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Spacing", color = P.Muted, style = SlothType.Small)
+            GuideSpacing.entries.forEach { sp -> SlothChip(sp.label, on = g.spacing == sp, spoken = "Spacing ${sp.label}") { vm.setGuides(g.copy(spacing = sp)) } }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Snap to them", color = P.Text, style = SlothType.Body)
+                Text("A shape's ends, from Shapes or a line held still, land on the nearest guide.", color = P.Muted, style = SlothType.Small)
+            }
+            Switch(
+                checked = g.snap, onCheckedChange = { vm.setGuides(g.copy(snap = it)) },
+                colors = SwitchDefaults.colors(checkedTrackColor = P.Accent, checkedThumbColor = P.OnAccent)
+            )
+        }
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun PaperSheet(ui: NotepadUi, vm: NotepadViewModel, onDismiss: () -> Unit, onTrace: () -> Unit) {
@@ -841,6 +921,7 @@ private fun PaperSheet(ui: NotepadUi, vm: NotepadViewModel, onDismiss: () -> Uni
                     PaperDot(Color(argb), "Colour ${i + 1}", doc.paper == Paper.MORE && (doc.paperArgb or OPAQUE) == argb) { vm.setPaper(Paper.MORE, argb) }
                 }
             }
+            SizeAndGuides(ui, vm)
             PaperExtras(ui, vm, onTrace)
         }
     }

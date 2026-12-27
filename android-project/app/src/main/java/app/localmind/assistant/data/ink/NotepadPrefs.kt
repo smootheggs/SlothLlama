@@ -1,13 +1,18 @@
 package app.localmind.assistant.data.ink
 
 import android.content.Context
+import app.localmind.assistant.domain.ink.GuideKind
+import app.localmind.assistant.domain.ink.GuideSpacing
+import app.localmind.assistant.domain.ink.Guides
 import app.localmind.assistant.domain.ink.InkColour
 import app.localmind.assistant.domain.ink.InkRules
 import app.localmind.assistant.domain.ink.InkSize
 import app.localmind.assistant.domain.ink.InkTemplate
 import app.localmind.assistant.domain.ink.InkTool
 import app.localmind.assistant.domain.ink.InkTools
+import app.localmind.assistant.domain.ink.PageSize
 import app.localmind.assistant.domain.ink.Paper
+import app.localmind.assistant.domain.ink.PressureFeel
 import app.localmind.assistant.domain.ink.ShapeKind
 import app.localmind.assistant.domain.ink.TraceReadings
 import app.localmind.assistant.domain.ink.TraceRules
@@ -100,6 +105,26 @@ class NotepadPrefs @Inject constructor(@ApplicationContext context: Context) {
         get() = enumOr(prefs.getString(PAPER, null), Paper.WHITE).takeIf { it != Paper.MORE } ?: Paper.WHITE
         set(v) = prefs.edit().putString(PAPER, v.name).apply()
 
+    /** (2.76) The size new pages take (and an empty page, when it's chosen). */
+    var pageSize: PageSize
+        get() = enumOr(prefs.getString(PAGE_SIZE, null), PageSize.A4)
+        set(v) = prefs.edit().putString(PAGE_SIZE, v.name).apply()
+
+    /** (2.76) Guides over the paper, on this device (they're never in a note). */
+    var guides: Guides
+        get() = Guides(enumOr(prefs.getString(GUIDE_KIND, null), GuideKind.NONE), enumOr(prefs.getString(GUIDE_SPACING, null), GuideSpacing.M), prefs.getBoolean(GUIDE_SNAP, true))
+        set(v) = prefs.edit().putString(GUIDE_KIND, v.kind.name).putString(GUIDE_SPACING, v.spacing.name).putBoolean(GUIDE_SNAP, v.snap).apply()
+
+    /** (2.76) How the pen's pressure feels. */
+    var pressure: PressureFeel
+        get() = enumOr(prefs.getString(PRESSURE, null), PressureFeel.NORMAL)
+        set(v) = prefs.edit().putString(PRESSURE, v.name).apply()
+
+    /** (2.76) Boxes and ovals from Shapes come out filled. */
+    var fillShapes: Boolean
+        get() = prefs.getBoolean(FILL_SHAPES, false)
+        set(v) = prefs.edit().putBoolean(FILL_SHAPES, v).apply()
+
     private inline fun <reified E : Enum<E>> enumOr(name: String?, fallback: E): E =
         enumValues<E>().firstOrNull { it.name == name } ?: fallback
 
@@ -117,6 +142,12 @@ class NotepadPrefs @Inject constructor(@ApplicationContext context: Context) {
         private const val RECENT = "recent_colours"
         private const val ERASE_MODE = "erase_mode"
         private const val ERASER_SIZE = "eraser_size"
+        private const val PAGE_SIZE = "page_size"
+        private const val GUIDE_KIND = "guide_kind"
+        private const val GUIDE_SPACING = "guide_spacing"
+        private const val GUIDE_SNAP = "guide_snap"
+        private const val PRESSURE = "pressure_feel"
+        private const val FILL_SHAPES = "fill_shapes"
         const val MIN_OPACITY = 0.1f
     }
 }

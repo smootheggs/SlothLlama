@@ -1,5 +1,8 @@
 package app.localmind.assistant.ui.ink
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -79,6 +82,7 @@ internal fun LayerList(ui: NotepadUi, vm: NotepadViewModel, compact: Boolean, on
                     Column(Modifier.weight(1f)) {
                         Text(layer.name, color = if (layer.visible) P.Text else P.Faint, style = SlothType.Small, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         val note = listOfNotNull(
+                            if (layer.photo != null) "photo" else null,
                             if (on) "drawing here" else null,
                             if (layer.opacity < 1f) "${(layer.opacity * 100).roundToInt()}%" else null
                         ).joinToString(" · ")
@@ -102,8 +106,14 @@ internal fun LayerList(ui: NotepadUi, vm: NotepadViewModel, compact: Boolean, on
                 if (on && !compact) LayerControls(page.layers, layer, vm)
             }
         }
-        if (page.layers.size < InkRules.MAX_LAYERS) SlothButton("+ Layer", modifier = Modifier.fillMaxWidth()) { vm.addLayer() }
-        else Text("${InkRules.MAX_LAYERS} layers: the most a page holds.", color = P.Faint, style = SlothType.Small)
+        // (2.76) A picture to trace over: the system's photo picker (no permission), one picture.
+        val pickPhoto = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri -> uri?.let(vm::addPhoto) }
+        if (page.layers.size < InkRules.MAX_LAYERS) {
+            SlothButton("+ Layer", modifier = Modifier.fillMaxWidth()) { vm.addLayer() }
+            SlothButton(
+                if (ui.addingPhoto) "Adding the photo…" else "+ Photo", modifier = Modifier.fillMaxWidth(), enabled = !ui.addingPhoto
+            ) { pickPhoto.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
+        } else Text("${InkRules.MAX_LAYERS} layers: the most a page holds.", color = P.Faint, style = SlothType.Small)
         if (compact) Text("Long-press a layer for its opacity and actions.", color = P.Faint, style = SlothType.Label)
     }
 }
@@ -130,7 +140,8 @@ private fun LayerControls(layers: List<InkLayer>, layer: InkLayer, vm: NotepadVi
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             SlothButton("Rename") { renaming = true }
             if (layers.size < InkRules.MAX_LAYERS) SlothButton("Duplicate") { vm.duplicateLayer(layer.id) }
-            if (index > 0) SlothButton("Merge down") { vm.mergeDown(layer.id) }
+            // (2.76) A photo layer can't be merged: its picture would be lost.
+            if (index > 0 && layer.photo == null) SlothButton("Merge down") { vm.mergeDown(layer.id) }
             if (index < layers.lastIndex) SlothButton("Up") { vm.moveLayer(layer.id, 1) }
             if (index > 0) SlothButton("Down") { vm.moveLayer(layer.id, -1) }
             SlothButton(if (layers.size == 1) "Clear" else "Delete") { deleting = true }

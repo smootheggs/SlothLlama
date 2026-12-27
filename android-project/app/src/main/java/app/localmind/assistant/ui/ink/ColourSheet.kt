@@ -55,10 +55,12 @@ import app.localmind.assistant.domain.ink.InkRules
 import app.localmind.assistant.domain.ink.InkTool
 import app.localmind.assistant.domain.ink.InkTools
 import app.localmind.assistant.ui.common.SectionLabel
+import app.localmind.assistant.ui.common.SlothButton
 import app.localmind.assistant.ui.common.SlothChip
 import app.localmind.assistant.ui.common.SlothField
 import app.localmind.assistant.ui.theme.SlothShapes
 import app.localmind.assistant.ui.theme.SlothType
+import app.localmind.assistant.domain.ink.PressureFeel
 import kotlin.math.roundToInt
 import app.localmind.assistant.ui.theme.SlothPalette as P
 
@@ -93,6 +95,8 @@ internal fun ColourSheet(ui: NotepadUi, vm: NotepadViewModel, onDismiss: () -> U
             }
             SectionLabel("Any colour")
             AnyColour(ui, vm)
+            // (2.76) The eyedropper: the sheet closes, and the next tap on the page picks its colour.
+            SlothButton("⌖ Pick from the page") { vm.startPicking(); onDismiss() }
             if (ui.recent.isNotEmpty()) {
                 SectionLabel("Recent")
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -106,6 +110,19 @@ internal fun ColourSheet(ui: NotepadUi, vm: NotepadViewModel, onDismiss: () -> U
             )
             SectionLabel("See-through")
             LabelledSlider("Opacity of the ${ui.tool.label.lowercase()}", ui.opacity, 0.1f..1f, "${(ui.opacity * 100).roundToInt()}%", vm::setPenOpacity)
+            // (2.76) How the pen's pressure feels, for every tool; a finger has none.
+            SectionLabel("Pressure")
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                PressureFeel.entries.forEach { f -> SlothChip(f.label, on = ui.pressure == f) { vm.setPressure(f) } }
+            }
+            Text(
+                when (ui.pressure) {
+                    PressureFeel.LIGHT -> "A light hand gives a full line."
+                    PressureFeel.NORMAL -> "As the pen reports it."
+                    PressureFeel.FIRM -> "Press firmer for a thicker line."
+                } + " For a pen; a finger has no pressure.",
+                color = P.Muted, style = SlothType.Small
+            )
             Preview(ui)
         }
     }

@@ -52,6 +52,8 @@ object InkGeometry {
         if (!bounds(s).contains(x, y, radius)) return false
         val pts = s.points
         if (pts.size == 1) return hypot(x - pts[0].x, y - pts[0].y) <= reach
+        // (2.76) A filled shape is touched anywhere inside it, not only on its line.
+        if (s.filled && inside(x, y, outline(s))) return true
         for (i in 1 until pts.size) {
             if (distanceToSegment(x, y, pts[i - 1].x, pts[i - 1].y, pts[i].x, pts[i].y) <= reach) return true
         }
@@ -61,6 +63,13 @@ object InkGeometry {
     /** The indices of [strokes] the eraser at (x, y) touches. */
     fun touched(strokes: List<InkStroke>, x: Float, y: Float, radius: Float): Set<Int> =
         strokes.indices.filterTo(HashSet()) { touches(strokes[it], x, y, radius) }
+
+    /** (2.76) A stroke's points as a polygon (x0, y0, x1, y1…), for a filled shape's inside. */
+    fun outline(s: InkStroke): FloatArray {
+        val out = FloatArray(s.points.size * 2)
+        s.points.forEachIndexed { i, p -> out[2 * i] = p.x; out[2 * i + 1] = p.y }
+        return out
+    }
 
     /** Even-odd rule; [polygon] is x0, y0, x1, y1… */
     fun inside(x: Float, y: Float, polygon: FloatArray): Boolean {
@@ -90,11 +99,11 @@ object InkGeometry {
     fun moved(s: InkStroke, dx: Float, dy: Float): InkStroke =
         s.copy(points = s.points.map { it.copy(x = it.x + dx, y = it.y + dy) })
 
-    /** [dx], [dy] cut down so the selection's box stays on the page. */
-    fun keepOnPage(box: InkBox, dx: Float, dy: Float): Pair<Float, Float> {
+    /** [dx], [dy] cut down so the selection's box stays on the page ((2.76) [pageW] × [pageH]). */
+    fun keepOnPage(box: InkBox, dx: Float, dy: Float, pageW: Float = InkRules.PAGE_W, pageH: Float = InkRules.PAGE_H): Pair<Float, Float> {
         // A box bigger than the page (or already off it) moves freely rather than jumping.
-        val x = if (box.left >= 0f && box.right <= InkRules.PAGE_W) dx.coerceIn(-box.left, InkRules.PAGE_W - box.right) else dx
-        val y = if (box.top >= 0f && box.bottom <= InkRules.PAGE_H) dy.coerceIn(-box.top, InkRules.PAGE_H - box.bottom) else dy
+        val x = if (box.left >= 0f && box.right <= pageW) dx.coerceIn(-box.left, pageW - box.right) else dx
+        val y = if (box.top >= 0f && box.bottom <= pageH) dy.coerceIn(-box.top, pageH - box.bottom) else dy
         return x to y
     }
 

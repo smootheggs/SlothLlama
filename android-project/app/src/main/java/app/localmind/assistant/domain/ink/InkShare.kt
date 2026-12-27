@@ -83,7 +83,9 @@ object InkShare {
 /**
  * (2.73) A page as SVG, to open in a drawing app or a browser: the paper (unless [clear]), then
  * each shown layer as a group at its opacity, each stroke a round-capped line along its points
- * at its width. Lines come out evenly wide (pressure isn't carried).
+ * at its width. Lines come out evenly wide (pressure isn't carried). (2.76) The page in its own
+ * size, a photo layer's picture inside its group (as a JPEG written into the file), and a filled
+ * shape as a filled polygon.
  */
 object InkSvg {
     fun page(doc: InkDoc, index: Int, clear: Boolean = false): String? {
@@ -91,14 +93,23 @@ object InkSvg {
         val paper = InkRules.paperArgb(doc)
         val dark = InkRules.isDark(paper)
         val sb = StringBuilder()
-        val w = num(InkRules.PAGE_W)
-        val h = num(InkRules.PAGE_H)
+        val pageW = InkRules.width(page)
+        val pageH = InkRules.height(page)
+        val w = num(pageW)
+        val h = num(pageH)
         sb.append("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n")
         sb.append("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"${w}\" height=\"${h}\" viewBox=\"0 0 $w $h\">\n")
         if (!clear) sb.append("<rect width=\"$w\" height=\"$h\" fill=\"${colour(paper)}\"/>\n")
         for ((layer, indices) in InkRules.layered(page)) {
-            if (indices.isEmpty()) continue
+            val photo = layer.photo?.let { id -> doc.photos.firstOrNull { it.id == id } }
+            if (indices.isEmpty() && photo == null) continue
             sb.append("<g opacity=\"${num(layer.opacity)}\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\n")
+            if (photo != null) {
+                val b = InkRules.photoBox(photo, pageW, pageH)
+                sb.append("<image x=\"${num(b[0])}\" y=\"${num(b[1])}\" width=\"${num(b[2] - b[0])}\" height=\"${num(b[3] - b[1])}\" ")
+                sb.append("preserveAspectRatio=\"none\" href=\"data:image/jpeg;base64,")
+                sb.append(java.util.Base64.getEncoder().encodeToString(photo.jpeg)).append("\"/>\n")
+            }
             for (i in indices) {
                 val s = page.strokes[i]
                 if (s.points.isEmpty()) continue
@@ -110,6 +121,13 @@ object InkSvg {
                 }
                 val alpha = toolAlpha * ((argb ushr 24) / 255f) * s.opacity.coerceIn(0f, 1f)
                 val pts = if (s.points.size == 1) s.points + s.points else s.points
+                if (s.filled && pts.size >= 3) {
+                    sb.append("<polygon points=\"")
+                    pts.forEachIndexed { k, p -> if (k > 0) sb.append(' '); sb.append(num(p.x)).append(',').append(num(p.y)) }
+                    sb.append("\" fill=\"${colour(argb)}\" stroke=\"none\"")
+                    if (alpha < 1f) sb.append(" fill-opacity=\"${num(alpha)}\"")
+                    sb.append("/>\n")
+                }
                 sb.append("<polyline points=\"")
                 pts.forEachIndexed { k, p -> if (k > 0) sb.append(' '); sb.append(num(p.x)).append(',').append(num(p.y)) }
                 sb.append("\" stroke=\"${colour(argb)}\" stroke-width=\"${num(s.size)}\"")

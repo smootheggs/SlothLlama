@@ -5,11 +5,16 @@ import android.graphics.Canvas
 import android.graphics.DashPathEffect
 import android.graphics.Matrix
 import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.RectF
 import android.graphics.Typeface
 import androidx.ink.rendering.android.canvas.CanvasStrokeRenderer
 import app.localmind.assistant.domain.ink.InkColour
 import app.localmind.assistant.domain.ink.InkDoc
+import app.localmind.assistant.domain.ink.InkLayer
 import app.localmind.assistant.domain.ink.InkPage
+import app.localmind.assistant.domain.ink.InkPhoto
+import app.localmind.assistant.domain.ink.InkStroke
 import app.localmind.assistant.domain.ink.InkRules
 import app.localmind.assistant.domain.ink.InkTemplate
 import app.localmind.assistant.domain.ink.InkTemplates
@@ -30,22 +35,52 @@ import kotlin.math.roundToInt
 object InkPainter {
     // Pages are drawn on the screen and, for pictures, on other threads at once: each drawing
     // makes its own paints, and only the laid-out marks are shared.
-    private val marks = HashMap<InkTemplate, List<TemplateMark>>()
+    private val marks = HashMap<Triple<InkTemplate, Float, Float>, List<TemplateMark>>()
 
     /**
      * The paper, filling the page, and its printed lines; [canvas] is in page units, and
      * [pxPerUnit] is how many screen pixels a unit is (so a line is never thinner than a pixel).
      */
-    fun drawPaper(canvas: Canvas, paperArgb: Int, page: InkPage, dark: Boolean, pxPerUnit: Float) {
-        canvas.drawRect(0f, 0f, InkRules.PAGE_W, InkRules.PAGE_H, Paint().apply { color = paperArgb })
-        drawTemplate(canvas, InkTemplate.of(page.template), dark, pxPerUnit)
+    fun drawPaper(
+        canvas: Canvas, paperArgb: Int, page: InkPage, dark: Boolean, pxPerUnit: Float,
+        w: Float = InkRules.width(page), h: Float = InkRules.height(page)
+    ) {
+        canvas.drawRect(0f, 0f, w, h, Paint().apply { color = paperArgb })
+        drawTemplate(canvas, InkTemplate.of(page.template), dark, pxPerUnit, w, h)
         page.trace?.let { drawTrace(canvas, it, dark, pxPerUnit) }
     }
 
-    /** (2.22) [template]'s lines, coloured for light or [dark] paper. */
-    fun drawTemplate(canvas: Canvas, template: InkTemplate, dark: Boolean, pxPerUnit: Float) {
+    /** (2.22) [template]'s lines, coloured for light or [dark] paper; (2.76) on a page [w] × [h]. */
+    fun drawTemplate(canvas: Canvas, template: InkTemplate, dark: Boolean, pxPerUnit: Float, w: Float = InkRules.PAGE_W, h: Float = InkRules.PAGE_H) {
         if (template == InkTemplate.BLANK) return
-        drawMarks(canvas, synchronized(marks) { marks.getOrPut(template) { InkTemplates.marks(template) } }, dark, pxPerUnit)
+        val key = Triple(template, w, h)
+        drawMarks(canvas, synchronized(marks) {
+            // A long page's height changes as it grows: only the sizes in use are kept.
+            if (marks.size > 32) marks.clear()
+            marks.getOrPut(key) { InkTemplates.marks(template, w, h) }
+        }, dark, pxPerUnit)
+    }
+
+    /**
+     * (2.76) A photo layer's picture, fitted to the page; drawn inside its layer's opacity. Nothing
+     * when it can't be decoded.
+     */
+    fun drawPhoto(canvas: Canvas, layer: InkLayer, photos: List<InkPhoto>, pageW: Float, pageH: Float) {
+        val photo = layer.photo?.let { id -> photos.firstOrNull { it.id == id } } ?: return
+        val bitmap = InkPhotos.bitmap(photo) ?: return
+        val b = InkRules.photoBox(photo, pageW, pageH)
+        canvas.drawBitmap(bitmap, null, RectF(b[0], b[1], b[2], b[3]), Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG))
+    }
+
+    /** (2.76) A filled shape's inside, in its colour and see-through (its line is drawn over it as usual). */
+    fun drawFill(canvas: Canvas, s: InkStroke, dark: Boolean) {
+        if (!s.filled || s.points.size < 3) return
+        val path = Path()
+        s.points.forEachIndexed { i, p -> if (i == 0) path.moveTo(p.x, p.y) else path.lineTo(p.x, p.y) }
+        path.close()
+        val argb = if (s.argb != 0) s.argb else InkRules.inkArgb(s.colour, dark)
+        val alpha = ((argb ushr 24) * s.opacity.coerceIn(0f, 1f)).roundToInt().coerceIn(0, 255)
+        canvas.drawPath(path, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL; color = (argb and 0xFFFFFF) or (alpha shl 24) })
     }
 
     /**
@@ -165,8 +200,10 @@ object InkPainter {
     fun picture(doc: InkDoc, index: Int, widthPx: Int, forReading: Boolean = false, clear: Boolean = false): Bitmap? {
         val page = doc.pages.getOrNull(index) ?: return null
         val w = widthPx.coerceIn(64, 4000)
-        val scale = w / InkRules.PAGE_W
-        val h = (InkRules.PAGE_H * scale).toInt().coerceAtLeast(1)
+        val pageW = InkRules.width(page)
+        val pageH = InkRules.height(page)
+        val scale = w / pageW
+        val h = (pageH * scale).toInt().coerceAtLeast(1)
         val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         val m = Matrix().apply { setScale(scale, scale) }
@@ -177,14 +214,18 @@ object InkPainter {
             forReading -> canvas.drawColor(WHITE)
             // (2.73) See-through: no paper or printed lines, only the writing (inked for this paper).
             clear -> Unit
-            else -> drawPaper(canvas, paperArgb, page, dark, scale)
+            else -> drawPaper(canvas, paperArgb, page, dark, scale, pageW, pageH)
         }
         val renderer = CanvasStrokeRenderer.create()
         // (2.72) Layer by layer; for reading, every shown layer in plain black, as one.
-        forEachLayer(canvas, page, faded = !forReading) { i ->
+        forEachLayer(canvas, page, faded = !forReading, onLayer = { layer ->
+            // (2.76) A photo is left out of what's read: only the writing.
+            if (!forReading) drawPhoto(canvas, layer, doc.photos, pageW, pageH)
+        }) { i ->
             val s = page.strokes[i]
             if (forReading && s.tool == InkTool.HIGHLIGHTER) return@forEachLayer
             val drawn = if (forReading) s.copy(colour = InkColour.INK, argb = 0, opacity = 1f) else s
+            if (!forReading) drawFill(canvas, drawn, dark)
             val ink = InkBrushes.toInk(drawn, dark) ?: return@forEachLayer
             runCatching { renderer.draw(canvas, ink, m) }
         }
@@ -196,11 +237,13 @@ object InkPainter {
      * layer's opacity when [faded] (drawn as one, so a layer's own strokes don't darken where
      * they cross).
      */
-    inline fun forEachLayer(canvas: Canvas, page: InkPage, faded: Boolean = true, draw: (Int) -> Unit) {
+    inline fun forEachLayer(canvas: Canvas, page: InkPage, faded: Boolean = true, onLayer: (InkLayer) -> Unit = {}, draw: (Int) -> Unit) {
         for ((layer, indices) in InkRules.layered(page)) {
-            if (indices.isEmpty() || (faded && layer.opacity <= 0f)) continue
+            // (2.76) A photo layer is drawn even with no strokes on it.
+            if ((indices.isEmpty() && layer.photo == null) || (faded && layer.opacity <= 0f)) continue
             val see = faded && layer.opacity < 1f
             if (see) canvas.saveLayerAlpha(null, (layer.opacity * 255).roundToInt())
+            onLayer(layer)
             for (i in indices) draw(i)
             if (see) canvas.restore()
         }

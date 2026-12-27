@@ -50,6 +50,31 @@ enum class InkColour(val label: String, val onLight: Int, val onDark: Int) {
     PURPLE("Purple", 0xFF6B4BA8.toInt(), 0xFFC7A8F0.toInt())
 }
 
+/**
+ * (2.76) A page's shape, in page units: A4 upright (as every page was before), A4 sideways,
+ * square, or long: A4's width, growing down as you write, up to [InkRules.LONG_MAX].
+ */
+enum class PageSize(val label: String, val w: Float, val h: Float, val grows: Boolean = false) {
+    A4("A4 upright", 1000f, 1414f),
+    A4_SIDEWAYS("A4 sideways", 1414f, 1000f),
+    SQUARE("Square", 1000f, 1000f),
+    LONG("Long (grows)", 1000f, 1414f, grows = true);
+
+    companion object {
+        fun of(name: String?): PageSize = entries.firstOrNull { it.name == name } ?: A4
+    }
+}
+
+/**
+ * (2.76) A picture to trace over, kept in the note itself (so backups, your other devices and a
+ * sent note carry it): JPEG, at most [InkRules.MAX_PHOTO_SIDE] on its longer side. A photo layer
+ * ([InkLayer.photo]) shows it, fitted to the page.
+ */
+class InkPhoto(val id: String, val width: Int, val height: Int, val jpeg: ByteArray) {
+    override fun equals(other: Any?) = other is InkPhoto && other.id == id && other.width == width && other.height == height && other.jpeg.contentEquals(jpeg)
+    override fun hashCode() = 31 * id.hashCode() + jpeg.size
+}
+
 /** How thick the line is, against each tool's own width. */
 enum class InkSize(val label: String, val scale: Float) { FINE("Fine", 0.6f), MEDIUM("Medium", 1f), BOLD("Bold", 1.8f) }
 
@@ -79,7 +104,9 @@ data class InkStroke(
     val points: List<InkPoint>,
     val layer: String = InkRules.BASE_LAYER,
     val opacity: Float = 1f,
-    val argb: Int = 0
+    val argb: Int = 0,
+    /** (2.76) A closed shape (a box or an oval) filled with its colour, not only outlined. */
+    val filled: Boolean = false
 )
 
 /**
@@ -91,7 +118,9 @@ data class InkLayer(
     val name: String,
     val visible: Boolean = true,
     val locked: Boolean = false,
-    val opacity: Float = 1f
+    val opacity: Float = 1f,
+    /** (2.76) The [InkPhoto.id] this layer shows under its strokes, or null. */
+    val photo: String? = null
 )
 
 /**
@@ -104,7 +133,9 @@ data class InkPage(
     val template: String = InkRules.BLANK,
     val trace: TraceSheet? = null,
     /** (2.72) Bottom first. Never empty: a page made before layers has the one [InkRules.BASE_LAYER]. */
-    val layers: List<InkLayer> = listOf(InkRules.baseLayer())
+    val layers: List<InkLayer> = listOf(InkRules.baseLayer()),
+    /** (2.76) Its shape; every page before 2.76 is A4 upright. */
+    val size: PageSize = PageSize.A4
 )
 
 /** A handwritten note's pages. */
@@ -115,9 +146,11 @@ data class InkDoc(
     /** The colour when [paper] is [Paper.MORE]. */
     val paperArgb: Int = 0,
     val createdAt: Long = 0,
-    val updatedAt: Long = createdAt
+    val updatedAt: Long = createdAt,
+    /** (2.76) The pictures its photo layers show. */
+    val photos: List<InkPhoto> = emptyList()
 ) {
-    val isBlank: Boolean get() = pages.all { it.strokes.isEmpty() }
+    val isBlank: Boolean get() = pages.all { p -> p.strokes.isEmpty() && p.layers.none { it.photo != null } }
 }
 
 object InkRules {
@@ -178,7 +211,78 @@ object InkRules {
     /** The colour a tool starts with: yellow for the highlighter, ink for the rest. */
     fun defaultColour(tool: InkTool): InkColour = if (tool == InkTool.HIGHLIGHTER) InkColour.YELLOW else InkColour.INK
 
-    fun newPage(id: String, template: String = BLANK) = InkPage(id, emptyList(), template)
+    fun newPage(id: String, template: String = BLANK, size: PageSize = PageSize.A4) = InkPage(id, emptyList(), template, size = size)
+
+    // --- (2.76) page sizes ------------------------------------------------------------------------
+
+    /** A long page's most: positions past this aren't kept in the file. */
+    const val LONG_MAX = 3000f
+    /** Room a long page keeps below the lowest writing, and the steps it grows in. */
+    const val LONG_ROOM = 500f
+    private const val LONG_STEP = 100f
+
+    fun width(page: InkPage): Float = page.size.w
+
+    /** A long page is as tall as its writing needs (with room below), never shorter than A4. */
+    fun height(page: InkPage): Float {
+        if (!page.size.grows) return page.size.h
+        val lowest = page.strokes.maxOfOrNull { s -> s.points.maxOfOrNull { it.y } ?: 0f } ?: 0f
+        val need = kotlin.math.ceil((lowest + LONG_ROOM) / LONG_STEP) * LONG_STEP
+        return need.coerceIn(page.size.h, LONG_MAX)
+    }
+
+    /** True when a page holds nothing yet, so its size can still change. */
+    fun isEmpty(page: InkPage): Boolean = page.strokes.isEmpty() && page.layers.none { it.photo != null }
+
+    /** [page] in [size], when it's empty and not a trace sheet (which is laid out for A4). */
+    fun resize(page: InkPage, size: PageSize): InkPage = if (isEmpty(page) && page.trace == null) page.copy(size = size) else page
+
+    // --- (2.76) photos ----------------------------------------------------------------------------
+
+    const val MAX_PHOTOS = 12
+    const val MAX_PHOTO_SIDE = 2048
+    const val MAX_PHOTO_BYTES = 3 * 1024 * 1024
+    /** All of a note's photos together: room left in its file for the writing. */
+    const val MAX_PHOTOS_TOTAL = 10 * 1024 * 1024
+
+    /** Where a photo goes on a page: as large as fits, kept in shape, centred. Left, top, right, bottom. */
+    fun photoBox(photo: InkPhoto, pageW: Float, pageH: Float): FloatArray {
+        if (photo.width <= 0 || photo.height <= 0) return floatArrayOf(0f, 0f, pageW, pageH)
+        val k = minOf(pageW / photo.width, pageH / photo.height)
+        val w = photo.width * k
+        val h = photo.height * k
+        val l = (pageW - w) / 2
+        val t = (pageH - h) / 2
+        return floatArrayOf(l, t, l + w, t + h)
+    }
+
+    /** True when [doc] has room for another photo of [bytes]. */
+    fun roomForPhoto(doc: InkDoc, bytes: Int): Boolean =
+        doc.photos.size < MAX_PHOTOS && bytes <= MAX_PHOTO_BYTES && doc.photos.sumOf { it.jpeg.size } + bytes <= MAX_PHOTOS_TOTAL
+
+    /**
+     * [photo] added to [doc] and shown on page [index] as a new photo layer at the bottom, locked
+     * and half see-through, so it's there to trace over. Unchanged when there's no room.
+     */
+    fun addPhoto(doc: InkDoc, index: Int, photo: InkPhoto, layerId: String, now: Long): InkDoc {
+        val page = doc.pages.getOrNull(index) ?: return doc
+        if (page.layers.size >= MAX_LAYERS || !roomForPhoto(doc, photo.jpeg.size) || validId(photo.id) == null || validId(layerId) == null) return doc
+        if (doc.photos.any { it.id == photo.id } || page.layers.any { it.id == layerId }) return doc
+        val layer = InkLayer(layerId, "Photo", visible = true, locked = true, opacity = 0.5f, photo = photo.id)
+        val withLayer = changePage(doc, index, now) { it.copy(layers = listOf(layer) + it.layers) }
+        return withLayer.copy(photos = doc.photos + photo)
+    }
+
+    /** Only the photos some layer still shows. */
+    fun usedPhotos(doc: InkDoc): List<InkPhoto> {
+        val used = doc.pages.flatMapTo(HashSet()) { p -> p.layers.mapNotNull { it.photo } }
+        return doc.photos.filter { it.id in used }
+    }
+
+    /** (2.76) True when the note needs version 3 of the file: a page not A4 upright, a photo, or a filled shape. */
+    fun usesV3(doc: InkDoc): Boolean = doc.pages.any { p ->
+        p.size != PageSize.A4 || p.layers.any { it.photo != null } || p.strokes.any { it.filled }
+    }
 
     // --- (2.72) layers ---------------------------------------------------------------------------
 
@@ -263,6 +367,8 @@ object InkRules {
         val i = page.layers.indexOfFirst { it.id == id }
         if (i <= 0) return page
         val upper = page.layers[i]
+        // (2.76) A photo can't be merged into another layer's strokes: it would be lost.
+        if (upper.photo != null) return page
         val lower = page.layers[i - 1]
         val ratio = if (lower.opacity <= 0f) 1f else upper.opacity / lower.opacity
         // Strokes moved down go after the lower layer's own, so they're still drawn above them.
@@ -281,11 +387,13 @@ object InkRules {
     }
 
     /** A blank page added after [after], or at the end; none past [MAX_PAGES]. */
-    fun addPage(doc: InkDoc, after: Int, pageId: String, now: Long): InkDoc {
+    fun addPage(doc: InkDoc, after: Int, pageId: String, now: Long, size: PageSize? = null): InkDoc {
         if (doc.pages.size >= MAX_PAGES) return doc
         val at = (after + 1).coerceIn(0, doc.pages.size)
         val template = doc.pages.getOrNull(after)?.template ?: BLANK
-        return doc.copy(pages = doc.pages.toMutableList().apply { add(at, newPage(pageId, template)) }, updatedAt = now)
+        // (2.76) In the size you chose last, or the page's before it.
+        val shape = size ?: doc.pages.getOrNull(after)?.takeIf { it.trace == null }?.size ?: PageSize.A4
+        return doc.copy(pages = doc.pages.toMutableList().apply { add(at, newPage(pageId, template, shape)) }, updatedAt = now)
     }
 
     /**

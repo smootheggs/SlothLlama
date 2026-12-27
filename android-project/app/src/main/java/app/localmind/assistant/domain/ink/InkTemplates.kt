@@ -57,13 +57,20 @@ enum class InkTemplate(val id: String, val label: String, val group: TemplateGro
 
 /** (2.22) The marks each template prints, laid out on the page. */
 object InkTemplates {
-    private const val W = InkRules.PAGE_W
-    private const val H = InkRules.PAGE_H
     /** The edge every template keeps clear. */
     const val MARGIN = 60f
     /** The side of a practice square (8 to a row). */
     const val CELL = 110f
 
+    /** [t]'s marks on an A4 upright page, or (2.76) on a page [w] × [h]. */
+    fun marks(t: InkTemplate, w: Float = InkRules.PAGE_W, h: Float = InkRules.PAGE_H): List<TemplateMark> = Sheet(w, h).marks(t)
+
+    /** Practice squares, 8 to a row from [top] on an A4 page: the outline in red, the guides faint and dashed. */
+    fun squares(t: InkTemplate, top: Float, rows: Int = Int.MAX_VALUE, gap: Float = 16f): List<TemplateMark> =
+        Sheet(InkRules.PAGE_W, InkRules.PAGE_H).squares(t, top, rows, gap)
+
+    /** (2.76) The layouts, for a page [W] wide and [H] tall. */
+    private class Sheet(private val W: Float, private val H: Float) {
     fun marks(t: InkTemplate): List<TemplateMark> = when (t) {
         InkTemplate.BLANK -> emptyList()
         InkTemplate.LINED -> lined()
@@ -201,7 +208,6 @@ object InkTemplates {
         }
     }
 
-    /** Practice squares, 8 to a row from [top]: the outline in red, the guides faint and dashed. */
     fun squares(t: InkTemplate, top: Float, rows: Int = Int.MAX_VALUE, gap: Float = 16f): List<TemplateMark> = buildList {
         val cols = ((W - 2 * MARGIN) / CELL).toInt()
         val left0 = (W - cols * CELL) / 2
@@ -212,6 +218,36 @@ object InkTemplates {
             y += CELL + gap
             row++
         }
+    }
+
+    /** Four-line groups for pinyin or jyutping: the middle band where most letters sit. */
+    private fun pinyin(): List<TemplateMark> = buildList {
+        val band = 18f
+        var top = 120f
+        while (top + 3 * band < H - MARGIN) {
+            add(TemplateMark.Line(MARGIN, top, W - MARGIN, top, MarkWeight.LINE))
+            add(TemplateMark.Line(MARGIN, top + band, W - MARGIN, top + band, MarkWeight.FAINT, dashed = true))
+            add(TemplateMark.Line(MARGIN, top + 2 * band, W - MARGIN, top + 2 * band, MarkWeight.FAINT, dashed = true))
+            add(TemplateMark.Line(MARGIN, top + 3 * band, W - MARGIN, top + 3 * band, MarkWeight.LINE))
+            top += 3 * band + 44f
+        }
+    }
+
+    /** Genkō yōshi: columns of squares read top to bottom, a narrow gap between columns, in green. */
+    private fun genko(): List<TemplateMark> = buildList {
+        val cell = 44f
+        val gutter = 10f
+        val rows = ((H - 2 * MARGIN - 40f) / cell).toInt().coerceAtMost(20)
+        val cols = ((W - 2 * MARGIN + gutter) / (cell + gutter)).toInt()
+        val width = cols * (cell + gutter) - gutter
+        val left0 = (W - width) / 2
+        val top = (H - rows * cell) / 2
+        for (c in 0 until cols) {
+            val left = left0 + c * (cell + gutter)
+            add(TemplateMark.Rect(left, top, left + cell, top + rows * cell, MarkWeight.ALT))
+            for (r in 1 until rows) add(TemplateMark.Line(left, top + r * cell, left + cell, top + r * cell, MarkWeight.ALT_FAINT))
+        }
+    }
     }
 
     /** One practice square at ([left], [top]), [size] wide, with [t]'s guides. */
@@ -244,35 +280,6 @@ object InkTemplates {
                 }
             }
             else -> Unit
-        }
-    }
-
-    /** Four-line groups for pinyin or jyutping: the middle band where most letters sit. */
-    private fun pinyin(): List<TemplateMark> = buildList {
-        val band = 18f
-        var top = 120f
-        while (top + 3 * band < H - MARGIN) {
-            add(TemplateMark.Line(MARGIN, top, W - MARGIN, top, MarkWeight.LINE))
-            add(TemplateMark.Line(MARGIN, top + band, W - MARGIN, top + band, MarkWeight.FAINT, dashed = true))
-            add(TemplateMark.Line(MARGIN, top + 2 * band, W - MARGIN, top + 2 * band, MarkWeight.FAINT, dashed = true))
-            add(TemplateMark.Line(MARGIN, top + 3 * band, W - MARGIN, top + 3 * band, MarkWeight.LINE))
-            top += 3 * band + 44f
-        }
-    }
-
-    /** Genkō yōshi: columns of squares read top to bottom, a narrow gap between columns, in green. */
-    private fun genko(): List<TemplateMark> = buildList {
-        val cell = 44f
-        val gutter = 10f
-        val rows = ((H - 2 * MARGIN - 40f) / cell).toInt().coerceAtMost(20)
-        val cols = ((W - 2 * MARGIN + gutter) / (cell + gutter)).toInt()
-        val width = cols * (cell + gutter) - gutter
-        val left0 = (W - width) / 2
-        val top = (H - rows * cell) / 2
-        for (c in 0 until cols) {
-            val left = left0 + c * (cell + gutter)
-            add(TemplateMark.Rect(left, top, left + cell, top + rows * cell, MarkWeight.ALT))
-            for (r in 1 until rows) add(TemplateMark.Line(left, top + r * cell, left + cell, top + r * cell, MarkWeight.ALT_FAINT))
         }
     }
 }
