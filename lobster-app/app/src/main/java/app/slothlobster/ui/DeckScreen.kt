@@ -294,7 +294,9 @@ private fun TileView(t: DeckTile, modifier: Modifier) {
         modifier
             .heightIn(min = 104.dp)
             .clip(shape)
-            .border(1.dp, Sea.Border, shape)
+            // (1.46.2) A tile with something new (a catch brought back, a watch that changed) has a
+            // faint coral edge as well as its coral number, as a lit tile in SlothLlama.
+            .border(1.dp, if (t.tone == Tone.CORAL) Sea.Coral.copy(alpha = 0.55f) else Sea.Border, shape)
             .clickable(role = Role.Button, onClick = t.onClick)
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp)

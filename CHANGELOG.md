@@ -244,6 +244,11 @@ newest five releases of each app).
 - **The notepad on a phone**: the tools fold into one button (the tool in hand ▾) that opens
   them in a row, in the bubble's Write tab too; the ink dot has a lighter ring so black ink shows.
 
+## SlothLobster 1.46.2 — 2026-12-27
+
+- **A Deck tile with something new has a faint coral edge** (a catch brought back today, a watch
+  that changed), as a lit tile does in SlothLlama.
+
 ## SlothLobster 1.46.1 — 2026-12-27
 
 **If it stops, the next start says why**

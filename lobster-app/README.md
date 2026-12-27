@@ -242,7 +242,8 @@ New in 1.3:
   engines answering), the job in hand with Send now, and what's coming up. (1.46) The numbers are
   four across only when each gets 180 dp, else two by two; an order's line names its kind once
   (`core/OrderLine`: "Sports: nba", not "Sports · Sports: nba"; tested in OrderLineTests); the
-  status dot is grey when awake, coral while diving (`StatusDot(busy)`), faint otherwise.
+  status dot is grey when awake, coral while diving (`StatusDot(busy)`), faint otherwise. (1.46.2)
+  A coral tile (something new) has a faint coral edge.
 - **Better pages for research**: every search's results are weighed together; original sources
   (public bodies, universities, journals, documentation, established news) come first, answer
   farms, paywalled document sites and index pages last, one page per site.
