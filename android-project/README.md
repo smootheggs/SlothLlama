@@ -1008,6 +1008,20 @@ Each test starts the whole app, so these tests run with 3 GB and a fresh JVM eve
   - inside), each Chinese or Japanese character one (`Words`). In backups (`writing`): a project
   in both keeps the copy changed last, and the other's extra documents go to its trash.
   Private (out of the model and the library) by default. Tested in WritingUnitTests.
+  (2.75) **Targets** (`Targets`, `Pace`): the project's words, date and writing days give the
+  daily pace (writing days from today to the date, both included); a **session** (`Session`, one
+  local calendar day) adds up the change in each saved document's words, so cuts count, Draft
+  only unless you choose. Its goal is set as the day begins and follows a change of targets.
+  **Find** (`Find`): literal text (no regular expressions, so nothing typed can make it slow),
+  case and whole-word options, up to 5,000 matches; Replace all snapshots each document first.
+  **Snapshots** (`Snapshots`, `snaps/<document>/index.json` and one .md each, written whole;
+  ids checked on reading): up to 50 a document, the oldest automatic ones let go first; one is
+  taken before Replace all, before a document is emptied and before one is put back; in backups,
+  merged by id. **Export** (`Compile`): the Draft in binder order, or one document, to a file
+  through the system's file picker (no permission needed); file names are made from the title's
+  letters and digits only. Saves are taken in the order they were asked for (`WritingStore`), so
+  a slow earlier save can't land after a later one. **Focus mode** keeps the cursor's line near
+  the middle; the editor scrolls itself to keep the cursor in view. Tested in WritingToolsUnitTests.
   (2.21) **Handwritten notes** (`ui/ink`). A note can be written by hand: Notes' pen button, or
   the bubble's **Write** tab (Write replaces Tones in the default tabs). A page is 1,000 × 1,414
   units (A4's shape) whatever the screen; the screen fits its width and zooms to 5×. The page is

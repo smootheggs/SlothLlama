@@ -4,6 +4,33 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 2.75.0 — 2026-12-26
+
+**Writing, part 2: targets, snapshots, find and replace, focus mode, export**
+
+- **Targets** (⋯ › Targets): words for the project, a date if you like, and the days you
+  write; it works out the pace ("500 words a day to reach 80,000 by 1 June: 56,040 to go over 112
+  writing days, 5 a week"). **Today's session** uses that pace or a number of your own, and runs
+  midnight to midnight; cutting counts as well as adding. Each document can have its own target
+  (in its inspector), shown in the binder as 412/1,000. Draft only by default, and an optional
+  quiet note when you reach today's goal.
+- **Find and replace** (the magnifier): across the whole project or this document, match case,
+  whole words. It lists the documents with matches and how many; tap one to go there. Matches
+  are highlighted, the one you're on more strongly. Replace, Next, and **Replace all**, which
+  takes a snapshot of each document first. What you type is looked for as typed: no patterns.
+- **Focus mode** (⛶): just the page, the line you're writing kept near the middle (typewriter
+  scrolling), the word count faint at the foot. A tap at the top, or Back, brings everything back.
+  Out of focus mode, the editor now keeps the line you're on in view as you type.
+- **Snapshots** (⋯ › Snapshots, or the inspector): a document's text kept as it was, with a name.
+  Look at one, copy from it, or put it back (what's there now becomes a snapshot first). One is
+  taken for you before Replace all and before a document is emptied. Up to 50 a document; past
+  that the oldest taken for you go first. Copying from a private project marks the text
+  sensitive, so Android keeps it out of the clipboard preview. Snapshots are in backups.
+- **Export** (⋯ › Export and settings): the Draft as one file, or the open document, as Markdown or
+  plain text, titles as headings and ✻ between documents if you like, marks left out of plain
+  text if you like. To a file you pick; Notes and Research never go in.
+- On a phone, ⋯ › This document opens the inspector.
+
 ## SlothLlama 2.74.0 — 2026-12-26
 
 **Writing: somewhere for long drafts**

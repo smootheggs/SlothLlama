@@ -1,6 +1,7 @@
 package app.localmind.assistant.data.write
 
 import android.content.Context
+import android.net.Uri
 import android.util.Log
 import app.localmind.assistant.data.files.Durable
 import app.localmind.assistant.data.files.readAtMost
@@ -8,6 +9,8 @@ import app.localmind.assistant.domain.write.Binder
 import app.localmind.assistant.domain.write.BinderNode
 import app.localmind.assistant.domain.write.Project
 import app.localmind.assistant.domain.write.Shape
+import app.localmind.assistant.domain.write.Snap
+import app.localmind.assistant.domain.write.Snapshots
 import app.localmind.assistant.domain.write.Trashed
 import app.localmind.assistant.domain.write.Words
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -25,8 +28,10 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 import java.io.File
+import java.time.LocalDate
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicLong
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -35,10 +40,12 @@ import javax.inject.Singleton
  * [Binder.encode]) and docs/<document>.md (each document's Markdown), every file written whole
  * (Durable: written aside, synced, then renamed), so a crash leaves the last good copy. A deleted
  * project is kept, hidden, for [Binder.TRASH_DAYS]; so is a deleted item inside one. In backups.
+ * (2.75) A document's snapshots: snaps/<document>/index.json and one .md each.
  */
 @Singleton
 class WritingStore @Inject constructor(@ApplicationContext context: Context) {
     private val root = File(context.filesDir, "writing")
+    private val resolver = context.contentResolver
     private val lock = Mutex()
     private val json = Json { ignoreUnknownKeys = true }
 
@@ -55,6 +62,18 @@ class WritingStore @Inject constructor(@ApplicationContext context: Context) {
         return File(File(dir, DOCS), "$d.md")
     }
 
+    private fun snapDir(project: String, doc: String): File? {
+        val dir = dirOf(project) ?: return null
+        val d = Binder.validId(doc) ?: return null
+        return File(File(dir, SNAPS), d)
+    }
+
+    /** A document's file and its snapshots, gone with it. */
+    private fun forget(project: String, doc: String) {
+        docFile(project, doc)?.delete()
+        snapDir(project, doc)?.deleteRecursively()
+    }
+
     /** Reads the projects once; projects deleted long enough ago, and old trash, are cleared. */
     suspend fun load() = withContext(Dispatchers.IO) {
         lock.withLock {
@@ -68,7 +87,7 @@ class WritingStore @Inject constructor(@ApplicationContext context: Context) {
                 }
                 val (kept, gone) = Binder.purge(p, now)
                 if (gone.isNotEmpty()) {
-                    gone.forEach { id -> docFile(p.id, id)?.delete() }
+                    gone.forEach { id -> forget(p.id, id) }
                     write(kept)
                 }
                 kept
@@ -131,8 +150,9 @@ class WritingStore @Inject constructor(@ApplicationContext context: Context) {
     fun saveLater(project: String, doc: String, text: String) {
         val key = "$project/$doc"
         pending[key] = text
+        val turn = order.incrementAndGet()
         scope.launch {
-            runCatching { saveText(project, doc, text) }.onFailure { Log.w(TAG, "A document couldn't be saved", it) }
+            runCatching { saveText(project, doc, text, turn) }.onFailure { Log.w(TAG, "A document couldn't be saved", it) }
             pending.remove(key, text)
         }
     }
@@ -145,21 +165,105 @@ class WritingStore @Inject constructor(@ApplicationContext context: Context) {
         f.inputStream().use { it.readAtMost(MAX_DOC_BYTES) }?.toString(Charsets.UTF_8) ?: error("This document is too big to open here.")
     }
 
-    /** A document's text kept, and its word count and time in the binder. */
-    suspend fun saveText(project: String, doc: String, text: String): Project? = withContext(Dispatchers.IO) {
-        val bytes = text.toByteArray(Charsets.UTF_8)
-        require(bytes.size <= MAX_DOC_BYTES) { "The document is over ${MAX_DOC_BYTES / 1024 / 1024} MB" }
-        val f = docFile(project, doc) ?: return@withContext null
-        lock.withLock {
-            val p = get(project) ?: return@withLock null
-            if (Binder.find(p, doc)?.isDocument != true) return@withLock null
-            f.parentFile?.mkdirs()
-            Durable.write(f, bytes)
-            val next = Binder.saved(p, doc, Words.count(text), System.currentTimeMillis())
-            write(next)
-            put(next)
-            next
+    /** Each save's place in line, taken when it's asked for, so a slower older save can't land last. */
+    private val order = AtomicLong()
+    private val lastSaved = HashMap<String, Long>()
+
+    /**
+     * A document's text kept, and its word count and time in the binder (and today's session).
+     * A document about to be emptied gets a snapshot of what it held first.
+     */
+    suspend fun saveText(project: String, doc: String, text: String): Project? = saveText(project, doc, text, order.incrementAndGet())
+
+    private suspend fun saveText(project: String, doc: String, text: String, turn: Long): Project? {
+        return withContext(Dispatchers.IO) {
+            val bytes = text.toByteArray(Charsets.UTF_8)
+            require(bytes.size <= MAX_DOC_BYTES) { "The document is over ${MAX_DOC_BYTES / 1024 / 1024} MB" }
+            val f = docFile(project, doc) ?: return@withContext null
+            lock.withLock {
+                val key = "$project/$doc"
+                if ((lastSaved[key] ?: 0) > turn) return@withLock get(project)
+                lastSaved[key] = turn
+                val p = get(project) ?: return@withLock null
+                if (Binder.find(p, doc)?.isDocument != true) return@withLock null
+                if (text.isBlank() && f.isFile) {
+                    val was = runCatching { f.inputStream().use { it.readAtMost(MAX_DOC_BYTES) }?.toString(Charsets.UTF_8) }.getOrNull()
+                    if (!was.isNullOrBlank()) snapLocked(project, doc, was, "before it was emptied", auto = true)
+                }
+                f.parentFile?.mkdirs()
+                Durable.write(f, bytes)
+                val next = Binder.saved(p, doc, Words.count(text), System.currentTimeMillis(), LocalDate.now().toEpochDay())
+                write(next)
+                put(next)
+                next
+            }
         }
+    }
+
+    // --- snapshots ------------------------------------------------------------------------------
+
+    private fun readSnaps(project: String, doc: String): List<Snap> {
+        val f = snapDir(project, doc)?.let { File(it, INDEX) }?.takeIf { it.isFile } ?: return emptyList()
+        val text = runCatching { f.inputStream().use { it.readAtMost(MAX_INDEX) } }.getOrNull()?.toString(Charsets.UTF_8) ?: return emptyList()
+        return Snapshots.decode(text)
+    }
+
+    /** Called with [lock] held: [text] kept as a snapshot of [doc], the oldest let go past the most. */
+    private fun snapLocked(project: String, doc: String, text: String, name: String, auto: Boolean, at: Long = System.currentTimeMillis(), id: String = newId()): Snap? {
+        val dir = snapDir(project, doc) ?: return null
+        val sid = Binder.validId(id) ?: return null
+        dir.mkdirs()
+        val snap = Snap(sid, at, Snapshots.cleanName(name), Words.count(text), auto)
+        Durable.writeText(File(dir, "$sid.md"), text)
+        val (kept, dropped) = Snapshots.add(readSnaps(project, doc), snap)
+        Durable.writeText(File(dir, INDEX), Snapshots.encode(kept))
+        dropped.forEach { File(dir, "${it.id}.md").delete() }
+        return snap
+    }
+
+    /** A document's snapshots, newest first. */
+    suspend fun snapshots(project: String, doc: String): List<Snap> = withContext(Dispatchers.IO) { lock.withLock { readSnaps(project, doc) } }
+
+    suspend fun snapshotText(project: String, doc: String, snap: String): String = withContext(Dispatchers.IO) {
+        val dir = snapDir(project, doc) ?: error("No such document")
+        val id = Binder.validId(snap) ?: error("No such snapshot")
+        val f = File(dir, "$id.md")
+        if (!f.isFile) error("That snapshot has gone.")
+        f.inputStream().use { it.readAtMost(MAX_DOC_BYTES) }?.toString(Charsets.UTF_8) ?: error("That snapshot is too big to open here.")
+    }
+
+    /** [doc]'s text as it is now (saved or waiting), kept as a snapshot named [name]. */
+    suspend fun takeSnapshot(project: String, doc: String, name: String, auto: Boolean = false, text: String? = null): Snap? {
+        val now = text ?: text(project, doc)
+        return withContext(Dispatchers.IO) { lock.withLock { snapLocked(project, doc, now, name, auto) } }
+    }
+
+    /** [snap] put back: what's there now is kept as a snapshot first, so nothing is lost. */
+    suspend fun restoreSnapshot(project: String, doc: String, snap: String, name: String): String {
+        val back = snapshotText(project, doc, snap)
+        val current = text(project, doc)
+        if (current != back) {
+            takeSnapshot(project, doc, "before “${name.ifBlank { "a snapshot" }}” was put back", auto = true, text = current)
+            saveText(project, doc, back)
+        }
+        return back
+    }
+
+    suspend fun deleteSnapshot(project: String, doc: String, snap: String) = withContext(Dispatchers.IO) {
+        lock.withLock {
+            val dir = snapDir(project, doc) ?: return@withLock
+            val kept = readSnaps(project, doc).filter { it.id != snap }
+            Durable.writeText(File(dir, INDEX), Snapshots.encode(kept))
+            Binder.validId(snap)?.let { File(dir, "$it.md").delete() }
+        }
+    }
+
+    // --- export ---------------------------------------------------------------------------------
+
+    /** [text] written to a file you picked (the system's file picker gave [uri]). */
+    suspend fun exportTo(uri: Uri, text: String) = withContext(Dispatchers.IO) {
+        val out = resolver.openOutputStream(uri, "wt") ?: error("That file couldn't be opened.")
+        out.use { it.write(text.toByteArray(Charsets.UTF_8)) }
     }
 
     /** Hidden and kept for [Binder.TRASH_DAYS]: "Recently deleted" can bring it back. */
@@ -171,7 +275,7 @@ class WritingStore @Inject constructor(@ApplicationContext context: Context) {
     suspend fun emptyTrash(id: String): Project? = withContext(Dispatchers.IO) {
         lock.withLock {
             val p = get(id) ?: return@withLock null
-            p.trash.flatMap { Binder.documents(it.node) }.forEach { docFile(id, it)?.delete() }
+            p.trash.flatMap { Binder.documents(it.node) }.forEach { forget(id, it) }
             val next = p.copy(trash = emptyList(), updatedAt = System.currentTimeMillis())
             write(next)
             put(next)
@@ -182,13 +286,24 @@ class WritingStore @Inject constructor(@ApplicationContext context: Context) {
     // --- backups --------------------------------------------------------------------------------
 
     @Serializable
-    private data class Saved(val project: String, val docs: Map<String, String> = emptyMap())
+    private data class SavedSnap(val snap: Snap, val text: String)
+
+    /** (2.75) [snaps]: each document's snapshots (older backups have none). */
+    @Serializable
+    private data class Saved(val project: String, val docs: Map<String, String> = emptyMap(), val snaps: Map<String, List<SavedSnap>> = emptyMap())
 
     /** Every project (deleted ones too, until they're cleared) with its documents' text. */
     suspend fun backupText(): String = withContext(Dispatchers.IO) {
         load()
         val saved = _projects.value.map { p ->
-            Saved(Binder.encode(p), Binder.allDocuments(p).associateWith { id -> runCatching { text(p.id, id) }.getOrDefault("") }.filterValues { it.isNotEmpty() })
+            val all = Binder.allDocuments(p)
+            Saved(
+                Binder.encode(p),
+                all.associateWith { id -> runCatching { text(p.id, id) }.getOrDefault("") }.filterValues { it.isNotEmpty() },
+                all.associateWith { id ->
+                    lock.withLock { readSnaps(p.id, id) }.mapNotNull { s -> runCatching { SavedSnap(s, snapshotText(p.id, id, s.id)) }.getOrNull() }
+                }.filterValues { it.isNotEmpty() }
+            )
         }
         json.encodeToString(ListSerializer(Saved.serializer()), saved)
     }
@@ -232,6 +347,19 @@ class WritingStore @Inject constructor(@ApplicationContext context: Context) {
                     put(merged)
                 }
             }
+            // Snapshots join what's here: one already here (by its id) is left as it is.
+            for (s in saved) {
+                val pid = Binder.decode(s.project)?.id ?: continue
+                val p = get(pid) ?: continue
+                val docs = Binder.allDocuments(p)
+                for ((doc, list) in s.snaps) {
+                    if (doc !in docs) continue
+                    val have = readSnaps(pid, doc).map { it.id }.toSet()
+                    list.filter { it.snap.id !in have && it.text.toByteArray(Charsets.UTF_8).size <= MAX_DOC_BYTES }.take(Snapshots.MAX).forEach {
+                        snapLocked(pid, doc, it.text, it.snap.name, it.snap.auto, it.snap.at, it.snap.id)
+                    }
+                }
+            }
         }
         taken
     }
@@ -253,6 +381,9 @@ class WritingStore @Inject constructor(@ApplicationContext context: Context) {
         private const val TAG = "WritingStore"
         private const val PROJECT = "project.json"
         private const val DOCS = "docs"
+        private const val SNAPS = "snaps"
+        private const val INDEX = "index.json"
+        private const val MAX_INDEX = 256 * 1024
         private const val MAX_PROJECT = 4 * 1024 * 1024
         /** A document's most: about 300,000 words. */
         const val MAX_DOC_BYTES = 2 * 1024 * 1024

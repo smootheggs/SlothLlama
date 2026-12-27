@@ -20,7 +20,9 @@ data class BinderNode(
     val words: Int = 0,
     val updatedAt: Long = 0,
     /** A line or two on what it's for (the inspector's "Its notes"). */
-    val synopsis: String = ""
+    val synopsis: String = "",
+    /** (2.75) Words this document is aiming for; 0 for none. */
+    val target: Int = 0
 ) {
     val isFolder: Boolean get() = kind == FOLDER
     val isDocument: Boolean get() = kind == DOC
@@ -51,7 +53,11 @@ data class Project(
     val roots: List<BinderNode>,
     val trash: List<Trashed> = emptyList(),
     /** Set when the whole project is deleted: it's kept, hidden, for [Binder.TRASH_DAYS]. */
-    val deletedAt: Long = 0
+    val deletedAt: Long = 0,
+    /** (2.75) What it's aiming for: words, a date, the days you write, today's goal. */
+    val targets: Targets = Targets(),
+    /** (2.75) Today's writing: the words it changed by and its goal. */
+    val session: Session? = null
 ) {
     val draft: BinderNode get() = roots.first { it.id == Binder.DRAFT }
 }
@@ -230,9 +236,49 @@ object Binder {
     fun setSynopsis(p: Project, id: String, text: String, now: Long): Project =
         map(p, now) { edit(it, id) { n -> n.copy(synopsis = text.take(MAX_SYNOPSIS)) } }
 
-    /** A document's words counted after its text changed. */
-    fun saved(p: Project, id: String, words: Int, now: Long): Project =
-        map(p, now) { edit(it, id) { n -> n.copy(words = words.coerceAtLeast(0), updatedAt = now) } }
+    /** (2.75) A document's own target in words (0 for none). */
+    fun setTarget(p: Project, id: String, words: Int, now: Long): Project {
+        if (find(p, id)?.isDocument != true) return p
+        return map(p, now) { edit(it, id) { n -> n.copy(target = words.coerceIn(0, Pace.MAX_WORDS)) } }
+    }
+
+    /** (2.75) The project's targets, each value kept sensible. */
+    fun setTargets(p: Project, t: Targets, now: Long): Project {
+        val clean = Pace.clean(t)
+        val next = p.copy(targets = clean, updatedAt = now)
+        // Today's goal follows the change (worked out from where the day began).
+        val s = p.session ?: return next
+        val goal = Pace.goal(clean, counted(next) - s.written, s.day)
+        return next.copy(session = s.copy(goal = goal, reached = goal > 0 && s.written >= goal))
+    }
+
+    /** (2.75) The root (Draft, Notes or Research) [id] is under. */
+    fun rootOf(p: Project, id: String): String? = path(p, id).firstOrNull()?.id
+
+    /** (2.75) The words the targets count: the Draft's, or every folder's if you chose so. */
+    fun counted(p: Project): Int = if (p.targets.draftOnly) draftWords(p) else p.roots.sumOf(::words)
+
+    /** (2.75) Today's words (the change since the day began, so cuts count too) and today's goal (0 for none). */
+    data class Today(val written: Int, val goal: Int)
+
+    fun today(p: Project, day: Long): Today {
+        val s = p.session?.takeIf { it.day == day }
+        return Today(s?.written ?: 0, s?.goal ?: Pace.goal(p.targets, counted(p), day))
+    }
+
+    /**
+     * A document's words counted after its text changed, and today's session moved on by the
+     * change when it's in what's counted. A new [day] starts a new session, its goal set then.
+     */
+    fun saved(p: Project, id: String, words: Int, now: Long, day: Long = -1): Project {
+        val before = find(p, id)?.takeIf { it.isDocument }?.words ?: return p
+        val w = words.coerceAtLeast(0)
+        val next = map(p, now) { edit(it, id) { n -> n.copy(words = w, updatedAt = now) } }
+        if (day < 0 || w == before || (p.targets.draftOnly && rootOf(p, id) != DRAFT)) return next
+        val s = p.session?.takeIf { it.day == day } ?: Session(day, 0, Pace.goal(p.targets, counted(p), day))
+        val written = (s.written + w - before).coerceIn(-Pace.MAX_WORDS, Pace.MAX_WORDS)
+        return next.copy(session = s.copy(written = written, reached = s.reached || (s.goal > 0 && written >= s.goal)))
+    }
 
     /** [id] moved [by] places among its folder's items (up is -1). */
     fun move(p: Project, id: String, by: Int, now: Long): Project {
@@ -330,12 +376,16 @@ object Binder {
         if (!p.roots.all { ok(it, 0) } || !p.trash.all { ok(it.node, 1) } || seen.size > MAX_NODES) return null
         fun clean(n: BinderNode): BinderNode = n.copy(
             title = cleanTitle(n.title).ifEmpty { "Untitled" }, words = n.words.coerceAtLeast(0),
-            synopsis = n.synopsis.take(MAX_SYNOPSIS), children = n.children.map(::clean)
+            synopsis = n.synopsis.take(MAX_SYNOPSIS), target = n.target.coerceIn(0, Pace.MAX_WORDS), children = n.children.map(::clean)
         )
         return p.copy(
             title = cleanTitle(p.title).ifEmpty { "Untitled project" },
             roots = p.roots.map(::clean),
-            trash = p.trash.map { it.copy(node = clean(it.node), from = validId(it.from) ?: DRAFT) }
+            trash = p.trash.map { it.copy(node = clean(it.node), from = validId(it.from) ?: DRAFT) },
+            targets = Pace.clean(p.targets),
+            session = p.session?.let { s ->
+                s.copy(written = s.written.coerceIn(-Pace.MAX_WORDS, Pace.MAX_WORDS), goal = s.goal.coerceIn(0, Pace.MAX_WORDS))
+            }
         )
     }
 }

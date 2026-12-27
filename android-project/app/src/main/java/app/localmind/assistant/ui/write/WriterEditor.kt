@@ -5,9 +5,10 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -15,6 +16,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -40,6 +42,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
@@ -58,13 +62,18 @@ import app.localmind.assistant.ui.theme.SlothType
 import kotlin.math.abs
 import app.localmind.assistant.ui.theme.SlothPalette as P
 
-/** The editor's colours and sizes for the marks it styles, from the app's palette and type. */
-private class MarkStyles(val mark: Color, val muted: Color, val code: Color)
+/** The editor's colours for the marks it styles and the matches it shows, from the app's palette. */
+private data class MarkStyles(val mark: Color, val muted: Color, val code: Color, val found: Color, val current: Color)
 
-/** Styles Markdown as it's shown, without changing the text (every offset maps to itself). */
-private class MarkdownStyling(private val s: MarkStyles) : VisualTransformation {
+/**
+ * Styles Markdown as it's shown, without changing the text (every offset maps to itself), and
+ * (2.75) shows find's matches: all of them softly, the one you're on more strongly.
+ */
+private class MarkdownStyling(private val s: MarkStyles, private val found: List<IntRange>, private val current: IntRange?) : VisualTransformation {
     override fun filter(text: AnnotatedString): TransformedText {
         val b = AnnotatedString.Builder(text.text)
+        val n = text.text.length
+        for (r in found) if (r.last < n) b.addStyle(SpanStyle(background = if (r == current) s.current else s.found), r.first, r.last + 1)
         for (span in Markup.spans(text.text)) {
             val style = when (span.kind) {
                 Markup.Kind.H1 -> SpanStyle(fontSize = SlothType.Title.fontSize * 1.25f, fontWeight = FontWeight.SemiBold)
@@ -82,8 +91,8 @@ private class MarkdownStyling(private val s: MarkStyles) : VisualTransformation 
         return TransformedText(b.toAnnotatedString(), OffsetMapping.Identity)
     }
 
-    override fun equals(other: Any?) = other is MarkdownStyling && other.s === s
-    override fun hashCode() = s.hashCode()
+    override fun equals(other: Any?) = other is MarkdownStyling && other.s == s && other.found == found && other.current == current
+    override fun hashCode() = 31 * (31 * s.hashCode() + found.hashCode()) + (current?.hashCode() ?: 0)
 }
 
 private fun TextFieldValue.edit() = Markup.Edit(text, selection.start, selection.end)
@@ -94,12 +103,26 @@ private fun CodeText.Edit.value() = TextFieldValue(text, TextRange(start, end))
 /**
  * (2.74) Writing's editor: plain Markdown, shown styled (headings, quotes, lists, bold, italics),
  * its marks greyed; Enter carries a list on; undo and redo; a bar for the marks the keyboard hides.
- * [focus]: just the text, wider margins, no bar.
+ * [focus]: just the text, wider margins, no bar, and the line you're on kept near the middle
+ * (typewriter scrolling). Otherwise the line you're on is kept in view. (2.75) [found]: find's
+ * matches to show; [current]: the one you're on, selected and scrolled to.
  */
 @Composable
-fun WriterEditor(text: String, onChange: (String) -> Unit, modifier: Modifier = Modifier, focus: Boolean = false, title: String = "Document") {
+fun WriterEditor(
+    text: String,
+    onChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    focus: Boolean = false,
+    title: String = "Document",
+    found: List<IntRange> = emptyList(),
+    current: IntRange? = null
+) {
     var value by remember { mutableStateOf(TextFieldValue(text)) }
     LaunchedEffect(text) { if (text != value.text) value = TextFieldValue(text, TextRange(minOf(value.selection.start, text.length))) }
+    LaunchedEffect(current) {
+        val r = current ?: return@LaunchedEffect
+        if (r.last < value.text.length) value = value.copy(selection = TextRange(r.first, r.last + 1))
+    }
     val history = remember { CodeText.History() }
     var tick by remember { mutableIntStateOf(0) }
 
@@ -113,11 +136,35 @@ fun WriterEditor(text: String, onChange: (String) -> Unit, modifier: Modifier = 
     fun undo() { history.undo(value.history())?.let { value = it.value(); tick++; onChange(it.text) } }
     fun redo() { history.redo(value.history())?.let { value = it.value(); tick++; onChange(it.text) } }
 
-    val styles = MarkStyles(P.Faint, P.Muted, P.CodeText)
-    val styling = remember(styles.mark, styles.muted, styles.code) { MarkdownStyling(styles) }
+    val styles = MarkStyles(P.Faint, P.Muted, P.CodeText, P.AccentSoft, P.Accent.copy(alpha = 0.4f))
+    val styling = remember(styles, found, current) { MarkdownStyling(styles, found, current) }
+    val scroll = rememberScrollState()
+    var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
+    val density = LocalDensity.current
+
     Column(modifier) {
-        // The field scrolls itself, so it keeps the cursor in view as you type.
-        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+            val viewport = constraints.maxHeight
+            val padTop = if (focus) 48.dp else 12.dp
+            // In focus mode the last line can still come up to the middle.
+            val padBottom = if (focus) maxHeight / 2 else 24.dp
+            // The page follows the cursor: kept in view, or near the middle in focus mode.
+            LaunchedEffect(value.selection.end, layout, viewport, focus) {
+                val l = layout ?: return@LaunchedEffect
+                val at = value.selection.end.coerceIn(0, l.layoutInput.text.length)
+                val r = l.getCursorRect(at)
+                val top = with(density) { padTop.toPx() } + r.top
+                val bottom = top + r.height
+                val margin = with(density) { 48.dp.toPx() }
+                val to = when {
+                    focus -> top + r.height / 2 - viewport / 2f
+                    top < scroll.value + margin -> top - margin
+                    bottom > scroll.value + viewport - margin -> bottom - viewport + margin
+                    else -> return@LaunchedEffect
+                }
+                scroll.animateScrollTo(to.toInt().coerceIn(0, scroll.maxValue))
+            }
+            Box(Modifier.fillMaxSize().verticalScroll(scroll), contentAlignment = Alignment.TopCenter) {
             BasicTextField(
                 value = value,
                 onValueChange = { next ->
@@ -141,9 +188,10 @@ fun WriterEditor(text: String, onChange: (String) -> Unit, modifier: Modifier = 
                 textStyle = SlothType.Writing.copy(fontFamily = SlothFonts.Serif, color = P.Text),
                 cursorBrush = SolidColor(P.Accent),
                 visualTransformation = styling,
+                onTextLayout = { layout = it },
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                modifier = Modifier.widthIn(max = if (focus) 680.dp else 760.dp).fillMaxWidth().fillMaxHeight()
-                    .padding(horizontal = if (focus) 28.dp else 20.dp, vertical = if (focus) 48.dp else 12.dp)
+                modifier = Modifier.widthIn(max = if (focus) 680.dp else 760.dp).fillMaxWidth().heightIn(min = maxHeight)
+                    .padding(start = if (focus) 28.dp else 20.dp, end = if (focus) 28.dp else 20.dp, top = padTop, bottom = padBottom)
                     .semantics { contentDescription = title }
                     .onPreviewKeyEvent { e ->
                         if (e.type != KeyEventType.KeyDown || !e.isCtrlPressed) return@onPreviewKeyEvent false
@@ -156,6 +204,7 @@ fun WriterEditor(text: String, onChange: (String) -> Unit, modifier: Modifier = 
                         }
                     }
             )
+            }
         }
         if (!focus) {
             MarkBar(

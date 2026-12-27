@@ -244,8 +244,12 @@ Wed"), **Continue** and **New chat**, **Favourites**, then three pillars and a q
   **Research**. A new project starts from a **shape** (blank, manifesto, non-fiction, novel).
   Documents are **Markdown**, shown styled (the **marks** greyed). The **inspector** shows a
   document's words and **its notes**. **Trash** and **Recently deleted** keep things 30 days.
-  **Private**: kept out of the model and the library. Coming: **targets**, **snapshots**, **focus
-  mode**, **compile**. Say "Writing", "project", "binder"; avoid "Scrivener" in the app.
+  **Private**: kept out of the model and the library. (2.75) **Targets**: the project's words, an
+  optional date and the **writing days** give the **pace**; **today's session** (a calendar day)
+  counts the change in words; a document can have **its target**. **Find and replace** looks for
+  text as typed. **Snapshots**: a document's text kept as it was ("Put it back"). **Focus mode**:
+  only the page. **Export**: the Draft or one document as Markdown or plain text. Coming:
+  **Compile** (Word, EPUB, PDF). Say "Writing", "project", "binder"; avoid "Scrivener" in the app.
 
 - **Library** (1.44): one place for reading. Its tabs: SlothBooks' **Shelf**, **Papers** and
   **Insights**, and **What the llama reads**: the files and offline Wikipedia SlothLlama itself
