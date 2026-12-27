@@ -69,6 +69,25 @@ class FindTests {
         assertEquals(listOf("d2", "d3", "d1", "j2", "j1"), Find.recent(saved()).map { it.id })
     }
 
+    /** (1.46.5) An order and what it brought back are one thing, and so are repeats by name. */
+    @Test fun recentsSayEachThingOnce() {
+        val s = Saved(
+            delivered = listOf(
+                Delivered("p1", "Morning edition", "edition", at = 100, jobId = "e1"),
+                Delivered("p2", "Morning edition", "edition", at = 200, jobId = "e2"),
+                Delivered("c1", "Gold in Asia", "research", at = 150, jobId = "r1")
+            ),
+            jobs = listOf(
+                Job(id = "e2", kind = "brief", text = "Morning edition", createdAt = 190),
+                Job(id = "r1", kind = "research", text = "Gold in Asia", createdAt = 140),
+                Job(id = "r2", kind = "research", text = "Silver demand", createdAt = 160),
+                Job(id = "r3", kind = "research", text = "silver demand", createdAt = 170),
+                Job(id = "f1", kind = "fetch", text = "Silver demand", createdAt = 120)
+            )
+        )
+        assertEquals(listOf("p2", "c1", "r3", "f1"), Find.recent(s).map { it.id })
+    }
+
     @Test fun groupsFollowTheKindsOrder() {
         val g = Find.grouped(Find.search(saved(), "news"))
         assertEquals(listOf(Find.Kind.WATCH, Find.Kind.STATION), g.map { it.first })

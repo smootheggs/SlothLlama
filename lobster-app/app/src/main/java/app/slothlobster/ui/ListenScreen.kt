@@ -147,15 +147,10 @@ private fun StationList(
         item(key = "search") {
           Column(side) {
             SearchBox(query, onChange = { query = it }, onSearch = { vm.search(query, language, tag) })
-            Spacer(Modifier.height(12.dp))
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                RadioBrowser.LANGUAGES.forEach { (label, _) ->
-                    Chip(label, selected = language == label, onClick = { language = if (language == label) null else label; tag = null })
-                }
-                RadioBrowser.TAGS.forEach { (label, _) ->
-                    Chip(label, selected = tag == label, onClick = { tag = if (tag == label) null else label; language = null })
-                }
-            }
+            // (1.46.5) Languages and styles were one block of twelve chips, three or four lines of
+            // it on a phone: now a line each, that slides.
+            ChipLine("Language", RadioBrowser.LANGUAGES.map { it.first }, language) { label -> language = if (language == label) null else label; tag = null }
+            ChipLine("Style", RadioBrowser.TAGS.map { it.first }, tag) { label -> tag = if (tag == label) null else label; language = null }
           }
         }
         if (radio.favourites.isNotEmpty()) {
@@ -181,7 +176,7 @@ private fun StationList(
         item(key = "label") {
           Column(side) {
             val label = when {
-                !searched -> if (shown.isEmpty()) "" else "Recent"
+                !searched -> if (shown.isEmpty()) "" else "Played lately"
                 results.loading -> "${results.title} · searching…"
                 results.problem.isNotEmpty() -> results.title
                 else -> buildString {
@@ -216,6 +211,17 @@ private fun StationList(
                 onPlay = { play(s) },
                 onFavourite = { on -> vm.favourite(s, on) }
             )
+        }
+    }
+}
+
+/** One line of choices with its name in front. */
+@Composable
+private fun ChipLine(name: String, labels: List<String>, chosen: String?, onPick: (String) -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(name, color = Sea.Muted, fontSize = 13.sp, maxLines = 1, modifier = Modifier.widthIn(min = 72.dp).padding(end = 8.dp))
+        Row(Modifier.weight(1f).slidingRow(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            labels.forEach { label -> Chip(label, selected = label == chosen, onClick = { onPick(label) }) }
         }
     }
 }
@@ -300,10 +306,9 @@ private fun StationRow(modifier: Modifier, s: Station, favourite: Boolean, playi
         ) {
             Badge(s.name, 40, playing)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(s.name, color = if (playing) Sea.Coral else Sea.Text, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                    Icon(LobsterIcons.Lock, contentDescription = "HTTPS", tint = Sea.Faint, modifier = Modifier.size(13.dp))
-                }
+                // (1.46.5) No padlock or ▶ on every row: they're all HTTPS (the page says so once), and
+                // a tap anywhere plays. The one playing says so in coral.
+                Text(s.name, color = if (playing) Sea.Coral else Sea.Text, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 val line = RadioBook.line(s)
                 if (line.isNotEmpty()) Text(line, color = Sea.Muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
@@ -315,7 +320,6 @@ private fun StationRow(modifier: Modifier, s: Station, favourite: Boolean, playi
                     modifier = Modifier.size(22.dp)
                 )
             }
-            Icon(LobsterIcons.Play, contentDescription = null, tint = Sea.Coral, modifier = Modifier.size(20.dp))
         }
         Divider()
     }

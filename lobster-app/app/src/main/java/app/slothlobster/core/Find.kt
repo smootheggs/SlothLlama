@@ -43,10 +43,19 @@ object Find {
             .map { it.first }
     }
 
-    /** With nothing typed: the latest things brought back and the latest orders. */
-    fun recent(saved: Saved): List<Hit> =
-        saved.delivered.sortedByDescending { it.at }.take(RECENT_CATCHES).map(::catchHit) +
-            saved.jobs.sortedByDescending { it.createdAt }.take(RECENT_ORDERS).map(::orderHit)
+    /**
+     * With nothing typed: the latest things brought back, then the latest orders. (1.46.5) Each
+     * thing once: an order that has brought something back is its catch, so only the rest are
+     * listed as orders; and of catches or orders with the same name (each morning's paper, a
+     * repeating order) the newest stands for them all.
+     */
+    fun recent(saved: Saved): List<Hit> {
+        val answered = saved.delivered.mapNotNull { it.jobId }.toSet()
+        val catches = saved.delivered.sortedByDescending { it.at }.distinctBy { fold(it.title) }.take(RECENT_CATCHES).map(::catchHit)
+        val orders = saved.jobs.filter { it.id !in answered }.sortedByDescending { it.createdAt }.map(::orderHit)
+            .distinctBy { it.detail to fold(it.title) }.take(RECENT_ORDERS)
+        return catches + orders
+    }
 
     /** Hits grouped by kind, in [Kind]'s order, each group in the order it came. */
     fun grouped(hits: List<Hit>): List<Pair<Kind, List<Hit>>> =

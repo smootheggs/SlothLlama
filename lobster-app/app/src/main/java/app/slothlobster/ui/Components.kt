@@ -1,5 +1,15 @@
 package app.slothlobster.ui
 
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.ui.composed
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -306,6 +316,29 @@ fun Progress(fraction: Float) {
                 .background(Sea.Coral)
         )
     }
+}
+
+/**
+ * (1.46.5) A row of chips on one line that slides sideways, faded at an edge where there's more, so
+ * a chip is never cut off hard: SlothLlama's `slidingRow`, the same here.
+ */
+fun Modifier.slidingRow(): Modifier = composed {
+    val state = rememberScrollState()
+    this
+        .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+        .drawWithContent {
+            drawContent()
+            val w = 28.dp.toPx().coerceAtMost(size.width / 3)
+            if (state.value < state.maxValue) drawRect(
+                Brush.horizontalGradient(listOf(Color.Transparent, Color.Black), startX = size.width - w, endX = size.width),
+                topLeft = Offset(size.width - w, 0f), size = Size(w, size.height), blendMode = BlendMode.DstOut
+            )
+            if (state.value > 0) drawRect(
+                Brush.horizontalGradient(listOf(Color.Black, Color.Transparent), startX = 0f, endX = w),
+                size = Size(w, size.height), blendMode = BlendMode.DstOut
+            )
+        }
+        .horizontalScroll(state)
 }
 
 // --- words for times ---

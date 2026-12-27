@@ -62,6 +62,7 @@ fun SearchSheet(saved: Saved, onClose: () -> Unit, onOpen: (Find.Hit) -> Unit) {
     BackHandler(onBack = onClose)
     val hits = remember(saved, query) { if (query.isBlank()) emptyList() else Find.search(saved, query) }
     val recent = remember(saved) { Find.recent(saved) }
+    val opened = remember { System.currentTimeMillis() }
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         // The page under it, dimmed; a tap on it closes the sheet.
@@ -90,8 +91,15 @@ fun SearchSheet(saved: Saved, onClose: () -> Unit, onOpen: (Find.Hit) -> Unit) {
                     when {
                         query.isBlank() && recent.isEmpty() -> item { Quiet("Nothing to search yet: orders and what the Lobster brings back show here.") }
                         query.isBlank() -> {
-                            item { SectionLabel("Recents", Modifier.padding(start = 12.dp, top = 12.dp, bottom = 4.dp)) }
-                            items(recent, key = { "${it.kind}-${it.id}" }) { HitRow(it) { onOpen(it) } }
+                            // (1.46.5) What came back and what's still out, each under its own name, with when.
+                            Find.grouped(recent).forEach { (kind, group) ->
+                                item(key = "recent-" + kind.name) {
+                                    SectionLabel(if (kind == Find.Kind.CATCH) "Lately brought back" else "Orders without a catch yet", Modifier.padding(start = 12.dp, top = 12.dp, bottom = 4.dp))
+                                }
+                                items(group, key = { "${it.kind}-${it.id}" }) { hit ->
+                                    HitRow(hit.copy(detail = listOf(hit.detail, ago(hit.at, opened)).filter { it.isNotBlank() }.joinToString(" · "))) { onOpen(hit) }
+                                }
+                            }
                         }
                         hits.isEmpty() -> item { Quiet("Nothing found for “${query.trim()}”.") }
                         else -> Find.grouped(hits).forEach { (kind, group) ->

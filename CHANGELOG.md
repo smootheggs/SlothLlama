@@ -4,6 +4,18 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLobster 1.46.5 — 2026-12-27
+
+**Listen and the recents, tidied**
+
+- **Listen's choices take two lines, not four**: languages on one, styles on the other, each named
+  and sliding sideways (faded where there's more).
+- **Quieter stations**: no padlock or ▶ on every row. They're all HTTPS, as the page says at the
+  top, and a tap anywhere plays. "Recent" there is now "Played lately".
+- **Search's recents say each thing once**: an order that has brought something back shows as its
+  catch only, a paper or order that repeats shows as its newest, and each says when. Orders with
+  nothing back yet are listed apart.
+
 ## SlothLlama 2.82.0 — 2026-12-27
 
 **Polish from the design review**

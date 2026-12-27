@@ -223,6 +223,9 @@ New in 1.3:
   the two apps' letters, sizes and spacing match on every phone. Before, each phone drew the
   Lobster in its own font, with Material's letter spacing. Small print is 13 (it was 12); pills,
   buttons and chips are round.
+- (1.46.5) **Each thing once**: `Find.recent` (what Search shows before you type) drops orders that
+  have a catch and repeats by name (FindTests); Listen's languages and styles are a sliding line
+  each (`slidingRow`, Components).
 - **Search everything** (1.23): the rail's search (on a phone, the Deck's) opens a sheet over the
   page that finds what the Lobster brought back, your orders, watches and stations, every word
   in any order, accents ignored; with nothing typed it shows the latest. A tap opens it where it
