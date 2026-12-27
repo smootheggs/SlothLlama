@@ -367,7 +367,8 @@ stories that went up to the top (`inTop`), so they reach Later too.
 
 GitHub Actions builds it (`.github/workflows/lobster.yml`) whenever `lobster-app/` changes, signed
 with the same key as SlothLlama. It is a separate Gradle build, so SlothLlama's APK never contains
-any of its network code. The mark is `art/sloth-lobster.svg`.
+any of its network code. The mark is `art/sloth-lobster.svg`. (1.45.1) It packs 64-bit ARM code only
+(`abiFilters`), like SlothLlama, so the strict APK check sees one copy of its one native library.
 
 (1.33) **The screen check** (`app/src/screens/java/.../ScreenCheck.kt`, the `screens` job) starts
 the real Lobster on the JVM (Robolectric, its two Android jars checked against pinned SHA-256s) with no data, opens each tab, Settings and Search

@@ -16,9 +16,15 @@ android {
         applicationId = "app.slothlobster"
         minSdk = 29
         targetSdk = 35
-        versionCode = 62
-        versionName = "1.45.0"
+        versionCode = 63
+        versionName = "1.45.1"
         manifestPlaceholders["appLabel"] = "SlothLobster"
+        // (1.45.1) 64-bit ARM only, like SlothLlama: every device it runs on is arm64, and the one
+        // native library it carries (Compose's libandroidx.graphics.path) came for four CPUs, which
+        // the strict APK check rightly refused.
+        ndk {
+            abiFilters += listOf("arm64-v8a")
+        }
     }
 
     // Signed with the same private key as SlothLlama (the SLOTH_KEYSTORE_* secrets), so only you

@@ -4,6 +4,16 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLobster 1.45.1 — 2026-12-26
+
+**Only the 64-bit ARM code, like SlothLlama**
+
+- No change in what the Lobster does. Its first build with strict checks on stopped on one
+  native library, Compose's `libandroidx.graphics.path`, packed for four kinds of CPU
+  (32-bit ARM and two Intel kinds besides 64-bit ARM). The Lobster now carries the 64-bit ARM
+  copy only (`abiFilters`), as SlothLlama does: every tablet and phone it runs on is 64-bit ARM.
+  The APK is a little smaller.
+
 ## SlothLlama 2.73.0 — 2026-12-26
 
 **Drawing tools, and handwritten notes to your other devices**
