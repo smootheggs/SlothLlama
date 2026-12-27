@@ -1,6 +1,8 @@
 package app.localmind.assistant.ui.home
 
 
+import app.localmind.assistant.ui.common.fadeEdges
+import androidx.compose.foundation.horizontalScroll
 import app.localmind.assistant.ui.theme.SharedLook
 import app.localmind.assistant.ui.theme.TraderGold
 import app.localmind.assistant.ui.common.SlothLink
@@ -320,7 +322,8 @@ fun HomeScreen(
         }
     }
     val mainActions: @Composable (Boolean) -> Unit = { phone ->
-        val recent = conversations.take(if (phone) 2 else 3)
+        // (2.82) On a phone, the last chat only (All chats › for the rest), so Your places starts higher.
+        val recent = conversations.take(if (phone) 1 else 3)
         if (phone) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 NewChatBar(onNewChat)
@@ -351,18 +354,28 @@ fun HomeScreen(
             }
         }
     }
-    val todaySection: @Composable () -> Unit = {
+    // (2.82) Your places: Today and Pinned as one grid, so nothing shows twice. Your pins keep
+    // their order and light up where they are when they need you; what needs you but isn't
+    // pinned comes first, until it's done. (Until 2.82 a pinned tile that needed you showed in
+    // Today and again in Pinned.)
+    val places: List<HomeTile> = remember(today, pinned) {
+        val pinnedKeys = pinned.map { it.key }.toSet()
+        today.map { it.tile }.filter { it.key !in pinnedKeys }.distinctBy { it.key } + pinned
+    }
+    val placesSection: @Composable () -> Unit = {
         Column {
-            SectionLabel("Today")
-            if (today.isEmpty()) {
-                Text("Nothing's waiting.", color = P.Muted, style = SlothType.Body)
+            SectionHead("Your places", if (editing) null else ({ editing = true }))
+            if (places.isEmpty()) {
+                Text("Nothing's waiting. Edit pins the places you use most.", color = P.Muted, style = SlothType.Body)
             } else {
                 BoxWithConstraints(Modifier.fillMaxWidth()) {
-                    val perRow = columns(maxWidth, TODAY_MIN, least = 1)
+                    val perRow = columns(maxWidth, PIN_MIN)
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        today.chunked(perRow).forEach { row ->
+                        places.chunked(perRow).forEach { row ->
                             Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                row.forEach { item -> TodayCard(item, Modifier.weight(1f).fillMaxHeight()) }
+                                row.forEach { tile ->
+                                    ThingTile(tile, stacked = false, arranging = false, picked = false, modifier = Modifier.weight(1f).fillMaxHeight(), onClick = tile.onClick)
+                                }
                                 repeat(perRow - row.size) { Spacer(Modifier.weight(1f)) }
                             }
                         }
@@ -371,15 +384,15 @@ fun HomeScreen(
             }
         }
     }
-    val favouritesSection: @Composable () -> Unit = {
-        Column {
-            SectionHead("Favourites", if (editing) null else ({ editing = true }))
-            // (1.74) Every favourite, wrapping onto more lines, rather than a row to swipe.
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    // (2.82) [oneLine], on a phone: one line of chips to slide along (faded at the edge where
+    // there's more), without their "2 days ago" notes, so Your places starts higher. Elsewhere,
+    // and while arranging, every favourite wraps onto more lines, as since 1.74.
+    val favouritesSection: @Composable (Boolean) -> Unit = { oneLine ->
+        val chips: @Composable () -> Unit = {
                 favourites.forEachIndexed { i, persona ->
                     FavouriteChip(
                         persona = persona,
-                        note = favouriteNotes[persona.id],
+                        note = if (oneLine) null else favouriteNotes[persona.id],
                         active = persona.speech != null && persona.speech in extras.todayLanguages,
                         editing = editing,
                         onClick = { onStartWith(persona) },
@@ -392,6 +405,17 @@ fun HomeScreen(
                     )
                 }
                 AddFavourite(onChooseFavourites)
+        }
+        Column {
+            SectionHead("Favourites", if (editing) null else ({ editing = true }))
+            if (oneLine && !editing) {
+                val scroll = rememberScrollState()
+                Row(
+                    Modifier.fillMaxWidth().fadeEdges(scroll).horizontalScroll(scroll),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically
+                ) { chips() }
+            } else {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) { chips() }
             }
         }
     }
@@ -429,10 +453,10 @@ fun HomeScreen(
     }
     // Editing: Today fills itself, so the page shows only what can be arranged.
     val editingPage: @Composable () -> Unit = {
-        favouritesSection()
+        favouritesSection(false)
         pinnedSection()
         Text(
-            "Today fills itself with what's waiting in Learn and Know. Long-press a tutor among your favourites for a five-minute drill.",
+            "What's waiting in Learn and Know joins your places by itself, lit, until it's done. Long-press a tutor among your favourites for a five-minute drill.",
             color = P.Muted, style = SlothType.Small
         )
     }
@@ -468,13 +492,12 @@ fun HomeScreen(
                                 HomePage(Modifier.weight(1f)) {
                                     greetingBlock(true)
                                     mainActions(false)
-                                    favouritesSection()
+                                    favouritesSection(false)
                                     daily(false)
                                 }
                                 Box(Modifier.padding(horizontal = if (roomy) 32.dp else 20.dp, vertical = 8.dp).width(1.dp).fillMaxHeight().background(P.Card))
                                 HomePage(Modifier.weight(1f), top = 8.dp) {
-                                    todaySection()
-                                    pinnedSection()
+                                    placesSection()
                                 }
                             }
                         }
@@ -483,10 +506,9 @@ fun HomeScreen(
                         top(true)
                         greetingBlock(true)
                         mainActions(true)
-                        todaySection()
+                        favouritesSection(true)
+                        placesSection()
                         daily(true)
-                        favouritesSection()
-                        pinnedSection()
                     }
                     else -> HomePage(
                         Modifier.widthIn(max = 760.dp).fillMaxWidth().padding(horizontal = 24.dp),
@@ -495,10 +517,9 @@ fun HomeScreen(
                         top(false)
                         greetingBlock(false)
                         mainActions(false)
-                        todaySection()
+                        favouritesSection(false)
+                        placesSection()
                         daily(true)
-                        favouritesSection()
-                        pinnedSection()
                     }
                 }
             }
@@ -535,7 +556,6 @@ private val TALL_PORTRAIT = 1000.dp
 private val FAV_NAME = 180.dp
 
 /** Today's cards and the pinned tiles: the narrowest each gets before the grid drops a column. */
-private val TODAY_MIN = 300.dp
 private val PIN_MIN = 200.dp
 
 /** Every favourite chip is this tall, with or without its "today" line. */
@@ -1240,34 +1260,6 @@ private fun PinPlace(pinnable: List<HomeTile>, modifier: Modifier, onPin: (Strin
     }
 }
 
-/**
- * (1.74) A card on Today: the icon, where it's from ("LEARN"), the place, and what's waiting, in its
- * colour (moss, or the Lobster's coral). The whole card opens the place.
- */
-@Composable
-private fun TodayCard(item: TodayItem, modifier: Modifier) {
-    val tile = item.tile
-    val color = toneColor(tile.tone).takeIf { tile.tone.needsYou } ?: P.Muted
-    val shape = SlothShapes.Card
-    Row(
-        modifier
-            .heightIn(min = 76.dp)
-            .clip(shape)
-            .border(1.dp, if (tile.tone.needsYou) color.copy(alpha = 0.55f) else P.Border, shape)
-            .clickable(role = Role.Button, onClick = tile.onClick)
-            .padding(start = 16.dp, end = 10.dp, top = 10.dp, bottom = 10.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Icon(tile.icon, contentDescription = null, tint = color, modifier = Modifier.size(24.dp))
-        Spacer(Modifier.width(14.dp))
-        Column(Modifier.weight(1f)) {
-            Text(item.from.uppercase(), color = P.Faint, style = SlothType.Label, maxLines = 1)
-            Text(tile.label, color = P.Text, style = SlothType.Heading.copy(fontWeight = FontWeight.Normal), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (tile.detail.isNotBlank()) Text(tile.detail, color = color, style = SlothType.Small, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        }
-        Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null, tint = P.Faint, modifier = Modifier.size(20.dp))
-    }
-}
 
 /**
  * (1.74) Your last chats, each a row to tap (what it's about, who with, when), and All chats. Took

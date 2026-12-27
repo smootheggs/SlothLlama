@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -618,7 +619,10 @@ private fun NoteEditor(note: Note, wide: Boolean, viewModel: NotesViewModel, onR
     LaunchedEffect(Unit) { if (note.isEmpty && !saved) runCatching { thoughtFocus.requestFocus() } }
 
     Column(Modifier.fillMaxSize().imePadding()) {
-        Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        // (2.82) Its own bar, not SlothTopBar's, so it keeps clear of the status bar itself: on a
+        // phone the back arrow, pin and ⋯ sat under the clock. In the sheet beside the rail the
+        // frame has already taken the status bar, so this adds nothing there.
+        Row(Modifier.fillMaxWidth().statusBarsPadding().heightIn(min = 64.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = { viewModel.close() }) {
                 if (wide) Icon(Icons.Outlined.Close, contentDescription = "Close the note", tint = P.Text)
                 else Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back to notes", tint = P.Text)

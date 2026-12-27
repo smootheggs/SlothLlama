@@ -128,7 +128,13 @@ class BubbleActivity : ComponentActivity() {
             SlothTheme(resolveColors(mode)) {
                 CompositionLocalProvider(LocalChineseScale provides chineseStyle.charScale) {
                     Column(Modifier.fillMaxSize().background(SlothPalette.Canvas)) {
-                        BubbleTabs(BubbleTabRules.row(shownTabs, tab), tab, onPick = { tab = it }, onChoose = { choosing = true })
+                        BubbleTabs(
+                            BubbleTabRules.row(shownTabs, tab), tab, onPick = { tab = it }, onChoose = { choosing = true },
+                            onOpenInApp = openInApp,
+                            // (2.82) A chat's own actions, now its bar is gone: a fresh chat with the same
+                            // persona, and the model (Models, in the app, as the chip opened).
+                            menu = if (tab == BubbleTab.CHAT) listOf("New chat" to { chat.createNewConversation() }, "Change the model" to openInApp) else emptyList()
+                        )
                         Box(Modifier.weight(1f).fillMaxWidth()) {
                             when (tab) {
                                 BubbleTab.CHAT -> ChatScreen(

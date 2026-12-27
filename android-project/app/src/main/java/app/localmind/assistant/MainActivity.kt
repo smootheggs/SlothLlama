@@ -298,6 +298,9 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+/** (2.82) Where a phone's bar shows: the four places (and the fifth you chose, worked out where it's drawn). */
+private val BAR_PLACES = setOf(Destination.HOME, Destination.LEARN, Destination.KNOW, Destination.CHAT)
+
 private enum class Destination { HOME, LEARN, KNOW, CHAT, PERSONAS, MODELS, BENCHMARK, SAFETY, SETTINGS, FLASHCARDS, DICTIONARY, LIBRARY, NOTES, LOBSTER, READER, DESK, CORE, BOOKS, EDITION, ATLAS, MUSIC, SPORTS, CALC, ECON, PHOTO, PINYIN, SEARCH, DEVICES, PRACTICE, WIKI, CODE, WRITE }
 
 /**
@@ -624,7 +627,11 @@ private fun SlothRoot(
     val immersive = app.localmind.assistant.ui.common.LocalImmersive.current?.on == true
     val navShown = destination != Destination.PHOTO && !immersive
     val keyboardUp = WindowInsets.isImeVisible
-    val barShown = !railed && navShown && !keyboardUp
+    // (2.82) On a phone the bar is for the places (Home, Chats, Learn, Know and your fifth): a
+    // page you went into has its back arrow and the screen's whole height, as Android's own
+    // apps do. Beside the rail nothing changes.
+    val atAPlace = destination in BAR_PLACES || slot.selected
+    val barShown = !railed && navShown && !keyboardUp && atAPlace
 
     // Every page stays clear of the navigation bar and a tablet's taskbar (they draw over the app
     // edge to edge); padding here also covers pages, snackbars and buttons that don't pad themselves.

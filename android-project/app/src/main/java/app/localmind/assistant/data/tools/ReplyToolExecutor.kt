@@ -57,7 +57,9 @@ class ReplyToolExecutor @Inject constructor(
     private val settings: AssistantSettingsStore,
     private val clock: ClockApp,
     private val mailbox: LobsterMailbox,
-    private val lookUps: LookUpStore
+    private val lookUps: LookUpStore,
+    // (2.82) Today's queue, as Flashcards counts it.
+    private val study: app.localmind.assistant.data.study.StudyBook
 ) {
 
     /** (2.28) Whether the model may read the calendar: the setting is on and Android allows it. */
@@ -192,14 +194,19 @@ class ReplyToolExecutor @Inject constructor(
     /** (2.28) How many flashcards are due, and the cards that match [query]. */
     private suspend fun flashcardsLookup(query: String): ToolStep {
         val all = flashcards.cards.first()
-        val due = all.count { it.isDue() }
+        study.load()
+        // (2.82) Today's queue, the same "due" as Home and Flashcards.
+        val queue = app.localmind.assistant.domain.study.Study
+            .dueToday(all, study.state.value, System.currentTimeMillis(), java.time.LocalDate.now().toString()).items
+        val due = queue.size
         val q = query.trim().lowercase()
         val matching = if (q.isEmpty()) emptyList() else all.filter {
             q in it.term.lowercase() || q in it.meaning.lowercase() || q in it.pronunciation.lowercase()
         }.take(8)
-        val head = "${all.size} flashcards, $due due now."
+        val head = "${all.size} flashcards, $due due today."
         // (2.29) With no query, the cards that are due (up to eight), so "quiz me on my due cards" works.
-        val dueCards = if (q.isEmpty() || q == "due") all.filter { it.isDue() }.sortedBy { it.dueAt }.take(8) else emptyList()
+        val byId = all.associateBy { it.id }
+        val dueCards = if (q.isEmpty() || q == "due") queue.mapNotNull { byId[it.id] }.distinctBy { it.id }.take(8) else emptyList()
         val text = when {
             dueCards.isNotEmpty() -> head + " Due:\n" + dueCards.joinToString("\n", transform = ::cardLine)
             q.isEmpty() || q == "due" -> head

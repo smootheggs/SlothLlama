@@ -61,8 +61,36 @@ fun StartPage(
     suggestions: List<app.localmind.assistant.domain.chat.Starter>,
     onSuggestion: (String) -> Unit,
     onOthers: (() -> Unit)? = null,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /**
+     * (2.82) In a bubble: no header (the writing box's chip names the persona), one quiet line
+     * and two things to try as chips, at the foot, so the box sits close above the keyboard.
+     */
+    compact: Boolean = false
 ) {
+    if (compact) {
+        Column(
+            modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.Bottom)
+        ) {
+            Text(
+                persona.tagline.ifBlank { "Private, on this device." }, color = P.Faint, style = SlothType.Small,
+                maxLines = 1, overflow = TextOverflow.Ellipsis
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                suggestions.take(2).forEach { s ->
+                    Text(
+                        s.text, color = P.Text, style = SlothType.Small, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false).heightIn(min = 44.dp).clip(SlothShapes.Field)
+                            .border(1.dp, P.Control, SlothShapes.Field)
+                            .clickable(role = Role.Button, onClickLabel = "Send this") { onSuggestion(s.text) }
+                            .padding(horizontal = 12.dp, vertical = 10.dp)
+                    )
+                }
+            }
+        }
+        return
+    }
     BoxWithConstraints(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         val perRow = if (maxWidth >= TWO_ACROSS) 2 else 1
         val shown = suggestions.take(if (perRow == 2) 4 else 3)

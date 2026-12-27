@@ -207,6 +207,27 @@ newest five releases of each app).
   Nothing in Writing reaches either yet.
 - Targets, snapshots, find and replace, focus mode and export come in the next build.
 
+## SlothLlama 2.83.0 — 2026-12-27
+
+**Home in one grid, a quieter bubble, and phone fixes**
+
+- **Your places**: Home's Today and Pinned are one grid now, so nothing shows twice. Your pins
+  keep their order and light up where they are when they need you; something that needs you but
+  isn't pinned comes first until it's done.
+- **On a phone, Home starts higher**: the last chat only (All chats › for the rest), and your
+  favourites on one line to slide along, without their "2 days ago" notes.
+- **The bar is for the places**: on a phone the bottom bar shows on Home, Chats, Learn, Know and
+  your fifth place; a page you go into (it has ←) gets the whole height.
+- **Fixed: "Quiz me on my 33 flashcards" when Flashcards said 6.** The chat's suggestion and the
+  model's card lookup now count today's queue (reviews due, then new cards up to the day's
+  limit), the same as Home and Flashcards.
+- **Fixed: a typed note's ←, pin and ⋯ sat under the clock** on a phone.
+- **The bubble has one header**: no second bar in a chat naming the persona again. ⤢ opens the
+  app and ⋯ holds New chat, the model and the choice of tabs; an empty chat is one line and two
+  things to try, so the writing box sits close above the keyboard.
+- **The notepad on a phone**: the tools fold into one button (the tool in hand ▾) that opens
+  them in a row, in the bubble's Write tab too; the ink dot has a lighter ring so black ink shows.
+
 ## SlothLobster 1.46.0 — 2026-12-27
 
 **Polish from the design review**

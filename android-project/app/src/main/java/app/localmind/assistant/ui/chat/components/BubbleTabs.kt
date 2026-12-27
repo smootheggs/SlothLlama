@@ -1,5 +1,13 @@
 package app.localmind.assistant.ui.chat.components
 
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.OpenInFull
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -29,7 +37,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.material3.VerticalDivider
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
@@ -46,9 +53,15 @@ import app.localmind.assistant.ui.theme.SlothPalette as P
  * (1.82) The tabs along the top of a bubble: the chosen one in moss, underlined. (1.87) The icon
  * sits above its name, so five tabs fit a phone's bubble. (2.20) The row is [tabs], your choice
  * and order; [onChoose] adds the button at the end that opens the choice.
+ * (2.82) The end of the row is the bubble's one header: ⤢ ([onOpenInApp]) and ⋯, which holds
+ * [menu] (the open tab's own: a chat's New chat and model) and the choice of tabs. Until 2.82 a
+ * chat in the bubble had a bar of its own under this row, naming the persona a second time.
  */
 @Composable
-fun BubbleTabs(tabs: List<BubbleTab>, chosen: BubbleTab, onPick: (BubbleTab) -> Unit, onChoose: (() -> Unit)? = null) {
+fun BubbleTabs(
+    tabs: List<BubbleTab>, chosen: BubbleTab, onPick: (BubbleTab) -> Unit, onChoose: (() -> Unit)? = null,
+    onOpenInApp: (() -> Unit)? = null, menu: List<Pair<String, () -> Unit>> = emptyList()
+) {
     Column(Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
             tabs.forEach { t ->
@@ -73,10 +86,29 @@ fun BubbleTabs(tabs: List<BubbleTab>, chosen: BubbleTab, onPick: (BubbleTab) -> 
                     Box(Modifier.width(40.dp).height(3.dp).background(if (on) P.Accent else P.Canvas, SlothShapes.Tag))
                 }
             }
-            if (onChoose != null) {
-                VerticalDivider(color = P.Border, modifier = Modifier.fillMaxHeight())
-                IconButton(onClick = onChoose, modifier = Modifier.width(48.dp).fillMaxHeight()) {
-                    Icon(Icons.Outlined.Tune, contentDescription = "Choose the bubble's tabs", tint = P.Faint, modifier = Modifier.size(20.dp))
+            if (onOpenInApp != null) {
+                IconButton(onClick = onOpenInApp, modifier = Modifier.width(44.dp).fillMaxHeight()) {
+                    Icon(Icons.Outlined.OpenInFull, contentDescription = "Open in SlothLlama", tint = P.Muted, modifier = Modifier.size(20.dp))
+                }
+            }
+            if (onChoose != null || menu.isNotEmpty()) {
+                var open by remember { mutableStateOf(false) }
+                Box(Modifier.fillMaxHeight(), contentAlignment = Alignment.Center) {
+                    IconButton(onClick = { open = true }, modifier = Modifier.width(44.dp).fillMaxHeight()) {
+                        Icon(Icons.Outlined.MoreVert, contentDescription = "More", tint = P.Muted, modifier = Modifier.size(20.dp))
+                    }
+                    DropdownMenu(expanded = open, onDismissRequest = { open = false }, modifier = Modifier.background(P.Elevated)) {
+                        menu.forEach { (label, go) ->
+                            DropdownMenuItem(text = { Text(label, color = P.Text) }, onClick = { open = false; go() })
+                        }
+                        if (onChoose != null) {
+                            DropdownMenuItem(
+                                text = { Text("Choose the tabs", color = P.Text) },
+                                leadingIcon = { Icon(Icons.Outlined.Tune, contentDescription = null, tint = P.Muted) },
+                                onClick = { open = false; onChoose() }
+                            )
+                        }
+                    }
                 }
             }
         }

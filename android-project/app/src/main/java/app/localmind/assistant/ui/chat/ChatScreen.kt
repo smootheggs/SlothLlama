@@ -329,7 +329,9 @@ fun ChatScreen(
                 // Insets are handled once: the top bar takes the status bar, the composer
                 // takes the gesture bar and keyboard.
                 contentWindowInsets = WindowInsets(0, 0, 0, 0),
-                topBar = {
+                // (2.82) In a bubble no bar at all: the persona is on the writing box's chip, and
+                // New chat, the model and Open in SlothLlama are on the bubble's own row (⤢, ⋯).
+                topBar = if (inBubble) ({}) else ({
                     Column {
                         // (1.75) The rail (or the bar) gets you around, so no Home here. Beside the
                         // list on a wide screen there's nothing to open; otherwise ☰ opens it. The
@@ -391,7 +393,7 @@ fun ChatScreen(
                         )
                         HorizontalDivider(color = P.Border)
                     }
-                },
+                }),
                 bottomBar = {
                   Column {
                     // (2.25) Questions sent to the Lobster from this chat, and their findings once back.
@@ -508,7 +510,8 @@ fun ChatScreen(
                                     viewModel.onInputTextChanged(prompt)
                                     viewModel.sendMessage()
                                 },
-                                onOthers = viewModel::otherStarters
+                                onOthers = viewModel::otherStarters,
+                                compact = inBubble
                             )
                         }
                     )

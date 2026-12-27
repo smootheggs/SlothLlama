@@ -180,15 +180,17 @@ Details live elsewhere: `android-project/README.md` (what each part does), `docs
 Learn, Know). Its parts: the date and almanac, the **hello** with its **status line** (calm
 things such as "backup saved Wed", a red dot when the backup failed), **New chat** ("Ask
 anything", the writing box) beside your last few chats (**Continue**), **Today**, the day's
-Chinese (**A little Chinese**), **Favourites** (a chip per favourite persona) and **Pinned**.
+Chinese (**A little Chinese**), **Favourites** (a chip per favourite persona) and **Your
+places**.
 Sideways (from 720 dp, wider than tall) it's two pages: you on the left (the hello, chats,
 favourites, the day's Chinese), Today and your pins on the right.
 
-- **Today**: fills itself with every tile, from Learn, Know, The world and your tools, that
-  needs you (cards due, unread news, a catch, ideas to review), and what's waiting in Later.
-  "Nothing's waiting" when there's nothing.
-- **Pinned**: the tiles you chose, in your order (Edit). A pinned tile that also needs you shows
-  in Today too: the one place a thing can show twice (to be settled in the Home redesign).
+- (2.83) **Your places**: one grid. Your **pins** (Edit), in your order, light up where they
+  are when they need you; a tile that needs you (cards due, unread news, a catch, ideas to
+  review, what's waiting in Later) but isn't pinned joins at the front until it's done. Nothing
+  shows twice. (Until 2.83: **Today** above **Pinned**.)
+- **Due** (2.83) means today's queue everywhere (`Study.dueToday`): reviews due, then new cards
+  up to the day's limit. Never "every card past its date".
 - **Learn** and **Know** are places of their own (the rail or the bar), each a page of tiles.
   Know's sections: **Reading** (Library, News, Atlas, Later), **The world** (Markets, Sports)
   and **Your own** (Notes, Write). Weigh was the old name of The world's pillar.

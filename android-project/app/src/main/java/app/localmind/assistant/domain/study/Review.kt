@@ -139,6 +139,16 @@ object Study {
         return Plan(due + new, due.size, new.size)
     }
 
+    /**
+     * (2.82) The one meaning of "due": today's queue ([plan]: reviews that are due, then new cards
+     * up to the day's limit), for your chosen languages, or for [languageCode] alone (a tutor's).
+     * Home, Learn's badge, Flashcards, a chat's "Quiz me on my N cards" and the reply tool all
+     * count this. Until 2.82 the chat and the tool counted every card past its date, new ones
+     * too, so they said 33 where Flashcards said 6.
+     */
+    fun dueToday(cards: List<Flashcard>, state: StudyState, now: Long, today: String, languageCode: String? = null): Plan =
+        plan(cards, if (languageCode == null) state else state.copy(settings = state.settings.copy(languages = listOf(languageCode))), now, today)
+
     /** The day's new-card count after [shown] more new cards. */
     fun countNew(state: StudyState, today: String, shown: Int = 1): StudyState =
         if (state.newDay == today) state.copy(newCount = state.newCount + shown) else state.copy(newDay = today, newCount = shown)

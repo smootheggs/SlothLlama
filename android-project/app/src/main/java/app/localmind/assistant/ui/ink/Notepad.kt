@@ -576,9 +576,33 @@ private fun MoreColours(ui: NotepadUi, onClick: () -> Unit) {
 @Composable
 private fun ToolRow(ui: NotepadUi, vm: NotepadViewModel, onPaper: () -> Unit, compact: Boolean = false) {
     var options by rememberSaveable { mutableStateOf(false) }
+    val tools = if (compact) listOf(InkTool.PEN, InkTool.PENCIL, InkTool.BRUSH, InkTool.HIGHLIGHTER, InkTool.ERASER, InkTool.SELECT, InkTool.SHAPES) else InkTool.shown
+    // (2.82) On a phone (and in the bubble) the tools fold into one button, the tool in hand and
+    // ▾, that opens them in a row: the row no longer scrolls under a thumb or pushes the colour
+    // off the edge. From 600 dp they're laid out as before.
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+    val folded = maxWidth < 600.dp
     Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
-            val tools = if (compact) listOf(InkTool.PEN, InkTool.PENCIL, InkTool.BRUSH, InkTool.HIGHLIGHTER, InkTool.ERASER, InkTool.SELECT, InkTool.SHAPES) else InkTool.shown
+        if (folded) {
+            var picking by remember { mutableStateOf(false) }
+            Box(Modifier.weight(1f)) {
+                Row(
+                    Modifier.heightIn(min = 44.dp).clip(SlothShapes.Round).background(P.AccentSoft).border(1.dp, P.Accent, SlothShapes.Round)
+                        .clickable(role = Role.Button, onClickLabel = "Choose a tool") { picking = true }
+                        .semantics { contentDescription = "Tool: ${ui.tool.label}. Choose another" }
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Icon(InkIcons.of(ui.tool), contentDescription = null, tint = P.Accent, modifier = Modifier.size(20.dp))
+                    Text(ui.tool.label + " ▾", color = P.Accent, style = SlothType.Small, maxLines = 1, softWrap = false)
+                }
+                DropdownMenu(expanded = picking, onDismissRequest = { picking = false }, modifier = Modifier.background(P.Elevated)) {
+                    Row(Modifier.padding(horizontal = 6.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                        tools.forEach { t -> ToolButton(t, ui.tool == t, labelled = false) { vm.setTool(t); picking = false } }
+                    }
+                }
+            }
+        } else Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
             tools.forEach { t -> ToolButton(t, ui.tool == t, labelled = false) { vm.setTool(t) } }
         }
         Box(
@@ -589,11 +613,13 @@ private fun ToolRow(ui: NotepadUi, vm: NotepadViewModel, onPaper: () -> Unit, co
             contentAlignment = Alignment.Center
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Box(Modifier.size(20.dp).clip(CircleShape).background(Color(penArgb(ui))).border(1.dp, P.Border, CircleShape))
+                // (2.82) A lighter ring, so black ink still shows on the dark bar.
+                Box(Modifier.size(20.dp).clip(CircleShape).background(Color(penArgb(ui))).border(1.dp, P.Muted, CircleShape))
                 Text(widthLabel(ui), color = P.Muted, style = SlothType.Small, maxLines = 1, softWrap = false)
             }
         }
         IconButton(onClick = onPaper) { Icon(Icons.Outlined.Description, contentDescription = "Paper", tint = P.Muted) }
+    }
     }
     if (options) OptionsSheet(ui, vm, onDismiss = { options = false })
 }

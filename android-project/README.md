@@ -736,7 +736,14 @@ Each test starts the whole app, so these tests run with 3 GB and a fresh JVM eve
   repeat-after-me (scored word by word, accents optional) and flashcards work in every language.
   Listening: SenseVoice covers Japanese; French, German, Spanish and Italian need Whisper Small
   (Models → Voice input: European languages; three files, about 375 MB).
-- **Home page.** Opens by default (Settings → Appearance → Open on the Home page). Upright it's
+- **Home page.** (2.83) Its tiles are **Your places**, one grid (`HomeScreen.placesSection`): the
+  pins in order, lit in place, and what needs you but isn't pinned first; Today and Pinned were
+  merged so nothing shows twice. On a phone, the last chat only and favourites on one sliding
+  line. The phone's bar shows only on the places (`BAR_PLACES` in MainActivity, plus the fifth).
+  "Due" is `Study.dueToday` everywhere (StarterSource and the reply tool counted every card past
+  its date; tested in StudyDueUnitTests). The bubble's tab row carries ⤢ and ⋯ (`BubbleTabs`),
+  and a chat in it has no bar (`StartPage(compact)`). The notepad's tools fold into one button
+  under 600 dp. Opens by default (Settings → Appearance → Open on the Home page). Upright it's
   one page; sideways (the tablet in landscape, an open foldable) it's two, each one screen
   tall. The left page is now: the time, today in Chinese, a hello, Continue and New chat,
   **Today** (flashcards due, what the Lobster brought back, SlothDesk's tickets, the weekly

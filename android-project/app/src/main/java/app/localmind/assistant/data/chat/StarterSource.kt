@@ -35,7 +35,9 @@ class StarterSource @Inject constructor(
     private val tools: ToolRunner,
     private val flashcards: FlashcardRepository,
     private val calendar: CalendarReader,
-    private val notes: NotesStore
+    private val notes: NotesStore,
+    // (2.82) Today's queue, as Flashcards counts it.
+    private val study: app.localmind.assistant.data.study.StudyBook
 ) {
     private val prefs = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
 
@@ -66,7 +68,9 @@ class StarterSource @Inject constructor(
         // A tutor's own language's cards; everyone else's, all of them.
         val language = persona.speech?.let { s -> StudyLanguage.entries.firstOrNull { it.speech == s } }
         val cards = flashcards.cards.first()
-        val due = cards.count { it.isDue(now) && (persona.speech == null || it.language == language) }
+        study.load()
+        val due = app.localmind.assistant.domain.study.Study
+            .dueToday(cards, study.state.value, now, LocalDate.now().toString(), if (persona.speech != null) language?.code else null).items.size
         val canReadCalendar = persona.speech == null && settings.calendarOn.value && calendar.hasPermission
         val today = LocalDate.now()
         val left = if (canReadCalendar) calendar.events(today, 1, limit = 30).count { it.end > now } else null

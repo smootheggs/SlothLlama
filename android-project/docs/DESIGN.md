@@ -63,8 +63,13 @@ page's sections spread over the height, 20–48 dp apart, and scroll only if the
   hello, with a red dot when the backup failed.
 - **Names**: plain on tiles, the rooms' own inside. Library opens SlothBooks (and What the llama
   reads, its last tab); News opens The Sloth Express; Markets opens SlothDesk.
-- **Known gap**: a pinned tile that needs you shows in Today as well. The Home redesign (mockups
-  in 2.82's batch) settles it.
+- (2.83) **Your places** replaces Today and Pinned: pins in your order, lit in place; what needs
+  you but isn't pinned first. On a phone: the last chat only, favourites on one sliding line
+  (no notes), Your places, then the day's Chinese.
+- (2.83) **The phone's bar** shows only on the places (Home, Chats, Learn, Know, the fifth); a
+  page you went into has ← and the full height.
+- (2.83) **The bubble's header** is its tab row: the tabs, ⤢ and ⋯ (the tab's own actions, the
+  choice of tabs). A chat in it has no bar of its own.
 
 ## Colour
 
