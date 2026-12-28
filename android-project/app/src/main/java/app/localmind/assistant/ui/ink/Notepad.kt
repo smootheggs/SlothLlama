@@ -362,6 +362,10 @@ private fun InkCanvas(ui: NotepadUi, vm: NotepadViewModel, modifier: Modifier, o
             override fun onDrawing(on: Boolean) {
                 drawingNow.value(on)
             }
+
+            override fun onZoomed(zoom: Float) {
+                vm.zoomed(zoom)
+            }
         }
     }
     AndroidView(
@@ -385,6 +389,7 @@ private fun InkCanvas(ui: NotepadUi, vm: NotepadViewModel, modifier: Modifier, o
             surface.picking = ui.picking
             surface.photos = ui.doc?.photos.orEmpty()
             surface.ruler = ui.ruler
+            surface.restZoom = ui.pageZoom
             surface.show(page, ui.paperArgb, ui.selection, desk, accent, ui.penSeen)
         }
     )

@@ -4,6 +4,15 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 2.87.2 — 2026-12-28
+
+- **Pages can sit smaller than the screen**: pinch out past "fits the width", down to a third,
+  and the page sits centred. A big tablet (or a wide bubble) no longer forces cells too big to
+  write in. The size you leave it at is kept: the next page, note or bubble opens at it. Zooming
+  in for detail is for the moment and isn't kept.
+- **Clearer when dictation can't start**: the message names the voice model it needs
+  (SenseVoice, or Whisper for some languages) and says it's per device, and not the chat model.
+
 ## SlothLlama 2.87.1 — 2026-12-27
 
 - **Fixed: Markets said "Prices 38 days old" after you'd updated them.** Home read the date of the

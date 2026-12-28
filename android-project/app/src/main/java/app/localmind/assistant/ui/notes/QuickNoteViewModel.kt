@@ -245,7 +245,9 @@ class QuickNoteViewModel @Inject constructor(
     fun startDictation() {
         if (_dictation.value != DictationState.IDLE) return
         if (!transcriber.isReadyFor(LANGUAGE)) {
-            _message.value = "Dictation needs a voice model: Models → Voice input → Import."
+            // (2.86.2) Which one, and that it's this device's: models are kept per device, and a chat
+            // model (for talking) isn't the voice model (for hearing).
+            _message.value = "Dictation needs ${transcriber.modelNeededFor(LANGUAGE)} on this device (not the chat model): Models → Voice input → Import."
             return
         }
         voice = viewModelScope.launch {

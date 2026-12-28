@@ -482,7 +482,7 @@ class NotesViewModel @Inject constructor(
     fun writeDown(uri: Uri) {
         if (writeJob?.isActive == true) return
         if (!transcriber.isReadyFor(LANGUAGE)) {
-            _message.value = "Writing down needs a voice model: Models → Voice input → Import."
+            _message.value = "Writing down needs ${transcriber.modelNeededFor(LANGUAGE)} on this device (not the chat model): Models → Voice input → Import."
             return
         }
         val name = fileName(uri)

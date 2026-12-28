@@ -124,6 +124,14 @@ class NotepadPrefs @Inject constructor(@ApplicationContext context: Context) {
         set(v) = prefs.edit().putString(GUIDE_KIND, v.kind.name).putString(GUIDE_SPACING, v.spacing.name).putBoolean(GUIDE_SNAP, v.snap)
             .putBoolean(GUIDE_RULER, v.ruler).apply()
 
+    /**
+     * (2.86.2) The size pages open at (1 fits the width, down to a third). Only a smaller page is
+     * kept: zooming in for detail is for the moment.
+     */
+    var pageZoom: Float
+        get() = prefs.getFloat(PAGE_ZOOM, 1f).takeIf { it.isFinite() }?.coerceIn(0.35f, 1f) ?: 1f
+        set(v) = prefs.edit().putFloat(PAGE_ZOOM, v.coerceIn(0.35f, 1f)).apply()
+
     /** (2.76) How the pen's pressure feels. */
     var pressure: PressureFeel
         get() = enumOr(prefs.getString(PRESSURE, null), PressureFeel.NORMAL)
@@ -158,6 +166,7 @@ class NotepadPrefs @Inject constructor(@ApplicationContext context: Context) {
         private const val GUIDE_SNAP = "guide_snap"
         private const val GUIDE_RULER = "guide_ruler"
         private const val PRESSURE = "pressure_feel"
+        private const val PAGE_ZOOM = "page_zoom"
         private const val FILL_SHAPES = "fill_shapes"
         const val MIN_OPACITY = 0.1f
     }

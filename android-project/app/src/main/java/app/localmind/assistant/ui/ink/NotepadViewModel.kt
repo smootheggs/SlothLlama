@@ -63,6 +63,8 @@ data class NotepadUi(
     val shape: ShapeKind = ShapeKind.LINE,
     val fingerDraws: Boolean = true,
     val penSeen: Boolean = false,
+    /** (2.86.2) The size pages open at (1 fits the width). */
+    val pageZoom: Float = 1f,
     /** (2.83) The pens on the big tablet's palette. */
     val presets: List<app.localmind.assistant.domain.ink.PenPreset> = emptyList(),
     val selection: Set<Int> = emptySet(),
@@ -122,7 +124,7 @@ class NotepadViewModel @Inject constructor(
         NotepadUi(
             tool = prefs.tool, colour = prefs.colour(prefs.tool), size = prefs.size(prefs.tool), shape = prefs.shape,
             fingerDraws = prefs.fingerDraws, penSeen = prefs.penSeen,
-            argb = prefs.argb(prefs.tool), width = prefs.width(prefs.tool), opacity = prefs.opacity(prefs.tool), recent = prefs.recent, presets = prefs.presets,
+            argb = prefs.argb(prefs.tool), width = prefs.width(prefs.tool), opacity = prefs.opacity(prefs.tool), recent = prefs.recent, presets = prefs.presets, pageZoom = prefs.pageZoom,
             eraseMode = prefs.eraseMode, eraserSize = prefs.eraserSize,
             pageSize = prefs.pageSize, guides = prefs.guides, pressure = prefs.pressure, fillShapes = prefs.fillShapes
         )
@@ -412,6 +414,14 @@ class NotepadViewModel @Inject constructor(
         val next = app.localmind.assistant.domain.ink.PenPresets.add(u.presets, app.localmind.assistant.domain.ink.PenPreset(u.tool, u.colour, u.argb, u.width))
         prefs.presets = next
         _ui.update { it.copy(presets = next) }
+    }
+
+    /** (2.86.2) Pinched to [zoom]: a page smaller than the width is kept as the size to open at. */
+    fun zoomed(zoom: Float) {
+        val keep = zoom.coerceIn(app.localmind.assistant.ui.ink.InkSurface.MIN_ZOOM, 1f)
+        if (keep == _ui.value.pageZoom) return
+        prefs.pageZoom = keep
+        _ui.update { it.copy(pageZoom = keep) }
     }
 
     fun removePreset(index: Int) {

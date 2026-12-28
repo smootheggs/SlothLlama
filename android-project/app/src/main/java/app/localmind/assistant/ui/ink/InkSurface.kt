@@ -74,6 +74,8 @@ class InkSurface(context: Context) : FrameLayout(context) {
         fun onRuler(ruler: Ruler)
         /** (2.83) A stroke began ([on]) or every drawing pointer lifted: the pen palette fades meanwhile. */
         fun onDrawing(on: Boolean) {}
+        /** (2.86.2) Two fingers let go at [zoom] (1 = the page fits the width). */
+        fun onZoomed(zoom: Float) {}
     }
 
     var listener: Listener? = null
@@ -142,6 +144,12 @@ class InkSurface(context: Context) : FrameLayout(context) {
     private val worldToView = Matrix()
     private val viewToWorld = Matrix()
     private var zoom = 1f
+    /**
+     * (2.86.2) The size a page opens at: 1 fits the width; less shows it smaller, centred (on a big
+     * screen, or in a wide bubble, a page that fits the width has cells too big to write in).
+     */
+    var restZoom = 1f
+        set(v) { field = v.coerceIn(MIN_ZOOM, 1f) }
     private var panX = 0f
     private var panY = Float.NaN
     private val margin = 12f * resources.displayMetrics.density
@@ -229,8 +237,8 @@ class InkSurface(context: Context) : FrameLayout(context) {
         this.accentArgb = accentArgb
         this.penSeen = penSeen
         if (page.id != this.page.id) {
-            // Another page: back to its top, whole width.
-            zoom = 1f
+            // Another page: back to its top, at the size you keep pages at.
+            zoom = restZoom
             panY = Float.NaN
             cancelAll(null)
         }
@@ -614,7 +622,8 @@ class InkSurface(context: Context) : FrameLayout(context) {
             panX += fx - lastFx
             panY += fy - lastFy
             if (span > 0f && lastSpan > 0f) {
-                val next = (zoom * span / lastSpan).coerceIn(1f, MAX_ZOOM)
+                // (2.86.2) Out to MIN_ZOOM too: smaller than the width, centred.
+                val next = (zoom * span / lastSpan).coerceIn(MIN_ZOOM, MAX_ZOOM)
                 val k = next / zoom
                 panX = fx - (fx - panX) * k
                 panY = fy - (fy - panY) * k
@@ -631,6 +640,8 @@ class InkSurface(context: Context) : FrameLayout(context) {
     private fun up(e: MotionEvent, i: Int) {
         val pid = e.getPointerId(i)
         val a = active.remove(pid) ?: return
+        // (2.86.2) A pinch ended: the page's size is kept for next time (out to 1, not a zoom in).
+        if (a.role == Role.PAN && active.values.none { it.role == Role.PAN }) listener?.onZoomed(zoom)
         when (a.role) {
             Role.DRAW -> {
                 removeCallbacks(holdCheck)
@@ -1031,6 +1042,8 @@ class InkSurface(context: Context) : FrameLayout(context) {
         /** How long after the pen lifts a touch is still taken for the palm. */
         private const val PALM_MS = 400L
         private const val MAX_ZOOM = 5f
+        /** (2.86.2) A third of the width: small enough for a big screen's cells. */
+        const val MIN_ZOOM = 0.35f
         /** (2.73) Held still this long, a stroke straightens; "still" is within [STILL_DP]. */
         private const val HOLD_MS = 600L
         private const val STILL_DP = 3f
