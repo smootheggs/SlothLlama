@@ -146,7 +146,7 @@ class BubbleActivity : ComponentActivity() {
                                     onOpenNotes = { openNotes(null) },
                                     onOpenInApp = openInApp
                                 )
-                                BubbleTab.NOTE -> QuickNotePane(notes, onOpenNotes = openNotes, modifier = Modifier.fillMaxSize())
+                                BubbleTab.NOTE -> QuickNotePane(notes, onOpenNotes = openNotes, modifier = Modifier.fillMaxSize(), focusOnOpen = false)
                                 BubbleTab.LOOK_UP -> LookUpPane(
                                     dictionary,
                                     onAddToNote = { line -> notes.appendText(line); tab = BubbleTab.NOTE },

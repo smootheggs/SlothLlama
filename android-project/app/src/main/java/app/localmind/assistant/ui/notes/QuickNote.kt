@@ -57,6 +57,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -93,7 +95,12 @@ fun QuickNotePane(
     /** The newest notes from what you're reading, under the box (the bubble shows them). */
     showLatest: Boolean = true,
     /** After a save that wasn't undone (the selection's quick note closes then). */
-    onSaved: (() -> Unit)? = null
+    onSaved: (() -> Unit)? = null,
+    /**
+     * (2.86.3) The box takes the keyboard as it opens. The selection's note does (you came with
+     * words to answer); the bubble doesn't, as you may be there to speak, look or jot by hand.
+     */
+    focusOnOpen: Boolean = true
 ) {
     val context = LocalContext.current
     val reading by viewModel.reading.collectAsStateWithLifecycle()
@@ -110,6 +117,8 @@ fun QuickNotePane(
     var choosingTarget by remember { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
     val focus = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    val focusManager = LocalFocusManager.current
     var picking by remember { mutableStateOf(false) }
 
     // Paste quote shows only when there's text to paste. Only the clip's type is looked at
@@ -132,7 +141,7 @@ fun QuickNotePane(
         if (granted) viewModel.startDictation()
     }
 
-    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+    LaunchedEffect(Unit) { if (focusOnOpen) runCatching { focus.requestFocus() } }
     LaunchedEffect(message) {
         message?.let {
             snackbar.showSnackbar(it)
@@ -189,6 +198,9 @@ fun QuickNotePane(
                         }
                     }
                     MicButton(dictation) {
+                        // (2.86.3) Speaking needs no keyboard, and the recorder shows under the box.
+                        keyboard?.hide()
+                        focusManager.clearFocus()
                         when {
                             dictation == DictationState.LISTENING -> viewModel.finishDictation()
                             dictation != DictationState.IDLE -> Unit

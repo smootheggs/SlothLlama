@@ -167,7 +167,7 @@ Details live elsewhere: `android-project/README.md` (what each part does), `docs
   (Llama 2.87) The **binder button** (Write) shows or hides the binder; the **rail steps aside**
   (`RailAside`) for a page of writing. The Express's **dateline** opens the paper's details. The
   Atlas's **Map options** are how the map looks; its **layers** (stories, books) are what's on it.
-  (Llama 2.86) A chat that starts from a card is named after the card. (Llama 2.85) **Coral** also marks **outside text** on a chat's attachments. **Settings groups**: Look & layout, Models & memory, Privacy, devices & backups, Learning &
+  (Llama 2.87.3) The bubble's **Note** opens with the keyboard down; the mic hides it. (Llama 2.86) A chat that starts from a card is named after the card. (Llama 2.85) **Coral** also marks **outside text** on a chat's attachments. **Settings groups**: Look & layout, Models & memory, Privacy, devices & backups, Learning &
   voice, About.
 - **The mailbox**: the link between them for everything they exchange. A shared folder (same
   tablet, or synced with Syncthing) of encrypted files. Avoid: "API", "sync", "server".

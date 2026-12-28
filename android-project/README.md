@@ -941,6 +941,9 @@ Each test starts the whole app, so these tests run with 3 GB and a fresh JVM eve
   slip). Prices come from the Lobster (a Prices order, once or every day; ETFs need a free Tiingo
   key in the Lobster) or a prices file from Colab. "Ask about this" attaches a report to a chat,
   which explains it; the numbers are always worked out in code. Nothing connects to a broker.
+- (2.87.3) **Quick note keyboard**: `QuickNotePane(focusOnOpen)` asks for focus only when
+  true (the selection's note; the bubble passes false), and `MicButton` hides the keyboard and
+  clears focus (`LocalSoftwareKeyboardController`, `LocalFocusManager`) before dictation starts.
 - (2.87.2) **Page size**: `InkSurface` zooms out to `MIN_ZOOM` (0.35 of the width, centred by
   `updateMatrix`); a pinch's end reports the zoom (`Listener.onZoomed`) and `NotepadPrefs.pageZoom`
   keeps it when it's 1 or less (`restZoom`, used when a page opens). The bubble's window itself is

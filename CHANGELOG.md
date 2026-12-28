@@ -4,6 +4,14 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 2.87.3 — 2026-12-28
+
+- **The bubble's Note leaves the keyboard down**: it no longer opens with the keyboard up, so
+  the mic, the reading chip and your latest notes are in reach. Tap the box to type. The note over
+  another app's selection still opens ready to type, as you come with words to answer.
+- **The mic puts the keyboard away**: tapping it to speak hides the keyboard, so the recorder
+  (and Stop and write it down) isn't hidden under it.
+
 ## SlothLlama 2.87.2 — 2026-12-28
 
 - **Pages can sit smaller than the screen**: pinch out past "fits the width", down to a third,
