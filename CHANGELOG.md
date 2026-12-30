@@ -6,6 +6,9 @@ newest five releases of each app).
 
 ## SlothLlama 2.88.0 — 2026-12-30
 
+- (Docs) The README says where the build's **Run workflow** button comes from: GitHub offers it
+  only for workflows on the default branch, which is still `main`, with none on it.
+
 - **Full screen for handwritten notes**, on the phone and the tablets: ⛶ in the notepad's bar
   gives the page the whole screen. The app's places, the status and navigation bars, the
   notepad's bar, its tools and the pages strip all go. A pill at the top keeps the tool (▾ for

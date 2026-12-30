@@ -149,7 +149,11 @@ and **the release waits for it**, so a crash like 2.19's can't reach Obtainium (
 still built). Each page is kept as a picture in the screen-check artifact. Pages are opened by a
 debug-only intent (`MainActivity.ACTION_SCREEN_CHECK`, behind `BuildConfig.DEBUG`), so a release
 build has no such way in. If the check itself is ever wrong, run the workflow by hand with
-"Release even if the screen check fails" ticked. The screen check and the previews run through
+"Release even if the screen check fails" ticked. **Running it by hand** (Actions → the workflow →
+Run workflow) is offered only for workflows on the repository's *default* branch, and that is
+`main`, which has none. So the button, and the two boxes above, show only once `sloth-terminal` is
+the default branch (Settings → General → Default branch). Until then a build starts with a push
+that changes something it watches (`android-project/**`); re-running a run keeps the same run. The screen check and the previews run through
 `.github/scripts/gradle-check.sh`, which tries again when only a download failed (Maven Central's
 "429 Too Many Requests"), never when the check ran and failed, and says which it was; both jobs
 keep their own Gradle cache, as Robolectric's libraries are needed nowhere else. Robolectric's two
