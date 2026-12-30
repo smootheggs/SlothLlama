@@ -125,7 +125,9 @@ import app.localmind.assistant.domain.ink.InkTools
 import app.localmind.assistant.domain.ink.PageSize
 import app.localmind.assistant.domain.ink.Paper
 import app.localmind.assistant.domain.ink.ShapeKind
+import app.localmind.assistant.ui.common.FloatingPill
 import app.localmind.assistant.ui.common.Immersive
+import app.localmind.assistant.ui.common.PillDivider
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerType
@@ -707,7 +709,7 @@ private fun FullScreenPage(ui: NotepadUi, vm: NotepadViewModel, wide: Boolean, o
             Modifier.align(Alignment.TopCenter).windowInsetsPadding(WindowInsets.displayCutout).padding(top = 12.dp, start = 12.dp, end = 12.dp),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Pill(Modifier.graphicsLayer { this.alpha = alpha }) {
+            FloatingPill(Modifier.graphicsLayer { this.alpha = alpha }) {
                 ToolPicker(ui, vm, if (onePill) InkTool.shown else InkTool.shown - InkTool.MARKER)
                 ColourButton(ui, vm)
                 UndoRedo(ui, vm)
@@ -722,7 +724,7 @@ private fun FullScreenPage(ui: NotepadUi, vm: NotepadViewModel, wide: Boolean, o
             }
             SelectionBar(ui, vm, Modifier)
         }
-        if (!onePill) Pill(
+        if (!onePill) FloatingPill(
             Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.displayCutout).padding(bottom = 12.dp)
                 .graphicsLayer { this.alpha = alpha }
         ) { PageSteps(ui, vm) }
@@ -732,18 +734,6 @@ private fun FullScreenPage(ui: NotepadUi, vm: NotepadViewModel, wide: Boolean, o
         )
     }
 }
-
-@Composable
-private fun Pill(modifier: Modifier, content: @Composable () -> Unit) {
-    Row(
-        modifier.clip(SlothShapes.Round).background(P.Elevated).border(1.dp, P.Control, SlothShapes.Round)
-            .padding(horizontal = 6.dp, vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)
-    ) { content() }
-}
-
-@Composable
-private fun PillDivider() = VerticalDivider(color = P.Border, modifier = Modifier.height(20.dp).padding(horizontal = 2.dp))
 
 /** (2.88) The colour and width, as on the phone's tool row: a tap opens their sheet. */
 @Composable

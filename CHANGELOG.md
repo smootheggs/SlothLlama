@@ -4,6 +4,16 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 2.90.0 — 2026-12-30
+
+- **PDFs in full screen**: ⛶ in a paper's bar gives the pages the whole screen, edge to edge. A pill
+  at the top has ‹ the page ›, the page number (tap it to go to any page) and the way out; it
+  fades after a few seconds of reading, and a tap brings it back. Back leaves too. Full screen
+  lasts while the paper is open.
+- **Pinch to zoom** a PDF, up to four times, and a double tap to zoom in or back. Zoomed in, one
+  finger scrolls down the pages and across them. Pages are drawn again, sharper, as you zoom.
+- Writing on PDFs comes next, in stages: this is the first.
+
 ## SlothLlama 2.89.0 — 2026-12-30
 
 - **Palm rejection, learned from Procreate and Concepts.** A touch is now taken for your palm, and

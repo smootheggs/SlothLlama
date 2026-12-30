@@ -8,6 +8,35 @@ import android.net.Uri
 import android.os.ParcelFileDescriptor
 import android.util.LruCache
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculateZoom
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ChevronLeft
+import androidx.compose.material.icons.outlined.ChevronRight
+import androidx.compose.material.icons.outlined.Fullscreen
+import androidx.compose.material.icons.outlined.FullscreenExit
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import app.localmind.assistant.domain.books.PdfZoom
+import app.localmind.assistant.ui.common.FloatingPill
+import app.localmind.assistant.ui.common.Immersive
+import app.localmind.assistant.ui.common.PillDivider
+import kotlinx.coroutines.delay
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -19,7 +48,6 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -104,6 +132,10 @@ private class PdfPages(context: Context, uri: Uri) : AutoCloseable {
  * A PDF's pages. (2.1) It opens at [startPage] (from 0), reports the page you're on through
  * [onPage] as you read, takes you to any page from the page number in its bar, and [onAsk]
  * opens the app's Ask about the paper.
+ *
+ * (2.90) Pinch to zoom (to 4 times), a double tap to zoom in or back, and full screen: the pages
+ * edge to edge, with a pill for the page and the way out that fades after a moment of reading
+ * (a tap brings it back). Full screen lasts while the paper is open, as on a handwritten note.
  */
 @Composable
 fun PdfViewer(
@@ -115,6 +147,18 @@ fun PdfViewer(
 ) {
     val context = LocalContext.current
     BackHandler(onBack = onClose)
+    var full by rememberSaveable(book.id) { mutableStateOf(false) }
+    Immersive(full)
+    // After the one above, so it's asked first: Back leaves full screen before the paper.
+    BackHandler(enabled = full) { full = false }
+    var zoom by rememberSaveable(book.id) { mutableFloatStateOf(PdfZoom.MIN) }
+    var pill by remember { mutableStateOf(true) }
+    LaunchedEffect(full, pill) {
+        if (full && pill) {
+            delay(PILL_MS)
+            pill = false
+        }
+    }
     val pages: Result<PdfPages>? by produceState<Result<PdfPages>?>(null, book.file) {
         value = withContext(Dispatchers.IO) { runCatching { PdfPages(context, Uri.parse(book.file)) } }
     }
@@ -137,7 +181,7 @@ fun PdfViewer(
     }
     Column(Modifier.fillMaxSize().background(P.Canvas)) {
         val doc = pages?.getOrNull()
-        SlothTopBar(
+        if (!full) SlothTopBar(
             title = book.title,
             subtitle = if (doc == null) book.fileName else "on this tablet",
             onBack = onClose,
@@ -149,24 +193,67 @@ fun PdfViewer(
                     ) { Text("p. ${current + 1} / ${doc.count}", color = P.Text, style = SlothType.Body) }
                 }
                 app.localmind.assistant.ui.trading.QuietButton("Ask", onClick = onAsk)
+                if (doc != null) IconButton(onClick = { full = true; pill = true }) {
+                    Icon(Icons.Outlined.Fullscreen, contentDescription = "Full screen", tint = P.Muted)
+                }
             }
         )
         when {
             pages == null -> Centered("Opening…")
             doc == null -> Centered("This PDF won't open here. It may be damaged or protected.")
             else -> BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-                val width = minOf(maxWidth, 900.dp)
-                val px = with(LocalDensity.current) { width.roundToPx() }
-                LazyColumn(
-                    state = list,
-                    modifier = Modifier.widthIn(max = 900.dp).fillMaxWidth(),
-                    contentPadding = PaddingValues(vertical = 16.dp, horizontal = 12.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                // Fitted: the page's width (to 900 dp beside the bars; the whole screen in full
+                // screen), then as wide as the zoom makes it, drawn again in half steps.
+                val fitted = if (full) maxWidth else minOf(maxWidth, 900.dp)
+                val width = fitted * zoom
+                val basePx = with(LocalDensity.current) { fitted.roundToPx() }
+                val px = PdfZoom.renderPx(basePx, zoom)
+                val across = rememberScrollState()
+                val zoomNow by rememberUpdatedState(zoom)
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        // Two fingers zoom; one still scrolls (the list) and moves across (when zoomed).
+                        .pointerInput(Unit) {
+                            awaitEachGesture {
+                                awaitFirstDown(requireUnconsumed = false)
+                                do {
+                                    val ev = awaitPointerEvent(PointerEventPass.Initial)
+                                    if (ev.changes.count { it.pressed } >= 2) {
+                                        val f = ev.calculateZoom()
+                                        if (f != 1f) zoom = PdfZoom.pinched(zoomNow, f)
+                                        ev.changes.forEach { it.consume() }
+                                    }
+                                } while (ev.changes.any { it.pressed })
+                            }
+                        }
+                        .pointerInput(full) {
+                            detectTapGestures(
+                                onTap = { if (full) pill = !pill },
+                                onDoubleTap = { zoom = PdfZoom.tapped(zoomNow) }
+                            )
+                        }
+                        .then(if (zoom > PdfZoom.MIN) Modifier.horizontalScroll(across) else Modifier),
+                    contentAlignment = Alignment.TopCenter
                 ) {
-                    items(doc.count) { i ->
-                        PdfPage(doc, i, px)
+                    LazyColumn(
+                        state = list,
+                        modifier = Modifier.width(width).fillMaxHeight(),
+                        contentPadding = if (full) PaddingValues(vertical = 4.dp) else PaddingValues(vertical = 16.dp, horizontal = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(if (full) 4.dp else 12.dp)
+                    ) {
+                        items(doc.count) { i ->
+                            PdfPage(doc, i, px)
+                        }
                     }
                 }
+                if (full) FullScreenBar(
+                    shown = pill, page = current, count = doc.count,
+                    onPage = { to -> scope.launch { list.animateScrollToItem(to.coerceIn(0, doc.count - 1)) } },
+                    onGoTo = { jumping = true },
+                    onLeave = { full = false },
+                    modifier = Modifier.align(Alignment.TopCenter).windowInsetsPadding(WindowInsets.displayCutout).padding(top = 12.dp)
+                )
             }
         }
     }
@@ -175,6 +262,34 @@ fun PdfViewer(
         GoToPage(current, doc.count, onDismiss = { jumping = false }) { page ->
             jumping = false
             scope.launch { list.scrollToItem(page) }
+        }
+    }
+}
+
+/** (2.90) How long full screen's pill stays before it fades, while you read. */
+private const val PILL_MS = 3000L
+
+/** (2.90) Full screen's pill: ‹ the page (tap it to go to any) ›, and the way out. */
+@Composable
+private fun FullScreenBar(
+    shown: Boolean, page: Int, count: Int, onPage: (Int) -> Unit, onGoTo: () -> Unit, onLeave: () -> Unit, modifier: Modifier
+) {
+    AnimatedVisibility(visible = shown, enter = fadeIn(), exit = fadeOut(), modifier = modifier) {
+        FloatingPill {
+            IconButton(onClick = { onPage(page - 1) }, enabled = page > 0) {
+                Icon(Icons.Outlined.ChevronLeft, contentDescription = "Previous page", tint = if (page > 0) P.Text else P.Border)
+            }
+            androidx.compose.material3.TextButton(
+                onClick = onGoTo,
+                modifier = Modifier.semantics { contentDescription = "Page ${page + 1} of $count. Go to a page" }
+            ) { Text("p. ${page + 1} / $count", color = P.Text, style = SlothType.Small) }
+            IconButton(onClick = { onPage(page + 1) }, enabled = page < count - 1) {
+                Icon(Icons.Outlined.ChevronRight, contentDescription = "Next page", tint = if (page < count - 1) P.Text else P.Border)
+            }
+            PillDivider()
+            IconButton(onClick = onLeave) {
+                Icon(Icons.Outlined.FullscreenExit, contentDescription = "Leave full screen", tint = P.Text)
+            }
         }
     }
 }

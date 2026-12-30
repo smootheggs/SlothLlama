@@ -51,9 +51,10 @@ The rules the Home, Personas, Lobster, SlothDesk and SlothBooks pages follow. Ke
   the line itself, dashes and all. Changes sit in a column of their own beside their values.
 - (2.88) **Full screen** (`Immersive`) is for a page you make: Write's page, a handwritten
   note. It's one button (⛶), and you leave by Back or a button that stays on screen, never a
-  gesture alone. Tools that must stay go on a **pill** (`Pill`: elevated, outlined, round), at the
+  gesture alone. Tools that must stay go on a **pill** (`FloatingPill`, in `ui/common`: elevated, outlined, round; the notepad's and the PDF reader's), at the
   top and clear of the camera cut-out, and it fades to 30% while you draw. It lasts for that
-  page's visit, not as a setting.
+  page's visit, not as a setting. (2.90) Where you only read (a PDF), the pill fades after a
+  few seconds and a tap brings it back.
 - (2.87) **A page's one main action on a phone** may be a filled button at the bottom right (New
   note); then the bar doesn't have it too.
 - Two chip styles only: quiet chips (outlined, soft moss when picked) for filters and choices,

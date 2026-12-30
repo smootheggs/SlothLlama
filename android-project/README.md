@@ -945,6 +945,12 @@ Each test starts the whole app, so these tests run with 3 GB and a fresh JVM eve
   slip). Prices come from the Lobster (a Prices order, once or every day; ETFs need a free Tiingo
   key in the Lobster) or a prices file from Colab. "Ask about this" attaches a report to a chat,
   which explains it; the numbers are always worked out in code. Nothing connects to a broker.
+- (2.90) **PDF full screen and zoom**: `PdfViewer` holds `full` (`rememberSaveable(book.id)`, with
+  `Immersive` and a Back handler) and `zoom` (`domain/books/PdfZoom`, tested in `PdfZoomUnitTests`:
+  1 to 4, double tap to 2, pages drawn at `renderPx`, in half steps up to 2400 px). Two fingers
+  zoom (an `Initial`-pass `pointerInput` that consumes, so the list doesn't scroll meanwhile); the
+  list is `width = fitted × zoom` inside a `horizontalScroll` when zoomed. Full screen's pill is
+  `FullScreenBar`, on the shared `ui/common/FloatingPill` (the notepad's pill moved there).
 - (2.89) **The hand on the page** (`domain/ink/InkHand.kt`, tested in `InkHandUnitTests`):
   `PalmRules.isPalm` (pen down, hovering, within `NEAR_PEN_MS` of the pen, or `PALM_MM` wide, the
   width counted only once a pen has been used), `Smoothing` and `StreamLine` (a One Euro filter,
