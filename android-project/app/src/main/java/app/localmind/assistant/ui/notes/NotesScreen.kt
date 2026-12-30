@@ -205,8 +205,9 @@ fun NotesScreen(viewModel: NotesViewModel, onBack: () -> Unit, onRead: (String) 
     // Leaving the app saves the open note at once, not a moment later.
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { viewModel.flush() }
 
-    // (2.21) A handwritten note can take the whole width of a wide screen.
-    var inkFull by rememberSaveable { mutableStateOf(false) }
+    // (2.88) A handwritten note's full screen, for as long as that note is open: another note,
+    // or none, starts without it. Kept through a turn of the device.
+    var inkFull by rememberSaveable(editing?.id) { mutableStateOf(false) }
     // (2.44) The long-recording screen.
     var recordingOpen by rememberSaveable { mutableStateOf(false) }
     if (recordingOpen) RecordingDialog(viewModel, onDismiss = { recordingOpen = false })
@@ -244,7 +245,7 @@ fun NotesScreen(viewModel: NotesViewModel, onBack: () -> Unit, onRead: (String) 
             open != null -> {
                 BackHandler { viewModel.close() }
                 key(open.id) {
-                    if (open.handwritten) HandwrittenNote(open, wide = false, viewModel = viewModel, full = false, onFull = null)
+                    if (open.handwritten) HandwrittenNote(open, wide = false, viewModel = viewModel, full = inkFull, onFull = { inkFull = it })
                     else NoteEditor(open, wide = false, viewModel = viewModel, onRead = read)
                 }
             }

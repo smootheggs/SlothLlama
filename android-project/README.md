@@ -941,6 +941,15 @@ Each test starts the whole app, so these tests run with 3 GB and a fresh JVM eve
   slip). Prices come from the Lobster (a Prices order, once or every day; ETFs need a free Tiingo
   key in the Lobster) or a prices file from Colab. "Ask about this" attaches a report to a chat,
   which explains it; the numbers are always worked out in code. Nothing connects to a broker.
+- (2.88) **Notepad full screen**: `NotepadScreen(full, onFull)` is full screen now (it was the
+  wide screen's list-hiding). `NotesScreen` holds it in `rememberSaveable(editing?.id)`, so it
+  lasts while that note is open and through a rotation. While on (and the page has loaded) the
+  notepad asks for `Immersive`, handles Back, and shows `FullScreenPage`: the `InkCanvas`, a
+  `Pill` with `ToolPicker` (shared with the phone's tool row), `ColourButton` (the options
+  sheet), `UndoRedo`, `PageSteps` (+ past the last page) and Leave full screen. Under
+  `FULL_SCREEN_ONE_PILL` (520 dp) `PageSteps` moves to a pill at the bottom. All clear of the
+  display cutout, fading to 30% while drawing; `PenPalette` on a wide screen once a pen is seen.
+  The first time says how to leave (`NotepadPrefs.fullScreenSeen`, key `full_screen_seen`).
 - (2.87.3) **Quick note keyboard**: `QuickNotePane(focusOnOpen)` asks for focus only when
   true (the selection's note; the bubble passes false), and `MicButton` hides the keyboard and
   clears focus (`LocalSoftwareKeyboardController`, `LocalFocusManager`) before dictation starts.

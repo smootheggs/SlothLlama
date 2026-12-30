@@ -21,6 +21,9 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -47,7 +50,8 @@ import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.ChevronLeft
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.CloseFullscreen
+import androidx.compose.material.icons.outlined.Fullscreen
+import androidx.compose.material.icons.outlined.FullscreenExit
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Description
@@ -56,7 +60,6 @@ import androidx.compose.material.icons.outlined.Flip
 import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material.icons.outlined.LayersClear
 import androidx.compose.material.icons.outlined.MoreVert
-import androidx.compose.material.icons.outlined.OpenInFull
 import androidx.compose.material.icons.outlined.TextFields
 import androidx.compose.material.icons.outlined.TouchApp
 import androidx.compose.material3.AlertDialog
@@ -122,6 +125,7 @@ import app.localmind.assistant.domain.ink.InkTools
 import app.localmind.assistant.domain.ink.PageSize
 import app.localmind.assistant.domain.ink.Paper
 import app.localmind.assistant.domain.ink.ShapeKind
+import app.localmind.assistant.ui.common.Immersive
 import app.localmind.assistant.ui.common.SectionLabel
 import app.localmind.assistant.ui.common.Underlines
 import app.localmind.assistant.ui.common.SlothButton
@@ -150,7 +154,11 @@ import app.localmind.assistant.ui.common.SlothField
 /**
  * (2.21) A handwritten note, full page: the tools down the left and the pages down the right when
  * the screen is wide (a tablet on its side), the tools along the top and the pages along the
- * bottom otherwise. [onFull] lets a wide screen give the page all its width.
+ * bottom otherwise.
+ *
+ * (2.88) [full] is full screen: the page alone, edge to edge, with the tools on a pill at the top
+ * and the app's places and the system's bars hidden. The screen that shows the note holds it, for
+ * that note's visit, and [onFull] asks for it (the bar's button) or lets it go (the pill, Back).
  */
 @Composable
 fun NotepadScreen(
@@ -187,13 +195,21 @@ fun NotepadScreen(
     var colourOpen by rememberSaveable { mutableStateOf(false) }
     var strip by rememberSaveable { mutableStateOf(StripTab.PAGES) }
     val saves = rememberSaves(vm)
+    // (2.88) Only a page that's there goes full screen: not while it loads, or can't be read.
+    val fullOn = full && onFull != null && ui.doc != null && ui.unreadable == null && !ui.loading && !ui.missing
+    Immersive(fullOn)
+    LaunchedEffect(fullOn) { if (fullOn) vm.enteredFullScreen() }
+    BackHandler(enabled = fullOn) { onFull?.invoke(false) }
 
     BoxWithConstraints(modifier.fillMaxSize().background(P.Canvas)) {
         val wide = room().wide
-        Column(Modifier.fillMaxSize()) {
+        // Read here: the Column and Box below hide maxWidth.
+        val onePill = maxWidth >= FULL_SCREEN_ONE_PILL
+        if (fullOn) FullScreenPage(ui, vm, wide = wide, onePill = onePill, onLeave = { onFull?.invoke(false) })
+        else Column(Modifier.fillMaxSize()) {
             NotepadBar(
                 ui = ui, title = title, closeIsBack = closeIsBack, onClose = { vm.flush(); onClose() },
-                wide = wide, full = full, onFull = onFull, vm = vm,
+                wide = wide, onFull = onFull, vm = vm,
                 onPaper = { paperOpen = true }, saves = saves, onRemovePage = { confirmRemove = true },
                 onTrace = { traceOpen = true },
                 extraMenu = extraMenu
@@ -430,7 +446,6 @@ private fun NotepadBar(
     closeIsBack: Boolean,
     onClose: () -> Unit,
     wide: Boolean,
-    full: Boolean,
     onFull: ((Boolean) -> Unit)?,
     vm: NotepadViewModel,
     onPaper: () -> Unit,
@@ -462,12 +477,10 @@ private fun NotepadBar(
             SlothChip("Paper", onClick = onPaper)
             Spacer(Modifier.width(4.dp))
         }
-        if (wide && onFull != null) {
-            IconButton(onClick = { onFull(!full) }) {
-                Icon(
-                    if (full) Icons.Outlined.CloseFullscreen else Icons.Outlined.OpenInFull,
-                    contentDescription = if (full) "Show the notes list" else "Give the page the whole screen", tint = P.Muted
-                )
+        // (2.88) Full screen, on every size (the notes list goes too, on a wide screen).
+        if (onFull != null) {
+            IconButton(onClick = { onFull(true) }) {
+                Icon(Icons.Outlined.Fullscreen, contentDescription = "Full screen", tint = P.Muted)
             }
         }
         Box {
@@ -600,24 +613,7 @@ private fun ToolRow(ui: NotepadUi, vm: NotepadViewModel, onPaper: () -> Unit, co
     val folded = maxWidth < 600.dp
     Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         if (folded) {
-            var picking by remember { mutableStateOf(false) }
-            Box(Modifier.weight(1f)) {
-                Row(
-                    Modifier.heightIn(min = 44.dp).clip(SlothShapes.Round).background(P.AccentSoft).border(1.dp, P.Accent, SlothShapes.Round)
-                        .clickable(role = Role.Button, onClickLabel = "Choose a tool") { picking = true }
-                        .semantics { contentDescription = "Tool: ${ui.tool.label}. Choose another" }
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Icon(InkIcons.of(ui.tool), contentDescription = null, tint = P.Accent, modifier = Modifier.size(20.dp))
-                    Text(ui.tool.label + " ▾", color = P.Accent, style = SlothType.Small, maxLines = 1, softWrap = false)
-                }
-                DropdownMenu(expanded = picking, onDismissRequest = { picking = false }, modifier = Modifier.background(P.Elevated)) {
-                    Row(Modifier.padding(horizontal = 6.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                        tools.forEach { t -> ToolButton(t, ui.tool == t, labelled = false) { vm.setTool(t); picking = false } }
-                    }
-                }
-            }
+            Box(Modifier.weight(1f)) { ToolPicker(ui, vm, tools) }
         } else Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
             tools.forEach { t -> ToolButton(t, ui.tool == t, labelled = false) { vm.setTool(t) } }
         }
@@ -638,6 +634,118 @@ private fun ToolRow(ui: NotepadUi, vm: NotepadViewModel, onPaper: () -> Unit, co
     }
     }
     if (options) OptionsSheet(ui, vm, onDismiss = { options = false })
+}
+
+/**
+ * (2.82) The tool in hand and ▾: a tap opens the tools in a row to choose from. The phone's tool
+ * row folds into it, and full screen's pill holds it.
+ */
+@Composable
+private fun ToolPicker(ui: NotepadUi, vm: NotepadViewModel, tools: List<InkTool>) {
+    var picking by remember { mutableStateOf(false) }
+    Box {
+        Row(
+            Modifier.heightIn(min = 44.dp).clip(SlothShapes.Round).background(P.AccentSoft).border(1.dp, P.Accent, SlothShapes.Round)
+                .clickable(role = Role.Button, onClickLabel = "Choose a tool") { picking = true }
+                .semantics { contentDescription = "Tool: ${ui.tool.label}. Choose another" }
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Icon(InkIcons.of(ui.tool), contentDescription = null, tint = P.Accent, modifier = Modifier.size(20.dp))
+            Text(ui.tool.label + " ▾", color = P.Accent, style = SlothType.Small, maxLines = 1, softWrap = false)
+        }
+        DropdownMenu(expanded = picking, onDismissRequest = { picking = false }, modifier = Modifier.background(P.Elevated)) {
+            Row(Modifier.padding(horizontal = 6.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                tools.forEach { t -> ToolButton(t, ui.tool == t, labelled = false) { vm.setTool(t); picking = false } }
+            }
+        }
+    }
+}
+
+/** (2.88) Below this width full screen's page controls go on a pill of their own, at the bottom. */
+private val FULL_SCREEN_ONE_PILL = 520.dp
+
+/**
+ * (2.88) Full screen: the page edge to edge, the tools on a pill at the top (the tool, colour and
+ * width, undo and redo, the pages, and the way out), and on the big tablet the pens on the right.
+ * The pill and the pens fade while you draw. Clear of a camera cut-out, which full screen can
+ * draw under.
+ */
+@Composable
+private fun FullScreenPage(ui: NotepadUi, vm: NotepadViewModel, wide: Boolean, onePill: Boolean, onLeave: () -> Unit) {
+    var drawing by remember { mutableStateOf(false) }
+    val alpha by androidx.compose.animation.core.animateFloatAsState(if (drawing) 0.3f else 1f, label = "pill")
+    Box(Modifier.fillMaxSize()) {
+        InkCanvas(ui, vm, Modifier.fillMaxSize(), onDrawing = { drawing = it })
+        Column(
+            Modifier.align(Alignment.TopCenter).windowInsetsPadding(WindowInsets.displayCutout).padding(top = 12.dp, start = 12.dp, end = 12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Pill(Modifier.graphicsLayer { this.alpha = alpha }) {
+                ToolPicker(ui, vm, if (onePill) InkTool.shown else InkTool.shown - InkTool.MARKER)
+                ColourButton(ui, vm)
+                UndoRedo(ui, vm)
+                if (onePill) {
+                    PillDivider()
+                    PageSteps(ui, vm)
+                }
+                PillDivider()
+                IconButton(onClick = onLeave) {
+                    Icon(Icons.Outlined.FullscreenExit, contentDescription = "Leave full screen", tint = P.Text)
+                }
+            }
+            SelectionBar(ui, vm, Modifier)
+        }
+        if (!onePill) Pill(
+            Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.displayCutout).padding(bottom = 12.dp)
+                .graphicsLayer { this.alpha = alpha }
+        ) { PageSteps(ui, vm) }
+        // As beside the tool rail: with a pen on a big screen, your pens on the right edge.
+        if (wide && ui.penSeen) PenPalette(
+            ui, vm, drawing, Modifier.align(Alignment.CenterEnd).windowInsetsPadding(WindowInsets.displayCutout).padding(end = 12.dp)
+        )
+    }
+}
+
+@Composable
+private fun Pill(modifier: Modifier, content: @Composable () -> Unit) {
+    Row(
+        modifier.clip(SlothShapes.Round).background(P.Elevated).border(1.dp, P.Control, SlothShapes.Round)
+            .padding(horizontal = 6.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)
+    ) { content() }
+}
+
+@Composable
+private fun PillDivider() = VerticalDivider(color = P.Border, modifier = Modifier.height(20.dp).padding(horizontal = 2.dp))
+
+/** (2.88) The colour and width, as on the phone's tool row: a tap opens their sheet. */
+@Composable
+private fun ColourButton(ui: NotepadUi, vm: NotepadViewModel) {
+    var options by rememberSaveable { mutableStateOf(false) }
+    IconButton(onClick = { options = true }, modifier = Modifier.semantics { contentDescription = "Colour, width and finger drawing" }) {
+        Box(Modifier.size(22.dp).clip(CircleShape).background(Color(penArgb(ui))).border(1.dp, P.Muted, CircleShape))
+    }
+    if (options) OptionsSheet(ui, vm, onDismiss = { options = false })
+}
+
+/** (2.88) ‹ page › in full screen; past the last page, + adds one, so writing needn't stop. */
+@Composable
+private fun PageSteps(ui: NotepadUi, vm: NotepadViewModel) {
+    val doc = ui.doc ?: return
+    val count = doc.pages.size
+    IconButton(onClick = { vm.goToPage(ui.page - 1) }, enabled = ui.page > 0) {
+        Icon(Icons.Outlined.ChevronLeft, contentDescription = "Previous page", tint = if (ui.page > 0) P.Text else P.Border)
+    }
+    Text(
+        "${ui.page + 1}/$count", color = P.Muted, style = SlothType.Small, maxLines = 1, softWrap = false,
+        modifier = Modifier.semantics { contentDescription = "Page ${ui.page + 1} of $count" }
+    )
+    if (ui.page < doc.pages.lastIndex) IconButton(onClick = { vm.goToPage(ui.page + 1) }) {
+        Icon(Icons.Outlined.ChevronRight, contentDescription = "Next page", tint = P.Text)
+    } else IconButton(onClick = vm::addPage) {
+        Icon(Icons.Outlined.Add, contentDescription = "Add a page", tint = P.Accent)
+    }
 }
 
 /**

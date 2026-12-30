@@ -479,6 +479,13 @@ class NotepadViewModel @Inject constructor(
         _ui.update { it.copy(penSeen = true, fingerDraws = false, message = "Pen found: your finger now moves and zooms the page. Change it under Size.") }
     }
 
+    /** (2.88) The first full screen here says, once, how to leave it. */
+    fun enteredFullScreen() {
+        if (prefs.fullScreenSeen) return
+        prefs.fullScreenSeen = true
+        _ui.update { it.copy(message = "Full screen. Back, or the button at the top, brings everything back.") }
+    }
+
     // Paper and pages.
 
     fun setPaper(paper: Paper, argb: Int = 0) {

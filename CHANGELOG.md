@@ -4,6 +4,21 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 2.88.0 — 2026-12-30
+
+- **Full screen for handwritten notes**, on the phone and the tablets: ⛶ in the notepad's bar
+  gives the page the whole screen. The app's places, the status and navigation bars, the
+  notepad's bar, its tools and the pages strip all go. A pill at the top keeps the tool (▾ for
+  the others), the colour and width, undo and redo, the pages (‹ ›, and + past the last one) and
+  the way out. On a phone held upright the pages sit on a small pill of their own at the bottom.
+  With the S Pen on the big tablet, your pens stay on the right edge. The pills and pens fade
+  while you draw.
+- **Leaving**: the button at the right of the pill, or Back. The first time, a line says so. A
+  swipe from the edge shows the system's bars for a moment. Full screen lasts while the note is
+  open: another note, or going back to the list, starts without it. Turning the device keeps it.
+- **One button**: on a wide screen ⛶ takes the place of the button that hid the notes list, as
+  full screen hides it too.
+
 ## SlothLlama 2.87.3 — 2026-12-28
 
 - **The bubble's Note leaves the keyboard down**: it no longer opens with the keyboard up, so

@@ -88,6 +88,11 @@ class NotepadPrefs @Inject constructor(@ApplicationContext context: Context) {
         get() = prefs.getBoolean(PEN_SEEN, false)
         set(v) = prefs.edit().putBoolean(PEN_SEEN, v).apply()
 
+    /** (2.88) Set once full screen has said how to leave it. */
+    var fullScreenSeen: Boolean
+        get() = prefs.getBoolean(FULL_SCREEN_SEEN, false)
+        set(v) = prefs.edit().putBoolean(FULL_SCREEN_SEEN, v).apply()
+
     /** (2.22) The printed lines new notes start with: the ones you chose last. */
     var template: String
         get() = InkTemplate.of(prefs.getString(TEMPLATE, null)).id
@@ -152,6 +157,7 @@ class NotepadPrefs @Inject constructor(@ApplicationContext context: Context) {
         private const val SHAPE = "shape"
         private const val FINGER = "finger_draws"
         private const val PEN_SEEN = "pen_seen"
+        private const val FULL_SCREEN_SEEN = "full_screen_seen"
         private const val PAPER = "paper"
         private const val TEMPLATE = "template"
         private const val TRACE_SQUARE = "trace_square"
