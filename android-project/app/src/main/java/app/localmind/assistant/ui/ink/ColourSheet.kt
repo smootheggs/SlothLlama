@@ -61,6 +61,7 @@ import app.localmind.assistant.ui.common.SlothField
 import app.localmind.assistant.ui.theme.SlothShapes
 import app.localmind.assistant.ui.theme.SlothType
 import app.localmind.assistant.domain.ink.PressureFeel
+import app.localmind.assistant.domain.ink.Smoothing
 import kotlin.math.roundToInt
 import app.localmind.assistant.ui.theme.SlothPalette as P
 
@@ -121,6 +122,20 @@ internal fun ColourSheet(ui: NotepadUi, vm: NotepadViewModel, onDismiss: () -> U
                     PressureFeel.NORMAL -> "As the pen reports it."
                     PressureFeel.FIRM -> "Press firmer for a thicker line."
                 } + " For a pen; a finger has no pressure.",
+                color = P.Muted, style = SlothType.Small
+            )
+            // (2.89) Procreate's StreamLine: how much a line is steadied as you draw it.
+            SectionLabel("Smoothing")
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Smoothing.entries.forEach { m -> SlothChip(m.label, on = ui.smoothing == m) { vm.setSmoothing(m) } }
+            }
+            Text(
+                when (ui.smoothing) {
+                    Smoothing.OFF -> "Every wobble, as you drew it."
+                    Smoothing.LIGHT -> "Takes out the shake, keeps your hand."
+                    Smoothing.STEADY -> "Smooth curves, for lettering and neat lines."
+                    Smoothing.STRONG -> "Very smooth: for slow, careful lines."
+                } + " Quick strokes are hardly touched, and a line ends where you lift.",
                 color = P.Muted, style = SlothType.Small
             )
             Preview(ui)

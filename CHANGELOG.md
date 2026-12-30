@@ -4,6 +4,23 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 2.89.0 — 2026-12-30
+
+- **Palm rejection, learned from Procreate and Concepts.** A touch is now taken for your palm, and
+  ignored, while the S Pen hovers over the page (not only while it touches), for half a second
+  after it was last near (it counted from the moment the pen went *down*, so a palm landing between
+  words could move the page or draw), when it's as wide as a palm, and when Android itself says
+  a touch was a palm (it marks it as it lifts, and what it drew is now taken back). A palm that
+  moved the page just before the pen landed puts the page back where it was.
+- **Smoothing (StreamLine).** Pen, pencil, brush, marker and highlighter lines are steadied as
+  you draw: a shaky, slow line is smoothed, a quick one hardly touched, so it never trails behind
+  the pen, and the line ends where you lift. Off, Light (to start), Steady or Strong, under
+  Colour and width, beside Pressure.
+- **Two fingers tap to undo, three to redo**, as in Procreate and Concepts. A tap with the pen or
+  a palm in it, or one that moves, is no tap.
+- **Undo after removing a page**: only that page's steps go. Removing any page used to wipe the
+  undo of every page.
+
 ## SlothLlama 2.88.0 — 2026-12-30
 
 - (Docs) The README says where the build's **Run workflow** button comes from: GitHub offers it

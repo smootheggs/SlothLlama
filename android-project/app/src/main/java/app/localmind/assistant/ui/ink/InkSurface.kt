@@ -34,6 +34,11 @@ import app.localmind.assistant.domain.ink.InkStroke
 import app.localmind.assistant.domain.ink.InkTool
 import app.localmind.assistant.domain.ink.Paper
 import app.localmind.assistant.domain.ink.PressureFeel
+import app.localmind.assistant.domain.ink.FingerTap
+import app.localmind.assistant.domain.ink.FingerTaps
+import app.localmind.assistant.domain.ink.PalmRules
+import app.localmind.assistant.domain.ink.Smoothing
+import app.localmind.assistant.domain.ink.StreamLine
 import app.localmind.assistant.domain.ink.ShapeKind
 import java.util.IdentityHashMap
 import kotlin.math.hypot
@@ -44,7 +49,12 @@ import kotlin.math.hypot
  * the screen allows. Every touch comes here first, so this decides what each pointer does:
  *
  * - A pen writes with the chosen tool. Its eraser end, or its side button held, erases.
- * - While a pen is down, or just after, a touch is a resting palm and is ignored.
+ * - (2.89) A touch is a resting palm, and ignored, while a pen is down or hovering over the page,
+ *   for a moment after it was last near, when it's as wide as a palm, and when Android says so
+ *   (FLAG_CANCELED as it lifts: what it drew is taken back). A palm that moved the page just
+ *   before the pen landed puts the page back.
+ * - (2.89) The line is steadied as it's drawn ([smoothing], Procreate's StreamLine), and ends
+ *   where the pen lifted. Two fingers tapped together undo; three redo.
  * - A finger writes only when "Finger draws" is on (until a pen is first used here, and on a
  *   phone); otherwise one finger moves the page. Two fingers always move and zoom, and a stroke
  *   the first finger began is taken back.
@@ -76,6 +86,8 @@ class InkSurface(context: Context) : FrameLayout(context) {
         fun onDrawing(on: Boolean) {}
         /** (2.86.2) Two fingers let go at [zoom] (1 = the page fits the width). */
         fun onZoomed(zoom: Float) {}
+        /** (2.89) Two fingers tapped (undo), or three (redo). */
+        fun onFingerTap(tap: FingerTap) {}
     }
 
     var listener: Listener? = null
@@ -100,6 +112,8 @@ class InkSurface(context: Context) : FrameLayout(context) {
         }
     /** (2.76) How the pen's pressure becomes ink, applied as it's written. */
     var feel: PressureFeel = PressureFeel.NORMAL
+    /** (2.89) How much a line is steadied as it's drawn. */
+    var smoothing: Smoothing = Smoothing.LIGHT
     /** (2.76) Boxes and ovals from Shapes come out filled. */
     var fillShapes: Boolean = false
     /** (2.76) The next touch picks a colour off the page instead of drawing. */
@@ -162,7 +176,24 @@ class InkSurface(context: Context) : FrameLayout(context) {
 
     private val active = HashMap<Int, Active>()
     private val metas = HashMap<InProgressStrokeId, InkStroke>()
-    private var lastPenAt = 0L
+    /** When a pen was last down, lifting or hovering here (2.89: not only when it went down). */
+    private var lastPenAt = Long.MIN_VALUE / 2
+    /** (2.89) A pen hovers over the page now. */
+    private var penHovering = false
+    /** (2.89) Each drawing pointer's line, steadied. */
+    private val lines = HashMap<Int, StreamLine>()
+    private val steadied = FloatArray(2)
+    /** (2.89) The page's place when one finger began moving it, to put back if it was the palm. */
+    private var panBefore: FloatArray? = null
+    // (2.89) A tap of several fingers: when the first went down, how many, how far they moved.
+    private var tapStart = 0L
+    private var tapFingers = 0
+    private var tapTravel = 0f
+    private var tapSpoiled = false
+    private val tapDown = HashMap<Int, Pair<Float, Float>>()
+    private val tapSlop = android.view.ViewConfiguration.get(context).scaledTouchSlop * 1.5f
+    /** Screen pixels in a millimetre, to tell a palm by its width. */
+    private val pxPerMm = resources.displayMetrics.xdpi / 25.4f
 
     // The eraser's sweep, the lasso, the shape being drawn, the selection being moved.
     private val erasing = HashSet<Int>()
@@ -310,6 +341,8 @@ class InkSurface(context: Context) : FrameLayout(context) {
     override fun onInterceptTouchEvent(ev: MotionEvent): Boolean = true
 
     override fun onTouchEvent(e: MotionEvent): Boolean {
+        // (2.89) Any pen on the page, writing or lifting, keeps palms off for a moment after.
+        for (k in 0 until e.pointerCount) if (isPen(e.getToolType(k))) lastPenAt = e.eventTime
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 requestUnbufferedDispatch(e)
@@ -318,8 +351,18 @@ class InkSurface(context: Context) : FrameLayout(context) {
             }
             MotionEvent.ACTION_POINTER_DOWN -> down(e, e.actionIndex)
             MotionEvent.ACTION_MOVE -> move(e)
-            MotionEvent.ACTION_POINTER_UP, MotionEvent.ACTION_UP -> up(e, e.actionIndex)
-            MotionEvent.ACTION_CANCEL -> cancelAll(e)
+            MotionEvent.ACTION_POINTER_UP, MotionEvent.ACTION_UP ->
+                // (2.89) Android found this touch was a palm: whatever it did is taken back.
+                if ((e.flags and MotionEvent.FLAG_CANCELED) != 0) {
+                    tapSpoiled = true
+                    tapEnded(e, e.getPointerId(e.actionIndex))
+                    cancelPointer(e.getPointerId(e.actionIndex), e)
+                } else up(e, e.actionIndex)
+            MotionEvent.ACTION_CANCEL -> {
+                tapSpoiled = true
+                tapDown.clear()
+                cancelAll(e)
+            }
         }
         // (2.83) Tell the page when drawing starts and stops (only on a change).
         val drawingNow = active.values.any { it.role == Role.DRAW || it.role == Role.RULER_DRAW }
@@ -330,10 +373,52 @@ class InkSurface(context: Context) : FrameLayout(context) {
         return true
     }
 
+    /** (2.89) A pen hovering over the page (the S Pen, within a centimetre or so): palms are off. */
+    override fun dispatchHoverEvent(e: MotionEvent): Boolean {
+        if (isPen(e.getToolType(0))) penNear(e.actionMasked != MotionEvent.ACTION_HOVER_EXIT, e.eventTime)
+        return super.dispatchHoverEvent(e)
+    }
+
+    /**
+     * (2.89) A pen is [hovering] over the page at [uptimeMillis] (MotionEvent's clock), or has
+     * just left. Told by [dispatchHoverEvent], and by the page around this view, as hover may
+     * not reach a view inside Compose.
+     */
+    fun penNear(hovering: Boolean, uptimeMillis: Long) {
+        lastPenAt = maxOf(lastPenAt, uptimeMillis)
+        penHovering = hovering
+    }
+
+    private fun isPen(type: Int): Boolean = type == MotionEvent.TOOL_TYPE_STYLUS || type == MotionEvent.TOOL_TYPE_ERASER
+
+    /**
+     * (2.89) The touch's width in millimetres, as the screen reports it; 0 (never a palm by width)
+     * until a pen has been used here, so a screen that reports widths oddly can't stop fingers.
+     */
+    private fun widthMm(e: MotionEvent, i: Int): Float = if (!penSeen || pxPerMm <= 0f) 0f else e.getTouchMajor(i) / pxPerMm
+
+    /** (2.89) A finger lifted from a tap being watched: the last one decides what it was. */
+    private fun tapEnded(e: MotionEvent, pid: Int) {
+        if (tapDown.remove(pid) == null || tapDown.isNotEmpty()) return
+        FingerTaps.of(tapFingers, e.eventTime - tapStart, tapTravel, tapSlop, tapSpoiled)?.let { listener?.onFingerTap(it) }
+    }
+
     private fun down(e: MotionEvent, i: Int) {
         val pid = e.getPointerId(i)
         val type = e.getToolType(i)
-        val pen = type == MotionEvent.TOOL_TYPE_STYLUS || type == MotionEvent.TOOL_TYPE_ERASER
+        val pen = isPen(type)
+        // (2.89) A tap of fingers is watched from its first finger; a pen spoils it.
+        if (pen) tapSpoiled = true
+        else {
+            if (tapDown.isEmpty()) {
+                tapStart = e.eventTime
+                tapFingers = 0
+                tapTravel = 0f
+                tapSpoiled = active.values.any { it.pen }
+            }
+            tapFingers++
+            tapDown[pid] = e.getX(i) to e.getY(i)
+        }
         // (2.76) The eyedropper: the colour under the pen or finger, as it's shown.
         if (picking && active.isEmpty()) {
             active[pid] = Active(Role.IGNORE, pen)
@@ -349,10 +434,22 @@ class InkSurface(context: Context) : FrameLayout(context) {
             }
             // A palm or finger already down is taken back; (2.79) not one holding the ruler, which
             // is how you keep it still while the pen draws along it.
-            active.filterValues { !it.pen && it.role != Role.RULER_MOVE }.keys.toList().forEach { cancelPointer(it, e) }
+            val taken = active.filterValues { !it.pen && it.role != Role.RULER_MOVE }
+            // (2.89) One finger was moving the page as the pen landed: that was the palm, so the
+            // page goes back where it was. (Two, a pinch, is meant, and stays.)
+            val before = panBefore
+            if (before != null && taken.values.count { it.role == Role.PAN } == 1) {
+                zoom = before[0]
+                panX = before[1]
+                panY = before[2]
+                updateMatrix()
+            }
+            taken.keys.toList().forEach { cancelPointer(it, e) }
         } else {
-            if (active.values.any { it.pen } || e.eventTime - lastPenAt < PALM_MS) {
+            val penDown = active.values.any { it.pen }
+            if (PalmRules.isPalm(penDown, penHovering, e.eventTime - lastPenAt, widthMm(e, i))) {
                 active[pid] = Active(Role.IGNORE, pen = false)
+                tapSpoiled = true
                 return
             }
             // (2.79) A finger on the ruler picks it up; a second finger, anywhere, turns it.
@@ -361,6 +458,7 @@ class InkSurface(context: Context) : FrameLayout(context) {
                 val holding = rulerFingers.size
                 if ((holding == 0 && active.isEmpty() && rulerNow().holds(fx, fy, units(8f))) || holding == 1) {
                     active[pid] = Active(Role.RULER_MOVE, pen = false, fx, fy)
+                    tapSpoiled = true
                     rulerFingers[pid] = fx to fy
                     gripRuler()
                     dry.invalidate()
@@ -369,6 +467,7 @@ class InkSurface(context: Context) : FrameLayout(context) {
             }
             val fingers = active.filterValues { !it.pen && it.role != Role.IGNORE }.keys.toList()
             if (fingers.isNotEmpty() || !fingerDraws) {
+                if (active.values.none { it.role == Role.PAN }) panBefore = floatArrayOf(zoom, panX, panY)
                 fingers.forEach { k ->
                     if (active[k]?.role != Role.PAN) {
                         cancelPointer(k, e)
@@ -402,7 +501,8 @@ class InkSurface(context: Context) : FrameLayout(context) {
         when (role) {
             Role.DRAW -> {
                 val meta = penStroke(tool)
-                val id = withFeel(e) { ev ->
+                lines[pid] = StreamLine(smoothing)
+                val id = withFeel(e, smooth = setOf(pid)) { ev ->
                     inProgress.startStroke(
                         event = ev,
                         pointerId = pid,
@@ -547,12 +647,25 @@ class InkSurface(context: Context) : FrameLayout(context) {
         var panning = false
         for (i in 0 until e.pointerCount) {
             val pid = e.getPointerId(i)
+            tapDown[pid]?.let { (sx, sy) -> tapTravel = maxOf(tapTravel, hypot(e.getX(i) - sx, e.getY(i) - sy)) }
+            // (2.89) A touch that spreads as wide as a palm (a hand settling) is taken back.
+            val now = active[pid]
+            if (now != null && !now.pen && (now.role == Role.DRAW || now.role == Role.PAN) && widthMm(e, i) >= PalmRules.PALM_MM) {
+                tapSpoiled = true
+                cancelPointer(pid, e)
+                active[pid] = Active(Role.IGNORE, pen = false)
+            }
+        }
+        // (2.89) Every drawing pointer's points, steadied, in one copy of the event.
+        val inking = active.filter { (_, a) -> a.role == Role.DRAW && a.strokeId != null }
+        if (inking.isNotEmpty()) withFeel(e, smooth = inking.keys) { ev ->
+            inking.forEach { (pid, a) -> a.strokeId?.let { id -> inProgress.addToStroke(ev, pid, id, null) } }
+        }
+        for (i in 0 until e.pointerCount) {
+            val pid = e.getPointerId(i)
             val a = active[pid] ?: continue
             when (a.role) {
-                Role.DRAW -> {
-                    a.strokeId?.let { id -> withFeel(e) { ev -> inProgress.addToStroke(ev, pid, id, null) } }
-                    if (pid == heldPid) trackHeld(e, i)
-                }
+                Role.DRAW -> if (pid == heldPid) trackHeld(e, i)
                 Role.ERASE -> {
                     for (h in 0 until e.historySize) {
                         val (hx, hy) = world(e.getHistoricalX(i, h), e.getHistoricalY(i, h))
@@ -639,6 +752,8 @@ class InkSurface(context: Context) : FrameLayout(context) {
 
     private fun up(e: MotionEvent, i: Int) {
         val pid = e.getPointerId(i)
+        tapEnded(e, pid)
+        lines.remove(pid)
         val a = active.remove(pid) ?: return
         // (2.86.2) A pinch ended: the page's size is kept for next time (out to 1, not a zoom in).
         if (a.role == Role.PAN && active.values.none { it.role == Role.PAN }) listener?.onZoomed(zoom)
@@ -655,7 +770,8 @@ class InkSurface(context: Context) : FrameLayout(context) {
                     measurePage()
                     listener?.onStraightened(drawn, made, shape.kind)
                 } else {
-                    a.strokeId?.let { id -> withFeel(e) { ev -> inProgress.finishStroke(ev, pid, id) } }
+                    // (2.89) The last point is where the pen lifted, not steadied: the line ends there.
+                    a.strokeId?.let { id -> withFeel(e, smooth = emptySet()) { ev -> inProgress.finishStroke(ev, pid, id) } }
                 }
                 if (pid == heldPid) {
                     heldShape = null
@@ -737,6 +853,7 @@ class InkSurface(context: Context) : FrameLayout(context) {
     }
 
     private fun cancelPointer(pid: Int, e: MotionEvent?) {
+        lines.remove(pid)
         val a = active.remove(pid) ?: return
         when (a.role) {
             Role.DRAW -> {
@@ -804,16 +921,28 @@ class InkSurface(context: Context) : FrameLayout(context) {
 
     /**
      * (2.76) [use] given [e] with the pen's pressure bent by [feel] (a copy, recycled after), or
-     * [e] itself when the feel is Normal, so the line drawn live is the line that's kept.
+     * [e] itself when the feel is Normal, so the line drawn live is the line that's kept. (2.89)
+     * The pointers in [smooth] are steadied too, each through its own line, point by point in
+     * order; call it once per event, as each call moves those lines on.
      */
-    private fun <T> withFeel(e: MotionEvent, use: (MotionEvent) -> T): T {
-        if (feel == PressureFeel.NORMAL) return use(e)
+    private fun <T> withFeel(e: MotionEvent, smooth: Set<Int>, use: (MotionEvent) -> T): T {
+        val steady = smooth.filter { lines[it] != null && smoothing.on }.toSet()
+        if (feel == PressureFeel.NORMAL && steady.isEmpty()) return use(e)
         val n = e.pointerCount
         val props = Array(n) { MotionEvent.PointerProperties().also { p -> e.getPointerProperties(it, p) } }
+        val density = resources.displayMetrics.density
         fun coords(h: Int): Array<MotionEvent.PointerCoords> = Array(n) { i ->
             MotionEvent.PointerCoords().also { c ->
                 if (h < 0) e.getPointerCoords(i, c) else e.getHistoricalPointerCoords(i, h, c)
                 if (e.getToolType(i) == MotionEvent.TOOL_TYPE_STYLUS) c.pressure = feel.apply(c.pressure.coerceIn(0f, 1f))
+                val line = if (props[i].id in steady) lines[props[i].id] else null
+                if (line != null) {
+                    val t = if (h < 0) e.eventTime else e.getHistoricalEventTime(h)
+                    // In dp, so it feels the same on every screen and at every zoom.
+                    line.next(c.x / density, c.y / density, t, steadied)
+                    c.x = steadied[0] * density
+                    c.y = steadied[1] * density
+                }
             }
         }
         val history = e.historySize
@@ -1039,8 +1168,6 @@ class InkSurface(context: Context) : FrameLayout(context) {
         private const val OPAQUE = -0x1000000
         /** (2.79) How near a long edge a pen must start for its line to follow the ruler. */
         private const val RULER_REACH_DP = 14f
-        /** How long after the pen lifts a touch is still taken for the palm. */
-        private const val PALM_MS = 400L
         private const val MAX_ZOOM = 5f
         /** (2.86.2) A third of the width: small enough for a big screen's cells. */
         const val MIN_ZOOM = 0.35f

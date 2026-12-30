@@ -294,7 +294,8 @@ favourites, the day's Chinese), Today and your pins on the right.
 - **Notes**: plain notes. (Llama 2.21) A **handwritten note** is one written on the **notepad**
   (pen or finger, pages, paper, tools; a pen's pressure shapes its line, a finger's line is always
   even, as drawn and as kept); the bubble's **Write** tab is a **draft** page until it's
-  saved to Notes. (2.88) **Full screen** on the notepad: only the page, with the **pill** of tools
+  saved to Notes. (2.89) **Palm rejection** (pen down or hovering, palm-wide touches, Android's own
+  palm flag), **Smoothing** (StreamLine) and two-/three-finger taps for undo/redo. (2.88) **Full screen** on the notepad: only the page, with the **pill** of tools
   at the top; it lasts while that note is open. Say "write by hand", "handwritten"; avoid "sketchbook", "canvas" (the code's
   `InkSurface` is the page on screen). (2.72) A page has **layers** (bottom first): the **chosen**
   layer takes new strokes; **hidden** ones aren't drawn, **locked** ones are kept from the eraser

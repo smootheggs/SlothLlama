@@ -150,10 +150,10 @@ still built). Each page is kept as a picture in the screen-check artifact. Pages
 debug-only intent (`MainActivity.ACTION_SCREEN_CHECK`, behind `BuildConfig.DEBUG`), so a release
 build has no such way in. If the check itself is ever wrong, run the workflow by hand with
 "Release even if the screen check fails" ticked. **Running it by hand** (Actions → the workflow →
-Run workflow) is offered only for workflows on the repository's *default* branch, and that is
-`main`, which has none. So the button, and the two boxes above, show only once `sloth-terminal` is
-the default branch (Settings → General → Default branch). Until then a build starts with a push
-that changes something it watches (`android-project/**`); re-running a run keeps the same run. The screen check and the previews run through
+Run workflow) is offered only for workflows on the repository's *default* branch, which is
+`sloth-terminal` (since 2026-12-30; it was `main`, which has none, so the button didn't show). Only
+one build runs per branch, and a newer run cancels an older one, re-runs included: start one,
+then leave it until it's done. The screen check and the previews run through
 `.github/scripts/gradle-check.sh`, which tries again when only a download failed (Maven Central's
 "429 Too Many Requests"), never when the check ran and failed, and says which it was; both jobs
 keep their own Gradle cache, as Robolectric's libraries are needed nowhere else. Robolectric's two
@@ -945,6 +945,15 @@ Each test starts the whole app, so these tests run with 3 GB and a fresh JVM eve
   slip). Prices come from the Lobster (a Prices order, once or every day; ETFs need a free Tiingo
   key in the Lobster) or a prices file from Colab. "Ask about this" attaches a report to a chat,
   which explains it; the numbers are always worked out in code. Nothing connects to a broker.
+- (2.89) **The hand on the page** (`domain/ink/InkHand.kt`, tested in `InkHandUnitTests`):
+  `PalmRules.isPalm` (pen down, hovering, within `NEAR_PEN_MS` of the pen, or `PALM_MM` wide, the
+  width counted only once a pen has been used), `Smoothing` and `StreamLine` (a One Euro filter,
+  in dp, per drawing pointer, fed through `InkSurface.withFeel` once per event; the last point is
+  the raw one), and `FingerTaps` (2 undo, 3 redo, within `MAX_MS` and the touch slop). The surface
+  takes back a pointer Android lifts with `FLAG_CANCELED`, notes the pen on every pen event and on
+  hover (`dispatchHoverEvent`, and `penNear` from the notepad's Compose `pointerInput`, as hover
+  may not reach an `AndroidView`), and puts the page back (`panBefore`) when one panning finger is
+  taken back by the pen. `InkHistory.dropPage` replaces clearing on page removal.
 - (2.88) **Notepad full screen**: `NotepadScreen(full, onFull)` is full screen now (it was the
   wide screen's list-hiding). `NotesScreen` holds it in `rememberSaveable(editing?.id)`, so it
   lasts while that note is open and through a rotation. While on (and the page has loaded) the

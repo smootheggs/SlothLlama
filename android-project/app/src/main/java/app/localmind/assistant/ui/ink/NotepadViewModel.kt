@@ -90,6 +90,8 @@ data class NotepadUi(
     val pageSize: PageSize = PageSize.A4,
     val guides: Guides = Guides(),
     val pressure: PressureFeel = PressureFeel.NORMAL,
+    /** (2.89) How much a line is steadied as it's drawn. */
+    val smoothing: app.localmind.assistant.domain.ink.Smoothing = app.localmind.assistant.domain.ink.Smoothing.LIGHT,
     val fillShapes: Boolean = false,
     val picking: Boolean = false,
     /** (2.76) A photo is being read in. */
@@ -126,7 +128,7 @@ class NotepadViewModel @Inject constructor(
             fingerDraws = prefs.fingerDraws, penSeen = prefs.penSeen,
             argb = prefs.argb(prefs.tool), width = prefs.width(prefs.tool), opacity = prefs.opacity(prefs.tool), recent = prefs.recent, presets = prefs.presets, pageZoom = prefs.pageZoom,
             eraseMode = prefs.eraseMode, eraserSize = prefs.eraserSize,
-            pageSize = prefs.pageSize, guides = prefs.guides, pressure = prefs.pressure, fillShapes = prefs.fillShapes
+            pageSize = prefs.pageSize, guides = prefs.guides, pressure = prefs.pressure, smoothing = prefs.smoothing, fillShapes = prefs.fillShapes
         )
     )
     val ui: StateFlow<NotepadUi> = _ui.asStateFlow()
@@ -577,9 +579,10 @@ class NotepadViewModel @Inject constructor(
     fun removePage() {
         val s = _ui.value
         val doc = s.doc ?: return
+        val gone = doc.pages.getOrNull(s.page)?.id
         val next = InkRules.removePage(doc, s.page, System.currentTimeMillis())
-        // A removed page can't come back with Undo, so its steps go too.
-        history.clear()
+        // A removed page can't come back with Undo, so its steps go too; (2.89) only its own.
+        gone?.let(history::dropPage)
         _ui.update { it.copy(page = s.page.coerceAtMost(next.pages.lastIndex)) }
         setDoc(next)
     }
@@ -615,6 +618,11 @@ class NotepadViewModel @Inject constructor(
     fun setPressure(feel: PressureFeel) {
         prefs.pressure = feel
         _ui.update { it.copy(pressure = feel) }
+    }
+
+    fun setSmoothing(s: app.localmind.assistant.domain.ink.Smoothing) {
+        prefs.smoothing = s
+        _ui.update { it.copy(smoothing = s) }
     }
 
     fun setFillShapes(on: Boolean) {

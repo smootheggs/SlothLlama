@@ -142,6 +142,11 @@ class NotepadPrefs @Inject constructor(@ApplicationContext context: Context) {
         get() = enumOr(prefs.getString(PRESSURE, null), PressureFeel.NORMAL)
         set(v) = prefs.edit().putString(PRESSURE, v.name).apply()
 
+    /** (2.89) How much a line is steadied as it's drawn: Light to start, as most writing wants. */
+    var smoothing: app.localmind.assistant.domain.ink.Smoothing
+        get() = enumOr(prefs.getString(SMOOTHING, null), app.localmind.assistant.domain.ink.Smoothing.LIGHT)
+        set(v) = prefs.edit().putString(SMOOTHING, v.name).apply()
+
     /** (2.76) Boxes and ovals from Shapes come out filled. */
     var fillShapes: Boolean
         get() = prefs.getBoolean(FILL_SHAPES, false)
@@ -172,6 +177,7 @@ class NotepadPrefs @Inject constructor(@ApplicationContext context: Context) {
         private const val GUIDE_SNAP = "guide_snap"
         private const val GUIDE_RULER = "guide_ruler"
         private const val PRESSURE = "pressure_feel"
+        private const val SMOOTHING = "smoothing"
         private const val PAGE_ZOOM = "page_zoom"
         private const val FILL_SHAPES = "fill_shapes"
         const val MIN_OPACITY = 0.1f

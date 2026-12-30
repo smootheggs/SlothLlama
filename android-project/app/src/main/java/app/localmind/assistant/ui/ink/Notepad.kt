@@ -126,6 +126,11 @@ import app.localmind.assistant.domain.ink.PageSize
 import app.localmind.assistant.domain.ink.Paper
 import app.localmind.assistant.domain.ink.ShapeKind
 import app.localmind.assistant.ui.common.Immersive
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.PointerType
+import androidx.compose.ui.input.pointer.pointerInput
+import app.localmind.assistant.domain.ink.FingerTap
 import app.localmind.assistant.ui.common.SectionLabel
 import app.localmind.assistant.ui.common.Underlines
 import app.localmind.assistant.ui.common.SlothButton
@@ -382,11 +387,31 @@ private fun InkCanvas(ui: NotepadUi, vm: NotepadViewModel, modifier: Modifier, o
             override fun onZoomed(zoom: Float) {
                 vm.zoomed(zoom)
             }
+
+            // (2.89) Procreate's taps: two fingers undo, three redo.
+            override fun onFingerTap(tap: FingerTap) {
+                when (tap) {
+                    FingerTap.UNDO -> vm.undo()
+                    FingerTap.REDO -> vm.redo()
+                }
+            }
         }
     }
+    // (2.89) The pen hovering over the page, as Compose sees it: the surface keeps palms off then.
+    val shown = remember { java.util.concurrent.atomic.AtomicReference<InkSurface?>(null) }
     AndroidView(
-        factory = { context -> InkSurface(context).also { it.listener = listener } },
-        modifier = modifier.semantics { contentDescription = "Page ${ui.page + 1}: write or draw here" },
+        factory = { context -> InkSurface(context).also { it.listener = listener; shown.set(it) } },
+        modifier = modifier
+            .pointerInput(Unit) {
+                awaitPointerEventScope {
+                    while (true) {
+                        val ev = awaitPointerEvent(PointerEventPass.Initial)
+                        val pen = ev.changes.firstOrNull { it.type == PointerType.Stylus || it.type == PointerType.Eraser } ?: continue
+                        if (!pen.pressed) shown.get()?.penNear(ev.type != PointerEventType.Exit, pen.uptimeMillis)
+                    }
+                }
+            }
+            .semantics { contentDescription = "Page ${ui.page + 1}: write or draw here" },
         update = { surface ->
             surface.tool = ui.tool
             surface.colour = ui.colour
@@ -401,6 +426,7 @@ private fun InkCanvas(ui: NotepadUi, vm: NotepadViewModel, modifier: Modifier, o
             surface.eraserSize = ui.eraserSize
             surface.guides = ui.guides
             surface.feel = ui.pressure
+            surface.smoothing = ui.smoothing
             surface.fillShapes = ui.fillShapes
             surface.picking = ui.picking
             surface.photos = ui.doc?.photos.orEmpty()

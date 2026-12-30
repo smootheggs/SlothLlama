@@ -452,4 +452,13 @@ class InkHistory(private val max: Int = 100) {
         undo.clear()
         redo.clear()
     }
+
+    /**
+     * (2.89) A page was taken out: its steps go (they can't be undone without it), and every other
+     * page's stay. It cleared the whole history before, so a removed page cost all the undos.
+     */
+    fun dropPage(pageId: String) {
+        undo.removeAll { it.pageId == pageId }
+        redo.removeAll { it.pageId == pageId }
+    }
 }
