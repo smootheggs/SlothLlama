@@ -4,6 +4,21 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 2.95.0 — 2026-12-30
+
+Writing on PDFs, the third step: a copy with your notes in it.
+- **⋯ › Save a copy with my notes** makes a new PDF, with every page of the paper and your
+  writing drawn on the pages you wrote on, saved where you pick. **Send with my notes** makes the
+  same copy and opens the share sheet (Quick Share, email, a printing app). A dialog shows how far
+  it's got, and Cancel stops it and removes the half-made file.
+- **The paper itself is never changed**, and your writing stays editable in the app.
+- **What the copy is:** each page is a picture at 150 dpi (sharp to read and print), so its
+  text can't be selected or searched. Putting your writing into the PDF as drawings needs
+  Android 16's newest PDF tools (API 36.1), newer than SlothLlama is built for; this works on any
+  Android.
+- It's written one page at a time, so a long paper doesn't fill the memory. A full page of
+  text comes to about half a megabyte in the copy, so a 30-page paper is about 15 MB.
+
 ## SlothLlama 2.94.0 — 2026-12-30
 
 Writing on PDFs, the second step (2.90 brought full screen and zoom):

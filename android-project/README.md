@@ -945,6 +945,16 @@ Each test starts the whole app, so these tests run with 3 GB and a fresh JVM eve
   slip). Prices come from the Lobster (a Prices order, once or every day; ETFs need a free Tiingo
   key in the Lobster) or a prices file from Colab. "Ask about this" attaches a report to a chat,
   which explains it; the numbers are always worked out in code. Nothing connects to a broker.
+- (2.95) **A paper's copy with your notes** (`ui/books/PaperCopy`, `domain/books/ImagePdf`,
+  `PaperCopyRules`): each page is rendered with `PdfRenderer` (`RENDER_MODE_FOR_PRINT`, 150 dpi,
+  at most 3,000 px a side), the page's ink drawn over it (`InkPainter.picture`, clear, at the
+  page's shape), JPEG at 88, and written straight out by `ImagePdf`, a small streaming writer
+  (one image XObject and a one-line content stream a page, UTF-16 hex title, cross-reference
+  table), so only one page is in memory; Android's `PdfDocument` keeps every page's recording
+  until `writeTo`. Checked against pypdf (strict) and pdfium as well as `ImagePdfUnitTests`.
+  Saving writes to the picked document and deletes it if cancelled or failed; sending writes to
+  `cache/shared` (the FileProvider's only folder, cleared of copies an hour old) and shares it
+  read-only. Vector ink via `PdfRenderer.Page.addPageAnnotation` needs API 36.1.
 - (2.94) **Writing on PDFs** (`domain/ink/PaperInk`, `ui/ink/Notepad.PaperWriting`,
   `ui/books/PdfViewer`): a paper's writing is an `InkDoc` in `InkStore` with the id
   `paper-` + the first 16 bytes of SHA-256 of the book's id (a plain file name whatever the id
@@ -1097,7 +1107,9 @@ Each test starts the whole app, so these tests run with 3 GB and a fresh JVM eve
   (2.94) **Writing on PDFs**: ✎ in a paper's bar (or full screen's pill) writes on the page with
   the notepad's tools; ‹ › go through the pages, Done goes back to reading. Your writing shows on
   its pages as you read, and the pages are marked; ⋯ lists them and can clear them. The PDF is
-  never changed: the writing is kept beside it, in backups, not synced.
+  never changed: the writing is kept beside it, in backups, not synced. (2.95) ⋯ › **Save a copy
+  with my notes** or **Send with my notes**: a new PDF of the pages (as pictures, 150 dpi) with
+  your writing drawn on.
   (2.93) **Tags, links and smart folders.** `#tag` anywhere in a note or its list tags it
   (`#trade/fx` nests under `#trade`; quotes aren't read for tags). `[[Title]]` or
   `[[Title|shown]]` links to the note whose first line is that title (accents and case ignored;

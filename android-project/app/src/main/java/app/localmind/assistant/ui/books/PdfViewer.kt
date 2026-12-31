@@ -32,6 +32,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import app.localmind.assistant.domain.books.PaperCopyRules
 import app.localmind.assistant.domain.books.PdfZoom
 import app.localmind.assistant.domain.ink.InkDoc
 import app.localmind.assistant.domain.ink.PaperInk
@@ -195,6 +196,10 @@ fun PdfViewer(
     val ink = inkUi.doc?.takeIf { it.id == inkId }
     val written = remember(ink) { ink?.let(PaperInk::written).orEmpty() }
     DisposableEffect(notepad) { onDispose { notepad.flush() } }
+    // (2.95) A copy of the paper with your notes: how far it's got, and how it went.
+    var copying by remember { mutableStateOf<Pair<Int, Int>?>(null) }
+    var copyJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+    var copyNote by remember { mutableStateOf<String?>(null) }
     var pill by remember { mutableStateOf(true) }
     LaunchedEffect(full, pill) {
         if (full && pill) {
@@ -214,6 +219,37 @@ fun PdfViewer(
     }
     val list = rememberLazyListState(initialFirstVisibleItemIndex = startPage.coerceAtLeast(0))
     val scope = rememberCoroutineScope()
+    /** (2.95) Makes the copy with [work], one at a time; [done] is said after (none for a send, whose sheet shows). */
+    val runCopy: (suspend (onPage: (Int, Int) -> Unit) -> Unit, String?) -> Unit = { work, done ->
+        if (copyJob?.isActive != true) {
+            copying = 0 to (pages?.getOrNull()?.count ?: 0)
+            copyJob = scope.launch {
+                val result = runCatching { work { d, of -> copying = d to of } }
+                copying = null
+                copyNote = result.fold(
+                    onSuccess = { done },
+                    onFailure = { e -> if (e is kotlinx.coroutines.CancellationException) null else "Couldn't make the copy: ${e.message ?: e.javaClass.simpleName}" }
+                )
+            }
+        }
+    }
+    // Your writing as it is now (the latest, saved or not), for the copy.
+    val inkForCopy = { notepad.ui.value.doc?.takeIf { it.id == inkId } }
+    val saveCopy = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.CreateDocument(PaperCopy.MIME)
+    ) { to ->
+        if (to != null) {
+            val from = inkForCopy()
+            runCopy({ onPage -> PaperCopy.saveTo(context, Uri.parse(book.file), from, book.title, to, onPage) }, "Saved: a copy of the paper with your notes in it. The paper itself is as it was.")
+        }
+    }
+    val sendCopy = {
+        val from = inkForCopy()
+        runCopy({ onPage ->
+            val sheet = PaperCopy.shareIntent(context, Uri.parse(book.file), from, book.title, onPage)
+            runCatching { context.startActivity(sheet) }.onFailure { error("no app here can take it") }
+        }, null)
+    }
     val current by remember { derivedStateOf { list.firstVisibleItemIndex } }
     var jumping by remember { mutableStateOf(false) }
     // (2.1) Where you are, kept as you go: the paper opens here next time.
@@ -266,6 +302,8 @@ fun PdfViewer(
                     PaperMenu(
                         open = menu, written = written, onDismiss = { menu = false },
                         onGo = { p -> menu = false; scope.launch { list.scrollToItem(p.coerceIn(0, doc.count - 1)) } },
+                        onSave = { menu = false; notepad.flush(); saveCopy.launch(PaperCopyRules.fileName(book.title)) },
+                        onSend = { menu = false; notepad.flush(); sendCopy() },
                         onClear = { menu = false; clearing = true }
                     )
                 }
@@ -331,6 +369,33 @@ fun PdfViewer(
             }
         }
     }
+    copying?.let { (done, of) ->
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = {},
+            containerColor = P.Elevated,
+            title = { Text("Making the copy", color = P.Text, style = SlothType.Heading) },
+            text = {
+                Column {
+                    Text(if (of > 0) "Page $done of $of, with your notes drawn in" else "Opening the paper", color = P.Muted, style = SlothType.Body)
+                    androidx.compose.material3.LinearProgressIndicator(
+                        progress = { if (of > 0) done / of.toFloat() else 0f },
+                        color = P.Accent, trackColor = P.Border,
+                        modifier = Modifier.fillMaxWidth().padding(top = 16.dp)
+                    )
+                }
+            },
+            confirmButton = {},
+            dismissButton = { androidx.compose.material3.TextButton(onClick = { copyJob?.cancel() }) { Text("Cancel", color = P.Muted) } }
+        )
+    }
+    copyNote?.let { note ->
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { copyNote = null },
+            containerColor = P.Elevated,
+            text = { Text(note, color = P.Text, style = SlothType.Body) },
+            confirmButton = { androidx.compose.material3.TextButton(onClick = { copyNote = null }) { Text("OK", color = P.Accent) } }
+        )
+    }
     if (clearing) {
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { clearing = false },
@@ -389,10 +454,13 @@ private fun FullScreenBar(
 
 /**
  * (2.94) The paper's ⋯: the pages you've written on (a tap goes to one), and clearing your notes
- * (asked first). The PDF itself is never changed.
+ * (asked first). (2.95) A copy of the paper with your notes in it, saved where you pick or sent.
+ * The PDF itself is never changed.
  */
 @Composable
-private fun PaperMenu(open: Boolean, written: List<Int>, onDismiss: () -> Unit, onGo: (Int) -> Unit, onClear: () -> Unit) {
+private fun PaperMenu(
+    open: Boolean, written: List<Int>, onDismiss: () -> Unit, onGo: (Int) -> Unit, onSave: () -> Unit, onSend: () -> Unit, onClear: () -> Unit
+) {
     androidx.compose.material3.DropdownMenu(expanded = open, onDismissRequest = onDismiss, modifier = Modifier.background(P.Elevated)) {
         if (written.isEmpty()) {
             androidx.compose.material3.DropdownMenuItem(
@@ -414,6 +482,15 @@ private fun PaperMenu(open: Boolean, written: List<Int>, onDismiss: () -> Unit, 
         if (written.size > MENU_PAGES) androidx.compose.material3.DropdownMenuItem(
             text = { Text("and ${written.size - MENU_PAGES} more", color = P.Muted, style = SlothType.Small) },
             onClick = {}, enabled = false
+        )
+        androidx.compose.material3.HorizontalDivider(color = P.Border)
+        androidx.compose.material3.DropdownMenuItem(
+            text = { Text("Save a copy with my notes", color = P.Text, style = SlothType.Body) },
+            onClick = onSave
+        )
+        androidx.compose.material3.DropdownMenuItem(
+            text = { Text("Send with my notes", color = P.Text, style = SlothType.Body) },
+            onClick = onSend
         )
         androidx.compose.material3.HorizontalDivider(color = P.Border)
         androidx.compose.material3.DropdownMenuItem(
