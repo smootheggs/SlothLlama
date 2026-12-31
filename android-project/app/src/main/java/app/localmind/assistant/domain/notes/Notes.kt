@@ -179,9 +179,12 @@ object NoteRules {
         return listOf(Notebook(ALL, "All", notes.size)) + books + fixed
     }
 
-    /** What the Notes page shows: the notebook, the filter and the search, pinned first, newest first. */
+    /**
+     * What the Notes page shows: the notebook, the filter and the search, pinned first, newest
+     * first. (2.93) The search takes search words too ([NoteQuery]: tag:, has:, before: …).
+     */
     fun view(notes: List<Note>, notebook: String = ALL, filter: NoteFilter = NoteFilter.ALL, query: String = ""): List<Note> {
-        val words = fold(query).split(Regex("\\s+")).filter { it.isNotEmpty() }
+        val q = NoteQuery.parse(query)
         return notes.asSequence()
             .filter { notebook == ALL || notebookOf(it) == notebook }
             .filter {
@@ -193,7 +196,7 @@ object NoteRules {
                     NoteFilter.HANDWRITTEN -> it.handwritten
                 }
             }
-            .filter { n -> words.isEmpty() || fold(n.plain).let { t -> words.all { it in t } } }
+            .filter { n -> q.isEmpty || q.matches(n) }
             .sortedWith(compareByDescending<Note> { it.pinned }.thenByDescending { it.createdAt })
             .toList()
     }

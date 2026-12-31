@@ -18,7 +18,9 @@ import app.localmind.assistant.data.voice.VoiceTranscriber
 import app.localmind.assistant.domain.bubble.BubbleOutcome
 import app.localmind.assistant.domain.notes.Note
 import app.localmind.assistant.domain.notes.NoteFilter
+import app.localmind.assistant.domain.notes.NoteLinks
 import app.localmind.assistant.domain.notes.NoteRules
+import app.localmind.assistant.domain.notes.SmartFolder
 import app.localmind.assistant.domain.notes.Notebook
 import app.localmind.assistant.domain.notes.NoteSource
 import app.localmind.assistant.domain.notes.SourceKind
@@ -41,6 +43,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -190,6 +193,117 @@ class NotesViewModel @Inject constructor(
     private val _editing = MutableStateFlow<Note?>(saved.get<String>(OPEN)?.let(store::get))
     val editing: StateFlow<Note?> = _editing.asStateFlow()
 
+    // --- (2.93) tags, links and smart folders ---------------------------------------------------
+
+    /** How the notes link, worked out again when a note is saved (not on every key). */
+    val index: StateFlow<NoteLinks.Index> = notes.map { NoteLinks.Index(it) }.flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), NoteLinks.Index(notes.value))
+
+    /** Every tag with its count, most used first (nested tags count for their parents too). */
+    val tags: StateFlow<List<Pair<String, Int>>> = notes.map(NoteLinks::tagCounts).flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val smartFolders: StateFlow<List<SmartFolder>> = store.smartFolders
+
+    /** What links from the open note, what links to it, and where it's named without a link. */
+    data class Linked(val out: List<Pair<NoteLinks.Link, Note?>>, val back: List<NoteLinks.Backlink>, val mentions: List<NoteLinks.Backlink>)
+
+    val linked: StateFlow<Linked?> = combine(index, _editing.map { it?.id }.distinctUntilChanged()) { ix, id ->
+        val n = id?.let(store::get) ?: return@combine null
+        Linked(NoteLinks.links(n).map { it to ix.resolve(it.target) }, ix.backlinks(n), ix.mentions(n))
+    }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /** Shows the notes with [tag] (or under it), or all of them again when it's already shown. */
+    fun pickTag(tag: String) = search(if (_query.value.trim() == "tag:$tag") "" else "tag:$tag")
+
+    /** Shows a smart folder's notes, or all of them again when it's already shown. */
+    fun pickSmartFolder(f: SmartFolder) = search(if (_query.value.trim() == f.query) "" else f.query)
+
+    /** Keeps the search as a smart folder called [name]. */
+    fun saveSmartFolder(name: String) {
+        _message.value = if (store.saveSmartFolder(name, _query.value)) "Saved as “${name.trim().take(SmartFolder.MAX_NAME)}”."
+        else "Couldn't keep it: there are ${SmartFolder.MAX_FOLDERS} smart folders already, or it has no name."
+    }
+
+    fun removeSmartFolder(f: SmartFolder) {
+        store.removeSmartFolder(f.name)
+        if (_query.value.trim() == f.query) search("")
+    }
+
+    /**
+     * Follows a [[link]]: opens the note with that title, or starts one with the title as its
+     * first line when there's none yet. That one is kept only once you write more than the title,
+     * so a link tapped by mistake leaves nothing behind.
+     */
+    fun openLink(target: String) {
+        flush()
+        // Worked out from the notes as they are now: the index may be a save behind.
+        val there = NoteLinks.Index(store.notes.value).resolve(target)
+        if (there != null) return open(there.id)
+        close()
+        val now = System.currentTimeMillis()
+        val n = Note(UUID.randomUUID().toString(), target.trim().take(NoteLinks.MAX_TITLE) + "\n", now, now)
+        stub = n.id to n.text
+        _editing.value = n
+        saved[OPEN] = n.id
+    }
+
+    /** A note started from a link, and its words then: not kept until they change. */
+    private var stub: Pair<String, String>? = null
+
+    /** Makes the open note's title in [otherId]'s words into a link to it. */
+    fun linkMention(otherId: String) {
+        flush()
+        val title = _editing.value?.let(NoteLinks::title)?.takeIf { it.isNotEmpty() } ?: return
+        val other = store.get(otherId) ?: return
+        val text = NoteLinks.linkMention(other.text, title)
+        if (text != other.text) store.save(other.copy(text = text))
+    }
+
+    /** A note's title changed while other notes link to its old one: whether to move those links. */
+    data class Renamed(val old: String, val new: String, val count: Int)
+
+    private val _renamed = MutableStateFlow<Renamed?>(null)
+    val renamed: StateFlow<Renamed?> = _renamed.asStateFlow()
+
+    /** The open note's title when it was opened, to notice a rename when it's closed. */
+    private var openedTitle: String = _editing.value?.let(NoteLinks::title).orEmpty()
+
+    private fun noticeRename(n: Note?) {
+        val old = openedTitle
+        openedTitle = ""
+        val new = n?.let(NoteLinks::title).orEmpty()
+        if (n == null || old.isEmpty() || new.isEmpty() || NoteLinks.key(old) == NoteLinks.key(new)) return
+        val ix = NoteLinks.Index(store.notes.value)
+        // Another note still has the old title: the links go there now, so they stay as they are.
+        if (ix.resolve(old) != null) return
+        val count = ix.linkCount(old, except = n.id)
+        if (count > 0) _renamed.value = Renamed(old, new, count)
+    }
+
+    /** Points every link to the old title at the new one (Yes on the question). */
+    fun moveLinks(r: Renamed) {
+        _renamed.value = null
+        // The note open now may be one of them: what's typed is saved first, then shown moved.
+        flush()
+        val open = _editing.value?.id
+        var moved = 0
+        for (other in store.notes.value) {
+            val text = NoteLinks.retarget(other.text, r.old, r.new)
+            val list = other.checklist.map { it.copy(text = NoteLinks.retarget(it.text, r.old, r.new)) }
+            if (text != other.text || list != other.checklist) {
+                store.save(other.copy(text = text, checklist = list))
+                moved++
+                if (other.id == open) _editing.value = store.get(other.id)
+            }
+        }
+        _message.value = if (moved == 0) "No links to move." else "Links moved to “${r.new}”."
+    }
+
+    fun keepLinks() {
+        _renamed.value = null
+    }
+
     /** The note just deleted, for Undo. */
     private val _deleted = MutableStateFlow<Note?>(null)
     val deleted: StateFlow<Note?> = _deleted.asStateFlow()
@@ -233,6 +347,7 @@ class NotesViewModel @Inject constructor(
         close()
         _editing.value = store.get(id)
         saved[OPEN] = id
+        openedTitle = _editing.value?.let(NoteLinks::title).orEmpty()
     }
 
     /** A blank note in the editor, in the notebook you're looking at when it's a book's. */
@@ -369,6 +484,8 @@ class NotesViewModel @Inject constructor(
         val stored = store.get(n.id)
         when {
             n.isEmpty -> if (stored != null) store.remove(n.id)
+            // (2.93) Started from a link and nothing written past its title yet.
+            stored == null && stub?.let { it.first == n.id && it.second.trim() == n.text.trim() && n.checklist.isEmpty() && n.quote.isBlank() } == true -> Unit
             // (2.21) A handwritten note nothing has been written on yet isn't kept.
             n.handwritten && stored == null -> Unit
             stored == null || stored.copy(updatedAt = 0) != NoteRules.clean(n).copy(updatedAt = 0) -> {
@@ -381,6 +498,9 @@ class NotesViewModel @Inject constructor(
 
     fun close() {
         flush()
+        // (2.93) Renamed while other notes link to it: ask whether to move their links.
+        _editing.value?.let { n -> store.get(n.id)?.let(::noticeRename) }
+        openedTitle = ""
         _editing.value = null
         saved[OPEN] = null
     }

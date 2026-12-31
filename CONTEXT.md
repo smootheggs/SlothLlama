@@ -299,7 +299,13 @@ favourites, the day's Chinese), Today and your pins on the right.
     land in Papers with their cards filled in. "Papers" here are research papers; "the paper" on
     its own is still the Sloth Express.
 - **Later**: the read-it-later shelf, read in the **Reader**.
-- **Notes**: plain notes. (Llama 2.21) A **handwritten note** is one written on the **notepad**
+- **Notes**: plain notes. (Llama 2.93) A **tag** is `#word` in a note's words (`#trade/fx` is a
+  **nested tag** under `#trade`); a **link** is `[[Title]]` to the note whose first line is that
+  **title**; **Linked here** lists the notes that link to it (say "linked here", avoid
+  "backlinks" in the app); **Mentioned, not linked** lists notes that name it without a link; a
+  **smart folder** is a saved search with a name; **search words** are `tag:`, `from:`, `has:`,
+  `is:`, `before:`, `after:`, `links:`. No user folders: notebooks (by source) and tags only.
+  (Llama 2.21) A **handwritten note** is one written on the **notepad**
   (pen or finger, pages, paper, tools; a pen's pressure shapes its line, a finger's line is always
   even, as drawn and as kept); the bubble's **Write** tab is a **draft** page until it's
   saved to Notes. (2.92) Shared and selected text always arrives as **outside text**; turn markers defused for every model; tests block signing. (2.91) The notepad's own **pen, pencil and brush** (Ink 1.1). (2.90) PDFs: **full screen** and **pinch zoom** in the reader. (2.89) **Palm rejection** (pen down or hovering, palm-wide touches, Android's own

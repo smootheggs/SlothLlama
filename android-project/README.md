@@ -945,6 +945,18 @@ Each test starts the whole app, so these tests run with 3 GB and a fresh JVM eve
   slip). Prices come from the Lobster (a Prices order, once or every day; ETFs need a free Tiingo
   key in the Lobster) or a prices file from Colab. "Ask about this" attaches a report to a chat,
   which explains it; the numbers are always worked out in code. Nothing connects to a broker.
+- (2.93) **Notes connect** (`domain/notes/NoteLinks`, `NoteQuery`; `ui/notes/NoteConnections`):
+  tags and links are read from the note's words, so nothing new is stored on a note and sync,
+  backups and exports are unchanged. `NoteLinks.tagsIn` is a character scanner (no regex), so a
+  long line can't make it slow; tags are at most 60 characters, link targets 200 and titles 120.
+  `NoteLinks.Index` is built off the main thread when notes change (not per keystroke) and gives
+  `resolve`, `backlinks`, `mentions` (whole words, titles of four letters or more) and
+  `linkCount`. `NoteQuery.parse` turns a search (at most 200 characters) into words, tags and
+  operators; `NoteRules.view` filters with it. Smart folders (`SmartFolder`, at most 30, names
+  40) are kept in the `notes` preferences (`smart_folders`), so backups carry them, and are
+  re-read with the same limits after a restore. A rename prompt (`NotesViewModel.renamed`) asks
+  before `NoteLinks.retarget` rewrites links in other notes, and not when another note still has
+  the old title. Tested in `NoteLinksUnitTests`.
 - (2.92.2) **Lint 8.8.2** (`android.experimental.lint.version` in `gradle.properties`): AndroidX's
   lint checks (Compose 1.9, lifecycle 2.10) need lint 8.8.2's stable analysis API and crashed under
   AGP 8.7.2's lint. `.github/scripts/gradle-check.sh` counts "could not resolve plugin artifact"
@@ -1063,6 +1075,16 @@ Each test starts the whole app, so these tests run with 3 GB and a fresh JVM eve
   kept. Pin, share as text, read in the Reader, delete with Undo, and **Ask about this note** or
   **Make flashcards**, which open a new chat with the note attached. A link is shown to copy,
   never opened.
+  (2.93) **Tags, links and smart folders.** `#tag` anywhere in a note or its list tags it
+  (`#trade/fx` nests under `#trade`; quotes aren't read for tags). `[[Title]]` or
+  `[[Title|shown]]` links to the note whose first line is that title (accents and case ignored;
+  the newest wins when two share it); a link to a note that isn't there starts it. Under each
+  note, **Linked here**, **Mentioned, not linked** (with **Link**) and **Links from here**. A
+  renamed note asks whether to move the links to it. Search understands `tag:` `#x` `from:`
+  `has:list|quote|link|tag|ink` `is:pinned|open|done|outside` `before:` `after:` (dates as
+  2026-12-01) `links:` `-word` and `"phrase"`; **Save as smart folder** keeps a search by name.
+  Tags and smart folders are chips over the list, or a sidebar when the page is 1100dp wide or
+  more.
   (1.82) **Notes in a bubble.** The Notes page's float button puts SlothLlama's own bubble (the
   sloth on its face, `BubbleTarget.Toolkit`) over any app. (2.36) So does **Bubble** when you
   hold the app icon on the home screen: it floats the bubble, or puts it away when it's out,

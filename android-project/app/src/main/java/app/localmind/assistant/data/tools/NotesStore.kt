@@ -6,7 +6,9 @@ import android.util.Log
 import app.localmind.assistant.domain.notes.Note
 import app.localmind.assistant.domain.notes.NoteDraft
 import app.localmind.assistant.domain.notes.NoteRules
+import app.localmind.assistant.domain.notes.NoteQuery
 import app.localmind.assistant.domain.notes.NoteSource
+import app.localmind.assistant.domain.notes.SmartFolder
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -48,6 +50,44 @@ class NotesStore @Inject constructor(@ApplicationContext context: Context) {
         _reading.value = s
         prefs.edit().apply { if (s == null) remove(READING) else putString(READING, json.encodeToString(NoteSource.serializer(), s)) }.apply()
     }
+
+    private val _smartFolders = MutableStateFlow(readSmartFolders())
+    /**
+     * (2.93) Saved searches with names. Kept in these preferences, so backups carry them (the
+     * "notes" settings file); they stay on this tablet, like the rest of the page's settings.
+     */
+    val smartFolders: StateFlow<List<SmartFolder>> = _smartFolders.asStateFlow()
+
+    /** Saves [query] as [name] (the same name is replaced). Returns false when it can't be kept. */
+    fun saveSmartFolder(name: String, query: String): Boolean {
+        val n = name.trim().take(SmartFolder.MAX_NAME)
+        val q = query.trim().take(NoteQuery.MAX_QUERY)
+        if (n.isEmpty() || q.isEmpty()) return false
+        synchronized(lock) {
+            val others = _smartFolders.value.filterNot { it.name.equals(n, ignoreCase = true) }
+            if (others.size >= SmartFolder.MAX_FOLDERS) return false
+            writeSmartFolders(others + SmartFolder(n, q))
+        }
+        return true
+    }
+
+    fun removeSmartFolder(name: String) = synchronized(lock) {
+        writeSmartFolders(_smartFolders.value.filterNot { it.name == name })
+    }
+
+    private fun writeSmartFolders(list: List<SmartFolder>) {
+        _smartFolders.value = list
+        prefs.edit().apply {
+            if (list.isEmpty()) remove(SMART) else putString(SMART, json.encodeToString(SMART_LIST, list))
+        }.apply()
+    }
+
+    /** Read back with the same limits as when saved: a restored or edited file can't bring more. */
+    private fun readSmartFolders(): List<SmartFolder> = (readPref(SMART, SMART_LIST) ?: emptyList())
+        .map { SmartFolder(it.name.trim().take(SmartFolder.MAX_NAME), it.query.trim().take(NoteQuery.MAX_QUERY)) }
+        .filter { it.name.isNotEmpty() && it.query.isNotEmpty() }
+        .distinctBy { it.name.lowercase() }
+        .take(SmartFolder.MAX_FOLDERS)
 
     /** (1.82) The bubble's unsaved note, kept until it's saved or cleared. */
     fun draft(): NoteDraft = readPref(DRAFT, NoteDraft.serializer()) ?: NoteDraft()
@@ -111,7 +151,11 @@ class NotesStore @Inject constructor(@ApplicationContext context: Context) {
 
     /** After a backup is restored: an older backup brings its notes as a list in preferences. */
     fun reload() {
-        synchronized(lock) { _notes.value = withLegacy(_notes.value) }
+        synchronized(lock) {
+            _notes.value = withLegacy(_notes.value)
+            // (2.93) A restored backup brings its own saved searches with the page's settings.
+            _smartFolders.value = readSmartFolders()
+        }
     }
 
     /** The notes for a backup. */
@@ -187,6 +231,8 @@ class NotesStore @Inject constructor(@ApplicationContext context: Context) {
         private const val LEGACY_KEY = "items"
         private const val READING = "reading"
         private const val DRAFT = "draft"
+        private const val SMART = "smart_folders"
+        private val SMART_LIST = ListSerializer(SmartFolder.serializer())
         private const val TAG = "NotesStore"
         private val LIST = ListSerializer(Note.serializer())
         private val STOP = setOf("the", "a", "an", "my", "about", "for", "of", "to", "in", "on", "and", "or", "what", "did", "i")

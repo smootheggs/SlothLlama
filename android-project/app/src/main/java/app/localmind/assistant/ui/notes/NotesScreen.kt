@@ -212,8 +212,13 @@ fun NotesScreen(viewModel: NotesViewModel, onBack: () -> Unit, onRead: (String) 
     var recordingOpen by rememberSaveable { mutableStateOf(false) }
     if (recordingOpen) RecordingDialog(viewModel, onDismiss = { recordingOpen = false })
 
+    // (2.93) After a renamed note closes: move the links to it?
+    RenameQuestion(viewModel)
+
     BoxWithConstraints(Modifier.fillMaxSize().background(P.Canvas)) {
         val wide = room().wide
+        // (2.93) Room for three panes: notebooks, smart folders and tags down the side.
+        val sidebar = wide && maxWidth >= SIDEBAR_AT
         val open = editing
         // (2.87) On a phone, New note is a button under your thumb; the bar keeps the other ways in.
         val phone = room().phone && !wide
@@ -224,11 +229,15 @@ fun NotesScreen(viewModel: NotesViewModel, onBack: () -> Unit, onRead: (String) 
                 HandwrittenNote(open, wide = true, viewModel = viewModel, full = true, onFull = { inkFull = it })
             }
             wide -> Row(Modifier.fillMaxSize()) {
+                if (sidebar) {
+                    NotesSidebar(viewModel)
+                    VerticalDivider(color = P.Border)
+                }
                 Column(Modifier.width(LIST_PANE).fillMaxHeight()) {
                     NotesBar(viewModel, onBack = leave, onFloat = floatNotes, onExport = export, onWriteDown = writeDown, onRecord = { recordingOpen = true }, onImport = importNote)
                     WritingBar(viewModel)
                     RecordingBar(viewModel, onOpen = { recordingOpen = true })
-                    NoteList(viewModel, selectedId = open?.id)
+                    NoteList(viewModel, selectedId = open?.id, chips = !sidebar)
                 }
                 VerticalDivider(color = P.Border)
                 Box(Modifier.weight(1f).fillMaxHeight()) {
@@ -352,7 +361,7 @@ private fun WritingBar(viewModel: NotesViewModel) {
 }
 
 @Composable
-private fun NoteList(viewModel: NotesViewModel, selectedId: String?) {
+private fun NoteList(viewModel: NotesViewModel, selectedId: String?, chips: Boolean = true) {
     val all by viewModel.notes.collectAsStateWithLifecycle()
     val shown by viewModel.shown.collectAsStateWithLifecycle()
     val notebooks by viewModel.notebooks.collectAsStateWithLifecycle()
@@ -363,14 +372,16 @@ private fun NoteList(viewModel: NotesViewModel, selectedId: String?) {
 
     Column(Modifier.fillMaxSize()) {
         SearchField(query, viewModel::search, Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp))
+        // (2.93) Keep the search as a smart folder (or remove the one it is).
+        SearchActions(viewModel)
         // (2.85) The kinds of note are the list's tabs, so they come first; the notebooks below them
         // are a narrower filter, as chips.
         Underlines(
             NoteFilter.entries.map { it.label }, filter.ordinal,
             modifier = Modifier.padding(horizontal = 16.dp)
         ) { viewModel.pickFilter(NoteFilter.entries[it]) }
-        // Notebooks only when there's more than one to choose between.
-        if (notebooks.size > 2) {
+        // Notebooks only when there's more than one to choose between (and no sidebar showing them).
+        if (chips && notebooks.size > 2) {
             LazyRow(
                 contentPadding = PaddingValues(horizontal = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -384,6 +395,8 @@ private fun NoteList(viewModel: NotesViewModel, selectedId: String?) {
                 }
             }
         }
+        // (2.93) Smart folders and the most used tags.
+        if (chips) TagChips(viewModel)
         when {
             all.isEmpty() -> Text(
                 "No notes yet. Tap New note, or save a passage from the Reader, a photo's text, a shared page " +
@@ -391,7 +404,7 @@ private fun NoteList(viewModel: NotesViewModel, selectedId: String?) {
                 color = P.Muted, style = SlothType.Body, modifier = Modifier.padding(16.dp)
             )
             shown.isEmpty() -> Text(
-                if (query.isNotBlank()) "No notes with \"${query.trim()}\" here." else "No notes here yet.",
+                if (query.isNotBlank()) "No notes match \"${query.trim()}\" here." else "No notes here yet.",
                 color = P.Muted, style = SlothType.Body, modifier = Modifier.padding(16.dp)
             )
         }
@@ -429,7 +442,7 @@ private fun SearchField(query: String, onChange: (String) -> Unit, modifier: Mod
             modifier = Modifier.weight(1f).padding(horizontal = 10.dp).semantics { contentDescription = "Search notes and quotes" },
             decorationBox = { inner ->
                 Box {
-                    if (query.isEmpty()) Text("Search notes and quotes", color = P.Faint, style = SlothType.Body)
+                    if (query.isEmpty()) Text("Search, or tag:, has:list, before:2026-12-01…", color = P.Faint, style = SlothType.Body, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     inner()
                 }
             }
@@ -743,6 +756,8 @@ private fun NoteEditor(note: Note, wide: Boolean, viewModel: NotesViewModel, onR
                     if (saved) "Saved as you type · ${ago(note.updatedAt)}" else if (note.isEmpty) "Kept once you write something" else "Saving…",
                     color = P.Faint, style = SlothType.Small
                 )
+                // (2.93) What links here, where it's mentioned, and its own links.
+                LinkedSection(viewModel)
             }
         }
         HorizontalDivider(color = P.Border)

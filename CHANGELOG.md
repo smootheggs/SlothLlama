@@ -4,6 +4,31 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 2.93.0 — 2026-12-30
+
+Notes connect, the first of four steps learned from Obsidian, Evernote, Bear, Apple Notes and
+Logseq:
+- **Tags.** Write `#idea` or `#trade/fx` anywhere in a note or its list and it's tagged: no
+  menus. Nested tags count for their parents, so `#trade` shows every `#trade/…` note too. Quotes
+  aren't read for tags, so a hashtag in something you saved from the web doesn't tag your note.
+- **Links between notes.** `[[Another note]]` links to the note with that title (its first line);
+  `[[Another note|shown words]]` shows other words. A tapped link to a note that isn't there yet
+  starts it, and it's kept only once you write more than its title.
+- **Linked here.** Under every note: the notes that link to it with the line around each link,
+  where its title comes up without a link (one tap on **Link** makes it one), and its own links.
+- **Renaming keeps links.** Change a note's title while other notes link to it and, when you close
+  it, SlothLlama asks whether to point those links at the new title.
+- **Search words.** `tag:trade`, `from:web`, `has:list`, `is:pinned`, `is:open` (unticked items),
+  `before:2026-12-01`, `after:`, `links:Title`, `-word` to leave out and `"a phrase"`. Anything
+  it doesn't know is searched as words, as before.
+- **Smart folders.** Keep any search under a name; it shows new notes that match too. With the
+  tags, they're chips over the list, or a sidebar beside the list and the note on a screen wide
+  enough for three panes (the S11 Ultra held sideways). They're kept with the page's settings,
+  so backups carry them.
+
+Nothing about how notes are stored changes: tags and links are words in the note, so they come
+and go with it, sync to the Lobster as they always did, and read the same in an export.
+
 ## SlothLlama 2.92.2 — 2026-12-30
 
 CI after the toolchain update (the app itself is unchanged):

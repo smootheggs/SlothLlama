@@ -41,6 +41,10 @@ The rules the Home, Personas, Lobster, SlothDesk and SlothBooks pages follow. Ke
 - (2.85) **Tabs are `SlothTabs`** wherever a page has parts (SlothDesk, Music, the Reader's shelf,
   Flashcards, Notes' kinds): plain words, the moss underline. Pills and chips are for choices
   and filters within a part. A sideways row of chips is `slidingRow()` (faded where there's more).
+- (2.93) **Notes' tags and smart folders** are chips over the list (a smart folder starts with
+  ◎, a tag with #), or a **sidebar** (`NotesSidebar`, 240dp, the card colour) when the page is
+  1100dp wide or more, so the list and the note keep their widths. A note's **Linked** part sits
+  at its foot under a line of counts (a tap folds it), links in the accent colour, small-caps labels.
 - (2.85) **Coral marks outside text** on a chat's attachments, and anything that asks the Lobster.
 - (2.87) **A page's room** (`room()`) is its width with the *window's* height, so the keyboard never
   turns two panes into one. A page of writing may ask the rail to step aside (`RailAside`), but
