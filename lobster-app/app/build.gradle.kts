@@ -16,8 +16,8 @@ android {
         applicationId = "app.slothlobster"
         minSdk = 29
         targetSdk = 35
-        versionCode = 72
-        versionName = "1.46.8"
+        versionCode = 73
+        versionName = "1.46.9"
         manifestPlaceholders["appLabel"] = "SlothLobster"
         // (1.45.1) 64-bit ARM only, like SlothLlama: every device it runs on is arm64, and the one
         // native library it carries (Compose's libandroidx.graphics.path) came for four CPUs, which

@@ -3,6 +3,7 @@ package app.localmind.assistant.data.sync
 import android.content.Context
 import android.os.Build
 import android.provider.Settings
+import android.util.Log
 import android.util.AtomicFile
 import app.localmind.assistant.BuildConfig
 import app.localmind.assistant.data.lobster.KeyVault
@@ -183,9 +184,13 @@ class DeviceSync @Inject constructor(
         }
         _state.value = _state.value.copy(syncing = true, problem = null)
         try {
-            withContext(Dispatchers.IO) { syncLocked(keyFrom(secret), force) }
+            val unsaved = withContext(Dispatchers.IO) { syncLocked(keyFrom(secret), force) }
             prefs.edit().putLong(KEY_LAST, System.currentTimeMillis()).apply()
             refreshView(readState())
+            // (2.95.9) Said, not hidden: they're read again at the next sync.
+            if (unsaved.isNotEmpty()) {
+                _state.value = _state.value.copy(problem = "Some changes from your other devices couldn't be saved here (${unsaved.sorted().joinToString()}). They'll be tried again at the next sync.")
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Throwable) {
@@ -203,6 +208,7 @@ class DeviceSync @Inject constructor(
         private var seen: Map<String, Long?> = emptyMap()
 
         override suspend fun records(): List<SyncRec> {
+            notes.ensureSaved()
             val now = notes.notes.value
             seen = now.associate { it.id to it.updatedAt }
             return now.map(::recOf)
@@ -227,10 +233,12 @@ class DeviceSync @Inject constructor(
 
     private fun isOn(kind: String) = prefs.getBoolean(kind, true)
 
-    private suspend fun syncLocked(key: ByteArray, force: Boolean) {
+    /** Returns the kinds whose changes couldn't be saved here (none, when all is well). */
+    private suspend fun syncLocked(key: ByteArray, force: Boolean): Set<String> {
         val self = deviceId
         val now = System.currentTimeMillis()
         var memory = readState()
+        val before = memory
         val on = kinds.filter { isOn(it.name) }
 
         // Each kind as it is here now, and its deletions since this device last published.
@@ -258,7 +266,7 @@ class DeviceSync @Inject constructor(
             var mem = (known ?: PeerMemory()).copy(seq = snap.seq, seen = snap.at, name = snap.name.take(40), app = snap.app.take(20))
             for (k in on) {
                 val theirs = snap.kinds[k.name] ?: continue
-                val m = SyncRules.mergeKind(items.getValue(k.name), tombs.getValue(k.name), theirs, known?.remote?.get(k.name), known?.result?.get(k.name), k.keepCopies)
+                val m = SyncRules.mergeKind(items.getValue(k.name), tombs.getValue(k.name), theirs, known?.remote?.get(k.name), known?.result?.get(k.name), k.keepCopies, now)
                 val merged = m.items + m.copies.mapNotNull { (id, loser) -> k.copy(id, loser) }
                 items[k.name] = merged
                 tombs[k.name] = m.tombs
@@ -271,13 +279,25 @@ class DeviceSync @Inject constructor(
         }
 
         // What changed here, kind by kind: put in place, added, or deleted.
+        val failed = HashSet<String>()
         for (k in on) {
-            val before = start.getValue(k.name).associateBy { it.id }
+            val had = start.getValue(k.name).associateBy { it.id }
             val after = items.getValue(k.name).associateBy { it.id }
-            val upserts = after.values.filter { before[it.id]?.body != it.body }
-            val removals = before.keys - after.keys
-            if (upserts.isNotEmpty() || removals.isNotEmpty()) runCatching { k.apply(upserts, removals) }
+            val upserts = after.values.filter { had[it.id]?.body != it.body }
+            val removals = had.keys - after.keys
+            if (upserts.isEmpty() && removals.isEmpty()) continue
+            try {
+                k.apply(upserts, removals)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "Couldn't save synced ${k.name}", e)
+                failed += k.name
+            }
         }
+        // (2.95.9) What couldn't be saved isn't remembered as taken: this device would have kept its
+        // old copy for good, since the other's change would no longer have looked like one.
+        memory = SyncRules.hold(before, memory, failed)
         // (2.35) Handwriting, once the notes are in, so a note just arrived finds its pages.
         if (isOn(INK) && isOn(NOTES)) runCatching { inkIn(key, self) }
 
@@ -301,7 +321,7 @@ class DeviceSync @Inject constructor(
         val content = SyncRules.hash(json.encodeToString(SyncSnapshot.serializer(), SyncSnapshot(device = self, name = deviceName(), seq = 0, at = 0, kinds = published)))
         if (!force && content == prefs.getString(KEY_PUBLISHED, null)) {
             writeState(memory.copy(published = allPublished, tombs = allTombs))
-            return
+            return failed
         }
         val seq = maxOf(memory.seq + 1, now)
         val snap = SyncSnapshot(device = self, name = deviceName(), app = BuildConfig.VERSION_NAME, seq = seq, at = now, kinds = published)
@@ -309,6 +329,7 @@ class DeviceSync @Inject constructor(
         mailbox.putSync(self + LobsterMailbox.SYNC_EXT, bytes)
         writeState(memory.copy(seq = seq, published = allPublished, tombs = allTombs))
         prefs.edit().putString(KEY_PUBLISHED, content).apply()
+        return failed
     }
 
     // --- one Express on every device (1.96) ---
@@ -474,6 +495,7 @@ class DeviceSync @Inject constructor(
     }
 
     private companion object {
+        const val TAG = "DeviceSync"
         const val PREFS = "sync"
         const val KEY_ALIAS = "slothllama-sync"
         const val KEY_DEVICE = "device"

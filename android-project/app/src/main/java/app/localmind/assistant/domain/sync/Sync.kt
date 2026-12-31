@@ -83,6 +83,15 @@ object SyncRules {
     /** The most items of one kind a snapshot may carry, and the largest item. */
     const val MAX_ITEMS = 50_000
     const val MAX_BODY = 200_000
+    private const val MAX_ID = 128
+    private const val DAY_MS = 24L * 60 * 60 * 1000
+    /** (2.95.9) A deletion dated further ahead than this was made by a clock that's wrong. */
+    const val MAX_AHEAD_MS = DAY_MS
+    /**
+     * 2026-12-31: a clock that says earlier is itself wrong (a tablet just started, before it has
+     * the time), so it isn't used to judge another device's.
+     */
+    const val CLOCK_FLOOR = 1_798_675_200_000L
     private val DEVICE_ID = Regex("^[a-f0-9]{16}$")
 
     /** A new device id: 16 hex characters, random. */
@@ -104,7 +113,37 @@ object SyncRules {
     fun accept(s: SyncSnapshot, self: String, memory: PeerMemory?): Boolean =
         s.v == VERSION && isDeviceId(s.device) && s.device != self &&
             s.seq > (memory?.seq ?: 0) &&
-            s.kinds.values.all { set -> set.items.size <= MAX_ITEMS && set.items.all { it.body.length <= MAX_BODY && it.id.isNotBlank() && it.id.length <= 128 } }
+            s.kinds.values.all { set ->
+                set.items.size <= MAX_ITEMS && set.items.all { it.body.length <= MAX_BODY && it.id.isNotBlank() && it.id.length <= MAX_ID } &&
+                    // (2.95.9) Deletions are kept and passed on, so they're held to the same limits.
+                    set.tombs.size <= MAX_ITEMS && set.tombs.keys.all { it.isNotBlank() && it.length <= MAX_ID }
+            }
+
+    /**
+     * (2.95.9) When a deletion counts as made. One dated in the future (a clock set years ahead)
+     * would be remembered, and passed on, until that year came: it counts from when it's first seen
+     * here instead ([known], or now).
+     */
+    private fun dated(at: Long, known: Long?, now: Long): Long =
+        if (now < CLOCK_FLOOR || at <= now + MAX_AHEAD_MS) at else known ?: now
+
+    /**
+     * (2.95.9) What to remember when some kinds couldn't be saved ([failed]): for every peer read
+     * this time, those kinds as they were [before], and the sequence number too, so the same
+     * snapshot is read again next time. Kinds that were saved keep what's [after]; merging the
+     * same snapshot into them again changes nothing.
+     */
+    fun hold(before: SyncState, after: SyncState, failed: Set<String>): SyncState {
+        if (failed.isEmpty()) return after
+        fun back(now: Map<String, Map<String, String>>, then: Map<String, Map<String, String>>?) =
+            now - failed + then.orEmpty().filterKeys { it in failed }
+        return after.copy(peers = after.peers.mapValues { (id, p) ->
+            val was = before.peers[id]
+            val seq = was?.seq ?: 0
+            if (p.seq == seq) p
+            else p.copy(seq = seq, remote = back(p.remote, was?.remote), result = back(p.result, was?.result))
+        })
+    }
 
     /**
      * This device's deletions as of [now]: every id published last time that's gone now is
@@ -112,10 +151,12 @@ object SyncRules {
      * here again, is forgotten.
      */
     fun localTombs(published: Set<String>, current: Set<String>, tombs: Map<String, Long>, now: Long): Map<String, Long> {
-        val keep = now - TOMB_DAYS * 24 * 60 * 60 * 1000
-        val out = tombs.filter { (id, at) -> at >= keep && id !in current }.toMutableMap()
+        val keep = now - TOMB_DAYS * DAY_MS
+        val out = tombs.mapValues { dated(it.value, null, now) }.filter { (id, at) -> at >= keep && id !in current }.toMutableMap()
         for (id in published) if (id !in current && id !in out) out[id] = now
-        return out
+        // (2.95.9) No more than a peer takes: past that, the newest.
+        if (out.size <= MAX_ITEMS) return out
+        return out.entries.sortedByDescending { it.value }.take(MAX_ITEMS).associate { it.key to it.value }
     }
 
     /**
@@ -129,7 +170,8 @@ object SyncRules {
         remote: SyncSet,
         lastRemote: Map<String, String>?,
         lastResult: Map<String, String>?,
-        keepCopies: Boolean
+        keepCopies: Boolean,
+        now: Long
     ): KindMerge {
         val out = LinkedHashMap<String, SyncRec>()
         local.forEach { out[it.id] = it }
@@ -169,7 +211,7 @@ object SyncRules {
                     else -> out[id] = r
                 }
             } else {
-                val rt = remote.tombs.getValue(id)
+                val rt = dated(remote.tombs.getValue(id), tombs[id], now)
                 if (l != null) {
                     val unchangedHere = !localChanged && lastResult?.get(id) != null
                     if (unchangedHere || rt >= l.at) {

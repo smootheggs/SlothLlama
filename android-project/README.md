@@ -945,6 +945,13 @@ Each test starts the whole app, so these tests run with 3 GB and a fresh JVM eve
   slip). Prices come from the Lobster (a Prices order, once or every day; ETFs need a free Tiingo
   key in the Lobster) or a prices file from Colab. "Ask about this" attaches a report to a chat,
   which explains it; the numbers are always worked out in code. Nothing connects to a broker.
+- (2.95.9) **Sync keeps only what it saved**: `DeviceSync.syncLocked` returns the kinds whose `apply`
+  threw, and `SyncRules.hold(before, after, failed)` restores those kinds' `remote`/`result` hashes
+  and the peers' `seq`, so the same snapshot is accepted again (merging it twice changes nothing).
+  `NotesKind.records` calls `NotesStore.ensureSaved`, so nothing syncs from notes that aren't in
+  their file. `mergeKind` takes `now`; `dated` handles deletions from a clock set ahead. Mailbox
+  `write(…, replace = true)` deletes the old file only after the new one is whole. Tested in
+  `SyncUnitTests`.
 - (2.95.8) **Retries for downloads everywhere that gates a release**: `gradle-check.sh` runs the
   build, unit tests and lint in `android.yml` and the Lobster's build and tests (`ran` now includes
   "Lint found errors", so findings are never retried). Exit 2 means download failure.

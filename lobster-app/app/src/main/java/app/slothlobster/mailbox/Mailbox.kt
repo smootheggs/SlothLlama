@@ -235,8 +235,7 @@ class Mailbox(private val context: Context, private val prefs: SharedPreferences
         require(isSyncName(name) && bytes.size <= MAX_SYNC_BYTES)
         val root = folder() ?: error("The mailbox folder can't be opened.")
         val inbox = dir(dir(root, SYNC), SYNC_IN)
-        inbox.findFile(name)?.delete()
-        write(inbox, name, bytes)
+        write(inbox, name, bytes, replace = true)
     }
 
     // --- files ---
@@ -272,13 +271,22 @@ class Mailbox(private val context: Context, private val prefs: SharedPreferences
         null
     }
 
-    /** Written under a temporary name and renamed when complete, so no one reads half a file. */
-    private fun write(dir: DocumentFile, name: String, bytes: ByteArray) {
+    /**
+     * Written under a temporary name and renamed when complete, so no one reads half a file.
+     * [replace]: takes the place of the file already called [name], which goes only once the new
+     * one is written whole (1.46.9; before, it went first, and a full disk left neither).
+     */
+    private fun write(dir: DocumentFile, name: String, bytes: ByteArray, replace: Boolean = false) {
+        // One left by a write that was cut short.
+        if (replace) dir.findFile("$name.tmp")?.delete()
         val tmp = dir.createFile("application/octet-stream", "$name.tmp") ?: error("Can't write to the mailbox folder.")
-        context.contentResolver.openOutputStream(tmp.uri, "w")?.use { it.write(bytes) } ?: error("Can't write to the mailbox folder.")
-        if (!tmp.renameTo(name)) {
-            tmp.delete()
-            error("Can't write to the mailbox folder.")
+        try {
+            context.contentResolver.openOutputStream(tmp.uri, "w")?.use { it.write(bytes) } ?: error("Can't write to the mailbox folder.")
+            if (replace) dir.findFile(name)?.delete()
+            if (!tmp.renameTo(name)) error("Can't write to the mailbox folder.")
+        } catch (e: Exception) {
+            runCatching { tmp.delete() }
+            throw e
         }
     }
 

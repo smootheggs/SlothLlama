@@ -4,6 +4,20 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 2.95.9 and SlothLobster 1.46.9 — 2026-12-31
+
+Devices in step (from the outside review, each claim checked in the code first):
+- **A change that couldn't be saved is tried again.** When another device's change to something
+  you already had couldn't be saved here (a full disk, say), SlothLlama still remembered it as
+  taken, and said nothing. This device then kept its old copy until that item was next edited.
+  Now what wasn't saved is read again at the next sync, and Devices in step says so. Notes and
+  handwriting report a failed save too; they only logged it.
+- **Deletions have limits.** They're held to the same number and length as items. One dated by a
+  clock set years ahead was remembered, and passed on, until that year came; it now counts from
+  when it's first seen. A device whose own clock is behind doesn't judge the others'.
+- **A sync file is replaced only once the new one is written whole**, in both apps. The old one
+  used to go first, so a full disk left neither until the next sync.
+
 ## SlothLobster 1.46.8 — 2026-12-31
 
 - **The Lobster's screen check gets Robolectric's jars from the mirror too.** It has its own build

@@ -36,6 +36,8 @@ class NotesStore @Inject constructor(@ApplicationContext context: Context) {
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = false }
     private val lock = Any()
     private val writer = Executors.newSingleThreadExecutor { r -> Thread(r, "notes-writer").apply { isDaemon = true } }
+    /** (2.95.9) Whether the last write failed, so the file is behind what's shown. */
+    @Volatile private var behind = false
 
     private val _notes = MutableStateFlow(withLegacy(read()))
     /** Newest first. */
@@ -172,14 +174,29 @@ class NotesStore @Inject constructor(@ApplicationContext context: Context) {
      * place, [removals] deleted. [seen] is each touched note's updatedAt when the merge began (null
      * if it wasn't here); a note changed here since is left alone, to be merged next time.
      */
-    fun applySync(upserts: List<Note>, removals: Set<String>, seen: Map<String, Long?>) = change { list ->
+    fun applySync(upserts: List<Note>, removals: Set<String>, seen: Map<String, Long?>) {
+        change { list -> synced(list, upserts, removals, seen) }
+        ensureSaved()
+    }
+
+    /**
+     * (2.95.9) Waits until the notes are in their file, trying again if the last write failed, and
+     * throws if they still can't be saved. Syncing asks before and after: a synced change that's only
+     * in memory would be lost with the app, and not sent again. Blocking.
+     */
+    fun ensureSaved() {
+        val saved = writer.submit(java.util.concurrent.Callable { !behind || write(_notes.value) }).get()
+        check(saved) { "The notes couldn't be saved." }
+    }
+
+    private fun synced(list: List<Note>, upserts: List<Note>, removals: Set<String>, seen: Map<String, Long?>): List<Note> {
         val byId = list.associateBy { it.id }
         fun untouched(id: String) = byId[id]?.updatedAt == seen[id]
         val put = upserts.map(NoteRules::clean).filter { untouched(it.id) }.associateBy { it.id }
         val gone = removals.filter(::untouched).toSet()
         val kept = list.filter { it.id !in gone }.map { old -> put[old.id]?.let { NoteRules.sticky(it, old) } ?: old }
         val added = put.values.filter { it.id !in byId }
-        added.sortedByDescending { it.updatedAt } + kept
+        return added.sortedByDescending { it.updatedAt } + kept
     }
 
     /** Writes are queued in the order the changes were made, so the file always ends with the latest. */
@@ -213,10 +230,12 @@ class NotesStore @Inject constructor(@ApplicationContext context: Context) {
 
     @Synchronized
     private fun write(list: List<Note>): Boolean {
+        behind = true
         val out = runCatching { file.startWrite() }.getOrElse { Log.e(TAG, "Couldn't save notes", it); return false }
         return try {
             out.write(json.encodeToString(LIST, list).toByteArray(Charsets.UTF_8))
             file.finishWrite(out)
+            behind = false
             true
         } catch (e: Exception) {
             file.failWrite(out)

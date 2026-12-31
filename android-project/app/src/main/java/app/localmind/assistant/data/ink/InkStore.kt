@@ -37,6 +37,8 @@ class InkStore @Inject constructor(@ApplicationContext context: Context) {
     private val dir = File(context.filesDir, "ink").apply { mkdirs() }
     private val docs = ConcurrentHashMap<String, InkDoc>()
     private val writer = Executors.newSingleThreadExecutor { r -> Thread(r, "ink-writer").apply { isDaemon = true } }
+    /** (2.95.9) Docs whose last write failed: in memory only, for now. */
+    private val unsaved: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
     private val json = Json { ignoreUnknownKeys = true }
     /**
      * (2.72) Notes whose file is here but couldn't be read (made by a newer SlothLlama, or
@@ -108,11 +110,13 @@ class InkStore @Inject constructor(@ApplicationContext context: Context) {
     }
 
     private fun write(f: File, doc: InkDoc) {
+        unsaved += doc.id
         val af = AtomicFile(f)
         val out = runCatching { af.startWrite() }.getOrNull() ?: return
         try {
             out.write(InkCodec.encode(doc))
             af.finishWrite(out)
+            unsaved -= doc.id
         } catch (e: Exception) {
             af.failWrite(out)
             Log.w(TAG, "A handwritten note couldn't be written", e)
@@ -225,7 +229,14 @@ class InkStore @Inject constructor(@ApplicationContext context: Context) {
     }
 
     /** Docs from another of your devices: only those [wanted] names (a note here points to them). */
-    suspend fun mergeSync(text: String, wanted: Set<String>): Int = withContext(Dispatchers.IO) { mergeSaved(text) { it != InkRules.DRAFT_ID && it in wanted } }
+    suspend fun mergeSync(text: String, wanted: Set<String>): Int = withContext(Dispatchers.IO) {
+        val taken = mergeSaved(text) { it != InkRules.DRAFT_ID && it in wanted }
+        // (2.95.9) Waits for the files; if a page couldn't be written, the file it came in isn't
+        // marked as taken, so it's read again.
+        val saved = writer.submit(java.util.concurrent.Callable { unsaved.none { it in wanted } }).get()
+        check(saved) { "Handwriting from another device couldn't be saved." }
+        taken
+    }
 
     companion object {
         private const val TAG = "InkStore"
