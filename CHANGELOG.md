@@ -4,6 +4,18 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 2.95.5 — 2026-12-31
+
+- **The patch script reads every title.** A patch file wraps a long commit title onto a second
+  line (and writes accents in a code), and the script read only the first line, so long-titled
+  patches already pushed looked new. It stopped, wrongly, on your tablet. It now asks git itself
+  for each title. Older patches that don't match anything (made again since) are skipped and
+  listed, not taken as new.
+- **Landing copes with patches applied by hand.** If your `sloth-terminal` already has some of the
+  same patches, applied but not pushed, landing takes the try branch's. If it has a commit of its
+  own that the try branch doesn't, landing stops and names it.
+- Both were tested against your exact case, using the real patch titles.
+
 ## SlothLlama 2.95.4 — 2026-12-31
 
 Model files, from the outside review (each confirmed in the code first):

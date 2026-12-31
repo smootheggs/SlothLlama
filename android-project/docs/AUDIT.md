@@ -59,6 +59,7 @@ How a finding is handled:
 | Finding | Status |
 |---|---|
 | Lint never ran (its checks crashed on the lint version) | **Fixed 2.92.2** (`android.experimental.lint.version`); its first real error **fixed 2.93.1**. |
+| `apply-patches.sh` missed patches whose long title is wrapped in the file | **Fixed 2.95.5.** Titles come from `git mailinfo`. Tests now use real wrapped and encoded titles. |
 | Notes' sidebar waited for a wider page than a tablet held sideways gives | **Fixed 2.95.2.** Device previews are to be redrawn at the sizes Diagnostics reports (2.95.3). |
 
 SlothLynx's findings from the same review are tracked in its own repo.

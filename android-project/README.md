@@ -952,10 +952,12 @@ Each test starts the whole app, so these tests run with 3 GB and a fresh JVM eve
   `loadProjector` (`VISION_LOAD_FAILED` names the reason).
 - (2.95.3) **Applying patches** (`scripts/apply-patches.sh`, at the repo's root): new
   `NNNN-SlothLlama-*.patch` files from `~/storage/downloads` (or a folder given), matched to
-  `origin/sloth-terminal` by commit title, are applied with `git am --3way` onto
+  `origin/sloth-terminal` by commit title (2.95.5: read with `git mailinfo`, which unwraps and
+  decodes it; unmatched patches older than the newest one in are skipped), are applied with `git am --3way` onto
   `try/<first>-<last>` and pushed. A missing number stops it before anything is applied, and a
   failure aborts the `am`, deletes the branch and returns you to where you were. `--land`
-  fast-forwards `sloth-terminal` to the try branch, pushes it and deletes the try branch. Pushes
+  fast-forwards `sloth-terminal` to the try branch (2.95.5: local commits of the same titles give
+  way to the try branch's; any other local commit stops it), pushes it and deletes the try branch. Pushes
   to any branch run CI; only `sloth-terminal` is signed and released. `sign` requires `build`,
   `tests`, `screens` and `lint` to succeed (the last two can be overridden by hand). Outside
   findings are tracked in `docs/AUDIT.md`. Diagnostics reports `screenWidthDp`,

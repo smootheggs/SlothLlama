@@ -9,7 +9,9 @@
 # What it does:
 # - takes the NNNN-SlothLlama-*.patch files there, in number order, one per number (a copy
 #   downloaded twice, "… (1).patch", counts once: the newest is used);
-# - skips the ones already in sloth-terminal (matched by their first line, the commit's title);
+# - skips the ones already in sloth-terminal, matched by the commit's title as git reads it
+#   (2.95.5: a long title is wrapped onto a second line in the file, and was missed), and
+#   older ones that aren't there (from before, made again or left out);
 # - stops first if a number is missing between them (download it, then run this again);
 # - starts try/<first>-<last> from origin/sloth-terminal and applies the rest with `git am`;
 # - pushes the try branch (CI builds and tests it; only sloth-terminal is ever signed);
@@ -41,8 +43,14 @@ if [ "${1:-}" = "--land" ]; then
     if ! git merge-base --is-ancestor "$REMOTE/$MAIN" "$branch"; then
         fail "$MAIN has moved since $branch was made. Make the try branch again: git checkout $MAIN && scripts/apply-patches.sh"
     fi
-    git checkout -q "$MAIN"
-    git merge -q --ff-only "$branch"
+    # (2.95.5) Your own $MAIN may hold some of the same patches, applied by hand and not pushed:
+    # fine when the try branch has every one of them; anything else of its own stops this.
+    tried=$(git log --format=%s "$REMOTE/$MAIN..$branch")
+    while IFS= read -r t; do
+        [ -n "$t" ] || continue
+        grep -qxF -- "$t" <<<"$tried" || fail "$MAIN has a commit of its own that $branch doesn't: \"$t\". Push or drop it first."
+    done < <(git log --format=%s "$REMOTE/$MAIN..$MAIN" 2>/dev/null)
+    git checkout -q -B "$MAIN" "$branch"
     git push -q "$REMOTE" "$MAIN"
     git push -q "$REMOTE" --delete "$branch" 2>/dev/null || true
     git branch -q -D "$branch"
@@ -75,21 +83,29 @@ done
 shopt -u nullglob
 [ ${#pick[@]} -gt 0 ] || fail "no NNNN-SlothLlama-*.patch files in $dir."
 
-todo=()
-todo_nums=()
+# Each patch's commit title as git reads it (unwrapped, decoded, without "[PATCH]"), and the
+# newest patch already in.
+declare -A title_of=()
 applied_top=""
 for num in $(printf '%s\n' "${!pick[@]}" | sort); do
     f=${pick[$num]}
-    # The commit's title: the Subject line, without "[PATCH]" or "[PATCH n/m]".
-    title=$(sed -n 's/^Subject: \(\[PATCH[^]]*\] \)\{0,1\}//p' "$f" | head -1)
+    title=$(git mailinfo /dev/null /dev/null <"$f" 2>/dev/null | sed -n 's/^Subject: //p')
     [ -n "$title" ] || fail "$(basename "$f") doesn't look like a patch (no Subject line)."
-    if grep -qxF -- "$title" <<<"$done_titles"; then
-        applied_top=$num
-        continue
-    fi
-    todo+=("$f")
+    title_of[$num]=$title
+    if grep -qxF -- "$title" <<<"$done_titles"; then applied_top=$num; fi
+done
+
+todo=()
+todo_nums=()
+older=()
+for num in $(printf '%s\n' "${!pick[@]}" | sort); do
+    grep -qxF -- "${title_of[$num]}" <<<"$done_titles" && continue
+    # Older than the newest one in: made again since, or left out. Not new.
+    if [ -n "$applied_top" ] && [ "$((10#$num))" -lt "$((10#$applied_top))" ]; then older+=("$num"); continue; fi
+    todo+=("${pick[$num]}")
     todo_nums+=("$num")
 done
+[ ${#older[@]} -eq 0 ] || say "Skipped as older than $applied_top (already in $MAIN): ${older[*]}"
 [ ${#todo[@]} -gt 0 ] || { say "Nothing new: every patch there is already in $MAIN."; exit 0; }
 
 # Each one is built on the one before: a gap means one wasn't downloaded.
