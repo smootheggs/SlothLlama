@@ -5,7 +5,6 @@ import androidx.room.Room
 import app.localmind.assistant.data.inference.RoutingInferenceEngine
 import app.localmind.assistant.data.local.LocalMindDao
 import app.localmind.assistant.data.local.LocalMindDatabase
-import app.localmind.assistant.data.local.MIGRATION_1_2
 import app.localmind.assistant.data.repository.ChatRepositoryImpl
 import app.localmind.assistant.domain.inference.LocalInferenceEngine
 import app.localmind.assistant.domain.repository.ChatRepository
@@ -30,8 +29,9 @@ object DatabaseModule {
         LocalMindDatabase::class.java,
         "localmind.db"
     )
-        .addMigrations(MIGRATION_1_2)
-        .fallbackToDestructiveMigration()
+        // (2.96) No fallback: with one, a version shipped without its migration would have emptied the
+        // database without a word. Now it stops with an error, and the chats are still there.
+        .addMigrations(*LocalMindDatabase.MIGRATIONS)
         .build()
 
     @Provides

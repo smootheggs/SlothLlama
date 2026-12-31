@@ -947,6 +947,13 @@ Each test starts the whole app, so these tests run with 3 GB and a fresh JVM for
   slip). Prices come from the Lobster (a Prices order, once or every day; ETFs need a free Tiingo
   key in the Lobster) or a prices file from Colab. "Ask about this" attaches a report to a chat,
   which explains it; the numbers are always worked out in code. Nothing connects to a broker.
+- (2.96) **Toolchain**: AGP 9.5.3 (it compiles Kotlin itself: no `kotlin-android` plugin, no `kotlinOptions`),
+  Gradle 9.9.4, Kotlin 2.4.21, KSP 2.3.16, Hilt 2.61, compile and target SDK 36, build-tools 36.0.0; JDK 17 as
+  before. Compose BOM 2025.11.01 (1.9.5), lifecycle 2.10 and core 1.16 say what ships.
+  `android.dependency.useConstraints=true` keeps the compile classpath at the versions in the APK: AGP 9
+  turned it off, and `FlowRow` was then compiled against one Compose and missing from the other.
+  R8 no longer keeps a class's constructor unless the rule says `{ <init>(); }`. `LocalMindDatabase.MIGRATIONS`
+  is the only way between database versions (`DatabaseStepsUnitTests`); `app/schemas/` is committed.
 - (2.95.12) **`WhileShown`** (`ui/common`) is for anything a page repeats on a clock: it stops when the app
   isn't in sight. `ToolAnswers` (`domain/calc`) works the calculator's cards out as lines of label and
   value, `Worked` in `ToolsPane` runs it off the main thread (`ToolAnswersUnitTests`). The mailbox's

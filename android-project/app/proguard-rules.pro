@@ -21,9 +21,12 @@
 # Keep Google AI Edge / LiteRT-LM / MediaPipe JNI bindings
 -keep class com.google.mediapipe.** { *; }
 -keepclassmembers class com.google.mediapipe.** { *; }
+# (2.96) Its photo input, which isn't in the library and which the app never calls (photos go to llama.cpp).
+-dontwarn com.google.mediapipe.framework.image.**
 
 # Keep Room entities & DAOs
--keep class * extends androidx.room.RoomDatabase
+# (2.96) With its constructor: AGP 9's R8 no longer keeps one unless a rule says so.
+-keep class * extends androidx.room.RoomDatabase { <init>(); }
 -keep @androidx.room.Entity class *
 -dontwarn androidx.room.paging.**
 

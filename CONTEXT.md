@@ -42,6 +42,8 @@ Details live elsewhere: `android-project/README.md` (what each part does), `docs
   anything kept from a chat holding outside text must set it, and `ToolResult.outside` stores it;
   (Llama 2.95.10) so do gists, rule cards and note drafts (`Gist.outside`, `Idea.withCard`, `NoteDraft.outside`);
   a book from a file or the Lobster is `Book.fromOutside`;
+  (Llama 2.96) AGP 9.5, Kotlin 2.4: versions in the catalog say what ships, Compose comes from one BOM, and
+  `useConstraints` stays on; a database change needs its Migration in `LocalMindDatabase.MIGRATIONS` and its schema file;
   (Llama 2.95.12) a page's own clock or polling runs in `WhileShown`, never a bare `LaunchedEffect`;
   (Llama 2.95.11) native text goes through `text_of`/`java_text` only (no JNI `UTF` calls), native
   entry points that run llama.cpp through `guarded`, and anything touching a GPU driver through `switchMutex`; (Llama 2.44) long recordings: `LongRecorder` + `RecordingService`
@@ -85,8 +87,7 @@ Details live elsewhere: `android-project/README.md` (what each part does), `docs
   `Fetch.linkTop/linkShare` for link drift; model orders pinned to a commit (`ModelFetch.Ask.revision`,
   `commitsUrl`, `parseLatestCommit`; only main or 40 hex in a URL); `Readable` drops stylesheet-hidden
   classes; `Wires.sameText` (5-word runs, 0.40) in both copies;
-  (Llama 2.92.2) lint runs as 8.8.2 (`android.experimental.lint.version`): AndroidX lint checks need lint's
-  stable analysis API (8.8.2+), so keep lint at or above that when AGP moves; gradle-check.sh treats a plugin
+  lint is the build tools' own again since 2.96; gradle-check.sh treats a plugin
   that couldn't be fetched as a download failure;
   (Llama 2.92.1) the toolchain moves together: a library built with Kotlin N needs Kotlin N - 1 or newer to
   compile against it; KSP stays KSP2 (KSP1 analyses at 1.9, so it reads no metadata newer than 2.0); Hilt must read
@@ -107,7 +108,7 @@ Details live elsewhere: `android-project/README.md` (what each part does), `docs
   it's kept, so a wrong jar never reaches the cache; bump the pins with the versions;
   an inline function's lambda can't be called inside a non-inline lambda (EconStore.replace is plain);
   a lint suppression is per element with a comment saying why, never a baseline;
-  the one whole-app exception: ProduceStateDoesNotAssignValue, off in both lint blocks until AGP ≥ 8.8
+  the one whole-app exception: ProduceStateDoesNotAssignValue, off in the Lobster until its AGP ≥ 8.8 (on again in Llama 2.96)
   (a toolchain false positive on every produceState); French core-word gender "mf" = either (`CoreText.genderName`);
   (Llama 2.63) taps pick Japanese by tutor or nearby kana (`DictionaryViewModel.lookUpEitherAt`);
   `JapaneseWordSheet`; `MarkdownContent(marked = …)` + `CitedNote` for library replies (passages from

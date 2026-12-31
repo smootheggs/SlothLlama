@@ -5,7 +5,6 @@ import javax.inject.Inject
 
 plugins {
     alias(libs.plugins.android.application)
-    alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.ksp)
@@ -22,14 +21,14 @@ ksp {
 
 android {
     namespace = "app.localmind.assistant"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "app.localmind.assistant"
         minSdk = 33 // required by the llama.cpp module
-        targetSdk = 35
-        versionCode = 262
-        versionName = "2.95.12"
+        targetSdk = 36
+        versionCode = 263
+        versionName = "2.96.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -89,9 +88,8 @@ android {
             if (releaseKeystore != null) signingConfig = signingConfigs.getByName("release")
         }
         // (2.17) The trial build: the release with R8's optimiser switched on, installed beside the
-        // app under its own name and id (its data is its own), and built with the newer Compose
-        // (dependencies below). It's tried on the tablet first; the release takes R8 and the newer
-        // Compose only once the trial build has held up. Names aren't obfuscated (proguard-rules.pro),
+        // app under its own name and id (its data is its own). It's tried on the tablet first; the
+        // release takes R8 only once the trial build has held up. Names aren't obfuscated (proguard-rules.pro),
         // so a crash's stack trace in Diagnostics still reads.
         create("trial") {
             initWith(getByName("release"))
@@ -122,9 +120,6 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
-    kotlinOptions {
-        jvmTarget = "17"
-    }
 
     buildFeatures {
         compose = true
@@ -135,15 +130,6 @@ android {
         // Release builds run "lint vital" by default; skip it so a lint rule can't block a
         // sideloaded build that CI can't preview. Lint still runs on demand (gradle :app:lint).
         checkReleaseBuilds = false
-        // Every finding as text too (build/reports/lint-results-debug.txt): CI prints its errors and
-        // keeps it with the HTML report. (A "stdout" file here only made a file of that name.)
-        textReport = true
-        // ProduceStateDoesNotAssignValue is off, the one check off for the whole app: under AGP 8.7's
-        // lint it reported every produceState whose producer plainly sets `value` (all 14 in
-        // SlothLlama, one in the Lobster), a known false positive (issuetracker 368420773, listed as
-        // fixed in Android Studio Ladybug Feature Drop, whose lint is AGP 8.8's). Lint is 8.8.2 now
-        // (gradle.properties): turn it back on in a change of its own, once its report is read.
-        disable += "ProduceStateDoesNotAssignValue"
     }
 
     packaging {
@@ -184,9 +170,6 @@ dependencies {
     implementation(libs.androidx.ink.rendering)
     implementation(libs.androidx.ink.strokes)
     implementation(platform(libs.androidx.compose.bom))
-    // (2.17) The trial build tries the newer Compose (1.9: lists as smooth as Views) before the
-    // release does; the higher BOM wins for that build only.
-    "trialImplementation"(platform(libs.compose.bom.next))
     implementation(libs.androidx.ui)
     implementation(libs.androidx.ui.graphics)
     implementation(libs.androidx.ui.tooling.preview)
@@ -308,7 +291,7 @@ androidComponents {
 // -PdevicePreviews, which CI's separate "previews" job passes: the APK and the ordinary unit tests
 // never compile or download any of this.
 if (project.hasProperty("devicePreviews")) {
-    android.sourceSets.getByName("test").java.srcDir("src/previews/java")
+    android.sourceSets.getByName("test").kotlin.directories.add("src/previews/java")
     // (CI) Robolectric's Android jars come through Gradle, which caches them (and retries), instead of
     // Robolectric fetching them from Maven Central inside every test run, where a refused download
     // (429) failed all the previews as if they had crashed. It needs two (Robolectric 4.14.1, instrumented

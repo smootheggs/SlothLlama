@@ -57,7 +57,8 @@ How a finding is handled:
 | Stale `.ink.sync`, unbounded `KEY_DONE` | **Fixed 2.95.12.** |
 | Design ratchet blind spots (multi-argument corners, `Color.White` / `Color.Black` outside the theme), ad-hoc breakpoints, duplicate snackbars | **Open.** With 2.99. |
 | The Desk polling while stopped | **Fixed 2.95.12.** Home, the Lobster's page and the Express did too (`WhileShown`). |
-| Repository hygiene: stale root web prototype, uncached stroke data, no Gradle verification metadata, unused dependencies | **Open** |
+| Repository hygiene: stale root web prototype | **Fixed 2.96.** |
+| Repository hygiene: uncached stroke data, no Gradle verification metadata, unused dependencies | **Open** |
 
 ## Found here, not by a review
 
@@ -71,6 +72,8 @@ How a finding is handled:
 | Notes' sidebar waited for a wider page than a tablet held sideways gives | **Fixed 2.95.2.** The Y700's previews and screen check use its real 711 × 1138 dp since **2.95.10**. |
 | One invalid byte from a model held back the rest of its reply (`is_valid_utf8` on everything held) | **Fixed 2.95.11.** `take_whole`, tested on every character and 200,000 random byte strings. |
 | A C++ exception in a native call would have ended the app | **Fixed 2.95.11.** `guarded`. |
+| `fallbackToDestructiveMigration()`: a version without its migration would have emptied the chats' database silently | **Fixed 2.96.** Removed; steps and tables are tested and on record. |
+| Compose UI 1.9 shipped beside foundation 1.7.5 since Ink 1.1 (2.92) | **Fixed 2.96.** One BOM. |
 | Words read from a photo, added to the bubble's note, saved as the user's own | **Fixed 2.95.10.** `NoteDraft.outside`. |
 | The screen check's `forkEvery = 15` counts test classes, so every set of pages shared one JVM (over 5 GB) | **Fixed 2.95.10.** `forkEvery = 1`. |
 | Cut-off labels at real sizes: Notes' count, the tuner's sixth string, the Atlas's quizzes, the Library's button | **Fixed 2.95.10.** Seen in the screen check's own pictures. |

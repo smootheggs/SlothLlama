@@ -393,7 +393,7 @@ class LibraryStore @Inject constructor(
                     val real = kiwix.realPath(parsed)?.takeIf { WikiFolder.holds(context, it) }
                         ?: inFolder[name]?.path ?: continue
                     val moved = Uri.fromFile(File(real)).toString()
-                    db.writableDatabase.execSQL("UPDATE documents SET uri = ? WHERE id = ?", arrayOf(moved, id))
+                    db.writableDatabase.execSQL("UPDATE documents SET uri = ? WHERE id = ?", arrayOf<Any>(moved, id))
                     kiwix.close(parsed)
                     releasePermission(parsed)
                 }

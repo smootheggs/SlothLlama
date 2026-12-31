@@ -4,6 +4,20 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 2.96.0 — 2026-12-31
+
+The first step of the foundation for 3.0. Nothing should look or work differently: every page was drawn with
+the old build and the new one, and compared.
+- **Made for Android 16** (it was made for 15), with this year's build tools: Android Gradle plugin 9.5,
+  Gradle 9.9, Kotlin 2.4. They were two years behind.
+- **One matching set of Compose, 1.9.** Since the handwriting library was updated in 2.92, the app had shipped
+  half of Compose at 1.9 beside the other half at 1.7.5.
+- **Your chats can't be emptied by an update.** The database had a fallback that, had a version ever shipped
+  without its upgrade step, would have cleared it and said nothing. It's gone, a test checks that
+  every step is there, and the exact tables are now on record in the project.
+- **The first web prototype is gone from the repository** (`src/`, `index.html` and its settings). It's in the history.
+- Lint runs with every check on again.
+
 ## SlothLlama 2.95.12 — 2026-12-31
 
 The smaller things (the last of the outside review's fixes, each checked in the code first):

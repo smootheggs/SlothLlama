@@ -3,7 +3,6 @@ import java.util.Properties
 
 plugins {
     alias(libs.plugins.android.library)
-    alias(libs.plugins.kotlin.android)
 }
 
 // llama.cpp for Android (GGUF models). Native code is built from the pinned
@@ -34,7 +33,7 @@ logger.lifecycle(if (withOpenCl) "llama.cpp: building with the GPU (OpenCL) back
 
 android {
     namespace = "app.localmind.llama"
-    compileSdk = 35
+    compileSdk = 36
     ndkVersion = "29.0.13113456"
 
     defaultConfig {
@@ -97,9 +96,6 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
-    }
-    kotlinOptions {
-        jvmTarget = "17"
     }
 }
 

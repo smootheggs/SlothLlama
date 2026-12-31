@@ -281,9 +281,17 @@ val MIGRATION_1_2 = object : androidx.room.migration.Migration(1, 2) {
         VocabularyItemEntity::class,
         AppEventEntity::class
     ],
-    version = 2,
-    exportSchema = false
+    version = LocalMindDatabase.VERSION,
+    // (2.96) app/schemas/ keeps each version's exact tables, so a change to them shows in review.
+    exportSchema = true
 )
 abstract class LocalMindDatabase : RoomDatabase() {
     abstract fun dao(): LocalMindDao
+
+    companion object {
+        const val VERSION = 2
+
+        /** Every step from a version anyone may have to [VERSION] (checked in `DatabaseStepsUnitTests`): there's no other way in. */
+        val MIGRATIONS: Array<androidx.room.migration.Migration> = arrayOf(MIGRATION_1_2)
+    }
 }

@@ -73,12 +73,12 @@ jobs:
           echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
           echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
           yes | "$SDKM" --licenses > /dev/null || true
-          "$SDKM" --install "ndk;29.0.13113456" "cmake;3.31.6" "platforms;android-35" "build-tools;35.0.0"
+          "$SDKM" --install "ndk;29.0.13113456" "cmake;3.31.6" "platforms;android-36" "build-tools;36.0.0"
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
         with:
-          gradle-version: "8.11.1"
+          gradle-version: "9.9.4"
           # Save Gradle's caches from this branch too (by default only the default branch writes them).
           cache-read-only: false
 
@@ -182,7 +182,7 @@ jobs:
       - name: Check the APK can't use the network
         run: |
           APK="$RUNNER_TEMP/out/SlothLlama.apk"
-          PERMS=$("$ANDROID_HOME"/build-tools/35.0.0/aapt2 dump permissions "$APK")
+          PERMS=$("$ANDROID_HOME"/build-tools/36.0.0/aapt2 dump permissions "$APK")
           echo "$PERMS"
           if echo "$PERMS" | grep -E -q "android.permission.(INTERNET|ACCESS_NETWORK_STATE|ACCESS_WIFI_STATE|CHANGE_NETWORK_STATE)'"; then
             echo "::error::The APK asks for network access. SlothLlama must stay offline."
@@ -193,12 +193,12 @@ jobs:
       # (2.48) Everything the app holds, against the lists in .github/scripts/apk_check.py: shown
       # here, before you approve the signing, and enforced again in the sign job.
       - name: Check the APK against its allowlists
-        run: python3 -I .github/scripts/apk_check.py "$RUNNER_TEMP/out/SlothLlama.apk" slothllama "$ANDROID_HOME/build-tools/35.0.0/aapt2" report
+        run: python3 -I .github/scripts/apk_check.py "$RUNNER_TEMP/out/SlothLlama.apk" slothllama "$ANDROID_HOME/build-tools/36.0.0/aapt2" report
 
       - name: Read the version
         id: version
         run: |
-          LINE=$("$ANDROID_HOME"/build-tools/35.0.0/aapt2 dump badging "$RUNNER_TEMP/out/SlothLlama.apk" | head -1)
+          LINE=$("$ANDROID_HOME"/build-tools/36.0.0/aapt2 dump badging "$RUNNER_TEMP/out/SlothLlama.apk" | head -1)
           echo "$LINE"
           VERSION=$(echo "$LINE" | sed -n "s/.*versionName='\([0-9A-Za-z._-]*\)'.*/\1/p")
           [ -n "$VERSION" ] || { echo "::error::Couldn't read the version"; exit 1; }
@@ -211,10 +211,10 @@ jobs:
           path: ${{ runner.temp }}/out/SlothLlama.apk
           if-no-files-found: error
 
-      # (2.17) The trial build: the release with R8 on and the newer Compose, installed beside the
+      # (2.17) The trial build: the release with R8 on, installed beside the
       # app as "SlothLlama Trial". Tried on the tablet before the release takes either; a failure
       # here is flagged but never holds back the APK above.
-      - name: Build the trial APK (R8 and the newer Compose, beside the app)
+      - name: Build the trial APK (R8, beside the app)
         id: trial
         continue-on-error: true
         working-directory: android-project
@@ -223,12 +223,12 @@ jobs:
           gradle :app:assembleTrial -PunsignedTrial --stacktrace || status=$?
           [ "$status" -eq 0 ] || { echo "### ⚠️ The trial build failed (the APK above is unaffected)" >> "$GITHUB_STEP_SUMMARY"; exit "$status"; }
           APK=app/build/outputs/apk/trial/app-trial-unsigned.apk
-          PERMS=$("$ANDROID_HOME"/build-tools/35.0.0/aapt2 dump permissions "$APK")
+          PERMS=$("$ANDROID_HOME"/build-tools/36.0.0/aapt2 dump permissions "$APK")
           if echo "$PERMS" | grep -E -q "android.permission.(INTERNET|ACCESS_NETWORK_STATE|ACCESS_WIFI_STATE|CHANGE_NETWORK_STATE)'"; then
             echo "::error::The trial APK asks for network access."; exit 1
           fi
           cp "$APK" "$RUNNER_TEMP/out/SlothLlama-trial.apk"
-          echo "### ✅ Trial build ready: SlothLlama Trial (R8, newer Compose); signed in the slothllama-trial-apk artifact once you approve the sign job" >> "$GITHUB_STEP_SUMMARY"
+          echo "### ✅ Trial build ready: SlothLlama Trial (R8); signed in the slothllama-trial-apk artifact once you approve the sign job" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload the unsigned trial APK
         if: steps.trial.outcome == 'success'
@@ -265,12 +265,12 @@ jobs:
           echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
           echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
           yes | "$SDKM" --licenses > /dev/null || true
-          "$SDKM" --install "ndk;29.0.13113456" "cmake;3.31.6" "platforms;android-35" "build-tools;35.0.0"
+          "$SDKM" --install "ndk;29.0.13113456" "cmake;3.31.6" "platforms;android-36" "build-tools;36.0.0"
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
         with:
-          gradle-version: "8.11.1"
+          gradle-version: "9.9.4"
           cache-read-only: false
 
       - name: Fetch sherpa-onnx (offline voice input), checksum-verified
@@ -350,12 +350,12 @@ jobs:
           echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
           echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
           yes | "$SDKM" --licenses > /dev/null || true
-          "$SDKM" --install "ndk;29.0.13113456" "cmake;3.31.6" "platforms;android-35" "build-tools;35.0.0"
+          "$SDKM" --install "ndk;29.0.13113456" "cmake;3.31.6" "platforms;android-36" "build-tools;36.0.0"
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
         with:
-          gradle-version: "8.11.1"
+          gradle-version: "9.9.4"
           # Reads the build's caches; only the build job writes them.
           cache-read-only: true
 
@@ -424,12 +424,12 @@ jobs:
           echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
           echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
           yes | "$SDKM" --licenses > /dev/null || true
-          "$SDKM" --install "ndk;29.0.13113456" "cmake;3.31.6" "platforms;android-35" "build-tools;35.0.0"
+          "$SDKM" --install "ndk;29.0.13113456" "cmake;3.31.6" "platforms;android-36" "build-tools;36.0.0"
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
         with:
-          gradle-version: "8.11.1"
+          gradle-version: "9.9.4"
           # This job keeps its own cache: Robolectric's libraries are needed only by the screen
           # check and the previews, so with a read-only cache they came from Maven Central every run.
           cache-read-only: false
@@ -511,12 +511,12 @@ jobs:
           echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
           echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
           yes | "$SDKM" --licenses > /dev/null || true
-          "$SDKM" --install "ndk;29.0.13113456" "cmake;3.31.6" "platforms;android-35" "build-tools;35.0.0"
+          "$SDKM" --install "ndk;29.0.13113456" "cmake;3.31.6" "platforms;android-36" "build-tools;36.0.0"
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
         with:
-          gradle-version: "8.11.1"
+          gradle-version: "9.9.4"
           # This job keeps its own cache: Robolectric's libraries are needed only by the screen
           # check and the previews, so with a read-only cache they came from Maven Central every run.
           cache-read-only: false
@@ -625,9 +625,9 @@ jobs:
           STRICT: ${{ vars.SLOTH_STRICT_CHECKS }}
         run: |
           SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
-          BT="$SDK/build-tools/35.0.0"
+          BT="$SDK/build-tools/36.0.0"
           if [ ! -x "$BT/aapt2" ]; then
-            yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" --install "build-tools;35.0.0" > /dev/null
+            yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" --install "build-tools;36.0.0" > /dev/null
           fi
           mode=report; [ "$STRICT" = "true" ] && mode=strict
           python3 -I checker/.github/scripts/apk_check.py in/SlothLlama.apk slothllama "$BT/aapt2" "$mode"
@@ -644,9 +644,9 @@ jobs:
           SLOTH_KEY_ALIAS: ${{ secrets.SLOTH_KEY_ALIAS }}
         run: |
           SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
-          BT="$SDK/build-tools/35.0.0"
+          BT="$SDK/build-tools/36.0.0"
           if [ ! -x "$BT/apksigner" ]; then
-            yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" --install "build-tools;35.0.0" > /dev/null
+            yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" --install "build-tools;36.0.0" > /dev/null
           fi
           [ -n "$SLOTH_KEYSTORE_B64" ] && [ -n "$SLOTH_KEYSTORE_PASSWORD" ] || { echo "::error::The release environment has no signing key (SLOTH_KEYSTORE_B64, SLOTH_KEYSTORE_PASSWORD)"; exit 1; }
           check() { # <apk> <package>
