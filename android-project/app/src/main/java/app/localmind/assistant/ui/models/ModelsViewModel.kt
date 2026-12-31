@@ -5,7 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.localmind.assistant.data.inference.EngineStatus
 import app.localmind.assistant.data.inference.GpuSettings
-import app.localmind.assistant.data.inference.LlamaCppInferenceEngine
+import app.localmind.assistant.data.inference.RoutingInferenceEngine
 import app.localmind.assistant.data.models.LocalModel
 import app.localmind.assistant.data.models.ModelLibrary
 import app.localmind.assistant.data.voice.VoiceModelState
@@ -56,7 +56,7 @@ class ModelsViewModel @Inject constructor(
     status: EngineStatus,
     private val voice: VoiceTranscriber,
     private val gpu: GpuSettings,
-    private val llama: LlamaCppInferenceEngine
+    private val router: RoutingInferenceEngine
 ) : ViewModel() {
 
     val gpuState: StateFlow<GpuUiState> = combine(gpu.gpuName, gpu.enabled, gpu.cpuOnlyModels) { name, on, cpuOnly ->
@@ -127,7 +127,7 @@ class ModelsViewModel @Inject constructor(
 
     init {
         refresh()
-        viewModelScope.launch { runCatching { llama.probeGpu() } }
+        viewModelScope.launch { runCatching { router.probeGpu() } }
         viewModelScope.launch { library.models.collect { refreshVision(it) } }
     }
 

@@ -5,8 +5,11 @@ package app.localmind.llama
  *
  * The native side holds ONE model, context and chat at a time and is not thread-safe:
  * every call must come from the same single thread (the app uses a single-threaded dispatcher).
+ * The exceptions say so: [stop], and the embedding model's calls.
  */
 object LlamaNative {
+    /** (2.95.11) What reading a prompt or a chat answers when [stop] broke it off. */
+    const val STOPPED = 6
 
     @Volatile
     private var initialized = false
@@ -23,6 +26,18 @@ object LlamaNative {
         init(nativeLibDir, kernelCacheDir)
         initialized = true
     }
+
+    /**
+     * (2.95.11) Breaks off a prompt that's being read ([loadConversation], [processUserPrompt] and
+     * the photo one then answer [STOPPED]) and any read after it, until called with false. From any
+     * thread. Between tokens the caller just stops asking. A CPU stops within a layer or so; a GPU
+     * finishes the batch it's on (up to 512 tokens), and a photo is looked at whole.
+     */
+    fun stop(stopped: Boolean) {
+        if (initialized) setStop(stopped)
+    }
+
+    private external fun setStop(stop: Boolean)
 
     private external fun init(nativeLibDir: String, kernelCacheDir: String)
 
@@ -106,13 +121,13 @@ object LlamaNative {
 
     /**
      * Sets the chat to [roles]/[contents] ("system" | "user" | "assistant"), keeping what the cache
-     * already holds of it. 0 = ok, 1 = too long for the context, 2 = decode failed.
+     * already holds of it. 0 = ok, 1 = too long for the context, 2 = decode failed, [STOPPED].
      */
     external fun loadConversation(roles: Array<String>, contents: Array<String>): Int
 
     /**
      * Adds the user turn and prepares generation of up to [predictLength] tokens. 0 on success;
-     * (2.46) 5 = refused: text in the chat would have made markers of the model's own.
+     * (2.46) 5 = refused: text in the chat would have made markers of the model's own; [STOPPED].
      */
     external fun processUserPrompt(userPrompt: String, predictLength: Int): Int
 
@@ -136,7 +151,7 @@ object LlamaNative {
     /**
      * [processUserPrompt] with one photo before the text. [rgb] = [width] x [height] pixels,
      * 3 bytes each. 0 = ok, 1 = too long for the context, 2 = decode failed, 3 = no projector,
-     * 4 = the photo couldn't be prepared.
+     * 4 = the photo couldn't be prepared, 5 and [STOPPED] as there.
      */
     external fun processUserPromptWithImage(userPrompt: String, rgb: ByteArray, width: Int, height: Int, predictLength: Int): Int
 

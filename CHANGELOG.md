@@ -4,6 +4,27 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 2.95.11 — 2026-12-31
+
+The engine room (from the outside review, each claim checked in the code first):
+- **Stop works while the model is still reading.** A long page or chat is read before the first word
+  comes, and Stop did nothing until that was over: the chat gave up waiting, but the model read on, and
+  the next message waited behind it. It now breaks off (on the CPU at once; on a GPU after the batch it's
+  on), and what was read is kept, so asking again carries on from there. Leaving a chat stops
+  it too, and a Stop tapped while the model loads counts.
+- **One stray byte no longer silences a reply.** When a model wrote a byte that isn't part of any
+  character, every word after it was held back to the end. It shows as � now, and the rest follows.
+- **Emoji and rare characters go in and out as real UTF-8**, converted by the app. Android's own
+  shortcut happens to work today, but its source calls that a bug to fix. Text cut through the
+  middle of an emoji, or holding a zero character, can't reach the model broken.
+- **An error inside the engine ends the reply, not the app.**
+- **Photo sizes are counted in 64 bits**, so a huge one can't pass for a small one.
+- **Opening a GPU driver waits its turn.** Looking for one in the middle of a reply could have blamed that
+  reply's model for the driver's crash. A Vulkan reply that failed, or was stopped before its
+  first word, no longer counts as a good one.
+- A saved start is on the disk before it's used; /think and /no_think are read in the order you wrote them;
+  a benchmark nothing used is gone.
+
 ## SlothLlama 2.95.10 — 2026-12-31
 
 Text from outside keeps its mark (from the outside review, each claim checked in the code first).

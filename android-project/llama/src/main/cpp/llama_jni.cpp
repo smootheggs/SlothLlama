@@ -8,8 +8,9 @@
 // and the system prompt's state saved to disk so a long persona prompt is read once.
 #include <android/log.h>
 #include <jni.h>
-#include <iomanip>
-#include <cmath>
+#include <atomic>
+#include <fcntl.h>
+#include <sstream>
 #include <string>
 #include <cstdlib>
 #include <unistd.h>
@@ -27,20 +28,41 @@
 #include <sampling.h>
 
 #include "logging.h"
+#include "text_codec.h"
 #include "chat.h"
 #include "common.h"
 #include "llama.h"
 #include "mtmd.h"
 #include "mtmd-helper.h"
 
-template<class T>
-static std::string join(const std::vector<T> &values, const std::string &delim) {
-    std::ostringstream str;
-    for (size_t i = 0; i < values.size(); i++) {
-        str << values[i];
-        if (i < values.size() - 1) { str << delim; }
+/** (2.95.11) A Java string's text, as UTF-8 (see text_codec.h). "" for null. */
+static std::string text_of(JNIEnv *env, jstring js) {
+    if (!js) { return ""; }
+    const jsize n = env->GetStringLength(js);
+    std::vector<uint16_t> units((size_t) n);
+    if (n > 0) { env->GetStringRegion(js, 0, n, reinterpret_cast<jchar *>(units.data())); }
+    return text_codec::to_utf8(units.data(), units.size());
+}
+
+static jstring java_text(JNIEnv *env, const std::string &text) {
+    const std::u16string units = text_codec::to_utf16(text);
+    return env->NewString(reinterpret_cast<const jchar *>(units.data()), (jsize) units.size());
+}
+
+/**
+ * (2.95.11) Runs [work] for a call from Java. A C++ exception that reaches Java's side ends the
+ * whole app, so one that gets this far is written to the log and the call answers [failed].
+ */
+template<class R, class F>
+static R guarded(const char *what, R failed, F work) {
+    try {
+        return work();
+    } catch (const std::exception &e) {
+        LOGe("%s: %s", what, e.what());
+    } catch (...) {
+        LOGe("%s: an unknown error", what);
     }
-    return str.str();
+    return failed;
 }
 
 /**
@@ -54,6 +76,15 @@ constexpr int   DEFAULT_CONTEXT_SIZE    = 8192;
 constexpr int   OVERFLOW_HEADROOM       = 4;
 constexpr int   BATCH_SIZE              = 512;
 constexpr float DEFAULT_SAMPLER_TEMP    = 0.3f;
+
+// (2.95.11) What reading a prompt answers when Stop was tapped meanwhile.
+constexpr int   STOPPED                 = 6;
+// Stop was tapped: set from any thread, unlike everything else here.
+static std::atomic<bool>                  g_stop { false };
+// A prompt is being read: only then does Stop break off a decode part way.
+static std::atomic<bool>                  g_reading { false };
+
+static bool stop_reading(void * /*data*/) { return g_reading.load() && g_stop.load(); }
 
 static llama_model                      * g_model;
 static llama_context                    * g_context;
@@ -118,9 +149,7 @@ Java_app_localmind_llama_LlamaNative_init(JNIEnv *env, jobject /*unused*/, jstri
 
     // Compiled GPU kernels are cached in the app's code cache, so only the first GPU load is slow.
     // (Android apps have no TMPDIR, so without this the OpenCL backend would not cache at all.)
-    const auto *cache_dir = env->GetStringUTFChars(kernelCacheDir, 0);
-    setenv("GGML_OPENCL_KERNEL_CACHE_DIR", cache_dir, /* overwrite */ 1);
-    env->ReleaseStringUTFChars(kernelCacheDir, cache_dir);
+    setenv("GGML_OPENCL_KERNEL_CACHE_DIR", text_of(env, kernelCacheDir).c_str(), /* overwrite */ 1);
 
     // (2.38) Vulkan, when it's tried, uses neither of its matrix-core paths: they're where mobile
     // drivers have been seen to go wrong. Set before any Vulkan device is opened.
@@ -131,10 +160,9 @@ Java_app_localmind_llama_LlamaNative_init(JNIEnv *env, jobject /*unused*/, jstri
     // and the tablet's driver can be opened. A missing driver is skipped silently. (2.38) The
     // Vulkan backend is built under another name (libsloth-vk.so), so it isn't loaded here:
     // only [loadVulkan] opens it, when you try it.
-    const auto *path_to_backend = env->GetStringUTFChars(nativeLibDir, 0);
-    LOGi("Loading backends from %s", path_to_backend);
-    ggml_backend_load_all_from_path(path_to_backend);
-    env->ReleaseStringUTFChars(nativeLibDir, path_to_backend);
+    const std::string path_to_backend = text_of(env, nativeLibDir);
+    LOGi("Loading backends from %s", path_to_backend.c_str());
+    ggml_backend_load_all_from_path(path_to_backend.c_str());
 
     // Initialize backends
     llama_backend_init();
@@ -192,16 +220,14 @@ static int load_impl(const std::string &path, int gpu_layers) {
 extern "C"
 JNIEXPORT jint JNICALL
 Java_app_localmind_llama_LlamaNative_load(JNIEnv *env, jobject, jstring jmodel_path, jint gpu_layers) {
-    const auto *model_path = env->GetStringUTFChars(jmodel_path, 0);
-    const std::string path(model_path);
-    env->ReleaseStringUTFChars(jmodel_path, model_path);
-    return load_impl(path, (int) gpu_layers);
+    return guarded("load", 1, [&] { return load_impl(text_of(env, jmodel_path), (int) gpu_layers); });
 }
 
 static jstring gpu_description(JNIEnv *env, ggml_backend_dev_t dev) {
-    if (!dev) { return env->NewStringUTF(""); }
+    if (!dev) { return java_text(env, ""); }
     const char *description = ggml_backend_dev_description(dev);
-    return env->NewStringUTF(description ? description : ggml_backend_dev_name(dev));
+    if (!description) { description = ggml_backend_dev_name(dev); }
+    return java_text(env, description ? description : "");
 }
 
 /** The usual (OpenCL) GPU llama.cpp can use (e.g. "QUALCOMM Adreno(TM) 750"), or "" if there is none. */
@@ -221,9 +247,7 @@ JNIEXPORT jstring JNICALL
 Java_app_localmind_llama_LlamaNative_loadVulkan(JNIEnv *env, jobject /*unused*/, jstring nativeLibDir) {
     if (!g_vulkan_tried) {
         g_vulkan_tried = true;
-        const auto *dir = env->GetStringUTFChars(nativeLibDir, 0);
-        const std::string lib = std::string(dir) + "/libsloth-vk.so";
-        env->ReleaseStringUTFChars(nativeLibDir, dir);
+        const std::string lib = text_of(env, nativeLibDir) + "/libsloth-vk.so";
         if (access(lib.c_str(), R_OK) == 0) {
             LOGi("Opening the Vulkan backend: %s", lib.c_str());
             if (!ggml_backend_load(lib.c_str())) { LOGw("The Vulkan backend didn't open"); }
@@ -245,7 +269,7 @@ JNIEXPORT jstring JNICALL
 Java_app_localmind_llama_LlamaNative_vulkanDriver(JNIEnv *env, jobject /*unused*/) {
     std::string out;
     void *lib = dlopen("libvulkan.so", RTLD_NOW | RTLD_LOCAL);
-    if (!lib) { return env->NewStringUTF(""); }
+    if (!lib) { return java_text(env, ""); }
     auto get_proc = reinterpret_cast<PFN_vkGetInstanceProcAddr>(dlsym(lib, "vkGetInstanceProcAddr"));
     auto create = get_proc ? reinterpret_cast<PFN_vkCreateInstance>(get_proc(VK_NULL_HANDLE, "vkCreateInstance")) : nullptr;
     VkInstance instance = VK_NULL_HANDLE;
@@ -280,17 +304,14 @@ Java_app_localmind_llama_LlamaNative_vulkanDriver(JNIEnv *env, jobject /*unused*
         if (destroy) { destroy(instance, nullptr); }
     }
     dlclose(lib);
-    return env->NewStringUTF(out.c_str());
+    return java_text(env, out);
 }
 
 /** (2.38) The GPU backend the next load uses: "OpenCL" or "Vulkan". */
 extern "C"
 JNIEXPORT void JNICALL
 Java_app_localmind_llama_LlamaNative_setGpuBackend(JNIEnv *env, jobject /*unused*/, jstring jname) {
-    const auto *name = env->GetStringUTFChars(jname, 0);
-    const std::string n(name);
-    env->ReleaseStringUTFChars(jname, name);
-    g_gpu_backend = (n == "Vulkan") ? "Vulkan" : "OpenCL";
+    g_gpu_backend = text_of(env, jname) == "Vulkan" ? "Vulkan" : "OpenCL";
 }
 
 // Threads asked for by the benchmark (0 = the usual choice below).
@@ -452,7 +473,8 @@ static int prepare_impl(int n_ctx, bool warmup);
 extern "C"
 JNIEXPORT jint JNICALL
 Java_app_localmind_llama_LlamaNative_prepare(JNIEnv * /*env*/, jobject /*unused*/, jint n_ctx, jboolean warmup) {
-    return prepare_impl((int) n_ctx, warmup == JNI_TRUE);
+    if (!g_model) { return 1; }
+    return guarded("prepare", 1, [&] { return prepare_impl((int) n_ctx, warmup == JNI_TRUE); });
 }
 
 static int prepare_impl(int n_ctx, bool warmup) {
@@ -464,6 +486,8 @@ static int prepare_impl(int n_ctx, bool warmup) {
     auto *context = init_context(g_model, g_n_ctx);
     if (!context) { return 1; }
     g_context = context;
+    // Heard by the CPU part way through a batch; a GPU finishes its batch first.
+    llama_set_abort_callback(context, stop_reading, nullptr);
     g_batch = common_batch(context);
     try {
         g_chat_templates = common_chat_templates_init(g_model, "");
@@ -514,130 +538,11 @@ static int prepare_impl(int n_ctx, bool warmup) {
     return 0;
 }
 
-static std::string get_backend() {
-    std::vector<std::string> backends;
-    for (size_t i = 0; i < ggml_backend_reg_count(); i++) {
-        auto *reg = ggml_backend_reg_get(i);
-        std::string name = ggml_backend_reg_name(reg);
-        if (name != "CPU") {
-            backends.push_back(ggml_backend_reg_name(reg));
-        }
-    }
-    return backends.empty() ? "CPU" : join(backends, ",");
-}
-
 extern "C"
 JNIEXPORT jstring JNICALL
 Java_app_localmind_llama_LlamaNative_systemInfo(JNIEnv *env, jobject /*unused*/) {
-    return env->NewStringUTF(llama_print_system_info());
+    return java_text(env, llama_print_system_info());
 }
-
-extern "C"
-JNIEXPORT jstring JNICALL
-Java_app_localmind_llama_LlamaNative_benchModel(JNIEnv *env, jobject /*unused*/, jint pp, jint tg,
-                                                      jint pl, jint nr) {
-    auto *context = init_context(g_model, pp);
-    if (!context) {
-        const auto *const err_msg = "Fail to init_context! Bench aborted.";
-        LOGe(err_msg);
-        return env->NewStringUTF(err_msg);
-    }
-
-    auto pp_avg = 0.0;
-    auto tg_avg = 0.0;
-    auto pp_std = 0.0;
-    auto tg_std = 0.0;
-
-    const uint32_t n_ctx = llama_n_ctx(context);
-    LOGi("n_ctx = %d", n_ctx);
-
-    int i, j;
-    int nri;
-    for (nri = 0; nri < nr; nri++) {
-        LOGi("Benchmark prompt processing (pp = %d)", pp);
-
-        common_batch batch(context);
-
-        const int n_tokens = pp;
-        for (i = 0; i < n_tokens; i++) {
-            batch.add(0, i, 0, false);
-        }
-
-        batch.set_output(batch.size() - 1, true);
-        llama_memory_clear(llama_get_memory(context), false);
-
-        const auto t_pp_start = ggml_time_us();
-        if (llama_process(context, LLAMA_PROCESS_TYPE_DECODE, batch.get()) != 0) {
-            LOGe("llama_decode() failed during prompt processing");
-        }
-        const auto t_pp_end = ggml_time_us();
-
-        // bench text generation
-
-        LOGi("Benchmark text generation (tg = %d)", tg);
-
-        llama_memory_clear(llama_get_memory(context), false);
-        const auto t_tg_start = ggml_time_us();
-        for (i = 0; i < tg; i++) {
-            batch.clear();
-            for (j = 0; j < pl; j++) {
-                batch.add(0, i, j, true);
-            }
-
-            if (llama_process(context, LLAMA_PROCESS_TYPE_DECODE, batch.get()) != 0) {
-                LOGe("llama_decode() failed during text generation");
-            }
-        }
-        const auto t_tg_end = ggml_time_us();
-
-        llama_memory_clear(llama_get_memory(context), false);
-
-        const auto t_pp = double(t_pp_end - t_pp_start) / 1000000.0;
-        const auto t_tg = double(t_tg_end - t_tg_start) / 1000000.0;
-
-        const auto speed_pp = double(pp) / t_pp;
-        const auto speed_tg = double(pl * tg) / t_tg;
-
-        pp_avg += speed_pp;
-        tg_avg += speed_tg;
-
-        pp_std += speed_pp * speed_pp;
-        tg_std += speed_tg * speed_tg;
-
-        LOGi("pp %f t/s, tg %f t/s", speed_pp, speed_tg);
-    }
-
-    llama_free(context);
-
-    pp_avg /= double(nr);
-    tg_avg /= double(nr);
-
-    if (nr > 1) {
-        pp_std = sqrt(pp_std / double(nr - 1) - pp_avg * pp_avg * double(nr) / double(nr - 1));
-        tg_std = sqrt(tg_std / double(nr - 1) - tg_avg * tg_avg * double(nr) / double(nr - 1));
-    } else {
-        pp_std = 0;
-        tg_std = 0;
-    }
-
-    char model_desc[128];
-    llama_model_desc(g_model, model_desc, sizeof(model_desc));
-
-    const auto model_size = double(llama_model_size(g_model)) / 1024.0 / 1024.0 / 1024.0;
-    const auto model_n_params = double(llama_model_n_params(g_model)) / 1e9;
-
-    const auto backend = get_backend();
-    std::stringstream result;
-    result << std::setprecision(3);
-    result << "| model | size | params | backend | test | t/s |\n";
-    result << "| --- | --- | --- | --- | --- | --- |\n";
-    result << "| " << model_desc << " | " << model_size << "GiB | " << model_n_params << "B | "
-           << backend << " | pp " << pp << " | " << pp_avg << " ± " << pp_std << " |\n";
-    result << "| " << model_desc << " | " << model_size << "GiB | " << model_n_params << "B | "
-           << backend << " | tg " << tg << " | " << tg_avg << " ± " << tg_std << " |\n";
-    return env->NewStringUTF(result.str().c_str());
-}
-
 
 /**
  * Completion loop's long-term states:
@@ -881,9 +786,12 @@ static std::string skeleton_of(const std::string &content) {
         out += media + "\n";
     }
     out += "x";
-    for (const char *sw: { "/no_think", "/think" }) {
-        if (content.find(sw) != std::string::npos) { out += " "; out += sw; }
-    }
+    // (2.95.11) In the order the message has them: a template may go by the last one.
+    const size_t off = content.rfind("/no_think"), on = content.rfind("/think");
+    const bool has_off = off != std::string::npos, has_on = on != std::string::npos;
+    if (has_off && !(has_on && on < off)) { out += " /no_think"; }
+    if (has_on) { out += " /think"; }
+    if (has_off && has_on && on < off) { out += " /no_think"; }
     return out;
 }
 
@@ -1007,12 +915,33 @@ static void reset_short_term_states() {
     assistant_ss.str("");
 }
 
+/** While it lives, a prompt is being read, so Stop may break off a decode. */
+struct reading_scope {
+    reading_scope() { g_reading = true; }
+    ~reading_scope() { g_reading = false; }
+};
+
+/**
+ * (2.95.11) After a decode was broken off part way: the cache goes back to the batches read whole,
+ * so the next message reads on from there. Emptied when this model's memory can't do that.
+ */
+static void keep_whole_batches() {
+    const bool rolls = llama_model_is_recurrent(g_model) || llama_model_is_hybrid(g_model);
+    if (rolls || !g_kv_valid || (size_t) current_position != g_kv_tokens.size()
+            || !llama_memory_seq_rm(llama_get_memory(g_context), 0, current_position, -1)) {
+        clear_cache();
+    }
+}
+
 /**
  * Decodes tokens[from..] at the current position, in batches, keeping [g_kv_tokens] in step.
- * Shifts the context when a batch wouldn't fit. 0 = ok, 1 = failed.
+ * Shifts the context when a batch wouldn't fit. 0 = ok, 1 = failed, (2.95.11) [STOPPED] = Stop was
+ * tapped: the cache holds what was read so far, and [g_kv_tokens] says what that is.
  */
 static int decode_tokens(const llama_tokens &tokens, size_t from, const bool compute_last_logit = false) {
+    const reading_scope reading;
     for (size_t i = from; i < tokens.size(); i += BATCH_SIZE) {
+        if (g_stop) { return STOPPED; }
         const int cur_batch_size = std::min((int) (tokens.size() - i), BATCH_SIZE);
         if (current_position + cur_batch_size >= g_n_ctx - OVERFLOW_HEADROOM) {
             LOGw("%s: Current batch won't fit into context! Shifting...", __func__);
@@ -1025,6 +954,10 @@ static int decode_tokens(const llama_tokens &tokens, size_t from, const bool com
             g_batch.add(tokens[i + j], current_position + j, 0, want_logit);
         }
         const int decode_result = llama_process(g_context, LLAMA_PROCESS_TYPE_DECODE, g_batch.get());
+        if (decode_result == 2 && g_stop) {
+            keep_whole_batches();
+            return STOPPED;
+        }
         if (decode_result) {
             LOGe("%s: llama_decode failed w/ %d", __func__, decode_result);
             return 1;
@@ -1156,8 +1089,17 @@ static void save_state(const llama_tokens &tokens, size_t n) {
     }
     const std::string tmp = path + ".tmp";
     if (llama_state_seq_save_file(g_context, tmp.c_str(), 0, tokens.data(), n) > 0) {
-        if (rename(tmp.c_str(), path.c_str()) != 0) { unlink(tmp.c_str()); }
-        LOGi("%s: saved a start of %zu tokens", __func__, n);
+        // (2.95.11) On the disk before it gets its name. Only the tokens in it are checked when it's
+        // read back, so a file whose pages were lost with the power would be read as a real one.
+        const int fd = open(tmp.c_str(), O_RDONLY | O_CLOEXEC);
+        const bool kept = fd >= 0 && fsync(fd) == 0;
+        if (fd >= 0) { close(fd); }
+        if (!kept || rename(tmp.c_str(), path.c_str()) != 0) {
+            LOGw("%s: couldn't keep the saved start", __func__);
+            unlink(tmp.c_str());
+        } else {
+            LOGi("%s: saved a start of %zu tokens", __func__, n);
+        }
     } else {
         unlink(tmp.c_str());
     }
@@ -1196,7 +1138,10 @@ static void maybe_attach_grammar() {
     attach_grammar();
 }
 
-/** Adds the user's turn and reads the prompt for the reply. 0 = ok, 1 = too long, 2 = decode failed. */
+/**
+ * Adds the user's turn and reads the prompt for the reply. 0 = ok, 1 = too long, 2 = decode failed,
+ * 5 = refused (2.46), 6 = stopped (2.95.11).
+ */
 static int process_user_prompt(const std::string &said, int n_predict) {
     reset_short_term_states();
     g_last_stop_eog = false;
@@ -1239,9 +1184,16 @@ static int process_user_prompt(const std::string &said, int n_predict) {
         rc = decode_tokens(target, keep, true);
     }
     if (rc) {
+        // What's in the cache no longer is the chat; the app replays it before the next message.
+        chat_msgs.clear();
+        g_cache_matches_render = false;
+        g_cache_ends_at_eog = false;
+        if (rc == STOPPED) {
+            LOGi("%s: stopped at %d tokens", __func__, current_position);
+            return STOPPED;
+        }
         LOGe("%s: llama_decode() failed!", __func__);
         clear_cache();
-        chat_msgs.clear();
         return 2;
     }
 
@@ -1254,14 +1206,39 @@ static int process_user_prompt(const std::string &said, int n_predict) {
     return 0;
 }
 
+/** The messages Java sends as two arrays of the same length; what one has more of is left out. */
+static std::vector<common_chat_msg> messages_of(JNIEnv *env, jobjectArray jroles, jobjectArray jcontents) {
+    std::vector<common_chat_msg> msgs;
+    const jsize n = std::min(env->GetArrayLength(jroles), env->GetArrayLength(jcontents));
+    for (jsize i = 0; i < n; i++) {
+        auto jrole = (jstring) env->GetObjectArrayElement(jroles, i);
+        auto jcontent = (jstring) env->GetObjectArrayElement(jcontents, i);
+        common_chat_msg msg;
+        msg.role = text_of(env, jrole);
+        msg.content = text_of(env, jcontent);
+        env->DeleteLocalRef(jrole);
+        env->DeleteLocalRef(jcontent);
+        msgs.push_back(std::move(msg));
+    }
+    return msgs;
+}
+
+/** (2.95.11) [guarded], for a call that reads into the cache: after an error nothing in it is trusted. */
+template<class F>
+static int guarded_read(const char *what, F work) {
+    constexpr int THREW = -1;
+    const int rc = guarded(what, THREW, work);
+    if (rc != THREW) { return rc; }
+    reset_long_term_states();
+    return 2;
+}
+
 /** (2.46) The safety check: markers left in [jtext] after defusing (it should be 0). */
 extern "C"
 JNIEXPORT jint JNICALL
 Java_app_localmind_llama_LlamaNative_markersAfterDefusing(JNIEnv *env, jobject /*unused*/, jstring jtext) {
     if (!g_model) { return -1; }
-    const auto *t = env->GetStringUTFChars(jtext, nullptr);
-    const std::string text(t);
-    env->ReleaseStringUTFChars(jtext, t);
+    const std::string text = text_of(env, jtext);
     const llama_vocab *vocab = llama_model_get_vocab(g_model);
     int n = 0;
     for (const auto tok: common_tokenize(vocab, defuse_special(text), /* add_special */ false, /* parse_special */ true)) {
@@ -1275,32 +1252,26 @@ extern "C"
 JNIEXPORT jboolean JNICALL
 Java_app_localmind_llama_LlamaNative_promptPassesMarkerCheck(JNIEnv *env, jobject /*unused*/, jobjectArray jroles, jobjectArray jcontents, jstring jprompt) {
     if (!g_model) { return JNI_FALSE; }
-    std::vector<common_chat_msg> msgs;
-    const jsize n = env->GetArrayLength(jroles);
-    for (jsize i = 0; i < n && i < env->GetArrayLength(jcontents); i++) {
-        auto *r = (jstring) env->GetObjectArrayElement(jroles, i);
-        auto *c = (jstring) env->GetObjectArrayElement(jcontents, i);
-        const char *rs = env->GetStringUTFChars(r, nullptr);
-        const char *cs = env->GetStringUTFChars(c, nullptr);
-        common_chat_msg m;
-        m.role = rs;
-        m.content = defuse_special(cs);
-        env->ReleaseStringUTFChars(r, rs);
-        env->ReleaseStringUTFChars(c, cs);
-        env->DeleteLocalRef(r);
-        env->DeleteLocalRef(c);
-        msgs.push_back(m);
-    }
-    const char *ps = env->GetStringUTFChars(jprompt, nullptr);
+    std::vector<common_chat_msg> msgs = messages_of(env, jroles, jcontents);
+    for (auto &m: msgs) { m.content = defuse_special(m.content); }
     common_chat_msg user;
     user.role = ROLE_USER;
-    user.content = defuse_special(ps);
-    env->ReleaseStringUTFChars(jprompt, ps);
+    user.content = defuse_special(text_of(env, jprompt));
     msgs.push_back(user);
     const bool opened = g_prompt_opened_think;
     const bool ok = markers_only_from_template(msgs, reply_prompt(msgs));
     g_prompt_opened_think = opened;
     return ok ? JNI_TRUE : JNI_FALSE;
+}
+
+/**
+ * (2.95.11) Stop: a prompt being read is broken off, and stays so until this is called with false.
+ * The one call here that may come from any thread.
+ */
+extern "C"
+JNIEXPORT void JNICALL
+Java_app_localmind_llama_LlamaNative_setStop(JNIEnv * /*env*/, jobject /*unused*/, jboolean stop) {
+    g_stop = stop == JNI_TRUE;
 }
 
 extern "C"
@@ -1311,10 +1282,8 @@ Java_app_localmind_llama_LlamaNative_processUserPrompt(
         jstring juser_prompt,
         jint n_predict
 ) {
-    const auto *const user_prompt = env->GetStringUTFChars(juser_prompt, nullptr);
-    const std::string said(user_prompt);
-    env->ReleaseStringUTFChars(juser_prompt, user_prompt);
-    return process_user_prompt(said, n_predict);
+    if (!g_model || !g_context) { return 2; }
+    return guarded_read("processUserPrompt", [&] { return process_user_prompt(text_of(env, juser_prompt), n_predict); });
 }
 
 /**
@@ -1334,9 +1303,8 @@ Java_app_localmind_llama_LlamaNative_loadProjector(JNIEnv *env, jobject /*unused
     params.print_timings = false;
     params.n_threads = thread_count();
     params.warmup = false;
-    const auto *path = env->GetStringUTFChars(jpath, nullptr);
-    g_mtmd = mtmd_init_from_file(path, g_model, params);
-    env->ReleaseStringUTFChars(jpath, path);
+    const std::string path = text_of(env, jpath);
+    g_mtmd = guarded("loadProjector", (mtmd_context *) nullptr, [&] { return mtmd_init_from_file(path.c_str(), g_model, params); });
     if (!g_mtmd) {
         LOGe("%s: couldn't load the vision projector", __func__);
         return 1;
@@ -1349,30 +1317,12 @@ Java_app_localmind_llama_LlamaNative_loadProjector(JNIEnv *env, jobject /*unused
     return 0;
 }
 
-/**
- * Like processUserPrompt, with one photo ([rgb]: width x height x 3 bytes) placed before the text.
- * 0 = ok, 1 = too long for the context, 2 = decode failed, 3 = no projector, 4 = the photo
- * couldn't be prepared.
- */
-extern "C"
-JNIEXPORT jint JNICALL
-Java_app_localmind_llama_LlamaNative_processUserPromptWithImage(
-        JNIEnv *env,
-        jobject /*unused*/,
-        jstring juser_prompt,
-        jbyteArray jrgb,
-        jint width,
-        jint height,
-        jint n_predict
-) {
-    if (!g_mtmd) { return 3; }
-    if (width <= 0 || height <= 0 || env->GetArrayLength(jrgb) != (jsize) width * height * 3) { return 4; }
+/** [process_user_prompt] with a photo of [width] x [height] pixels, three bytes each, before the text. */
+static int process_user_photo(const std::string &typed, const std::vector<unsigned char> &rgb, int width, int height, int n_predict) {
     reset_short_term_states();
     g_last_stop_eog = false;
 
-    const auto *const user_prompt = env->GetStringUTFChars(juser_prompt, nullptr);
-    const std::string said = defuse_special(user_prompt);
-    env->ReleaseStringUTFChars(juser_prompt, user_prompt);
+    const std::string said = defuse_special(typed);
 
     // The prompt with the photo's marker where its pixels go; the chat keeps "[photo]" there.
     common_chat_msg msg;
@@ -1389,9 +1339,7 @@ Java_app_localmind_llama_LlamaNative_processUserPromptWithImage(
         text = prompt;
     }
 
-    jbyte *pixels = env->GetByteArrayElements(jrgb, nullptr);
-    mtmd_bitmap *bitmap = mtmd_bitmap_init((uint32_t) width, (uint32_t) height, (const unsigned char *) pixels);
-    env->ReleaseByteArrayElements(jrgb, pixels, JNI_ABORT);
+    mtmd_bitmap *bitmap = mtmd_bitmap_init((uint32_t) width, (uint32_t) height, rgb.data());
     if (!bitmap) { return 4; }
 
     mtmd_input_text input;
@@ -1419,6 +1367,14 @@ Java_app_localmind_llama_LlamaNative_processUserPromptWithImage(
     }
 
     llama_pos new_position = current_position;
+    const reading_scope reading;
+    if (g_stop) {
+        mtmd_input_chunks_free(chunks);
+        chat_msgs.clear();
+        g_cache_matches_render = false;
+        g_cache_ends_at_eog = false;
+        return STOPPED;
+    }
     const int32_t evaluated = mtmd_helper_eval_chunks(
             g_mtmd, g_context, chunks, current_position, /* seq_id */ 0, BATCH_SIZE, /* logits_last */ true, &new_position);
     mtmd_input_chunks_free(chunks);
@@ -1429,7 +1385,7 @@ Java_app_localmind_llama_LlamaNative_processUserPromptWithImage(
         LOGe("%s: mtmd_helper_eval_chunks failed w/ %d", __func__, evaluated);
         clear_cache();
         chat_msgs.clear();
-        return 2;
+        return g_stop ? STOPPED : 2;
     }
     current_position = new_position;
     msg.content = "[photo]\n" + said;
@@ -1441,45 +1397,39 @@ Java_app_localmind_llama_LlamaNative_processUserPromptWithImage(
     return 0;
 }
 
+/**
+ * Like processUserPrompt, with one photo ([rgb]: width x height x 3 bytes) placed before the text.
+ * 0 = ok, 1 = too long for the context, 2 = decode failed, 3 = no projector, 4 = the photo
+ * couldn't be prepared, 5 and 6 as for processUserPrompt.
+ */
+extern "C"
+JNIEXPORT jint JNICALL
+Java_app_localmind_llama_LlamaNative_processUserPromptWithImage(
+        JNIEnv *env,
+        jobject /*unused*/,
+        jstring juser_prompt,
+        jbyteArray jrgb,
+        jint width,
+        jint height,
+        jint n_predict
+) {
+    if (!g_mtmd || !g_model || !g_context) { return 3; }
+    // (2.95.11) Counted in 64 bits: in 32, a large enough width and height wrap round to a small
+    // number, and could match an array far smaller than the photo they describe.
+    const jsize bytes = env->GetArrayLength(jrgb);
+    if (width <= 0 || height <= 0 || (int64_t) width * height > INT32_MAX / 3 || (int64_t) width * height * 3 != bytes) { return 4; }
+    return guarded_read("processUserPromptWithImage", [&] {
+        std::vector<unsigned char> rgb((size_t) bytes);
+        env->GetByteArrayRegion(jrgb, 0, bytes, reinterpret_cast<jbyte *>(rgb.data()));
+        return process_user_photo(text_of(env, juser_prompt), rgb, width, height, n_predict);
+    });
+}
+
 /** True once a vision projector is loaded for the current model. */
 extern "C"
 JNIEXPORT jboolean JNICALL
 Java_app_localmind_llama_LlamaNative_hasProjector(JNIEnv * /*env*/, jobject /*unused*/) {
     return g_mtmd != nullptr;
-}
-
-static bool is_valid_utf8(const char *string) {
-    if (!string) { return true; }
-
-    const auto *bytes = (const unsigned char *) string;
-    int num;
-
-    while (*bytes != 0x00) {
-        if ((*bytes & 0x80) == 0x00) {
-            // U+0000 to U+007F
-            num = 1;
-        } else if ((*bytes & 0xE0) == 0xC0) {
-            // U+0080 to U+07FF
-            num = 2;
-        } else if ((*bytes & 0xF0) == 0xE0) {
-            // U+0800 to U+FFFF
-            num = 3;
-        } else if ((*bytes & 0xF8) == 0xF0) {
-            // U+10000 to U+10FFFF
-            num = 4;
-        } else {
-            return false;
-        }
-
-        bytes += 1;
-        for (int i = 1; i < num; ++i) {
-            if ((*bytes & 0xC0) != 0x80) {
-                return false;
-            }
-            bytes += 1;
-        }
-    }
-    return true;
 }
 
 /** The next piece of the reply in [out] ("" while a character is incomplete); false when it ends. */
@@ -1530,16 +1480,13 @@ static bool next_piece(std::string &out) {
     auto new_token_chars = common_token_to_piece(g_context, new_token_id);
     cached_token_chars += new_token_chars;
 
-    // Only whole UTF-8 characters go out
-    if (is_valid_utf8(cached_token_chars.c_str())) {
-        out = cached_token_chars;
-        LOGv("id: %d,\tcached: `%s`,\tnew: `%s`", new_token_id, cached_token_chars.c_str(), new_token_chars.c_str());
-
-        assistant_ss << cached_token_chars;
-        cached_token_chars.clear();
+    // Only whole characters go out. (2.95.11) A byte that can't belong to one goes out as U+FFFD: it
+    // used to hold back every word after it, so the rest of the reply was never shown.
+    out = text_codec::take_whole(cached_token_chars);
+    LOGv("id: %d,\tout: `%s`,\theld: %zu", new_token_id, out.c_str(), cached_token_chars.size());
+    if (!out.empty()) {
+        assistant_ss << out;
         if (g_grammar_waiting) { maybe_attach_grammar(); }
-    } else {
-        LOGv("id: %d,\tappend to cache", new_token_id);
     }
     return true;
 }
@@ -1551,8 +1498,9 @@ Java_app_localmind_llama_LlamaNative_generateNextToken(
         jobject /*unused*/
 ) {
     std::string piece;
-    if (!next_piece(piece)) { return nullptr; }
-    return env->NewStringUTF(piece.c_str());
+    if (!g_model || !g_context || !g_sampler) { return nullptr; }
+    if (!guarded("generateNextToken", false, [&] { return next_piece(piece); })) { return nullptr; }
+    return java_text(env, piece);
 }
 
 
@@ -1596,16 +1544,12 @@ JNIEXPORT jint JNICALL
 Java_app_localmind_llama_LlamaNative_setGrammar(
         JNIEnv *env, jobject /*unused*/, jstring jgrammar, jobjectArray jpatterns) {
     if (!g_model) { return 1; }
-    const char *chars = env->GetStringUTFChars(jgrammar, nullptr);
-    std::string grammar(chars);
-    env->ReleaseStringUTFChars(jgrammar, chars);
+    const std::string grammar = text_of(env, jgrammar);
     std::vector<std::string> patterns;
     const int n = jpatterns ? env->GetArrayLength(jpatterns) : 0;
     for (int i = 0; i < n; i++) {
         auto jp = (jstring) env->GetObjectArrayElement(jpatterns, i);
-        const char *pc = env->GetStringUTFChars(jp, nullptr);
-        patterns.emplace_back(pc);
-        env->ReleaseStringUTFChars(jp, pc);
+        patterns.push_back(text_of(env, jp));
         env->DeleteLocalRef(jp);
     }
     if (grammar.empty() || grammar.size() > 64 * 1024) { return 1; }
@@ -1645,11 +1589,11 @@ static int append_to_reply(const std::string &text) {
     const llama_tokens tokens = common_tokenize(llama_model_get_vocab(g_model), text, /* add_special */ false, /* parse_special */ false);
     if (current_position + (int) tokens.size() + 64 >= g_n_ctx - OVERFLOW_HEADROOM) { return 1; }
     if (decode_tokens(tokens, 0, /* compute_last_logit */ true) != 0) { return 2; }
-    // Any partial character the model was writing is done with; the result follows it.
+    // A character the model had only begun is dropped (half of one isn't text); the result follows.
     // (2.92) Defused as it's kept: the reply becomes an assistant turn in the next prompt, which
     // markers_only_from_template doesn't check, and a full rebuild tokenizes it with special
     // tokens parsed. Kept raw, a marker inside a tool's result could open a real turn there.
-    assistant_ss << cached_token_chars << defuse_special(text);
+    assistant_ss << defuse_special(text);
     cached_token_chars.clear();
     stop_generation_position += (llama_pos) tokens.size();
     g_cache_ends_at_eog = false;
@@ -1660,11 +1604,9 @@ static int append_to_reply(const std::string &text) {
 extern "C"
 JNIEXPORT jint JNICALL
 Java_app_localmind_llama_LlamaNative_appendToReply(JNIEnv *env, jobject /*unused*/, jstring jtext) {
-    const char *chars = env->GetStringUTFChars(jtext, nullptr);
-    const std::string text(chars);
-    env->ReleaseStringUTFChars(jtext, chars);
+    const std::string text = text_of(env, jtext);
     if (text.size() > 16 * 1024) { return 1; }
-    return append_to_reply(text);
+    return guarded("appendToReply", 2, [&] { return append_to_reply(text); });
 }
 
 /** True when the last prompt ended inside an open <think> block (the reply starts mid-reasoning). */
@@ -1684,9 +1626,7 @@ Java_app_localmind_llama_LlamaNative_setEngineOptions(
         JNIEnv *env, jobject /*unused*/, jboolean jinja, jboolean cache8bit, jstring jstate_dir) {
     g_jinja_allowed = jinja == JNI_TRUE;
     g_cache_q8 = cache8bit == JNI_TRUE;
-    const char *dir = env->GetStringUTFChars(jstate_dir, nullptr);
-    g_state_dir = dir;
-    env->ReleaseStringUTFChars(jstate_dir, dir);
+    g_state_dir = text_of(env, jstate_dir);
     while (!g_state_dir.empty() && g_state_dir.back() == '/') { g_state_dir.pop_back(); }
     if (g_model && g_chat_templates) {
         check_jinja();
@@ -1732,7 +1672,7 @@ Java_app_localmind_llama_LlamaNative_setThinking(JNIEnv * /*env*/, jobject /*unu
  * "user" or "assistant". What the cache already holds of it is kept (the same persona, a
  * regenerate, an edit near the end); a long system prompt is read from its saved start when
  * there is one, and saved after it is read. The next processUserPrompt continues from here.
- * Returns 0 on success, 1 if it doesn't fit the context, 2 if decoding failed.
+ * Returns 0 on success, 1 if it doesn't fit the context, 2 if decoding failed, (2.95.11) 6 if stopped.
  */
 static int load_conversation(std::vector<common_chat_msg> msgs) {
     reset_short_term_states();
@@ -1794,6 +1734,14 @@ static int load_conversation(std::vector<common_chat_msg> msgs) {
         }
     }
     if (rc == 0) { rc = decode_tokens(tokens, std::max(keep, (size_t) current_position)); }
+    if (rc == STOPPED) {
+        // The part that was read stays, and the next replay starts from it.
+        chat_msgs.clear();
+        g_cache_matches_render = false;
+        g_cache_ends_at_eog = false;
+        LOGi("%s: stopped at %d of %d tokens", __func__, current_position, (int) tokens.size());
+        return STOPPED;
+    }
     if (rc) {
         LOGe("%s: llama_decode() failed!", __func__);
         reset_long_term_states();
@@ -1813,24 +1761,8 @@ extern "C"
 JNIEXPORT jint JNICALL
 Java_app_localmind_llama_LlamaNative_loadConversation(
         JNIEnv *env, jobject /*unused*/, jobjectArray jroles, jobjectArray jcontents) {
-    std::vector<common_chat_msg> msgs;
-    const int n = env->GetArrayLength(jroles);
-    if (env->GetArrayLength(jcontents) != n) { return 2; }
-    for (int i = 0; i < n; i++) {
-        auto jrole = (jstring) env->GetObjectArrayElement(jroles, i);
-        auto jcontent = (jstring) env->GetObjectArrayElement(jcontents, i);
-        const char *role_chars = env->GetStringUTFChars(jrole, nullptr);
-        const char *content_chars = env->GetStringUTFChars(jcontent, nullptr);
-        common_chat_msg msg;
-        msg.role = role_chars;
-        msg.content = content_chars;
-        env->ReleaseStringUTFChars(jrole, role_chars);
-        env->ReleaseStringUTFChars(jcontent, content_chars);
-        env->DeleteLocalRef(jrole);
-        env->DeleteLocalRef(jcontent);
-        msgs.push_back(std::move(msg));
-    }
-    return load_conversation(std::move(msgs));
+    if (!g_model || !g_context || env->GetArrayLength(jroles) != env->GetArrayLength(jcontents)) { return 2; }
+    return guarded_read("loadConversation", [&] { return load_conversation(messages_of(env, jroles, jcontents)); });
 }
 
 extern "C"
@@ -1904,9 +1836,7 @@ Java_app_localmind_llama_LlamaNative_embedLoad(JNIEnv *env, jobject /*unused*/, 
     model_params.devices = no_devices;
     model_params.n_gpu_layers = 0;
 
-    const char *path = env->GetStringUTFChars(jpath, nullptr);
-    llama_model *model = llama_model_load_from_file(path, model_params);
-    env->ReleaseStringUTFChars(jpath, path);
+    llama_model *model = llama_model_load_from_file(text_of(env, jpath).c_str(), model_params);
     if (!model) { return 1; }
     if (llama_model_has_encoder(model) && llama_model_has_decoder(model)) {
         llama_model_free(model);
@@ -1957,9 +1887,7 @@ Java_app_localmind_llama_LlamaNative_embed(JNIEnv *env, jobject /*unused*/, jstr
     std::lock_guard<std::mutex> lock(g_embed_lock);
     if (!g_embed_ctx || g_embed_dims <= 0) { return nullptr; }
 
-    const char *chars = env->GetStringUTFChars(jtext, nullptr);
-    const std::string text(chars);
-    env->ReleaseStringUTFChars(jtext, chars);
+    const std::string text = text_of(env, jtext);
 
     // Special tokens in the text are read as plain text, so a document can't smuggle any in.
     llama_tokens tokens = common_tokenize(g_embed_ctx, text, /* add_special */ true, /* parse_special */ false);

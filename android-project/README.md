@@ -945,6 +945,15 @@ Each test starts the whole app, so these tests run with 3 GB and a fresh JVM for
   slip). Prices come from the Lobster (a Prices order, once or every day; ETFs need a free Tiingo
   key in the Lobster) or a prices file from Colab. "Ask about this" attaches a report to a chat,
   which explains it; the numbers are always worked out in code. Nothing connects to a broker.
+- (2.95.11) **The native side, tightened.** `LlamaNative.stop()` (from any thread) sets a flag that
+  `decode_tokens` reads between batches and llama.cpp's abort callback reads inside one, only while a
+  prompt is read; the read then answers `STOPPED` (6). `keep_whole_batches` puts the cache back to
+  what was read whole, or empties it for models whose memory can't be cut (recurrent, hybrid).
+  `LlamaCppInferenceEngine.begin()` clears the flag before the model loads, and
+  `Flow.whenAbandoned` sets it when a reply's collector goes away (`AbandonedUnitTests`). Text crosses JNI as UTF-16 through
+  `text_codec.h` (`text_of`, `java_text`), never the `UTF` calls; `take_whole` holds back at most
+  three bytes of an unfinished character. `guarded` keeps C++ exceptions from reaching Java. The probes
+  take `switchMutex`. `llama/src/host_test/text_codec_test.cpp` runs in CI's `tests` job.
 - (2.95.10) **The outside mark follows what's saved.** `ChatViewModel.holdsOutsideText()` goes with
   every card kept from a reply: `IdeaBook.offerRuleCard` (through `Idea.withCard`, which never clears
   the mark) and `BooksViewModel.saveGistFrom` (`Gist.outside`). `LibrarianContext.bookIsOutside` and

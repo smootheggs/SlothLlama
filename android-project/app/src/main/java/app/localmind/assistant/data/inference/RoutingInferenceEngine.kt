@@ -97,8 +97,15 @@ class RoutingInferenceEngine @Inject constructor(
         }
     }
 
-    /** (2.38) Opens Vulkan (the experiment) and names its GPU, "" when there's none. */
-    suspend fun probeVulkan(): String = llama.probeVulkan()
+    /**
+     * (2.38) Opens Vulkan (the experiment) and names its GPU, "" when there's none. (2.95.11) Between
+     * replies, like everything that touches a GPU driver: opened in the middle of a reply's guarded
+     * first try, a driver that crashed here would have been held against that reply's model.
+     */
+    suspend fun probeVulkan(): String = switchMutex.withLock { llama.probeVulkan() }
+
+    /** (2.95.11) Starts llama.cpp if needed and names the GPU it can use; between replies, as [probeVulkan]. */
+    suspend fun probeGpu(): String = switchMutex.withLock { llama.probeGpu() }
 
     fun stopBenchmark() = llama.stopBenchmark()
 
@@ -112,6 +119,7 @@ class RoutingInferenceEngine @Inject constructor(
 
     override fun generate(request: GenerationRequest): Flow<GenerationEvent> = flow {
         switchMutex.withLock {
+            llama.begin()
             val loaded = loadLocked(request.modelId)
             if (loaded.isFailure) {
                 emit(
@@ -123,7 +131,10 @@ class RoutingInferenceEngine @Inject constructor(
                     )
                 )
             } else {
-                emitAll(if (llama.isLoaded) llama.generate(request) else mediaPipe.generate(request))
+                // (2.95.11) A reply nobody waits for any more (its page closed, its job cancelled)
+                // stops the native side too: a call into it can't be interrupted, only told, and a
+                // long prompt would otherwise be read to its end with every other reply waiting.
+                emitAll(if (llama.isLoaded) llama.generate(request).whenAbandoned { llama.cancel() } else mediaPipe.generate(request))
             }
         }
     }

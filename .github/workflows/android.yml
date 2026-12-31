@@ -276,6 +276,13 @@ jobs:
       - name: Fetch sherpa-onnx (offline voice input), checksum-verified
         run: android-project/scripts/fetch-sherpa-onnx.sh
 
+      # (2.95.11) The native code's own test: text between Java and llama.cpp. Needs only a compiler.
+      - name: Check the native text conversion
+        working-directory: android-project/llama/src/host_test
+        run: |
+          c++ -std=c++17 -O1 -Wall -Wextra -Werror -fsanitize=address,undefined -I ../main/cpp text_codec_test.cpp -o "$RUNNER_TEMP/text_codec_test"
+          "$RUNNER_TEMP/text_codec_test"
+
       - name: Run unit tests
         working-directory: android-project
         run: |

@@ -91,7 +91,7 @@ class LlamaCppInferenceEngine @Inject constructor(
 
     val isLoaded: Boolean get() = loadedFile != null
 
-    /** Starts the native side if needed and reports which GPU (if any) llama.cpp can use. */
+    /** Starts the native side if needed and reports which GPU (if any) llama.cpp can use. Through [RoutingInferenceEngine.probeGpu], between replies. */
     suspend fun probeGpu(): String = withContext(nativeThread) {
         initNative()
         gpu.gpuName.value.orEmpty()
@@ -116,7 +116,7 @@ class LlamaCppInferenceEngine @Inject constructor(
         }
     }
 
-    /** (2.38) Opens Vulkan for the benchmark, and names its GPU ("" when there's none). */
+    /** (2.38) Opens Vulkan for the benchmark, and names its GPU ("" when there's none). Through [RoutingInferenceEngine.probeVulkan], between replies. */
     suspend fun probeVulkan(): String = withContext(nativeThread) {
         initNative(vulkanAsked = true)
         gpu.vulkanName.value.orEmpty()
@@ -227,7 +227,7 @@ class LlamaCppInferenceEngine @Inject constructor(
     suspend fun benchmark(file: File, backend: String?, threads: Int, onStage: (String) -> Unit, thorough: Boolean = false): BenchTiming = withContext(nativeThread) {
         // A reply in progress suspends between tokens; unloading its model then would break it.
         check(!replying) { "A reply is still being written. Try again when it's finished." }
-        cancelRequested = false
+        begin()
         initNative(vulkanAsked = backend == GpuSettings.VULKAN)
         unloadOnThread()
         try {
@@ -271,7 +271,9 @@ class LlamaCppInferenceEngine @Inject constructor(
                 // The first reading on the GPU is guarded like a chat's first reply.
                 if (gpuAttemptOpen) gpu.beginAttempt(file.name)
                 val t0 = SystemClock.elapsedRealtime()
-                check(LlamaNative.processUserPrompt(Bench.PROMPT, Bench.WRITE_TOKENS) == 0) { "The model couldn't read the test prompt." }
+                val rc = LlamaNative.processUserPrompt(Bench.PROMPT, Bench.WRITE_TOKENS)
+                if (rc == LlamaNative.STOPPED) error("Stopped.")
+                check(rc == 0) { "The model couldn't read the test prompt." }
                 val t1 = SystemClock.elapsedRealtime()
                 promptTokens = LlamaNative.usedTokens() - before
                 var written = 0
@@ -302,7 +304,9 @@ class LlamaCppInferenceEngine @Inject constructor(
                     LlamaNative.setSampling(BENCH_TEMPERATURE, TOP_P, TOP_K)
                     val before = LlamaNative.usedTokens()
                     val t0 = SystemClock.elapsedRealtime()
-                    if (LlamaNative.processUserPrompt(Bench.LONG_PROMPT, Bench.LONG_WRITE_TOKENS) != 0) break
+                    val rc = LlamaNative.processUserPrompt(Bench.LONG_PROMPT, Bench.LONG_WRITE_TOKENS)
+                    if (rc == LlamaNative.STOPPED) error("Stopped.")
+                    if (rc != 0) break
                     val t1 = SystemClock.elapsedRealtime()
                     longTokens = LlamaNative.usedTokens() - before
                     var written = 0
@@ -331,13 +335,11 @@ class LlamaCppInferenceEngine @Inject constructor(
             // Replies always use the usual threads, and the chat is replayed before the next one.
             if (loadedFile != null) runCatching { LlamaNative.setThreads(0) }
             nativeChat = null
-            cancelRequested = false
+            begin()
         }
     }
 
-    fun stopBenchmark() {
-        cancelRequested = true
-    }
+    fun stopBenchmark() = cancel()
 
     suspend fun unload() = withContext(nativeThread) { unloadOnThread() }
 
@@ -354,12 +356,23 @@ class LlamaCppInferenceEngine @Inject constructor(
         gpuAttemptOpen = false
     }
 
+    /** Stop: the reply ends at its next token or, (2.95.11) while its prompt is still being read, there. From any thread. */
     fun cancel() {
         cancelRequested = true
+        runCatching { LlamaNative.stop(true) }
     }
 
-    fun generate(request: GenerationRequest): Flow<GenerationEvent> = flow {
+    /**
+     * (2.95.11) A new reply or test begins: a Stop meant for the last one is forgotten. Called before
+     * the model loads, not after, so a Stop tapped while it loads still counts.
+     */
+    fun begin() {
         cancelRequested = false
+        runCatching { LlamaNative.stop(false) }
+    }
+
+    /** A reply to [request] from the loaded model. The caller has called [begin]. */
+    fun generate(request: GenerationRequest): Flow<GenerationEvent> = flow {
         val startTime = SystemClock.elapsedRealtime()
         val file = loadedFile
         if (file == null) {
@@ -371,6 +384,12 @@ class LlamaCppInferenceEngine @Inject constructor(
                     technicalDetails = "llama.cpp engine has no model"
                 )
             )
+            return@flow
+        }
+
+        // (2.95.11) Stopped while the model was loading.
+        if (cancelRequested) {
+            emit(GenerationEvent.Canceled(""))
             return@flow
         }
 
@@ -423,6 +442,8 @@ class LlamaCppInferenceEngine @Inject constructor(
         }
         if (guardKey != null) gpu.beginAttempt(guardKey)
         val guarded = guardKey != null
+        // Whether the model wrote anything: only then has a guarded reply shown the GPU works.
+        var wrote = false
         try {
             if (projector != null && !LlamaNative.hasProjector()) {
                 status.set(EngineRuntimeState.Loading(file.name, "Getting ready to see photos"))
@@ -456,6 +477,11 @@ class LlamaCppInferenceEngine @Inject constructor(
                     desiredChat.map { it.first }.toTypedArray(),
                     desiredChat.map { it.second }.toTypedArray()
                 )
+                if (rc == LlamaNative.STOPPED) {
+                    nativeChat = null
+                    emit(GenerationEvent.Canceled(""))
+                    return@flow
+                }
                 if (rc != 0) {
                     nativeChat = null
                     emit(
@@ -486,6 +512,10 @@ class LlamaCppInferenceEngine @Inject constructor(
                 )
             } else {
                 LlamaNative.processUserPrompt(userText, effective.maxOutputTokens)
+            }
+            if (promptRc == LlamaNative.STOPPED) {
+                emit(GenerationEvent.Canceled(""))
+                return@flow
             }
             if (promptRc != 0) {
                 emit(
@@ -528,6 +558,7 @@ class LlamaCppInferenceEngine @Inject constructor(
                     if (piece.isEmpty()) continue
                     pieces++
                     if (pieces == 1) {
+                        wrote = true
                         firstTokenAt = SystemClock.elapsedRealtime()
                         // The GPU has now read a real prompt and written a token: it works with this model.
                         gpuAttemptOpen = false
@@ -617,7 +648,8 @@ class LlamaCppInferenceEngine @Inject constructor(
         } finally {
             // Any ending we get to see (done, error, cancel) wasn't a crash.
             if (guarded) gpu.endAttempt()
-            if (guarded && loadedWantsGpu == GpuSettings.VULKAN) gpu.vulkanReplyDone(file.name)
+            // (2.95.11) One that failed or was stopped before its first word doesn't count as gone through.
+            if (guarded && wrote && loadedWantsGpu == GpuSettings.VULKAN) gpu.vulkanReplyDone(file.name)
         }
     }
         // While a reply is being written the benchmark won't start (see [benchmark]).

@@ -28,8 +28,8 @@ How a finding is handled:
 | Finding | Status |
 |---|---|
 | Native `append_to_reply` keeps raw tool output in `assistant_ss` | **Fixed 2.92.0.** Written through `defuse_special`. |
-| `NewStringUTF` given 4-byte UTF-8 (a CheckJNI crash); 32-bit overflow in `processUserPromptWithImage` | **Open** |
-| `probeVulkan` / `probeGpu` outside `switchMutex`; prefill can't be aborted | **Open** |
+| `NewStringUTF` given 4-byte UTF-8 (a CheckJNI crash); 32-bit overflow in `processUserPromptWithImage` | **Fixed 2.95.11.** The crash: not on current Android, whose CheckJNI accepts 4-byte sequences on purpose (`check_jni.cc`) and whose `utf.cc` writes them; it marks that as a bug to fix, so text is now converted by `text_codec.h` both ways. The overflow: confirmed, though the only caller sends photos about 900 px across; counted in 64 bits. |
+| `probeVulkan` / `probeGpu` outside `switchMutex`; prefill can't be aborted | **Fixed 2.95.11.** Both confirmed. The probes ran on the native thread, so never at the same moment as a token, but could fall between two; they now wait for the reply. Prefill stops through `LlamaNative.stop()`. |
 | More taint leaks: `offerRuleCard`, `BooksViewModel` `own = true`, `QuickNoteViewModel.jot` | **Fixed 2.95.10.** All three confirmed. Rule cards mark their idea (and its report and week); a book's or the shelf's card is the user's own only when nothing in it came from outside, and gists keep the mark; a jot follows the same rule as a note (`NoteRules.isOutside`), so a web page's title counts. |
 | EPUB read whole before the size check (a zip bomb) | **Fixed 2.92.0.** Read within `MAX_TOTAL_BYTES`, at most 10,000 entries. |
 | `GgufCheck` 64-bit offset overflow | **Fixed 2.95.4.** Confirmed: an offset and a size near 2^62 each added past `Long.MAX_VALUE`, wrapped negative and passed. Now compared without the sum. Texts and skips are also measured against what's left of the file before they're read, and a size too large to work out is refused with a reason (it threw). The three new tests fail on the old code. |
@@ -53,7 +53,8 @@ How a finding is handled:
 | Finding | Status |
 |---|---|
 | `InkSurface` keeps `panBefore` through a pinch | **Fixed 2.92.0.** |
-| `skeleton_of` switch order, dead `benchModel`, `vulkanReplyDone` count, stale `.ink.sync`, unbounded `KEY_DONE`, `save_state` fsync | **Open** |
+| `skeleton_of` switch order, dead `benchModel`, `vulkanReplyDone` count, `save_state` fsync | **Fixed 2.95.11.** |
+| Stale `.ink.sync`, unbounded `KEY_DONE` | **Open** |
 | Design ratchet blind spots (multi-argument corners, `Color.White` / `Color.Black` outside the theme), ad-hoc breakpoints, duplicate snackbars, the Desk polling while stopped | **Open** |
 | Repository hygiene: stale root web prototype, uncached stroke data, no Gradle verification metadata, unused dependencies | **Open** |
 
@@ -67,6 +68,8 @@ How a finding is handled:
 | A Lobster test (`LaterTests`) failing since 1.26, unseen while the Lobster's tests didn't block | **Fixed 1.46.7.** The test, not the app: it gave an outlet without its article. |
 | `apply-patches.sh` missed patches whose long title is wrapped in the file | **Fixed 2.95.5.** Titles come from `git mailinfo`. Tests now use real wrapped and encoded titles. |
 | Notes' sidebar waited for a wider page than a tablet held sideways gives | **Fixed 2.95.2.** The Y700's previews and screen check use its real 711 × 1138 dp since **2.95.10**. |
+| One invalid byte from a model held back the rest of its reply (`is_valid_utf8` on everything held) | **Fixed 2.95.11.** `take_whole`, tested on every character and 200,000 random byte strings. |
+| A C++ exception in a native call would have ended the app | **Fixed 2.95.11.** `guarded`. |
 | Words read from a photo, added to the bubble's note, saved as the user's own | **Fixed 2.95.10.** `NoteDraft.outside`. |
 | The screen check's `forkEvery = 15` counts test classes, so every set of pages shared one JVM (over 5 GB) | **Fixed 2.95.10.** `forkEvery = 1`. |
 | Cut-off labels at real sizes: Notes' count, the tuner's sixth string, the Atlas's quizzes, the Library's button | **Fixed 2.95.10.** Seen in the screen check's own pictures. |

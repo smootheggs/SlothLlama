@@ -41,7 +41,9 @@ Details live elsewhere: `android-project/README.md` (what each part does), `docs
   (Llama 2.58) notes and ideas carry a sticky `outside` mark (`NoteRules.sticky`, `Idea.outside`);
   anything kept from a chat holding outside text must set it, and `ToolResult.outside` stores it;
   (Llama 2.95.10) so do gists, rule cards and note drafts (`Gist.outside`, `Idea.withCard`, `NoteDraft.outside`);
-  a book from a file or the Lobster is `Book.fromOutside`; (Llama 2.44) long recordings: `LongRecorder` + `RecordingService`
+  a book from a file or the Lobster is `Book.fromOutside`;
+  (Llama 2.95.11) native text goes through `text_of`/`java_text` only (no JNI `UTF` calls), native
+  entry points that run llama.cpp through `guarded`, and anything touching a GPU driver through `switchMutex`; (Llama 2.44) long recordings: `LongRecorder` + `RecordingService`
   (microphone type), pieces in `RecordingStore` (sound until written, words as they're written);
   the VAD model is an asset fetched by fetch-sherpa-onnx.sh; (Llama 2.50) pieces go through `PieceCutter` (join to ~12 s,
   300/250 ms edges from `SoundRing`, cap 16 s SenseVoice / 25 s Whisper via `pieceSecondsFor`;
