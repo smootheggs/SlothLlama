@@ -4,6 +4,19 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 2.92.1 — 2026-12-30
+
+The build again (2.91.0 and 2.92.0 didn't build):
+- **Why:** the new pen, pencil and brush use Jetpack Ink 1.1, which Google builds with Kotlin 2.2.
+  SlothLlama was built with Kotlin 2.0, which can read code from at most one version ahead, and
+  its code generator (KSP1) reads everything as Kotlin 1.9, which stops at 2.0.
+- **What changed:** the tools that build the app move together. Kotlin 2.1.21; KSP 2.1.21-2.0.2,
+  run as KSP2 (it reads code at the app's own Kotlin version); Hilt 2.57.2, the newest built to read
+  Kotlin 2.2 code; Room 2.7.2 and androidx.hilt 1.3.0 for WorkManager, the first made for KSP2.
+- **What didn't:** Room still writes the same Java database code as before (no new database
+  version, nothing to migrate), Compose and Navigation stay where they were, and the app itself
+  is unchanged.
+
 ## SlothLlama 2.92.0 — 2026-12-30
 
 Fixes from an outside review (checked against the code; one of its findings was mistaken):

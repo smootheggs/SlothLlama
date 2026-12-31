@@ -13,6 +13,13 @@ plugins {
     alias(libs.plugins.room)
 }
 
+
+// (2.92.1) Room 2.7 writes Kotlin when run through KSP; keep the Java it wrote with 2.6, so the
+// toolchain update changes no database code.
+ksp {
+    arg("room.generateKotlin", "false")
+}
+
 android {
     namespace = "app.localmind.assistant"
     compileSdk = 35
@@ -21,8 +28,8 @@ android {
         applicationId = "app.localmind.assistant"
         minSdk = 33 // required by the llama.cpp module
         targetSdk = 35
-        versionCode = 244
-        versionName = "2.92.0"
+        versionCode = 245
+        versionName = "2.92.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {

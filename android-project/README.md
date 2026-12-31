@@ -945,6 +945,11 @@ Each test starts the whole app, so these tests run with 3 GB and a fresh JVM eve
   slip). Prices come from the Lobster (a Prices order, once or every day; ETFs need a free Tiingo
   key in the Lobster) or a prices file from Colab. "Ask about this" attaches a report to a chat,
   which explains it; the numbers are always worked out in code. Nothing connects to a broker.
+- (2.92.1) **Toolchain**: Kotlin 2.1.21, KSP 2.1.21-2.0.2 as KSP2 (`ksp.useKSP2=true` in
+  `gradle.properties`), Hilt 2.57.2, Room 2.7.2 (`room.generateKotlin=false`, so the Java it
+  generates is unchanged), androidx.hilt-work 1.3.0 (`hilt-navigation-compose` stays at 1.2.0:
+  1.3 brings Compose 1.8). Ink 1.1.0-alpha14 is built with Kotlin 2.2, which Kotlin 2.0 and KSP1
+  (analysis at 1.9) can't read.
 - (2.92) **Review fixes**: `ChatViewModel.askAbout` sends the selected text as
   `attachmentStore.textDocument(..., own = false)` through `receiveShare`; `ShareActivity.textChat`
   always attaches a document (own = false), and long shared notes pass `outside = true`.

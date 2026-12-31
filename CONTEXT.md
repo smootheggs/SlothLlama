@@ -80,6 +80,11 @@ Details live elsewhere: `android-project/README.md` (what each part does), `docs
   `Fetch.linkTop/linkShare` for link drift; model orders pinned to a commit (`ModelFetch.Ask.revision`,
   `commitsUrl`, `parseLatestCommit`; only main or 40 hex in a URL); `Readable` drops stylesheet-hidden
   classes; `Wires.sameText` (5-word runs, 0.40) in both copies;
+  (Llama 2.92.1) the toolchain moves together: a library built with Kotlin N needs Kotlin N - 1 or newer to
+  compile against it; KSP stays KSP2 (KSP1 analyses at 1.9, so it reads no metadata newer than 2.0); Hilt must read
+  the project's metadata (Dagger 2.57.x reads up to 2.2); Room and androidx.hilt need their KSP2 releases (2.7, 1.3);
+  check a dependency bump's own Kotlin version before pinning it; keep `room.generateKotlin=false` until Room's
+  Kotlin output is tried on purpose;
   (CI) Robolectric checks (both screen checks, the previews) run through `.github/scripts/gradle-check.sh`:
   exit 0 passed, 1 the check failed (never retried), 2 a download failed after three tries; those jobs
   write their own Gradle cache; lint's text report (build/reports/lint-results-debug.txt) has its errors printed by CI;
