@@ -146,7 +146,9 @@ the pictures to `app/build/outputs/roborazzi/`.
 starts the real app on the JVM (Robolectric) with no data and opens every page, on the
 tablet sideways and upright (at the Y700's real 711 × 1138 dp, 2.25×) and on a phone, then types into labelled text fields in both themes. A page that throws fails the job,
 and **the release waits for it**, so a crash like 2.19's can't reach Obtainium (the APK artifact is
-still built). Each page is kept as a picture in the screen-check artifact. Pages are opened by a
+still built). Each page is kept as a picture in the screen-check artifact. (2.95.12) `ScreenCheckJourneys.kt` then walks through
+a few of them, tapping what a person would; the Notepad runs for real there, on Google's desktop build of
+the same ink library (`inkNative`, for these tests only). Pages are opened by a
 debug-only intent (`MainActivity.ACTION_SCREEN_CHECK`, behind `BuildConfig.DEBUG`), so a release
 build has no such way in. If the check itself is ever wrong, run the workflow by hand with
 "Release even if the screen check fails" ticked. **Running it by hand** (Actions → the workflow →
@@ -945,6 +947,10 @@ Each test starts the whole app, so these tests run with 3 GB and a fresh JVM for
   slip). Prices come from the Lobster (a Prices order, once or every day; ETFs need a free Tiingo
   key in the Lobster) or a prices file from Colab. "Ask about this" attaches a report to a chat,
   which explains it; the numbers are always worked out in code. Nothing connects to a broker.
+- (2.95.12) **`WhileShown`** (`ui/common`) is for anything a page repeats on a clock: it stops when the app
+  isn't in sight. `ToolAnswers` (`domain/calc`) works the calculator's cards out as lines of label and
+  value, `Worked` in `ToolsPane` runs it off the main thread (`ToolAnswersUnitTests`). The mailbox's
+  answered orders are kept only while the order is listed (`markDone`).
 - (2.95.11) **The native side, tightened.** `LlamaNative.stop()` (from any thread) sets a flag that
   `decode_tokens` reads between batches and llama.cpp's abort callback reads inside one, only while a
   prompt is read; the read then answers `STOPPED` (6). `keep_whole_batches` puts the cache back to

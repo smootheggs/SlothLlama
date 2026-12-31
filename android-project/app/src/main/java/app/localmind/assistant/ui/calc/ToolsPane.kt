@@ -1,5 +1,7 @@
 package app.localmind.assistant.ui.calc
 
+import app.localmind.assistant.domain.calc.ToolAnswers
+import app.localmind.assistant.domain.calc.ToolLine
 import app.localmind.assistant.ui.theme.SlothShapes
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.style.TextAlign
@@ -42,7 +44,6 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import app.localmind.assistant.domain.calc.CashFlows
 import app.localmind.assistant.domain.calc.Tools
 import app.localmind.assistant.domain.math.MathEngine
 import app.localmind.assistant.domain.tools.Units
@@ -173,6 +174,31 @@ private fun Card(content: @Composable () -> Unit) {
     Column(Modifier.fillMaxWidth().clip(shape).background(P.Card).border(1.dp, P.Border, shape).padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) { content() }
 }
 
+/**
+ * (2.95.12) A card of what [work] gives for [inputs] (everything it reads), worked out off the main
+ * thread a moment after typing stops. The last card stays up meanwhile, as it was: labels and
+ * numbers change together. Nothing is drawn while there's nothing to say.
+ */
+@Composable
+private fun Worked(vararg inputs: Any?, work: () -> List<ToolLine>) {
+    val lines by produceState<List<ToolLine>?>(null, *inputs) {
+        if (value != null) delay(WORK_PAUSE_MS)
+        value = withContext(Dispatchers.Default) { work() }
+    }
+    lines?.takeIf { it.isNotEmpty() }?.let { all ->
+        Card {
+            all.forEach { l ->
+                when (l) {
+                    is ToolLine.Answer -> Answer(l.label, l.value)
+                    is ToolLine.Note -> Note(l.text, if (l.problem) P.Warning else P.Faint)
+                }
+            }
+        }
+    }
+}
+
+private const val WORK_PAUSE_MS = 120L
+
 @Composable
 private fun Choice(options: List<String>, chosen: Int, onPick: (Int) -> Unit) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -272,35 +298,7 @@ private fun StatsForm() {
     Choice(listOf("One list", "Pairs: x y per line"), pairs) { pairs = it }
     Field(if (pairs == 0) "Numbers" else "Pairs", text, { text = it }, lines = 5, hint = if (pairs == 0) "2, 4, 4, 4, 5, 5, 7, 9" else "1 2\n2 4.1\n3 5.9")
     if (text.isBlank()) return
-    Card {
-        if (pairs == 0) {
-            val s = Tools.numbers(text)?.let(Tools::summary)
-            if (s == null) { Note("Couldn't read every number. Separate them with commas, spaces or new lines.", P.Warning); return@Card }
-            Answer("Count", "${s.n}")
-            Answer("Mean", f(s.mean))
-            Answer("Median", f(s.median))
-            Answer("Sample sd (n − 1)", s.sampleSd?.let { f(it) } ?: "—")
-            Answer("Population sd (n)", f(s.populationSd))
-            Answer("Lowest · highest", "${f(s.min)} · ${f(s.max)}")
-            Answer("Quartiles Q1 · Q3", "${f(s.q1)} · ${f(s.q3)}")
-            Answer("Sum", f(s.sum))
-            Note("Quartiles interpolate between values, as most spreadsheets do.")
-        } else {
-            val pts = Tools.pairs(text)
-            val fit = pts?.let(Tools::linear)
-            when {
-                pts == null -> Note("Each line needs two numbers: x then y.", P.Warning)
-                fit == null -> Note("A fit needs at least two points with different x.", P.Warning)
-                else -> {
-                    Answer("Points", "${fit.n}")
-                    Answer("y = a + b·x: a", f(fit.intercept))
-                    Answer("b (slope)", f(fit.slope))
-                    Answer("r", f(fit.r, 6))
-                    Answer("r²", f(fit.r2, 6))
-                }
-            }
-        }
-    }
+    Worked(text, pairs) { if (pairs == 0) ToolAnswers.list(text) else ToolAnswers.pairs(text) }
 }
 
 // --- Probability ---
@@ -324,24 +322,9 @@ private fun ProbabilityForm() {
                 Field("From (blank: −∞)", a, { a = it }, Modifier.weight(1f))
                 Field("To (blank: ∞)", b, { b = it }, Modifier.weight(1f))
             }
-            val m = Tools.number(mu); val s = Tools.number(sigma)
-            Card {
-                if (m == null || s == null || s <= 0) { Note("μ needs a number and σ a number above 0.", P.Warning); return@Card }
-                val lo = Tools.number(a)?.let { Tools.normalCdf(it, m, s) } ?: 0.0
-                val hi = Tools.number(b)?.let { Tools.normalCdf(it, m, s) } ?: 1.0
-                Answer("P(${a.ifBlank { "−∞" }} ≤ X ≤ ${b.ifBlank { "∞" }})", f(hi - lo, 8))
-                Answer("P(X above ${b.ifBlank { "∞" }})", f(1 - hi, 8))
-            }
+            Worked(mu, sigma, a, b) { ToolAnswers.normal(mu, sigma, a, b) }
             Field("Inverse: chance p, for the x below it", p, { p = it })
-            Card {
-                val q = Tools.number(p)
-                val x = if (m != null && s != null && s > 0 && q != null) Tools.normalInverse(q, m, s) else null
-                if (x == null) Note("p needs to be between 0 and 1, not 0 or 1.", P.Warning)
-                else {
-                    Answer("x with P(X ≤ x) = ${f(q!!, 6)}", f(x, 8))
-                    if (m == 0.0 && s == 1.0) Note("A z-score: 1.645 for 95% one-sided, 1.960 for 95% two-sided, 2.326 for 99% one-sided.")
-                }
-            }
+            Worked(mu, sigma, p) { ToolAnswers.normalInverse(mu, sigma, p) }
         }
         1, 2 -> {
             val binomial = kind == 1
@@ -357,26 +340,7 @@ private fun ProbabilityForm() {
                 Field("From k", k1, { k1 = it }, Modifier.weight(1f))
                 Field("To k", k2, { k2 = it }, Modifier.weight(1f))
             }
-            Card {
-                val pv = Tools.number(p)
-                val lo = Tools.number(k1)?.toInt()
-                val hi = Tools.number(k2)?.toInt()
-                val nv = if (binomial) Tools.number(n)?.toInt() else null
-                val pmf = when {
-                    pv == null || lo == null || hi == null -> null
-                    binomial -> nv?.let { Tools.binomial(it, pv) }
-                    else -> Tools.poisson(pv, maxOf(hi, 0).coerceAtMost(100_000))
-                }
-                if (pmf == null || lo == null || hi == null || hi < lo) { Note(if (binomial) "n needs a whole number, p a chance from 0 to 1, and From no more than To." else "λ needs a number above 0, and From no more than To.", P.Warning); return@Card }
-                val sum = (maxOf(lo, 0)..minOf(hi, pmf.lastIndex)).sumOf { pmf[it] }
-                Answer(if (lo == hi) "P(X = $lo)" else "P($lo ≤ X ≤ $hi)", f(sum, 8))
-                if (lo == hi && lo in pmf.indices) Answer("P(X ≤ $lo)", f((0..lo).sumOf { pmf[it] }, 8))
-                if (binomial && nv != null) {
-                    Answer("Mean · sd", "${f(nv * pv!!, 6)} · ${f(kotlin.math.sqrt(nv * pv * (1 - pv)), 6)}")
-                } else {
-                    Answer("Mean · sd", "${f(pv!!, 6)} · ${f(kotlin.math.sqrt(pv), 6)}")
-                }
-            }
+            Worked(binomial, n, p, k1, k2) { ToolAnswers.counts(n.takeIf { binomial }, p, k1, k2) }
         }
     }
 }
@@ -401,31 +365,7 @@ private fun CashFlowsForm() {
     Note("One flow a period, the first now. Money you pay is negative. One a line, or separated by commas.")
     Field("Flows", text, { text = it }, lines = 5, hint = "-1000\n300\n400\n500")
     Field("Discount rate % per period", rate, { rate = it })
-    val parts = text.split('\n', ',', ';').map { it.trim() }.filter { it.isNotEmpty() }
-    val flows = parts.map { Tools.number(it) }
-    when {
-        parts.isEmpty() -> Unit
-        flows.any { it == null } -> Note("Each flow must be a number (a sum like 300*4 is fine).", P.Warning)
-        flows.size < 2 -> Note("Give at least two flows: what it costs now and what comes back.", P.Warning)
-        else -> {
-            val cf = flows.map { it!! }
-            val r = Tools.number(rate)
-            // (2.64) Every IRR, not only the lowest: with several, none of them is the answer.
-            val irrs = CashFlows.irrs(cf)
-            Card {
-                if (r != null) Answer("NPV at ${f(r, 6)}%", f(CashFlows.npv(r / 100, cf), 10))
-                when (irrs.size) {
-                    0 -> Answer("IRR", "No real IRR")
-                    1 -> Answer("IRR", f(irrs[0] * 100, 6) + "%")
-                    else -> Answer("IRRs", irrs.joinToString(", ") { f(it * 100, 6) + "%" })
-                }
-                Answer("Payback (simple)", CashFlows.payback(cf)?.let { "in period $it" } ?: "Never")
-                if (r != null) Answer("Payback (discounted at ${f(r, 6)}%)", CashFlows.discountedPayback(r / 100, cf)?.let { "in period $it" } ?: "Never")
-            }
-            if (irrs.size > 1) Note("These flows change sign more than once, so the IRR isn't unique: judge them by the NPV at your own rate.", P.Warning)
-            if (irrs.isEmpty()) Note("No IRR: the flows need both money paid and money back, and a rate between −99% and 1,000% that makes them net to nothing.")
-        }
-    }
+    Worked(text, rate) { ToolAnswers.cashFlows(text, rate) }
 }
 
 @Composable

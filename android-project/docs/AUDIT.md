@@ -43,10 +43,10 @@ How a finding is handled:
 | Writer: `synopsisSave` not flushed, and cancelled by another document's notes | **Fixed 2.95.1.** Notes are kept per document and written by `flush()` through `WritingStore.updateLater`. |
 | Writer: UTF-8 bytes made on every key | **Fixed 2.95.1.** `DocSize.fits` counts without allocating (`DocSizeUnitTests`). |
 | `PdfPage` flashes white while zooming | **Fixed 2.92.0.** |
-| Write focus mode's invisible exit; folder actions behind long-press only | **Open** |
-| Notepad: `setShape` keeps the previous tool's colour; full screen on a phone drops the marker; `ToolPicker` and `PenPalette` don't scroll; removing a preset has no undo | **Open** |
+| Write focus mode's invisible exit; folder actions behind long-press only | **Fixed 2.95.12.** The exit also took taps meant for the text under it. ⋯ is on the open row only since 2.86, on purpose; a folder could never be that row, so an open folder now counts as one. |
+| Notepad: `setShape` keeps the previous tool's colour; full screen on a phone drops the marker; `ToolPicker` and `PenPalette` don't scroll; removing a preset has no undo | **Fixed 2.95.12.** `setShape` had the shapes' colour and size but not their own custom colour, width or see-through. |
 | `release` without R8; `trial` signed with the production key; `apk_check.py` defaults to report mode | **Open.** R8 is planned for 2.99. The shared trial key is deliberate for now. |
-| `ToolsPane` runs heavy maths during composition | **Open** |
+| `ToolsPane` runs heavy maths during composition | **Fixed 2.95.12.** Solve already ran in the background (1.60); the rest does now, through `ToolAnswers`. |
 
 ### P2
 
@@ -54,8 +54,9 @@ How a finding is handled:
 |---|---|
 | `InkSurface` keeps `panBefore` through a pinch | **Fixed 2.92.0.** |
 | `skeleton_of` switch order, dead `benchModel`, `vulkanReplyDone` count, `save_state` fsync | **Fixed 2.95.11.** |
-| Stale `.ink.sync`, unbounded `KEY_DONE` | **Open** |
-| Design ratchet blind spots (multi-argument corners, `Color.White` / `Color.Black` outside the theme), ad-hoc breakpoints, duplicate snackbars, the Desk polling while stopped | **Open** |
+| Stale `.ink.sync`, unbounded `KEY_DONE` | **Fixed 2.95.12.** |
+| Design ratchet blind spots (multi-argument corners, `Color.White` / `Color.Black` outside the theme), ad-hoc breakpoints, duplicate snackbars | **Open.** With 2.99. |
+| The Desk polling while stopped | **Fixed 2.95.12.** Home, the Lobster's page and the Express did too (`WhileShown`). |
 | Repository hygiene: stale root web prototype, uncached stroke data, no Gradle verification metadata, unused dependencies | **Open** |
 
 ## Found here, not by a review

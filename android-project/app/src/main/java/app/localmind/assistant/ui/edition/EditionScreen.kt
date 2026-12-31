@@ -1,5 +1,7 @@
 package app.localmind.assistant.ui.edition
 
+import androidx.compose.runtime.mutableLongStateOf
+import app.localmind.assistant.ui.common.WhileShown
 import app.localmind.assistant.ui.theme.SlothShapes
 import app.localmind.assistant.ui.theme.TraderGold
 import app.localmind.assistant.ui.common.room
@@ -57,7 +59,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.rememberCoroutineScope
@@ -134,10 +135,11 @@ fun EditionScreen(
     val ready by viewModel.ready.collectAsStateWithLifecycle()
     val lobsterNote by viewModel.lobsterNote.collectAsStateWithLifecycle()
     // The minute, so a late edition is noticed without opening the page again.
-    val minute by produceState(System.currentTimeMillis()) {
+    var minute by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    WhileShown {
         while (true) {
-            kotlinx.coroutines.delay(60_000 - value % 60_000)
-            value = System.currentTimeMillis()
+            minute = System.currentTimeMillis()
+            kotlinx.coroutines.delay(60_000 - minute % 60_000)
         }
     }
     val setup by viewModel.setup.collectAsStateWithLifecycle()
@@ -244,12 +246,19 @@ fun EditionScreen(
     // The listen version: Android's own voices, offline, each corner in its language.
     var playing by remember { mutableStateOf(false) }
     var paused by remember { mutableStateOf(false) }
+    // (2.9) Summaries are written while the Express is open, charging or not. (2.95.12) Open and in
+    // sight: behind another app the model kept writing them, on the battery.
+    WhileShown {
+        viewModel.shown(true)
+        try {
+            kotlinx.coroutines.awaitCancellation()
+        } finally {
+            viewModel.shown(false)
+        }
+    }
     val voice = remember { arrayOfNulls<ReadAloud>(1) }
     DisposableEffect(Unit) {
-        // (2.9) Summaries are written while the Express is open, charging or not.
-        viewModel.shown(true)
         onDispose {
-            viewModel.shown(false)
             voice[0]?.shutdown()
         }
     }

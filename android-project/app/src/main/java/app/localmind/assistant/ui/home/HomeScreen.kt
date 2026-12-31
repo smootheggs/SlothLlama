@@ -1,6 +1,7 @@
 package app.localmind.assistant.ui.home
 
 
+import app.localmind.assistant.ui.common.WhileShown
 import app.localmind.assistant.ui.common.fadeEdges
 import androidx.compose.foundation.horizontalScroll
 import app.localmind.assistant.ui.theme.SharedLook
@@ -245,10 +246,10 @@ fun HomeScreen(
     actions: HomeActions = HomeActions()
 ) {
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(Unit) {
+    WhileShown {
         while (true) {
-            delay(20_000)
             now = System.currentTimeMillis()
+            delay(20_000)
         }
     }
     val s = extras.settings

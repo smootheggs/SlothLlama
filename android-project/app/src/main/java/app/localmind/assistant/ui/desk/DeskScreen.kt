@@ -1,5 +1,6 @@
 package app.localmind.assistant.ui.desk
 
+import app.localmind.assistant.ui.common.WhileShown
 import app.localmind.assistant.ui.theme.SlothShapes
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -110,7 +111,7 @@ fun DeskScreen(
     val draft by trading.draft.collectAsStateWithLifecycle()
     LaunchedEffect(draft != null, draft?.kind) { if (draft != null && draft?.kind != "rule") tab = DeskTab.IDEAS }
 
-    LaunchedEffect(Unit) {
+    WhileShown {
         while (true) {
             viewModel.refresh()
             delay(30_000)

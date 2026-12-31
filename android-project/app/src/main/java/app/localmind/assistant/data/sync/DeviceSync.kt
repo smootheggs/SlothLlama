@@ -382,11 +382,13 @@ class DeviceSync @Inject constructor(
     /**
      * This device's handwritten pages, sealed, for the Lobster to carry: every page a note here
      * points to, newest first, as many as fit. Written again only when one of them changed.
+     * (2.95.12) With none left, one last file with nothing in it: the pages of the last handwritten
+     * note you deleted stayed in the mailbox (sealed) until you wrote another.
      */
     private suspend fun inkOut(key: ByteArray, self: String, force: Boolean) {
         val ids = inkIds()
-        if (ids.isEmpty()) return
         val stamp = SyncRules.hash(ink.syncStamp(ids))
+        if (ids.isEmpty() && prefs.getString(KEY_INK, null).let { it == null || it == stamp }) return
         if (!force && stamp == prefs.getString(KEY_INK, null)) return
         val bytes = seal(key, inkAad(self), ink.syncText(ids, INK_BUDGET).toByteArray(Charsets.UTF_8))
         if (bytes.size > LobsterMailbox.MAX_SYNC_BYTES) return

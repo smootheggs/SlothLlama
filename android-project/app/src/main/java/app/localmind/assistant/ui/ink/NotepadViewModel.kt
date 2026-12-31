@@ -76,6 +76,8 @@ data class NotepadUi(
     val readText: String? = null,
     /** A line to show once. */
     val message: String? = null,
+    /** (2.95.12) The palette before a pen was taken off, while [message] offers it back. */
+    val undoPens: List<app.localmind.assistant.domain.ink.PenPreset>? = null,
     /** (2.72) The layer chosen to draw on; see [activeLayer]. */
     val layer: String = InkRules.BASE_LAYER,
     /** (2.72) Why the note's file can't open here, when it can't. */
@@ -518,10 +520,20 @@ class NotepadViewModel @Inject constructor(
         _ui.update { it.copy(pageZoom = keep) }
     }
 
+    /** A pen off the palette; (2.95.12) the message that says so offers it back. */
     fun removePreset(index: Int) {
-        val next = app.localmind.assistant.domain.ink.PenPresets.remove(_ui.value.presets, index)
+        val before = _ui.value.presets
+        val next = app.localmind.assistant.domain.ink.PenPresets.remove(before, index)
+        if (next == before) return
         prefs.presets = next
-        _ui.update { it.copy(presets = next) }
+        _ui.update { it.copy(presets = next, message = "Pen taken off the palette", undoPens = before) }
+    }
+
+    /** (2.95.12) The palette as it was before the pen in the message went. */
+    fun undoRemovePreset() {
+        val before = _ui.value.undoPens ?: return
+        prefs.presets = before
+        _ui.update { it.copy(presets = before, undoPens = null) }
     }
 
     fun setSize(size: InkSize) {
@@ -556,8 +568,9 @@ class NotepadViewModel @Inject constructor(
 
     fun setShape(shape: ShapeKind) {
         prefs.shape = shape
-        prefs.tool = InkTool.SHAPES
-        _ui.update { it.copy(shape = shape, tool = InkTool.SHAPES, colour = prefs.colour(InkTool.SHAPES), size = prefs.size(InkTool.SHAPES)) }
+        _ui.update { it.copy(shape = shape) }
+        // (2.95.12) With the shapes' own colour, width and see-through: the last tool's stayed.
+        setTool(InkTool.SHAPES)
     }
 
     fun setFingerDraws(on: Boolean) {
@@ -682,7 +695,7 @@ class NotepadViewModel @Inject constructor(
         setDoc(next)
     }
 
-    fun clearMessage() = _ui.update { it.copy(message = null) }
+    fun clearMessage() = _ui.update { it.copy(message = null, undoPens = null) }
 
     // (2.76) Page sizes, guides, pressure, fills, the eyedropper and photos.
 

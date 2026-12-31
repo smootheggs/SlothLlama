@@ -1,5 +1,8 @@
 package app.localmind.assistant.ui.write
 
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.material.icons.outlined.FullscreenExit
 import app.localmind.assistant.ui.common.room
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import app.localmind.assistant.ui.common.Room
@@ -308,15 +311,7 @@ private fun ProjectView(vm: WritingViewModel, p: Project, doc: OpenDoc?) {
         Immersive(focus && doc != null)
         val node = doc?.let { Binder.find(p, it.id) }
         if (focus && doc != null) {
-            Box(Modifier.fillMaxSize()) {
-                DocumentPane(vm, p, doc, node, today, find, Modifier.fillMaxSize(), focus = true)
-                // A tap at the top brings everything back.
-                Box(
-                    Modifier.fillMaxWidth().height(40.dp).align(Alignment.TopCenter)
-                        .clickable(role = Role.Button) { focus = false }
-                        .semantics { contentDescription = "Leave full screen" }
-                )
-            }
+            DocumentPane(vm, p, doc, node, today, find, Modifier.fillMaxSize(), onLeaveFocus = { focus = false })
         } else Column(Modifier.fillMaxSize()) {
             val crumbs = doc?.let { d -> Binder.path(p, d.id).drop(1).joinToString(" › ") { it.title } }
             SlothTopBar(
@@ -485,8 +480,9 @@ private fun BinderPane(vm: WritingViewModel, p: Project, openDoc: String?, modif
                         style = SlothType.Small, color = P.Faint
                     )
                     // (2.86) ⋯ on the open row only: a column of them down every row was noise. Any row's
-                    // actions are a long press away (labelled for TalkBack).
-                    if (on) IconButton(onClick = { onActions(n.id) }) { Icon(Icons.Outlined.MoreVert, contentDescription = "Actions for ${n.title}", tint = P.Faint) }
+                    // actions are a long press away (labelled for TalkBack). (2.95.12) An open folder is
+                    // an open row too: a folder could never be the open document, so it never had its ⋯.
+                    if (on || (n.isFolder && row.open)) IconButton(onClick = { onActions(n.id) }) { Icon(Icons.Outlined.MoreVert, contentDescription = "Actions for ${n.title}", tint = P.Faint) }
                     else Spacer(Modifier.width(8.dp))
                 }
             }
@@ -783,7 +779,8 @@ private fun RenameDialog(current: String, onDone: (String?) -> Unit) {
 // --- a document ------------------------------------------------------------------------------------
 
 @Composable
-private fun DocumentPane(vm: WritingViewModel, p: Project, doc: OpenDoc, node: BinderNode?, today: Binder.Today, find: FindUi?, modifier: Modifier, focus: Boolean = false) {
+private fun DocumentPane(vm: WritingViewModel, p: Project, doc: OpenDoc, node: BinderNode?, today: Binder.Today, find: FindUi?, modifier: Modifier, onLeaveFocus: (() -> Unit)? = null) {
+    val focus = onLeaveFocus != null
     val query = find?.query.orEmpty()
     val options = find?.options
     val found = remember(doc.text, query, options) { if (options == null || query.isEmpty()) emptyList() else Find.matches(doc.text, query, options) }
@@ -795,6 +792,13 @@ private fun DocumentPane(vm: WritingViewModel, p: Project, doc: OpenDoc, node: B
     val look by vm.look.collectAsStateWithLifecycle()
     PageColours(pageColour) {
     Column(modifier.background(P.Canvas)) {
+        // (2.95.12) The way out, in sight and in a row of its own. It was a strip over the top of the
+        // page that nothing showed, and a tap on a line scrolled up under it left full screen.
+        if (onLeaveFocus != null) Row(
+            Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.displayCutout), horizontalArrangement = Arrangement.End
+        ) {
+            IconButton(onClick = onLeaveFocus) { Icon(Icons.Outlined.FullscreenExit, contentDescription = "Leave full screen", tint = P.Faint) }
+        }
         androidx.compose.runtime.key(doc.id) {
             WriterEditor(
                 doc.text, vm::edit, Modifier.weight(1f).fillMaxWidth(), focus = focus, title = node?.title ?: "Document",

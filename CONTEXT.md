@@ -42,6 +42,7 @@ Details live elsewhere: `android-project/README.md` (what each part does), `docs
   anything kept from a chat holding outside text must set it, and `ToolResult.outside` stores it;
   (Llama 2.95.10) so do gists, rule cards and note drafts (`Gist.outside`, `Idea.withCard`, `NoteDraft.outside`);
   a book from a file or the Lobster is `Book.fromOutside`;
+  (Llama 2.95.12) a page's own clock or polling runs in `WhileShown`, never a bare `LaunchedEffect`;
   (Llama 2.95.11) native text goes through `text_of`/`java_text` only (no JNI `UTF` calls), native
   entry points that run llama.cpp through `guarded`, and anything touching a GPU driver through `switchMutex`; (Llama 2.44) long recordings: `LongRecorder` + `RecordingService`
   (microphone type), pieces in `RecordingStore` (sound until written, words as they're written);

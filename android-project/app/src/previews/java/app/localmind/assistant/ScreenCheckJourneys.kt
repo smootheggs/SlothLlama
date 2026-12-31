@@ -1,0 +1,205 @@
+package app.localmind.assistant
+
+import android.content.Context
+import android.content.Intent
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTouchInput
+import androidx.test.core.app.ActivityScenario
+import androidx.test.core.app.ApplicationProvider
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/**
+ * (2.95.12) Short walks through the real app, for what [ScreenCheckSidewaysPages] can't see: what
+ * opens, closes and comes back when something is tapped. Things are found by their words, as
+ * someone reading (or hearing) the screen finds them. Pictures in screens/journeys/.
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@OptIn(com.github.takahirom.roborazzi.ExperimentalRoborazziApi::class)
+abstract class Journeys(private val device: String) {
+
+    @get:Rule
+    val compose = createEmptyComposeRule()
+
+    private var app: ActivityScenario<MainActivity>? = null
+
+    protected fun open(page: String) {
+        compose.mainClock.autoAdvance = false
+        app = ActivityScenario.launch(
+            Intent(ApplicationProvider.getApplicationContext(), MainActivity::class.java)
+                .setAction(MainActivity.ACTION_SCREEN_CHECK).putExtra(MainActivity.EXTRA_TARGET, page)
+        )
+        settle()
+    }
+
+    @After
+    fun close() {
+        app?.close()
+    }
+
+    /** Frames, and the app's own background work, until things have settled. */
+    protected fun settle() = repeat(4) {
+        compose.mainClock.advanceTimeBy(400)
+        compose.waitForIdle()
+        Thread.sleep(60)
+    }
+
+    private fun said(words: String) = hasText(words) or hasContentDescription(words)
+
+    protected fun count(words: String): Int = compose.onAllNodes(said(words)).fetchSemanticsNodes().size
+
+    protected fun sees(words: String) = assertTrue("\"$words\" isn't on the page ($device)", count(words) > 0)
+
+    private val tappable = SemanticsMatcher("can be tapped") {
+        it.config.getOrNull(SemanticsActions.OnClick) != null && it.config.getOrNull(SemanticsProperties.Disabled) == null
+    }
+
+    protected fun tap(words: String) {
+        compose.onAllNodes(said(words) and tappable).onFirst().performSemanticsAction(SemanticsActions.OnClick)
+        settle()
+    }
+
+    protected fun hold(words: String) {
+        compose.onAllNodes(hasContentDescription(words, substring = true)).onFirst().performTouchInput { longClick() }
+        settle()
+    }
+
+    protected fun type(label: String, words: String) {
+        compose.onAllNodes(hasText(label) and SemanticsMatcher("can be typed in") { it.config.getOrNull(SemanticsActions.SetText) != null })
+            .onFirst().performSemanticsAction(SemanticsActions.SetText) { it(androidx.compose.ui.text.AnnotatedString(words)) }
+        settle()
+    }
+
+    protected fun picture(name: String) = try {
+        // Every window: an open menu is one of its own.
+        com.github.takahirom.roborazzi.captureScreenRoboImage("build/outputs/roborazzi/screens/journeys/$device-$name.png")
+    } catch (e: AssertionError) {
+        println("Journeys: no picture of $name ($device)")
+    }
+
+    /** The calculator's cards, worked out off the main thread, arrive. */
+    @Test
+    fun calculatorCardsArrive() {
+        open("CALC")
+        tap("Tools: solve, statistics, probability, finance, units, econometrics")
+        tap("Finance")
+        tap("Cash flows")
+        sees("Payback (simple)")
+        sees("in period 3")
+        picture("calculator-cash-flows")
+        // One at a time where there isn't room for the list beside the tool.
+        if (count("‹ All tools") > 0) tap("‹ All tools")
+        tap("Probability")
+        tap("Binomial")
+        sees("0.24609375")
+    }
+}
+
+@Config(sdk = [34], qualifiers = "w1138dp-h711dp-land-360dpi")
+class ScreenCheckTabletJourneys : Journeys("tablet") {
+
+    /** Write's full screen: in, and out by a button that's there to be seen. */
+    @Test
+    fun writeFullScreenHasAWayOut() {
+        open("WRITE")
+        tap("Start a project")
+        type("Title", "A book")
+        tap("Create")
+        tap("Full screen")
+        sees("Leave full screen")
+        assertEquals("only the page is left", 0, count("Find and replace"))
+        picture("write-full-screen")
+        tap("Leave full screen")
+        sees("Find and replace")
+    }
+
+    /** An open folder has its ⋯; a closed one doesn't. */
+    @Test
+    fun anOpenFolderHasItsActions() {
+        open("WRITE")
+        tap("Start a project")
+        type("Title", "A book")
+        tap("Create")
+        sees("Actions for Draft")
+        assertEquals(0, count("Actions for Research"))
+        picture("write-folder")
+        tap("Actions for Draft")
+        sees("New document here")
+    }
+}
+
+@Config(sdk = [34], qualifiers = "w412dp-h891dp-port-xxhdpi")
+class ScreenCheckPhoneJourneys : Journeys("phone") {
+
+    /** Every tool, the marker too, in full screen's picker. */
+    @Test
+    fun fullScreenHasEveryTool() {
+        open("NOTES")
+        tap("Write by hand")
+        tap("Full screen")
+        sees("Leave full screen")
+        tap("Tool: Pen. Choose another")
+        for (t in app.localmind.assistant.domain.ink.InkTool.shown) sees(t.label)
+        picture("notepad-tools")
+    }
+}
+
+/** The tablet upright, where Write is one pane, as on a phone. Not on the phone itself: there a text field in a dialog (any app's) never settles under Robolectric. */
+@Config(sdk = [34], qualifiers = "w711dp-h1138dp-port-360dpi")
+class ScreenCheckUprightTabletJourneys : Journeys("tablet-upright") {
+
+    /** Write's full screen: in, and out by a button that's there to be seen. */
+    @Test
+    fun writeFullScreenHasAWayOut() {
+        open("WRITE")
+        tap("Start a project")
+        type("Title", "A book")
+        tap("Create")
+        tap("Full screen")
+        sees("Leave full screen")
+        assertEquals("only the page is left", 0, count("Find and replace"))
+        picture("write-full-screen")
+        tap("Leave full screen")
+        sees("Find and replace")
+    }
+}
+
+/** The big tablet, whose Notepad has the pens on the page's edge. */
+@Config(sdk = [34], qualifiers = "w1393dp-h870dp-land-xhdpi")
+class ScreenCheckBigTabletJourneys : Journeys("big-tablet") {
+
+    /** A pen held on the palette goes, and Undo brings it back. */
+    @Test
+    fun aPenTakenOffComesBack() {
+        ApplicationProvider.getApplicationContext<Context>().getSharedPreferences("notepad", Context.MODE_PRIVATE)
+            .edit().putBoolean("pen_seen", true).commit()
+        open("NOTES")
+        tap("Write by hand")
+        tap("Full screen")
+        val pens = count("Highlight, Yellow. Hold to take it off")
+        assertEquals(1, pens)
+        hold("Highlight, Yellow. Hold")
+        assertEquals(0, count("Highlight, Yellow. Hold to take it off"))
+        sees("Pen taken off the palette")
+        picture("notepad-undo")
+        tap("Undo")
+        assertEquals(1, count("Highlight, Yellow. Hold to take it off"))
+    }
+}

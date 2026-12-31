@@ -4,6 +4,25 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 2.95.12 — 2026-12-31
+
+The smaller things (the last of the outside review's fixes, each checked in the code first):
+- **Write: the way out of full screen is in sight**, a quiet button at the top right. It was a strip across
+  the top that nothing showed, and a tap on a line of text under it threw you out.
+- **Write: an open folder has its ⋯** (rename, move, trash). Only a long press reached them before.
+- **Notepad: picking a shape brings the shapes' own colour and width**; the last tool's stayed.
+- **Notepad: the marker is in full screen on a phone too**, the tools open four to a row there, and the
+  pen palette scrolls when the page is short. A pen taken off the palette can be put back (Undo).
+- **Calculator tools work off the main thread**, so a long list or many cash flows no longer holds up typing,
+  and a label never sits beside an old number. A count like 5.7 is refused, not read as 5; so is a
+  Poisson mean too large to work out, which used to give a chance of 0.
+- **Less going on behind other apps.** SlothDesk, the Lobster's page, Home and the Express kept checking
+  every half minute or so with the app out of sight, and the Express kept its model writing. They stop, and pick up when you're back.
+- **The screen check now taps things too**: a few short walks through Write, the Notepad and the calculator, with
+  the real drawing library, so a button that does nothing or a way out that's missing stops a release.
+- **Deleting your last handwritten note clears its pages from the mailbox** at the next sync. They
+  stayed there, sealed, until you wrote another.
+
 ## SlothLlama 2.95.11 — 2026-12-31
 
 The engine room (from the outside review, each claim checked in the code first):

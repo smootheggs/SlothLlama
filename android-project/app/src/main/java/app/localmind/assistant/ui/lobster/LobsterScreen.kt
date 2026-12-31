@@ -1,5 +1,6 @@
 package app.localmind.assistant.ui.lobster
 
+import app.localmind.assistant.ui.common.WhileShown
 import app.localmind.assistant.ui.theme.SlothShapes
 import app.localmind.assistant.ui.theme.SharedLook
 import app.localmind.assistant.ui.theme.SlothType
@@ -115,8 +116,8 @@ fun LobsterScreen(viewModel: LobsterViewModel, onBack: () -> Unit, onRead: (Stri
     val context = LocalContext.current
 
     // Checks the mailbox while the page is open.
-    LaunchedEffect(Unit) {
-        viewModel.opened()
+    LaunchedEffect(Unit) { viewModel.opened() }
+    WhileShown {
         while (true) {
             viewModel.refresh()
             delay(20_000)

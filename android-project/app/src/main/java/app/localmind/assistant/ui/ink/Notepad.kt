@@ -99,6 +99,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.platform.LocalDensity
@@ -191,12 +192,7 @@ fun NotepadScreen(
     val inked = ui.doc?.let { it.id == inkId && !it.isBlank } == true
     LaunchedEffect(inked) { if (inked) onInked() }
     val snackbar = remember { SnackbarHostState() }
-    LaunchedEffect(ui.message) {
-        ui.message?.let {
-            snackbar.showSnackbar(it)
-            vm.clearMessage()
-        }
-    }
+    Messages(ui, vm, snackbar)
     var paperOpen by rememberSaveable { mutableStateOf(false) }
     var traceOpen by rememberSaveable { mutableStateOf(false) }
     var confirmRemove by rememberSaveable { mutableStateOf(false) }
@@ -293,12 +289,7 @@ fun WritePane(
     DisposableEffect(vm) { onDispose { vm.flush() } }
     val ui by vm.ui.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
-    LaunchedEffect(ui.message) {
-        ui.message?.let {
-            snackbar.showSnackbar(it)
-            vm.clearMessage()
-        }
-    }
+    Messages(ui, vm, snackbar)
     var paperOpen by rememberSaveable { mutableStateOf(false) }
     var traceOpen by rememberSaveable { mutableStateOf(false) }
     Box(modifier.background(P.Canvas)) {
@@ -353,12 +344,7 @@ fun PaperWriting(
     // Full screen's own Back (the reader's) comes first; then Back goes back to reading.
     BackHandler(enabled = !full) { vm.flush(); onDone() }
     val snackbar = remember { SnackbarHostState() }
-    LaunchedEffect(ui.message) {
-        ui.message?.let {
-            snackbar.showSnackbar(it)
-            vm.clearMessage()
-        }
-    }
+    Messages(ui, vm, snackbar)
     var colourOpen by rememberSaveable { mutableStateOf(false) }
     val done = { vm.flush(); onDone() }
     LaunchedEffect(full, ui.doc != null) { if (full && ui.doc != null) vm.enteredFullScreen() }
@@ -694,6 +680,20 @@ private fun rememberSaves(vm: NotepadViewModel): Saves {
     )
 }
 
+/** What the notepad has to say, one line at a time; a pen taken off the palette can be put back from it. */
+@Composable
+private fun Messages(ui: NotepadUi, vm: NotepadViewModel, snackbar: SnackbarHostState) {
+    // Both keys: a second pen taken off says the same words.
+    LaunchedEffect(ui.message, ui.undoPens) {
+        val text = ui.message ?: return@LaunchedEffect
+        val answer = snackbar.showSnackbar(
+            text, actionLabel = if (ui.undoPens != null) "Undo" else null, duration = androidx.compose.material3.SnackbarDuration.Short
+        )
+        if (answer == androidx.compose.material3.SnackbarResult.ActionPerformed) vm.undoRemovePreset()
+        vm.clearMessage()
+    }
+}
+
 // The tools.
 
 /** The tools down the side of a wide page: each tool, then the colours, then the shapes when drawing shapes. */
@@ -804,8 +804,14 @@ private fun ToolPicker(ui: NotepadUi, vm: NotepadViewModel, tools: List<InkTool>
             Text(ui.tool.label + " ▾", color = P.Accent, style = SlothType.Small, maxLines = 1, softWrap = false)
         }
         DropdownMenu(expanded = picking, onDismissRequest = { picking = false }, modifier = Modifier.background(P.Elevated)) {
-            Row(Modifier.padding(horizontal = 6.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                tools.forEach { t -> ToolButton(t, ui.tool == t, labelled = false) { vm.setTool(t); picking = false } }
+            // (2.95.12) Four to a row on a phone: in one row the eight ran past its edge.
+            val across = if (LocalConfiguration.current.screenWidthDp < 480) 4 else tools.size
+            Column(Modifier.padding(horizontal = 6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                tools.chunked(across).forEach { row ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                        row.forEach { t -> ToolButton(t, ui.tool == t, labelled = false) { vm.setTool(t); picking = false } }
+                    }
+                }
             }
         }
     }
@@ -831,7 +837,7 @@ private fun FullScreenPage(ui: NotepadUi, vm: NotepadViewModel, wide: Boolean, o
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             FloatingPill(Modifier.graphicsLayer { this.alpha = alpha }) {
-                ToolPicker(ui, vm, if (onePill) InkTool.shown else InkTool.shown - InkTool.MARKER)
+                ToolPicker(ui, vm, InkTool.shown)
                 ColourButton(ui, vm)
                 UndoRedo(ui, vm)
                 if (onePill) {
@@ -902,6 +908,8 @@ private fun PenPalette(ui: NotepadUi, vm: NotepadViewModel, drawing: Boolean, mo
     val dark = InkRules.isDark(ui.paperArgb)
     Column(
         modifier.graphicsLayer { this.alpha = alpha }.clip(SlothShapes.Round).background(P.Elevated).border(1.dp, P.Control, SlothShapes.Round)
+            // (2.95.12) It scrolls where the page is too short for it (a split screen, the keyboard up).
+            .verticalScroll(rememberScrollState())
             .padding(vertical = 8.dp, horizontal = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {

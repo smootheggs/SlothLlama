@@ -28,8 +28,8 @@ android {
         applicationId = "app.localmind.assistant"
         minSdk = 33 // required by the llama.cpp module
         targetSdk = 35
-        versionCode = 261
-        versionName = "2.95.11"
+        versionCode = 262
+        versionName = "2.95.12"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -400,10 +400,23 @@ if (project.hasProperty("devicePreviews")) {
             file.writer().use { props.store(it, null) }
         }
     }
+    // (2.95.12) The Notepad's drawing library is native code. Google publishes the same version built
+    // for desktops; with it the screen check runs the real Notepad. For these tests only: it comes in a
+    // configuration of its own, on no classpath, so nothing of it can reach the app.
+    val inkNative = configurations.create("inkNative") { isTransitive = false }
+    dependencies.add(inkNative.name, "androidx.ink:ink-nativeloader-jvm:${libs.versions.ink.get()}@jar")
+    val unpackInkNative = tasks.register<Sync>("unpackInkNative") {
+        from({ inkNative.map { zipTree(it) } }) { include("**/linux-x86_64/libink.so") }
+        eachFile { path = name }
+        includeEmptyDirs = false
+        into(layout.buildDirectory.dir("ink-native"))
+    }
     android.testOptions.unitTests.isIncludeAndroidResources = true
     android.testOptions.unitTests.all {
         it.systemProperty("roborazzi.test.record", "true")
         it.dependsOn(writeRobolectricDeps)
+        it.dependsOn(unpackInkNative)
+        it.systemProperty("java.library.path", layout.buildDirectory.dir("ink-native").get().asFile.absolutePath)
         it.systemProperty("robolectric-deps.properties", robolectricDeps.get().asFile.absolutePath)
         // A failed test says why in the log (the whole message and its causes), not only where.
         it.testLogging.exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL

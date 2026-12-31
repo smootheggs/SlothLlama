@@ -279,7 +279,7 @@ class LobsterMailbox @Inject constructor(
     suspend fun remove(item: CaughtItem) = withContext(io) {
         folder()?.let { root -> dir(root, CATCH).findFile(item.fileName)?.delete() }
         item.item?.orderId?.let { id ->
-            prefs.edit().putStringSet(KEY_DONE, (prefs.getStringSet(KEY_DONE, emptySet()).orEmpty() + id).toSet()).apply()
+            markDone(id)
         }
         refreshLocked()
     }
@@ -349,7 +349,7 @@ class LobsterMailbox @Inject constructor(
         return runCatching {
             later.importCatch(c)
             dir(root, CATCH).findFile(ci.fileName)?.delete()
-            c.orderId?.let { id -> prefs.edit().putStringSet(KEY_DONE, (prefs.getStringSet(KEY_DONE, emptySet()).orEmpty() + id).toSet()).apply() }
+            c.orderId?.let { id -> markDone(id) }
             true
         }.getOrElse { e ->
             Log.w(TAG, "Couldn't shelve a page for later", e)
@@ -404,7 +404,7 @@ class LobsterMailbox @Inject constructor(
             }
             prefs.edit().putStringSet(KEY_KEPT, (kept + c.id).toList().takeLast(MAX_KEPT_IDS).toSet()).apply()
             dir(root, CATCH).findFile(ci.fileName)?.delete()
-            if (paper?.more != true) c.orderId?.let { id -> prefs.edit().putStringSet(KEY_DONE, (prefs.getStringSet(KEY_DONE, emptySet()).orEmpty() + id).toSet()).apply() }
+            if (paper?.more != true) c.orderId?.let { id -> markDone(id) }
             true
         }.getOrElse { e ->
             Log.w(TAG, "Couldn't keep $name in SlothBooks", e)
@@ -452,7 +452,7 @@ class LobsterMailbox @Inject constructor(
             }
             if (edits.isNotEmpty()) books.changeBlocking { list -> list.map { b -> edits[b.id]?.invoke(b) ?: b } }
             dir(root, CATCH).findFile(ci.fileName)?.delete()
-            c.orderId?.let { id -> prefs.edit().putStringSet(KEY_DONE, (prefs.getStringSet(KEY_DONE, emptySet()).orEmpty() + id).toSet()).apply() }
+            c.orderId?.let { id -> markDone(id) }
             true
         }.getOrElse { e ->
             Log.w(TAG, "Couldn't take covers", e)
@@ -490,7 +490,7 @@ class LobsterMailbox @Inject constructor(
             }
             if (c.kind != EDITION_TRY && c.kind != FEED_TEST && c.kind != BREAKING && (c.orderId != null || c.kind == EDITION_PLAN)) editions.acceptedBlocking(c.createdAt)
             dir(root, CATCH).findFile(ci.fileName)?.delete()
-            c.orderId?.let { id -> prefs.edit().putStringSet(KEY_DONE, (prefs.getStringSet(KEY_DONE, emptySet()).orEmpty() + id).toSet()).apply() }
+            c.orderId?.let { id -> markDone(id) }
             true
         }.getOrElse { e ->
             Log.w(TAG, "Couldn't keep an edition", e)
@@ -582,7 +582,7 @@ class LobsterMailbox @Inject constructor(
             }
         }
         mc.catch.orderId?.let { id ->
-            prefs.edit().putStringSet(KEY_DONE, (prefs.getStringSet(KEY_DONE, emptySet()).orEmpty() + id).toSet()).apply()
+            markDone(id)
         }
         refreshLocked()
     }
@@ -600,6 +600,15 @@ class LobsterMailbox @Inject constructor(
                 }
             )
         }
+
+    /**
+     * Notes that the order [id] was answered. (2.95.12) Only the orders still listed are kept (the
+     * last [MAX_KEPT_ORDERS]): the ids of every order there had ever been piled up here.
+     */
+    private fun markDone(id: String) {
+        val listed = sentOrders().map { it.order.id }.toSet()
+        prefs.edit().putStringSet(KEY_DONE, (prefs.getStringSet(KEY_DONE, emptySet()).orEmpty() + id).filterTo(HashSet()) { it in listed }).apply()
+    }
 
     private fun sentOrders(): List<SentOrder> =
         prefs.getString(KEY_SENT, null)?.let { runCatching { json.decodeFromString(SENT_LIST, it) }.getOrNull() }.orEmpty()

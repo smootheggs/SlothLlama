@@ -33,11 +33,13 @@ object CashFlows {
             add(10.0)
         }
         val roots = ArrayList<Double>()
+        var next = f(grid[0])
         for (i in 0 until grid.size - 1) {
             val a = grid[i]
             val b = grid[i + 1]
-            val fa = f(a)
+            val fa = next
             val fb = f(b)
+            next = fb
             if (!fa.isFinite() || !fb.isFinite()) continue
             val root = when {
                 fa == 0.0 -> a

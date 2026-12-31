@@ -154,7 +154,8 @@ fun WriterEditor(
             val viewport = constraints.maxHeight
             // Read here: inside the Box below, its scope hides maxHeight.
             val pageHeight = maxHeight
-            val padTop = if (focus) 48.dp else 12.dp
+            // (2.95.12) In focus mode the row with the way out is above it.
+            val padTop = if (focus) 8.dp else 12.dp
             // In focus mode the last line can still come up to the middle.
             val padBottom = if (focus) maxHeight / 2 else 24.dp
             // The page follows the cursor: kept in view, or near the middle in focus mode.
