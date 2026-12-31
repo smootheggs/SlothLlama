@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# A Gradle check (the screen check, the device previews) that tells a failed check from a failed
-# download. Usage: gradle-check.sh <log file> -- <gradle arguments...>
+# A Gradle check (the screen check, the device previews; (2.95.8) also the build, the unit tests
+# and lint, in both apps) that tells a failed check from a failed download.
+# Usage: gradle-check.sh <log file> -- <gradle arguments...>
 #
 # These checks need Robolectric's libraries, which only they use, so they come from Maven Central
 # more often than the rest; Central sometimes answers "429 Too Many Requests" to GitHub's
@@ -17,7 +18,7 @@ if [ "${1:-}" = "--" ]; then shift; fi
 # (2.92.2) Also a Gradle plugin that couldn't be fetched: Gradle reports that as "could not resolve
 # plugin artifact" (plugin "was not found"), with the repository's refusal only in --info.
 download='Could not (GET|HEAD|download|resolve all)|could not resolve plugin artifact|Received status code (408|429|5[0-9][0-9])|Too Many Requests|Connection reset|Read timed out|Remote host terminated the handshake'
-ran='There were failing tests|tests completed, [0-9]+ failed|Compilation error|e: file:'
+ran='There were failing tests|tests completed, [0-9]+ failed|Compilation error|e: file:|Lint found errors'
 for try in 1 2 3; do
   if gradle "$@" 2>&1 | tee "$log"; [ "${PIPESTATUS[0]}" -eq 0 ]; then exit 0; fi
   # The check ran and failed, or failed for another reason: that's the answer.

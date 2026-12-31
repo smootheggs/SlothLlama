@@ -139,7 +139,17 @@ jobs:
         working-directory: android-project
         run: |
           mkdir -p "$RUNNER_TEMP/out"
-          gradle :app:assembleRelease --stacktrace
+          # (2.95.8) A download a server refused (Maven Central's 429, a plugin that didn't come) is tried
+          # again, three times in all, and is never reported as a failure of the code.
+          set +e
+          bash "$GITHUB_WORKSPACE/.github/scripts/gradle-check.sh" "$RUNNER_TEMP/build.log" -- :app:assembleRelease --stacktrace
+          code=$?
+          set -e
+          if [ "$code" -eq 2 ]; then
+            echo "### ⚠️ The build didn't run: Gradle couldn't download a library or plugin after three tries. Not a fault in the code: run the failed jobs again." >> "$GITHUB_STEP_SUMMARY"
+            echo "::error::Couldn't download what the build needs (not a fault in the code)"
+          fi
+          [ "$code" -eq 0 ] || exit 1
           cp app/build/outputs/apk/release/app-release-unsigned.apk "$RUNNER_TEMP/out/SlothLlama.apk"
 
       - name: Compile cache statistics
@@ -269,13 +279,23 @@ jobs:
       - name: Run unit tests
         working-directory: android-project
         run: |
-          if gradle :app:testDebugUnitTest --console=plain; then
-            echo "### ✅ Unit tests passed" >> "$GITHUB_STEP_SUMMARY"
-          else
-            echo "### ⚠️ Unit tests failed: open this job's log (the APK was still built)" >> "$GITHUB_STEP_SUMMARY"
-            echo "::warning::Unit tests failed"
-            exit 1
-          fi
+          # (2.95.8) A download a server refused (Maven Central's 429, a plugin that didn't come) is tried
+          # again, three times in all, and is never reported as a failure of the code.
+          set +e
+          bash "$GITHUB_WORKSPACE/.github/scripts/gradle-check.sh" "$RUNNER_TEMP/tests.log" -- :app:testDebugUnitTest --console=plain
+          code=$?
+          set -e
+          case "$code" in
+            0) echo "### ✅ Unit tests passed" >> "$GITHUB_STEP_SUMMARY" ;;
+            2)
+              echo "### ⚠️ Unit tests didn't run: Gradle couldn't download a library or plugin after three tries. Not a failed test: run the failed jobs again." >> "$GITHUB_STEP_SUMMARY"
+              echo "::error::Couldn't download what the tests need (not a failed test)"
+              exit 1 ;;
+            *)
+              echo "### ⚠️ Unit tests failed: open this job's log (the APK was still built)" >> "$GITHUB_STEP_SUMMARY"
+              echo "::warning::Unit tests failed"
+              exit 1 ;;
+          esac
 
       - name: Check the design system's ratchet (hand-typed sizes, hex colours, Toasts)
         if: success() || failure()
@@ -338,8 +358,18 @@ jobs:
       - name: Run lint
         working-directory: android-project
         run: |
-          if gradle :app:lintDebug --console=plain; then
+          # (2.95.8) A download a server refused (Maven Central's 429, a plugin that didn't come) is tried
+          # again, three times in all, and is never reported as a failure of the code.
+          set +e
+          bash "$GITHUB_WORKSPACE/.github/scripts/gradle-check.sh" "$RUNNER_TEMP/lint.log" -- :app:lintDebug --console=plain
+          code=$?
+          set -e
+          if [ "$code" -eq 0 ]; then
             echo "### ✅ Lint found nothing that stops a build" >> "$GITHUB_STEP_SUMMARY"
+          elif [ "$code" -eq 2 ]; then
+            echo "### ⚠️ Lint didn't run: Gradle couldn't download a library or plugin after three tries. Not a lint finding: run the failed jobs again." >> "$GITHUB_STEP_SUMMARY"
+            echo "::error::Couldn't download what lint needs (not a lint finding)"
+            exit 1
           else
             echo "### ⚠️ Lint has findings: see the lint-report artifact" >> "$GITHUB_STEP_SUMMARY"
             # Every error, not only the first: in the log with its explanation, and listed here.

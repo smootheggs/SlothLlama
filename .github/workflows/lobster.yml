@@ -67,13 +67,23 @@ jobs:
         id: tests
         working-directory: lobster-app
         run: |
-          if gradle :app:testDebugUnitTest --console=plain; then
-            echo "### ✅ SlothLobster unit tests passed" >> "$GITHUB_STEP_SUMMARY"
-          else
-            echo "### ⚠️ SlothLobster unit tests failed: open the \"Run unit tests\" step's log" >> "$GITHUB_STEP_SUMMARY"
-            echo "::warning::Unit tests failed"
-            exit 1
-          fi
+          # (2.95.8) A download a server refused (Maven Central's 429, a plugin that didn't come) is tried
+          # again, three times in all, and is never reported as a failure of the code.
+          set +e
+          bash "$GITHUB_WORKSPACE/.github/scripts/gradle-check.sh" "$RUNNER_TEMP/tests.log" -- :app:testDebugUnitTest --console=plain
+          code=$?
+          set -e
+          case "$code" in
+            0) echo "### ✅ SlothLobster unit tests passed" >> "$GITHUB_STEP_SUMMARY" ;;
+            2)
+              echo "### ⚠️ SlothLobster unit tests didn't run: Gradle couldn't download a library or plugin after three tries. Not a failed test: run the failed jobs again." >> "$GITHUB_STEP_SUMMARY"
+              echo "::error::Couldn't download what the tests need (not a failed test)"
+              exit 1 ;;
+            *)
+              echo "### ⚠️ SlothLobster unit tests failed: open the \"Run unit tests\" step's log" >> "$GITHUB_STEP_SUMMARY"
+              echo "::warning::Unit tests failed"
+              exit 1 ;;
+          esac
 
       # The look shared with SlothLlama: (since 2026-12-30) like the tests, a difference stops the build.
       - name: Check the look shared with SlothLlama (SharedLook.kt the same in both apps)
@@ -98,7 +108,17 @@ jobs:
         working-directory: lobster-app
         run: |
           mkdir -p "$RUNNER_TEMP/out"
-          gradle :app:assembleRelease --stacktrace
+          # (2.95.8) A download a server refused (Maven Central's 429, a plugin that didn't come) is tried
+          # again, three times in all, and is never reported as a failure of the code.
+          set +e
+          bash "$GITHUB_WORKSPACE/.github/scripts/gradle-check.sh" "$RUNNER_TEMP/build.log" -- :app:assembleRelease --stacktrace
+          code=$?
+          set -e
+          if [ "$code" -eq 2 ]; then
+            echo "### ⚠️ The build didn't run: Gradle couldn't download a library or plugin after three tries. Not a fault in the code: run the failed jobs again." >> "$GITHUB_STEP_SUMMARY"
+            echo "::error::Couldn't download what the build needs (not a fault in the code)"
+          fi
+          [ "$code" -eq 0 ] || exit 1
           cp app/build/outputs/apk/release/app-release-unsigned.apk "$RUNNER_TEMP/out/SlothLobster.apk"
 
       # The Lobster is the one that goes online; make sure it asks only for what it needs.

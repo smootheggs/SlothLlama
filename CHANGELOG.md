@@ -4,6 +4,15 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 2.95.8 — 2026-12-31
+
+- **A refused download no longer fails a build, the tests or lint on the first try.** Lint failed
+  because Gradle couldn't fetch the KSP plugin; nothing was wrong with the code. Since 2.95.3 lint
+  holds up a release, so a passing download problem could too. The build, the unit tests and lint,
+  in both apps, now go through the same retries as the screen check: three tries, 90 s then 180 s
+  apart, and only for downloads. A test that fails or a lint finding counts at once. When it's
+  only a download, the summary says so ("run the failed jobs again").
+
 ## SlothLlama 2.95.7 — 2026-12-31
 
 - **The screen check gets its big downloads from a mirror.** It needs two Android jars of about
