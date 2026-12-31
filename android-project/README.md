@@ -1125,8 +1125,8 @@ Each test starts the whole app, so these tests run with 3 GB and a fresh JVM eve
   renamed note asks whether to move the links to it. Search understands `tag:` `#x` `from:`
   `has:list|quote|link|tag|ink` `is:pinned|open|done|outside` `before:` `after:` (dates as
   2026-12-01) `links:` `-word` and `"phrase"`; **Save as smart folder** keeps a search by name.
-  Tags and smart folders are chips over the list, or a sidebar when the page is 1100dp wide or
-  more.
+  Tags and smart folders are chips over the list, or (2.95.2) a sidebar when the page is 1,000 dp
+  wide or more (a tablet on its side).
   (1.82) **Notes in a bubble.** The Notes page's float button puts SlothLlama's own bubble (the
   sloth on its face, `BubbleTarget.Toolkit`) over any app. (2.36) So does **Bubble** when you
   hold the app icon on the home screen: it floats the bubble, or puts it away when it's out,

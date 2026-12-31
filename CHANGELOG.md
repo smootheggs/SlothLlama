@@ -4,6 +4,13 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 2.95.2 — 2026-12-30
+
+- **Notes' sidebar shows on a tablet held sideways**, as in the mockup: notebooks, smart folders
+  and tags beside the list and the note. It waited for a page 1,100 dp wide, and a tablet on its
+  side gives Notes about 1,060; it now comes at 1,000, a little slimmer. Before you've tagged
+  anything it says how ("Write #idea anywhere in a note"), instead of leaving tags out.
+
 ## SlothLlama 2.95.1 — 2026-12-30
 
 Write: three fixes from the outside review, each checked in the code first.

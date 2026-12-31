@@ -51,9 +51,13 @@ import app.localmind.assistant.ui.theme.SlothPalette as P
  * after a rename.
  */
 
-/** How wide the page must be for the sidebar beside the list and the note. */
-internal val SIDEBAR_AT: Dp = 1100.dp
-internal val SIDEBAR_WIDTH: Dp = 240.dp
+/**
+ * How wide the page must be for the sidebar beside the list and the note. (2.95.2) 1,000 dp, not
+ * 1,100: a tablet on its side gives the Notes page about 1,060 dp beside the rail, which left the
+ * sidebar out. At this width the note still has 400 dp.
+ */
+internal val SIDEBAR_AT: Dp = 1000.dp
+internal val SIDEBAR_WIDTH: Dp = 200.dp
 
 /** How many tags the chips over the list show (the sidebar shows them all). */
 private const val TAG_CHIPS = 12
@@ -85,7 +89,14 @@ internal fun NotesSidebar(viewModel: NotesViewModel) {
         items(folders, key = { "s:" + it.name }) { f ->
             SideRow("◎ " + f.name, "", on = q == f.query) { viewModel.pickSmartFolder(f) }
         }
-        if (tags.isNotEmpty()) item { SideHeading("Tags") }
+        item { SideHeading("Tags") }
+        // (2.95.2) Said, not hidden, until there are some: the sidebar shows where tags will go.
+        if (tags.isEmpty()) item {
+            Text(
+                "Write #idea anywhere in a note to tag it.",
+                color = P.Faint, style = SlothType.Small, modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+            )
+        }
         items(tags, key = { "t:" + it.first }) { (tag, count) ->
             val depth = tag.count { it == '/' }
             SideRow("#" + tag.substringAfterLast('/'), count.toString(), on = q == "tag:$tag", indent = (depth * 14).dp) { viewModel.pickTag(tag) }
