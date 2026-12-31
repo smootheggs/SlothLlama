@@ -648,6 +648,9 @@ class ChatViewModel @Inject constructor(
     /** A quick action ("Quiz me", "Correct me" …): sent as-is, leaving any draft in the box. */
     fun sendQuickAction(prompt: String) = send(prompt, fromInputBox = false)
 
+    /** (2.95.10) Whether the open chat holds outside text; what's saved from its replies keeps that mark. */
+    fun holdsOutsideText(): Boolean = uiState.value.messages.any { Attachments.hasOutsideText(it.content) }
+
     /** "Save to Notes": the last reply, as written. */
     fun saveLastReplyAsNote() {
         val last = uiState.value.messages.lastOrNull { it.role == MessageRole.ASSISTANT && it.status == MessageStatus.COMPLETE }
@@ -658,7 +661,7 @@ class ChatViewModel @Inject constructor(
             text.take(MAX_NOTE_CHARS),
             source = app.localmind.assistant.domain.notes.NoteSource(app.localmind.assistant.domain.notes.SourceKind.CHAT, who),
             // (2.58) A reply written beside outside text keeps that mark.
-            outside = uiState.value.messages.any { Attachments.hasOutsideText(it.content) }
+            outside = holdsOutsideText()
         )
         _errorMessage.value = "Saved to Notes 📝"
     }

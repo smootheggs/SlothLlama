@@ -434,21 +434,23 @@ class BooksViewModel @Inject constructor(
 
     /** Your own gist, typed on the card. */
     fun saveOwnGist(book: Book, thesis: String) = edit(book) {
-        it.copy(gist = Gist(thesis.trim(), it.gist?.claims.orEmpty(), it.gist?.pushback.orEmpty(), GistSource.YOU, System.currentTimeMillis()))
+        it.copy(gist = Gist(thesis.trim(), it.gist?.claims.orEmpty(), it.gist?.pushback.orEmpty(), GistSource.YOU, System.currentTimeMillis(),
+            // The claims and pushback stay, so their mark does too.
+            outside = it.gist?.outside == true))
     }
 
     /**
      * Saves the gist card in a Librarian reply to the book it names. Returns what happened, for
-     * the chat to show.
+     * the chat to show. (2.95.10) [outside]: the reply's chat held outside text; the gist keeps that mark.
      */
-    suspend fun saveGistFrom(reply: String): String {
+    suspend fun saveGistFrom(reply: String, outside: Boolean): String {
         shelf.load()
         val parsed = GistCard.parse(reply, System.currentTimeMillis()) ?: return "There's no gist card in that reply."
         val last = shelf.books.value.firstOrNull { it.id == lastBookId }
         val book = GistCard.find(parsed.book, shelf.books.value, fallback = last.takeIf { parsed.book.isBlank() })
             ?: return "Couldn't find \"${parsed.book}\" on your shelf."
         // A chat answers from the model's general knowledge, whatever the shelf holds.
-        shelf.saveGist(book.id, parsed.gist.copy(source = GistSource.GENERAL), parsed.recall)
+        shelf.saveGist(book.id, parsed.gist.copy(source = GistSource.GENERAL, outside = outside), parsed.recall)
         return "Gist saved to ${book.title}'s card"
     }
 
@@ -464,7 +466,8 @@ class BooksViewModel @Inject constructor(
         askInbox.post(
             LaunchRequest.Shared(
                 prompt = prompt,
-                document = attachments.textDocument("${book.title} · your card", text, own = true),
+                document = attachments.textDocument("${book.title} · your card", text,
+                    own = !LibrarianContext.bookIsOutside(book, shelf.books.value)),
                 personaId = personaId,
                 send = send
             )
@@ -484,7 +487,8 @@ class BooksViewModel @Inject constructor(
         askInbox.post(
             LaunchRequest.Shared(
                 prompt = prompt,
-                document = attachments.textDocument("Your shelf", LibrarianContext.forShelf(shelf.books.value, LocalDate.now()), own = true),
+                document = attachments.textDocument("Your shelf", LibrarianContext.forShelf(shelf.books.value, LocalDate.now()),
+                    own = !LibrarianContext.shelfIsOutside(shelf.books.value, LocalDate.now())),
                 personaId = personaId,
                 send = send
             )

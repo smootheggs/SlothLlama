@@ -1,5 +1,7 @@
 package app.localmind.assistant.domain.write
 
+import app.localmind.assistant.domain.notes.NoteRules
+import app.localmind.assistant.domain.notes.NoteSource
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -37,6 +39,6 @@ object Jots {
 
     private val SPACES = Regex("\\s+")
 
-    /** True when a jot holds words that aren't yours. */
-    fun outside(quote: String, markedOutside: Boolean): Boolean = markedOutside || quote.isNotBlank()
+    /** True when a jot holds words that aren't yours; (2.95.10) a web page's own title counts, as in a note. */
+    fun outside(quote: String, markedOutside: Boolean, source: NoteSource?): Boolean = NoteRules.isOutside(quote, source, markedOutside)
 }

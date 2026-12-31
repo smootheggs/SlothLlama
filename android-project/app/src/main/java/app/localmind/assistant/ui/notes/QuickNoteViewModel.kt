@@ -145,7 +145,8 @@ class QuickNoteViewModel @Inject constructor(
     }
 
     private fun change(edit: (NoteDraft) -> NoteDraft) {
-        _draft.value = edit(_draft.value)
+        // Emptied, the box is yours again.
+        _draft.value = edit(_draft.value).let { if (it.text.isBlank()) it.copy(outside = false) else it }
         keepDraft?.cancel()
         keepDraft = viewModelScope.launch {
             delay(DRAFT_AFTER_MS)
@@ -153,11 +154,17 @@ class QuickNoteViewModel @Inject constructor(
         }
     }
 
-    /** (1.84) A line from elsewhere in the bubble (a looked-up word) added to your words. */
-    fun appendText(line: String) {
+    /**
+     * (1.84) A line from elsewhere in the bubble (a looked-up word) added to your words.
+     * (2.95.10) [outside]: it was read from a photo, so the note is marked as holding outside words.
+     */
+    fun appendText(line: String, outside: Boolean = false) {
         val l = line.trim()
         if (l.isEmpty()) return
-        setText(_draft.value.text.trimEnd().let { if (it.isEmpty()) l else "$it\n$l" })
+        change { d ->
+            val text = d.text.trimEnd().let { if (it.isEmpty()) l else "$it\n$l" }
+            d.copy(text = text.take(NoteRules.MAX_TEXT), outside = d.outside || outside)
+        }
     }
 
     fun setReading(source: NoteSource?) = store.setReading(source)
@@ -173,7 +180,7 @@ class QuickNoteViewModel @Inject constructor(
         // (2.81) Into a Write project, when one's chosen.
         jotTo.value?.let { jot(it, d); return }
         stopDictation()
-        val note = store.add(text = d.text, quote = d.quote, source = reading.value)
+        val note = store.add(text = d.text, quote = d.quote, source = reading.value, outside = d.outside)
         if (note.isEmpty) return
         keepDraft?.cancel()
         _draft.value = NoteDraft()
@@ -189,7 +196,7 @@ class QuickNoteViewModel @Inject constructor(
         stopDictation()
         val source = reading.value
         val text = app.localmind.assistant.domain.write.Jots.text(d.text, d.quote, source?.label.orEmpty(), source?.url.orEmpty())
-        val outside = app.localmind.assistant.domain.write.Jots.outside(d.quote, false)
+        val outside = app.localmind.assistant.domain.write.Jots.outside(d.quote, d.outside, source)
         keepDraft?.cancel()
         _draft.value = NoteDraft()
         store.saveDraft(NoteDraft())
@@ -204,7 +211,7 @@ class QuickNoteViewModel @Inject constructor(
                 _message.value = "Couldn't jot into “${p.title}”. Your words are still here."
                 return@launch
             }
-            val copy = if (writePrefs.keepCopy.value) store.add(text = d.text, quote = d.quote, source = source).takeIf { !it.isEmpty } else null
+            val copy = if (writePrefs.keepCopy.value) store.add(text = d.text, quote = d.quote, source = source, outside = d.outside).takeIf { !it.isEmpty } else null
             _jotted.value = Jotted(p.id, id, p.title, copy, d)
         }
     }
@@ -228,7 +235,7 @@ class QuickNoteViewModel @Inject constructor(
         val n = _saved.value ?: return
         _saved.value = null
         store.remove(n.id)
-        val back = NoteDraft(n.text, n.quote)
+        val back = NoteDraft(n.text, n.quote, n.outside)
         _draft.value = back
         store.saveDraft(back)
     }

@@ -775,15 +775,13 @@ private fun SlothRoot(
                                 onOpenLobster = openLobster,
                                 onSaveIdea = { reply ->
                                     // (2.58) An idea from a chat holding outside text keeps that mark.
-                                    val outside = chatViewModel.uiState.value.messages.any {
-                                        app.localmind.assistant.domain.attachments.Attachments.hasOutsideText(it.content)
-                                    }
-                                    if (trading.draftFrom(reply, outside)) navigate(Destination.DESK)
+                                    if (trading.draftFrom(reply, chatViewModel.holdsOutsideText())) navigate(Destination.DESK)
                                 },
-                                onSaveRule = { reply -> if (trading.offerRuleCard(reply)) navigate(Destination.DESK) },
+                                onSaveRule = { reply -> if (trading.offerRuleCard(reply, chatViewModel.holdsOutsideText())) navigate(Destination.DESK) },
                                 onSaveGist = { reply ->
+                                    val outside = chatViewModel.holdsOutsideText()
                                     rootScope.launch {
-                                        app.localmind.assistant.ui.common.AppMessages.show(books.saveGistFrom(reply))
+                                        app.localmind.assistant.ui.common.AppMessages.show(books.saveGistFrom(reply, outside))
                                     }
                                 },
                                 deskPersonaId = deskAsk?.second,

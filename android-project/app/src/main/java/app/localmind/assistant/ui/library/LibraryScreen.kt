@@ -11,8 +11,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -240,9 +242,10 @@ private fun Shelf(
     folderCard: (@Composable () -> Unit)? = null
 ) {
     Column(modifier.padding(top = 12.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            AddButton(Icons.Outlined.NoteAdd, "Books & documents", "PDF, EPUB, HTML, text", Modifier.weight(1f), working == null, onAddDocuments)
-            AddButton(Icons.Outlined.Language, "Wikipedia", "Kiwix .zim file", Modifier.weight(1f), working == null, onAddWiki)
+        // (2.95.10) As tall as the taller: a long label takes a second line on a phone (it was cut to "Books &").
+        Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            AddButton(Icons.Outlined.NoteAdd, "Books & documents", "PDF, EPUB, HTML, text", Modifier.weight(1f).fillMaxHeight(), working == null, onAddDocuments)
+            AddButton(Icons.Outlined.Language, "Wikipedia", "Kiwix .zim file", Modifier.weight(1f).fillMaxHeight(), working == null, onAddWiki)
         }
         folderCard?.invoke()
         meaningCard()
@@ -283,7 +286,7 @@ private fun AddButton(icon: ImageVector, label: String, detail: String, modifier
         Icon(icon, contentDescription = null, tint = if (enabled) P.Accent else P.Faint, modifier = Modifier.size(22.dp))
         Spacer(Modifier.width(10.dp))
         Column {
-            Text(label, color = P.Text, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+            Text(label, color = P.Text, fontSize = 14.sp, lineHeight = 18.sp, fontWeight = FontWeight.Medium, maxLines = 2)
             Text(detail, color = P.Faint, fontSize = 11.sp, maxLines = 1)
         }
     }

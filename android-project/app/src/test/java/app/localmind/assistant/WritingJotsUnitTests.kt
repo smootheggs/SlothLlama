@@ -25,9 +25,9 @@ class WritingJotsUnitTests {
         // Only an https address is kept.
         assertEquals("x\n\nFrom: A page", Jots.text("x", source = "A page", url = "javascript:alert(1)"))
         assertEquals("Jot · 26 Dec, 21:40", Jots.title(1_798_342_800_000, ZoneOffset.ofHours(-6)))
-        assertTrue(Jots.outside("a quote", false))
-        assertTrue(Jots.outside("", true))
-        assertFalse(Jots.outside("", false))
+        assertTrue(Jots.outside("a quote", false, null))
+        assertTrue(Jots.outside("", true, null))
+        assertFalse(Jots.outside("", false, null))
     }
 
     @Test

@@ -234,7 +234,7 @@ fun NotesScreen(viewModel: NotesViewModel, onBack: () -> Unit, onRead: (String) 
                     VerticalDivider(color = P.Border)
                 }
                 Column(Modifier.width(LIST_PANE).fillMaxHeight()) {
-                    NotesBar(viewModel, onBack = leave, onFloat = floatNotes, onExport = export, onWriteDown = writeDown, onRecord = { recordingOpen = true }, onImport = importNote)
+                    NotesBar(viewModel, onBack = leave, onFloat = floatNotes, onExport = export, onWriteDown = writeDown, onRecord = { recordingOpen = true }, onImport = importNote, narrow = true)
                     WritingBar(viewModel)
                     RecordingBar(viewModel, onOpen = { recordingOpen = true })
                     NoteList(viewModel, selectedId = open?.id, chips = !sidebar)
@@ -299,16 +299,18 @@ private fun NotesBar(
     onRecord: () -> Unit,
     onImport: () -> Unit,
     /** Off on a phone, where it's the button at the bottom right. */
-    newNote: Boolean = true
+    newNote: Boolean = true,
+    /** (2.95.10) Beside an open note: the bubble goes in the menu, so the count isn't cut short. */
+    narrow: Boolean = false
 ) {
     var menu by remember { mutableStateOf(false) }
     val notes by viewModel.notes.collectAsStateWithLifecycle()
     SlothTopBar(
         title = "Notes",
-        subtitle = "${notes.size} ${if (notes.size == 1) "note" else "notes"} · on this tablet",
+        subtitle = "${notes.size} ${if (notes.size == 1) "note" else "notes"}" + if (narrow) "" else " · on this tablet",
         onBack = onBack,
         actions = {
-            IconButton(onClick = onFloat) {
+            if (!narrow) IconButton(onClick = onFloat) {
                 Icon(Icons.Outlined.PictureInPictureAlt, contentDescription = "Notes in a bubble, over any app", tint = P.Muted)
             }
             // (2.44) A long recording, written down as it goes.
@@ -323,6 +325,11 @@ private fun NotesBar(
             Box {
                 IconButton(onClick = { menu = true }) { Icon(Icons.Outlined.MoreVert, contentDescription = "More", tint = P.Muted) }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, modifier = Modifier.background(P.Elevated)) {
+                    if (narrow) DropdownMenuItem(
+                        text = { Text("Notes in a bubble", color = P.Text) },
+                        leadingIcon = { Icon(Icons.Outlined.PictureInPictureAlt, contentDescription = null, tint = P.Muted) },
+                        onClick = { menu = false; onFloat() }
+                    )
                     DropdownMenuItem(
                         text = { Text(if (notes.isEmpty()) "Export (no notes yet)" else "Export as Markdown", color = P.Text) },
                         enabled = notes.isNotEmpty(),

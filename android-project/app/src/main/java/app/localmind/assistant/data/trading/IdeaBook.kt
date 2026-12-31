@@ -119,25 +119,26 @@ class IdeaBook @Inject constructor(@ApplicationContext context: Context) {
         change { list -> list.map { if (it.id == id && it.isOpen) it.copy(ruleId = ruleId) else it } }
     }
 
-    /** Keeps the Trader's latest rule card for an open idea (as text, capped; read on the Desk). */
-    suspend fun setDraftCard(id: String, card: String) {
-        change { list -> list.map { if (it.id == id && it.isOpen) it.copy(draftCard = card.take(MAX_CARD)) else it } }
+    /** Keeps the Trader's latest rule card for an open idea (as text, capped; read on the Desk). [outside]: written beside outside text. */
+    suspend fun setDraftCard(id: String, card: String, outside: Boolean) {
+        change { list -> list.map { if (it.id == id && it.isOpen) it.withCard(card.take(MAX_CARD), outside) else it } }
     }
 
     /**
      * A rule card from a Trader reply: kept on the idea that asked for it, or (when none did, or
-     * it's closed) on a new idea named after the card. Returns the idea's id.
+     * it's closed) on a new idea named after the card. (2.95.10) [outside]: the reply's chat held
+     * outside text; the idea keeps that mark. Returns the idea's id.
      */
-    suspend fun offerRuleCard(card: String, name: String, now: Long = System.currentTimeMillis()): String {
+    suspend fun offerRuleCard(card: String, name: String, outside: Boolean, now: Long = System.currentTimeMillis()): String {
         load()
         val asked = _asking.value?.let { id -> _ideas.value.firstOrNull { it.id == id && it.isOpen } }
         val id = if (asked != null) {
-            setDraftCard(asked.id, card)
+            setDraftCard(asked.id, card, outside)
             asked.id
         } else {
-            val idea = add(IdeaDraft(thesis = name, kind = "rule", source = "trader",
+            val idea = add(IdeaDraft(thesis = name, kind = "rule", source = "trader", outside = outside,
                 reviewOn = java.time.LocalDate.now().plusMonths(3).toString()), now)
-            setDraftCard(idea.id, card)
+            setDraftCard(idea.id, card, outside)
             idea.id
         }
         _focus.value = id

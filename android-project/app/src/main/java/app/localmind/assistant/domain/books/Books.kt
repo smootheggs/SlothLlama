@@ -78,12 +78,20 @@ data class Book(
     val coverSource: String = "",
     /** Covers the Lobster found to choose from (files "<id>.c1.jpg"…); 0 = none waiting, -1 = it looked and found none. */
     val coverChoices: Int = 0,
+    /** (2.95.10) From another device that knew it [fromOutside] (the file itself doesn't travel). */
+    val outside: Boolean = false,
     val addedAt: Long = 0,
     val updatedAt: Long = 0
 ) {
     val isPaper: Boolean get() = kind == Kinds.PAPER
     val isFiction: Boolean get() = form in Forms.FICTION
     val hasFile: Boolean get() = file.isNotBlank()
+
+    /**
+     * (2.95.10) Its title and catalogue came from outside: the Lobster brought it, or it was named
+     * after a file. Your own list's, and what you typed in, are yours.
+     */
+    val fromOutside: Boolean get() = outside || hasFile || source.isNotBlank()
 
     /** The key that says two rows are the same book: title, author and the edition's language. */
     val key: String get() = keyOf(title, author, readIn)
@@ -120,7 +128,9 @@ data class Gist(
     val pushback: String = "",
     /** [GistSource]. */
     val source: String = GistSource.GENERAL,
-    val at: Long = 0
+    val at: Long = 0,
+    /** (2.95.10) Written beside outside text: a chat given this gist counts as holding some. */
+    val outside: Boolean = false
 ) {
     val isEmpty: Boolean get() = thesis.isBlank() && claims.isEmpty() && pushback.isBlank()
 }
@@ -381,6 +391,25 @@ object Shelf {
  * from your shelf. Data, not instructions.
  */
 object LibrarianContext {
+    private const val PASSAGES = 5
+
+    /**
+     * (2.95.10) Whether [forBook]'s card holds words that aren't yours: a book that came from
+     * outside (or one named beside it), a passage kept from its pages, or a gist read from the
+     * text or written beside outside text. The chat then counts as holding outside text.
+     */
+    fun bookIsOutside(book: Book, all: List<Book>): Boolean =
+        book.fromOutside || book.quotes.isNotEmpty() ||
+            book.gist?.takeIf { !it.isEmpty }?.let { it.outside || it.source == GistSource.TEXT } == true ||
+            Shelf.connections(book, all).any { it.book.fromOutside }
+
+    /** (2.95.10) The same for [forShelf]: any book it names that came from outside. */
+    fun shelfIsOutside(all: List<Book>, today: LocalDate): Boolean =
+        (ShelfStats.of(all, today).reading + finished(all) + Shelf.picks(all).map { it.book }).any { it.fromOutside }
+
+    private fun finished(all: List<Book>): List<Book> =
+        all.filter { it.status == Status.READ }.sortedByDescending { it.finished }.take(8)
+
     fun forBook(book: Book, all: List<Book>): String = buildString {
         appendLine("Book: ${book.title}${if (book.author.isNotBlank()) " — ${book.author}" else ""}")
         catalogue(book)
@@ -396,7 +425,7 @@ object LibrarianContext {
         if (book.verdict.isNotBlank()) appendLine("Their verdict: ${book.verdict}")
         if (book.rating > 0) appendLine("Their rating: ${book.rating} of 5")
         if (book.tags.isNotEmpty()) appendLine("Their tags: ${book.tags.joinToString(", ")}")
-        book.quotes.take(5).forEach { appendLine("A passage they kept: $it") }
+        book.quotes.take(PASSAGES).forEach { appendLine("A passage they kept: $it") }
         book.gist?.takeIf { !it.isEmpty }?.let { g ->
             appendLine("Saved gist (${GistSource.label(g.source)}): ${g.thesis}")
             g.claims.forEach { appendLine("- $it") }
@@ -413,7 +442,7 @@ object LibrarianContext {
         val s = ShelfStats.of(all, today)
         appendLine("Their shelf (counted by the app): ${s.books} books, ${s.fiction} fiction and ${s.nonfiction} nonfiction; ${s.read} read in the app so far.")
         if (s.reading.isNotEmpty()) appendLine("Reading now: ${s.reading.joinToString("; ") { "${line(it)}, ${it.progress}%" }}")
-        val done = all.filter { it.status == Status.READ }.sortedByDescending { it.finished }.take(8)
+        val done = finished(all)
         if (done.isNotEmpty()) {
             appendLine("Recently finished:")
             done.forEach { appendLine("- ${line(it)}${if (it.rating > 0) ", rated ${it.rating}/5" else ""}${if (it.verdict.isNotBlank()) ": ${it.verdict}" else ""}") }

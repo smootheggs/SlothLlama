@@ -72,7 +72,12 @@ data class Note(
 
 /** (1.82) What you were writing in the bubble's Note tab, kept until you save it. */
 @Serializable
-data class NoteDraft(val text: String = "", val quote: String = "") {
+data class NoteDraft(
+    val text: String = "",
+    val quote: String = "",
+    /** (2.95.10) Some of [text] came from outside (words read from a photo). It stays until the words are gone. */
+    val outside: Boolean = false
+) {
     val isEmpty: Boolean get() = text.isBlank() && quote.isBlank()
 }
 
@@ -99,10 +104,13 @@ object NoteRules {
     private const val PHOTOS = "photo"
     private const val LOOSE = "loose"
 
+    /** (2.58) A quote, a web page or a photo is always text from outside. (2.95.10) One rule for notes and jots. */
+    fun isOutside(quote: String, source: NoteSource?, marked: Boolean): Boolean =
+        marked || quote.isNotBlank() || source?.kind == SourceKind.WEB || source?.kind == SourceKind.PHOTO
+
     /** Trims and caps every field; a link that isn't http(s) is dropped. */
     fun clean(n: Note): Note = n.copy(
-        // (2.58) A quote, a web page or a photo is always text from outside.
-        outside = n.outside || n.quote.isNotBlank() || n.source?.kind == SourceKind.WEB || n.source?.kind == SourceKind.PHOTO,
+        outside = isOutside(n.quote, n.source, n.outside),
         text = n.text.trim().take(MAX_TEXT),
         quote = n.quote.trim().removeSurrounding("“", "”").removeSurrounding("\"").trim().take(MAX_QUOTE),
         source = n.source?.let(::cleanSource),

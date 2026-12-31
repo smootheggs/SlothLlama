@@ -100,7 +100,7 @@ internal class BooksKind(private val shelf: BookShelf) : SyncKind {
 
     private fun shared(b: Book) = b.copy(
         id = "", file = "", fileName = "", libraryId = null, cover = "", coverSource = "", coverChoices = 0,
-        fresh = false, shelves = emptyList(), upNext = null
+        fresh = false, shelves = emptyList(), upNext = null, outside = b.fromOutside
     )
 
     private fun keyOf(b: Book): String? = b.key.takeIf { it.replace("|", "").isNotBlank() }?.let { keyId("book", it) }

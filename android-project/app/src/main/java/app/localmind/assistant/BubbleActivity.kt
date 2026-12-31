@@ -167,7 +167,7 @@ class BubbleActivity : ComponentActivity() {
                                 )
                                 BubbleTab.PHOTO -> PhotoPane(
                                     photo,
-                                    onAddToNote = { line -> notes.appendText(line); tab = BubbleTab.NOTE },
+                                    onAddToNote = { line -> notes.appendText(line, outside = true); tab = BubbleTab.NOTE },
                                     modifier = Modifier.fillMaxSize()
                                 )
                             }

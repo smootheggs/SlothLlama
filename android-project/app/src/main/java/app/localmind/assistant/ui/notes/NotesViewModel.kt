@@ -99,7 +99,7 @@ class NotesViewModel @Inject constructor(
         val words = (listOf(n.text) + n.checklist.filter { it.text.isNotBlank() }.map { (if (it.done) "- [x] " else "- [ ] ") + it.text })
             .filter { it.isNotBlank() }.joinToString("\n")
         val text = app.localmind.assistant.domain.write.Jots.text(words, n.quote, n.source?.label.orEmpty(), n.source?.url.orEmpty())
-        val outside = app.localmind.assistant.domain.write.Jots.outside(n.quote, n.outside)
+        val outside = app.localmind.assistant.domain.write.Jots.outside(n.quote, n.outside, n.source)
         viewModelScope.launch {
             val title = writeProjects.value.firstOrNull { it.id == project }?.title ?: "the project"
             val id = runCatching {

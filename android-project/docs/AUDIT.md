@@ -30,7 +30,7 @@ How a finding is handled:
 | Native `append_to_reply` keeps raw tool output in `assistant_ss` | **Fixed 2.92.0.** Written through `defuse_special`. |
 | `NewStringUTF` given 4-byte UTF-8 (a CheckJNI crash); 32-bit overflow in `processUserPromptWithImage` | **Open** |
 | `probeVulkan` / `probeGpu` outside `switchMutex`; prefill can't be aborted | **Open** |
-| More taint leaks: `offerRuleCard`, `BooksViewModel` `own = true`, `QuickNoteViewModel.jot` | **Open** |
+| More taint leaks: `offerRuleCard`, `BooksViewModel` `own = true`, `QuickNoteViewModel.jot` | **Fixed 2.95.10.** All three confirmed. Rule cards mark their idea (and its report and week); a book's or the shelf's card is the user's own only when nothing in it came from outside, and gists keep the mark; a jot follows the same rule as a note (`NoteRules.isOutside`), so a web page's title counts. |
 | EPUB read whole before the size check (a zip bomb) | **Fixed 2.92.0.** Read within `MAX_TOTAL_BYTES`, at most 10,000 entries. |
 | `GgufCheck` 64-bit offset overflow | **Fixed 2.95.4.** Confirmed: an offset and a size near 2^62 each added past `Long.MAX_VALUE`, wrapped negative and passed. Now compared without the sum. Texts and skips are also measured against what's left of the file before they're read, and a size too large to work out is refused with a reason (it threw). The three new tests fail on the old code. |
 | Meaning and projector models skip `GgufCheck` | **Fixed 2.95.4.** Meaning models: confirmed (only the magic was checked); now walked in full on import. Projectors: they were checked when added, not when loaded; now also when loaded, as chat models are. |
@@ -66,6 +66,9 @@ How a finding is handled:
 | The screen check failed on Maven Central's 429 for Robolectric's jars (three tries) | **Fixed 2.95.7.** Those two jars come from Google Cloud's Maven Central mirror, still checked against the pinned SHA-256; the Lobster's build too in **1.46.8** (it has its own settings). |
 | A Lobster test (`LaterTests`) failing since 1.26, unseen while the Lobster's tests didn't block | **Fixed 1.46.7.** The test, not the app: it gave an outlet without its article. |
 | `apply-patches.sh` missed patches whose long title is wrapped in the file | **Fixed 2.95.5.** Titles come from `git mailinfo`. Tests now use real wrapped and encoded titles. |
-| Notes' sidebar waited for a wider page than a tablet held sideways gives | **Fixed 2.95.2.** Device previews are to be redrawn at the sizes Diagnostics reports (2.95.3). |
+| Notes' sidebar waited for a wider page than a tablet held sideways gives | **Fixed 2.95.2.** The Y700's previews and screen check use its real 711 × 1138 dp since **2.95.10**. |
+| Words read from a photo, added to the bubble's note, saved as the user's own | **Fixed 2.95.10.** `NoteDraft.outside`. |
+| The screen check's `forkEvery = 15` counts test classes, so every set of pages shared one JVM (over 5 GB) | **Fixed 2.95.10.** `forkEvery = 1`. |
+| Cut-off labels at real sizes: Notes' count, the tuner's sixth string, the Atlas's quizzes, the Library's button | **Fixed 2.95.10.** Seen in the screen check's own pictures. |
 
 SlothLynx's findings from the same review are tracked in its own repo.

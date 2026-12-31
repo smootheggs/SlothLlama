@@ -85,11 +85,11 @@ class TradingViewModel @Inject constructor(
     /**
      * A Trader reply's rule card (1.49), kept on the idea that asked for a draft (or a new idea
      * named after it). Only the card's text is kept; the Desk reads and checks it. False when
-     * the reply has no card.
+     * the reply has no card. (2.95.10) [outside]: as in [draftFrom].
      */
-    fun offerRuleCard(reply: String): Boolean {
+    fun offerRuleCard(reply: String, outside: Boolean): Boolean {
         if (!RuleCard.has(reply)) return false
-        viewModelScope.launch { book.offerRuleCard(reply.take(RuleCard.MAX_CHARS), RuleCard.parse(reply).name) }
+        viewModelScope.launch { book.offerRuleCard(reply.take(RuleCard.MAX_CHARS), RuleCard.parse(reply).name, outside) }
         return true
     }
 

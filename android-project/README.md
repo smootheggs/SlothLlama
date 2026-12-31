@@ -143,8 +143,8 @@ the run's lint-report and device-previews artifacts, and neither holds up the AP
 the pictures to `app/build/outputs/roborazzi/`.
 
 (2.27) **The screen check** (`app/src/previews/java/.../ScreenCheck.kt`, CI's `screens` job)
-starts the real app on the JVM (Robolectric) with no data and opens every page, sideways and
-upright, then types into labelled text fields in both themes. A page that throws fails the job,
+starts the real app on the JVM (Robolectric) with no data and opens every page, on the
+tablet sideways and upright (at the Y700's real 711 × 1138 dp, 2.25×) and on a phone, then types into labelled text fields in both themes. A page that throws fails the job,
 and **the release waits for it**, so a crash like 2.19's can't reach Obtainium (the APK artifact is
 still built). Each page is kept as a picture in the screen-check artifact. Pages are opened by a
 debug-only intent (`MainActivity.ACTION_SCREEN_CHECK`, behind `BuildConfig.DEBUG`), so a release
@@ -160,7 +160,7 @@ keep their own Gradle cache, as Robolectric's libraries are needed nowhere else.
 Android jars (about 350 MB) come from one cache that every job shares, each checked against its
 pinned SHA-256 before a test sees it. Locally:
 `gradle :app:testDebugUnitTest -PdevicePreviews --tests 'app.localmind.assistant.ScreenCheck*'`.
-Each test starts the whole app, so these tests run with 3 GB and a fresh JVM every 15.
+Each test starts the whole app, so these tests run with 3 GB and a fresh JVM for each set of pages.
 
 1. **Get the llama.cpp sources** (pinned submodule, once):
    ```
@@ -945,6 +945,13 @@ Each test starts the whole app, so these tests run with 3 GB and a fresh JVM eve
   slip). Prices come from the Lobster (a Prices order, once or every day; ETFs need a free Tiingo
   key in the Lobster) or a prices file from Colab. "Ask about this" attaches a report to a chat,
   which explains it; the numbers are always worked out in code. Nothing connects to a broker.
+- (2.95.10) **The outside mark follows what's saved.** `ChatViewModel.holdsOutsideText()` goes with
+  every card kept from a reply: `IdeaBook.offerRuleCard` (through `Idea.withCard`, which never clears
+  the mark) and `BooksViewModel.saveGistFrom` (`Gist.outside`). `LibrarianContext.bookIsOutside` and
+  `shelfIsOutside` decide whether a book's or the shelf's card is the user's own, from the same books
+  the card names; `Book.fromOutside` travels to other devices as `Book.outside`, since the file
+  doesn't. `NoteRules.isOutside` is the one rule for notes and jots, and `NoteDraft.outside` carries
+  words read from a photo. Tested in `OutsideTextUnitTests`.
 - (2.95.9) **Sync keeps only what it saved**: `DeviceSync.syncLocked` returns the kinds whose `apply`
   threw, and `SyncRules.hold(before, after, failed)` restores those kinds' `remote`/`result` hashes
   and the peers' `seq`, so the same snapshot is accepted again (merging it twice changes nothing).

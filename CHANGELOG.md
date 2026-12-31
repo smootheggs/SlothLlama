@@ -4,6 +4,30 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 2.95.10 — 2026-12-31
+
+Text from outside keeps its mark (from the outside review, each claim checked in the code first).
+A chat that holds words from outside can't offer to remember things or to ask the Lobster, so a page
+can't talk the model into either. A few ways of saving words and asking about them later lost the mark:
+- **A rule card** the Trader wrote beside outside text now marks its idea, as an idea card already
+  did. Asking about that idea, its rule's report or its week counts as outside text.
+- **A book's card**, given to the Librarian, counts as outside text when the Lobster brought the book,
+  it was named after a file, it holds a passage from its pages, or its gist was written beside
+  outside text. A book you typed in, with your own notes, is still yours. The whole shelf counts
+  only when it names a book like that.
+- **A jot from a web page** is marked even without a quote: the page's own title goes with it.
+- **Found while checking, not in the review:** words read from a photo in the bubble and added to a
+  note were saved as if you'd typed them. The note is marked now.
+
+Pages at the tablet's real size:
+- **The previews and the screen check draw the Y700 as it is** (711 × 1138 dp, from its own
+  Diagnostics); they drew it 12% too roomy. Every page is now also checked with the tablet upright.
+- **The screen check uses less memory.** Its "fresh process every 15 tests" counted sets of pages, not
+  pages, so they all shared one and went past 5 GB. Each set now has its own.
+- **Notes beside an open note** shows its whole count again. "Notes in a bubble" moved into its ⋮ menu there.
+- **On a phone:** the tuner shows all six strings, the Atlas's "Subdivisions" stays in one piece,
+  and the Library's "Books & documents" isn't cut short.
+
 ## SlothLlama 2.95.9 and SlothLobster 1.46.9 — 2026-12-31
 
 Devices in step (from the outside review, each claim checked in the code first):

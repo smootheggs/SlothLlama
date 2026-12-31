@@ -175,7 +175,8 @@ private fun TunerTab(vm: MusicViewModel) {
                 tuning.strings.forEach { m ->
                     val on = m == near
                     Column(
-                        Modifier.size(width = 64.dp, height = 60.dp).clip(SlothShapes.Field)
+                        // (2.95.10) They share the row when it's narrower than all of them: a phone lost the last string.
+                        Modifier.weight(1f, fill = false).size(width = 64.dp, height = 60.dp).clip(SlothShapes.Field)
                             .background(if (on) P.AccentSoft else Color.Transparent)
                             .border(1.dp, if (on) P.Accent else P.Border, SlothShapes.Field)
                             .clickable(role = Role.Button) { vm.playNote(m) }

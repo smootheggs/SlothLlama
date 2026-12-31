@@ -618,7 +618,9 @@ private fun WorldPanel(
         Triple("Subdivisions", "Pick a country, then quiz its provinces or states", null)
     )
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        quizzes.chunked(columns).forEach { row ->
+        // (2.95.10) Two at most: three on a phone broke "Subdivisions" in the middle.
+        val across = minOf(columns, 2)
+        quizzes.chunked(across).forEach { row ->
             Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 row.forEach { (title, note, kind) ->
                     Column(
@@ -630,7 +632,7 @@ private fun WorldPanel(
                         Text(note, color = P.Muted, fontSize = 13.sp, lineHeight = 18.sp)
                     }
                 }
-                repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
+                repeat(across - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
     }

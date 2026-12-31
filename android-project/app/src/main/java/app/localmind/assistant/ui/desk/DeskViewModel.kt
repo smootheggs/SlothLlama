@@ -647,7 +647,11 @@ class DeskViewModel @Inject constructor(
         "Reviewed. See you next Sunday."
     }
 
-    /** The week's facts for the Trader to talk through (the numbers are the Desk's). */
+    /** (2.95.10) The rule at [key] came with an idea marked as holding outside words, open or closed: its name may be theirs. */
+    private fun outsideRule(key: String): Boolean =
+        book.ideas.value.any { it.outside && it.ruleId.isNotBlank() && MINE + it.ruleId == key }
+
+    /** The week's facts for the Trader to talk through (the numbers are the Desk's). (2.95.10) Marked outside when an idea in it is. */
     fun askAboutWeek(f: WeekFacts, personaId: String = BuiltInPersonas.TRADER.id, prompt: String = WEEK_PROMPT) {
         val text = buildString {
             appendLine("SlothDesk, week of ${DeskPath.week(f.sunday).start} to ${f.sunday}")
@@ -664,7 +668,8 @@ class DeskViewModel @Inject constructor(
         askInbox.post(
             LaunchRequest.Shared(
                 prompt = prompt,
-                document = attachments.textDocument("SlothDesk: the week to ${f.sunday}", text, own = true),
+                document = attachments.textDocument("SlothDesk: the week to ${f.sunday}", text,
+                    own = f.ideas.none { it.outside } && f.rules.none { it.idea?.outside == true || outsideRule(it.key) }),
                 personaId = personaId,
                 send = prompt.isNotBlank()
             )
@@ -1000,7 +1005,7 @@ class DeskViewModel @Inject constructor(
         askInbox.post(
             LaunchRequest.Shared(
                 prompt = prompt,
-                document = attachments.textDocument("SlothDesk: ${rep.label}", text, own = true),
+                document = attachments.textDocument("SlothDesk: ${rep.label}", text, own = !outsideRule(rep.key)),
                 personaId = personaId,
                 send = prompt.isNotBlank()
             )

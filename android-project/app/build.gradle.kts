@@ -28,8 +28,8 @@ android {
         applicationId = "app.localmind.assistant"
         minSdk = 33 // required by the llama.cpp module
         targetSdk = 35
-        versionCode = 259
-        versionName = "2.95.9"
+        versionCode = 260
+        versionName = "2.95.10"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -409,9 +409,11 @@ if (project.hasProperty("devicePreviews")) {
         it.testLogging.exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
         // (2.27.1) Each test starts the whole app on the JVM, and Robolectric keeps a little of every
         // start: 60 in one JVM ran out of Gradle's 512 MB (the last ten upright pages failed with
-        // OutOfMemoryError). More room, and a fresh JVM every 15 tests.
+        // OutOfMemoryError). More room, and (2.95.10) a fresh JVM for every test class. This counts
+        // classes, not tests: at 15, every set of pages shared one JVM, whose pictures (kept outside
+        // the heap) took it past 5 GB with the tablet's two sets in it.
         it.maxHeapSize = "3g"
-        it.forkEvery = 15
+        it.forkEvery = 1
     }
     dependencies {
         testImplementation("org.robolectric:robolectric:4.14.1")

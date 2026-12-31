@@ -88,6 +88,9 @@ data class Idea(
             return if (risk == 0.0) null else kotlin.math.abs(t - e) / risk
         }
 
+    /** (2.95.10) With the Trader's rule card on it; written beside outside text ([outside]), it marks the idea so. */
+    fun withCard(card: String, outside: Boolean): Idea = copy(draftCard = card, outside = this.outside || outside)
+
     /** The idea as plain text, for a chat or a share. */
     fun asText(): String = buildString {
         if (onPath) {

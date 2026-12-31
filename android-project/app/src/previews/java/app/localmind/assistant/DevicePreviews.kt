@@ -134,10 +134,11 @@ class GalaxyS25PlusUpright : DevicePreviews("galaxy-s25plus-upright")
 @Config(sdk = [34], qualifiers = "w891dp-h412dp-land-xxhdpi")
 class GalaxyS25PlusSideways : DevicePreviews("galaxy-s25plus-sideways")
 
-@Config(sdk = [34], qualifiers = "w800dp-h1280dp-port-xhdpi")
+// (2.95.10) As the tablet's own Diagnostics gives it (711 × 1138 dp at 2.25×); it was drawn 12% too roomy.
+@Config(sdk = [34], qualifiers = "w711dp-h1138dp-port-360dpi")
 class LenovoY700Upright : DevicePreviews("lenovo-y700-upright")
 
-@Config(sdk = [34], qualifiers = "w1280dp-h800dp-land-xhdpi")
+@Config(sdk = [34], qualifiers = "w1138dp-h711dp-land-360dpi")
 class LenovoY700Sideways : DevicePreviews("lenovo-y700-sideways")
 
 @Config(sdk = [34], qualifiers = "w870dp-h1393dp-port-xhdpi")

@@ -42,7 +42,7 @@ import org.robolectric.annotation.GraphicsMode
  */
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], qualifiers = "w1280dp-h800dp-land-xhdpi")
+@Config(sdk = [34], qualifiers = "w1138dp-h711dp-land-360dpi")
 class ScreenCheckSidewaysPages(private val screen: String) {
 
     @get:Rule
@@ -69,6 +69,25 @@ class ScreenCheckUprightPages(private val screen: String) {
 
     @Test
     fun opens() = openAndShoot(compose, screen, "upright")
+
+    companion object {
+        @JvmStatic
+        @ParameterizedRobolectricTestRunner.Parameters(name = "{0}")
+        fun screens(): List<Array<Any>> = MainActivity.screenCheckTargets().map { arrayOf<Any>(it) }
+    }
+}
+
+/** (2.95.10) And on the tablet upright: too narrow for two panes, too wide to be a phone. */
+@RunWith(ParameterizedRobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w711dp-h1138dp-port-360dpi")
+class ScreenCheckTabletUprightPages(private val screen: String) {
+
+    @get:Rule
+    val compose = createEmptyComposeRule()
+
+    @Test
+    fun opens() = openAndShoot(compose, screen, "tablet-upright")
 
     companion object {
         @JvmStatic

@@ -2,8 +2,18 @@ package app.localmind.assistant
 
 import app.localmind.assistant.domain.attachments.Attachments
 import app.localmind.assistant.domain.attachments.DocumentText
+import app.localmind.assistant.domain.books.Book
+import app.localmind.assistant.domain.books.Gist
+import app.localmind.assistant.domain.books.GistSource
+import app.localmind.assistant.domain.books.Kinds
+import app.localmind.assistant.domain.books.LibrarianContext
+import app.localmind.assistant.domain.books.Status
 import app.localmind.assistant.domain.inference.UntrustedText
+import app.localmind.assistant.domain.notes.NoteSource
+import app.localmind.assistant.domain.notes.SourceKind
 import app.localmind.assistant.domain.tools.ReplyTools
+import app.localmind.assistant.domain.trading.Idea
+import app.localmind.assistant.domain.write.Jots
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -15,6 +25,57 @@ import org.junit.Test
 class OutsideTextUnitTests {
 
     private fun tags(s: String) = s.map { String(Character.toChars(0xE0000 + it.code)) }.joinToString("")
+
+    @Test
+    fun `2_95_10 - a jot from a web page is outside text, whether or not it quotes it`() {
+        val web = NoteSource(SourceKind.WEB, "A page", url = "https://example.org/a")
+        assertTrue(Jots.outside("", false, web))
+        assertTrue(Jots.outside("", false, web.copy(kind = SourceKind.PHOTO, url = "")))
+        assertFalse(Jots.outside("", false, NoteSource(SourceKind.BOOK, "A book")))
+    }
+
+    @Test
+    fun `2_95_10 - a rule card written beside outside text marks its idea, and the mark stays`() {
+        val idea = Idea("1", 0, "GLD", "long", kind = "rule", thesis = "Gold rises when real yields fall")
+        assertFalse(idea.withCard("Rule: a", outside = false).outside)
+        val marked = idea.withCard("Rule: a", outside = true)
+        assertTrue(marked.outside)
+        // A later draft from a clean chat doesn't take the mark away: the idea has been beside the first.
+        assertTrue(marked.withCard("Rule: b", outside = false).outside)
+        assertEquals("Rule: b", marked.withCard("Rule: b", outside = false).draftCard)
+    }
+
+    @Test
+    fun `2_95_10 - a book's card is outside text when some of its words are`() {
+        val mine = Book("1", title = "Middlemarch", author = "George Eliot", status = Status.READING, verdict = "Slow, then not")
+        fun outside(b: Book, vararg others: Book) = LibrarianContext.bookIsOutside(b, listOf(b) + others)
+        assertFalse(outside(mine))
+        assertFalse(outside(mine.copy(gist = Gist("Mine", source = GistSource.YOU))))
+        assertFalse(outside(mine.copy(gist = Gist("Known", source = GistSource.GENERAL))))
+        assertTrue(outside(mine.copy(source = "https://example.org/book")))
+        assertTrue(outside(mine.copy(file = "content://a")))
+        assertTrue(outside(mine.copy(quotes = listOf("A passage"))))
+        assertTrue(outside(mine.copy(gist = Gist("Read", source = GistSource.TEXT))))
+        assertTrue(outside(mine.copy(gist = Gist("Beside a page", source = GistSource.GENERAL, outside = true))))
+        // Named beside it: another by the same author, brought by the Lobster.
+        val brought = Book("2", title = "Silas Marner", author = "George Eliot", source = "https://example.org/silas")
+        assertTrue(LibrarianContext.forBook(mine, listOf(mine, brought)).contains("Silas Marner"))
+        assertTrue(outside(mine, brought))
+    }
+
+    @Test
+    fun `2_95_10 - the shelf is outside text only when it names a book that came from outside`() {
+        val today = java.time.LocalDate.of(2026, 12, 31)
+        val mine = Book("1", title = "Middlemarch", author = "George Eliot", status = Status.READING)
+        val paper = Book("2", kind = Kinds.PAPER, title = "A paper", source = "https://example.org/p")
+        assertFalse(LibrarianContext.shelfIsOutside(listOf(mine), today))
+        // An unread paper isn't in what the Librarian is given; a finished one is.
+        assertFalse(LibrarianContext.forShelf(listOf(mine, paper), today).contains("A paper"))
+        assertFalse(LibrarianContext.shelfIsOutside(listOf(mine, paper), today))
+        val read = paper.copy(status = Status.READ, finished = "2026-12-30")
+        assertTrue(LibrarianContext.forShelf(listOf(mine, read), today).contains("A paper"))
+        assertTrue(LibrarianContext.shelfIsOutside(listOf(mine, read), today))
+    }
 
     @Test
     fun `2_58 - notes keep the mark of outside text, through edits and syncs`() {
