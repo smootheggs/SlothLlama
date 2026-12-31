@@ -60,7 +60,7 @@ How a finding is handled:
 |---|---|
 | Lint never ran (its checks crashed on the lint version) | **Fixed 2.92.2** (`android.experimental.lint.version`); its first real error **fixed 2.93.1**. |
 | Lint (now a release gate) failed on a plugin download, with no retry | **Fixed 2.95.8.** Build, unit tests and lint in both apps run through `gradle-check.sh` (retries only for downloads; a lint finding or failed test counts at once). |
-| The screen check failed on Maven Central's 429 for Robolectric's jars (three tries) | **Fixed 2.95.7.** Those two jars come from Google Cloud's Maven Central mirror, still checked against the pinned SHA-256. |
+| The screen check failed on Maven Central's 429 for Robolectric's jars (three tries) | **Fixed 2.95.7.** Those two jars come from Google Cloud's Maven Central mirror, still checked against the pinned SHA-256; the Lobster's build too in **1.46.8** (it has its own settings). |
 | A Lobster test (`LaterTests`) failing since 1.26, unseen while the Lobster's tests didn't block | **Fixed 1.46.7.** The test, not the app: it gave an outlet without its article. |
 | `apply-patches.sh` missed patches whose long title is wrapped in the file | **Fixed 2.95.5.** Titles come from `git mailinfo`. Tests now use real wrapped and encoded titles. |
 | Notes' sidebar waited for a wider page than a tablet held sideways gives | **Fixed 2.95.2.** Device previews are to be redrawn at the sizes Diagnostics reports (2.95.3). |

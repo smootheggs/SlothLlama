@@ -223,6 +223,9 @@ New in 1.3:
   the two apps' letters, sizes and spacing match on every phone. Before, each phone drew the
   Lobster in its own font, with Material's letter spacing. Small print is 13 (it was 12); pills,
   buttons and chips are round.
+- (1.46.8) **Robolectric's jars from a mirror**: `settings.gradle.kts` puts
+  `maven-central.storage-download.googleapis.com/maven2` before `mavenCentral()`, for
+  `org.robolectric:android-all-instrumented` only (the pinned SHA-256 is still checked).
 - (1.46.7) **`LaterTests`** builds candidates as 1.26 keeps them (`others` with each outlet's
   article), so its check that the top pool keeps every outlet can pass.
 - (1.46.6) **Mailbox reads stop at the limit**: `Mailbox.read` counts what it reads and gives up past

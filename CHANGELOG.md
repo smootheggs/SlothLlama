@@ -4,6 +4,12 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLobster 1.46.8 — 2026-12-31
+
+- **The Lobster's screen check gets Robolectric's jars from the mirror too.** It has its own build
+  settings, and 2.95.7 changed only SlothLlama's, so its screen check still met Maven Central's 429.
+  It now uses the same mirror for the same two jars, still checked against their pinned SHA-256.
+
 ## SlothLlama 2.95.8 — 2026-12-31
 
 - **A refused download no longer fails a build, the tests or lint on the first try.** Lint failed
