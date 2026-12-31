@@ -75,6 +75,13 @@ object Diagnostics {
             appendLine("Processor: ${Build.SUPPORTED_ABIS.joinToString()}")
             appendLine("Memory: ${gb(memory.availMem)} free of ${gb(memory.totalMem)}")
             appendLine("Storage: ${gb(context.filesDir.usableSpace)} free")
+            // (2.95.3) The screen as the app is laid out on it (display size included), so the
+            // device previews can be drawn at the sizes you really use.
+            val c = context.resources.configuration
+            appendLine(
+                "Screen: ${c.screenWidthDp} × ${c.screenHeightDp} dp as held now, smallest ${c.smallestScreenWidthDp} dp, " +
+                    String.format(java.util.Locale.ROOT, "%.2f", context.resources.displayMetrics.density) + "× density"
+            )
             extra.forEach { (k, v) -> appendLine("$k: $v") }
             appendLine("Report made: ${stamp(System.currentTimeMillis())}")
             appendLine()

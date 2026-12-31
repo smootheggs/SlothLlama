@@ -19,8 +19,10 @@ on:
     inputs:
       # (2.27) The way out if the screen check itself is ever wrong: run the workflow by hand from
       # the Actions tab with this ticked, and a signed build is released even if a page failed.
+      # (2.95.3) Lint too: it blocks a release now, and a lint upgrade could misfire as the screen
+      # check once did. The unit tests have no way round: fix them, or put back what broke them.
       release_without_screen_check:
-        description: "Release even if the screen check fails"
+        description: "Release even if the screen check or lint fails"
         type: boolean
         default: false
       # (2.38) Also build llama.cpp's Vulkan backend, to try it on a Mali GPU (the Tab S11 Ultra).
@@ -295,12 +297,12 @@ jobs:
             exit 1
           fi
 
-  # Android lint, as a report to read (the lint-report artifact). It runs beside the build and never
-  # holds up the APK or a release: what it finds is fixed in later changes, on purpose.
+  # Android lint (the lint-report artifact). (2.95.3) Its errors hold up a release, as the tests
+  # do; its warnings are a report to read and never do. It runs beside the build, so the APK is
+  # still built for trying.
   lint:
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    continue-on-error: true
     steps:
       - name: Check out code (with the pinned llama.cpp submodule)
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
@@ -540,12 +542,14 @@ jobs:
   # the unsigned APK, checks again that it's SlothLlama and can't go online, and signs it with the
   # SDK's own apksigner. (2.48) It also runs one small stdlib-only script, apk_check.py, in a step
   # of its own that holds no secrets, before the key is ever read.
+  # (2.95.3) The tests must pass: listing them in needs wasn't enough, since always() runs this job
+  # whatever they did, and only the build and the screen check were looked at.
   sign:
-    needs: [build, screens, tests]
+    needs: [build, screens, tests, lint]
     if: >-
-      always() && needs.build.result == 'success' &&
+      always() && needs.build.result == 'success' && needs.tests.result == 'success' &&
       github.ref == 'refs/heads/sloth-terminal' &&
-      (needs.screens.result == 'success' || (github.event_name == 'workflow_dispatch' && inputs.release_without_screen_check))
+      ((needs.screens.result == 'success' && needs.lint.result == 'success') || (github.event_name == 'workflow_dispatch' && inputs.release_without_screen_check))
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment: release

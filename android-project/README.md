@@ -945,6 +945,16 @@ Each test starts the whole app, so these tests run with 3 GB and a fresh JVM eve
   slip). Prices come from the Lobster (a Prices order, once or every day; ETFs need a free Tiingo
   key in the Lobster) or a prices file from Colab. "Ask about this" attaches a report to a chat,
   which explains it; the numbers are always worked out in code. Nothing connects to a broker.
+- (2.95.3) **Applying patches** (`scripts/apply-patches.sh`, at the repo's root): new
+  `NNNN-SlothLlama-*.patch` files from `~/storage/downloads` (or a folder given), matched to
+  `origin/sloth-terminal` by commit title, are applied with `git am --3way` onto
+  `try/<first>-<last>` and pushed. A missing number stops it before anything is applied, and a
+  failure aborts the `am`, deletes the branch and returns you to where you were. `--land`
+  fast-forwards `sloth-terminal` to the try branch, pushes it and deletes the try branch. Pushes
+  to any branch run CI; only `sloth-terminal` is signed and released. `sign` requires `build`,
+  `tests`, `screens` and `lint` to succeed (the last two can be overridden by hand). Outside
+  findings are tracked in `docs/AUDIT.md`. Diagnostics reports `screenWidthDp`,
+  `screenHeightDp`, `smallestScreenWidthDp` and density.
 - (2.95.1) **Write fixes**: `WriterEditor`'s `onChange` returns whether `WritingViewModel.edit`
   took the change; a refused one leaves the field's value as it was (the controlled-field way to
   filter input), so the editor can't show text the document doesn't hold. Documents' notes are

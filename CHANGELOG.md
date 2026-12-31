@@ -4,6 +4,23 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 2.95.3 — 2026-12-31
+
+The way changes arrive, made safer (the first part of 3.0's groundwork):
+- **One command applies the patches**: `scripts/apply-patches.sh` takes the new ones from your
+  downloads, in number order, onto a try branch, and pushes it. CI builds and tests it there.
+  Then `scripts/apply-patches.sh --land` moves `sloth-terminal` to it, fast-forward only. It
+  skips patches already in, uses the newest of a file downloaded twice, and stops with a plain
+  message if one is missing or doesn't apply, putting everything back as it was.
+- **Failed tests now stop a release.** 2.92.0 said they did. The sign job listed them, but it
+  runs "always" and looked only at the build and the screen check, so a release could be signed
+  with tests failing. That was my mistake. Lint's errors now stop a release too (its warnings
+  don't). The hand-run override covers lint as well as the screen check, never the tests.
+- **Every outside finding has a status** in `android-project/docs/AUDIT.md`: fixed (and in which
+  version), not a bug (and why), or open.
+- **Diagnostics shows the screen's size in dp** as the app sees it (your display size setting
+  included), so the device previews can be drawn at the sizes you really use.
+
 ## SlothLlama 2.95.2 — 2026-12-30
 
 - **Notes' sidebar shows on a tablet held sideways**, as in the mockup: notebooks, smart folders

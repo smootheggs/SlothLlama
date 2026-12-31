@@ -1,0 +1,63 @@
+# Outside reviews: every finding and what became of it
+
+Each finding from an outside review, checked against the code before anything was changed.
+**Fixed** names the version. **Not a bug** says why. **Open** means it hasn't been checked or fixed yet.
+New reviews are added at the top. Keep a finding's own words short, and point at the code as it is now.
+
+How a finding is handled:
+1. Read the exact lines it names, at the current commit (line numbers drift daily).
+2. Confirm it in the code, or reproduce it. Re-rate its severity if needed: P0 is for silent,
+   remotely triggerable or data-losing defects.
+3. Fix the root cause with a test where one can be written, and note the version here.
+
+## Antigravity, 2026-12-30 (SlothLlama 2.90.0)
+
+### P0 as reported
+
+| Finding | Status |
+|---|---|
+| `androidx.hilt:hilt-compiler` missing from KSP, so the four `@HiltWorker`s break | **Not a bug.** `app/build.gradle.kts` already has `ksp(libs.androidx.hilt.compiler)`. |
+| `PdfRenderer.close()` races page renders | **Fixed 2.92.0.** Close waits on the render lock, off the main thread. Re-rated P1. |
+| Text from Ask (selection) and short Share enters chats untainted and uncleaned | **Fixed 2.92.0.** It comes as a document marked not yours. Re-rated P1: you choose to share it and see it first. |
+| Shared text over 10,000 characters saved to Notes loses its outside mark | **Fixed 2.92.0.** |
+| LiteRT / MediaPipe prompts don't defuse control tokens | **Fixed 2.92.0.** `ChatTemplate.render` defuses known markers in every turn (`ChatTemplateDefuseUnitTests`). |
+| Unit tests, shared-look and regex checks don't block signing | **Fixed 2.95.3.** 2.92.0 removed `continue-on-error` and listed `tests` in `sign.needs`, but `sign`'s `if:` begins with `always()` and checked only `build` and `screens`, so failed tests still let a release be signed. It now requires `tests` (and `lint`) to succeed. |
+
+### P1
+
+| Finding | Status |
+|---|---|
+| Native `append_to_reply` keeps raw tool output in `assistant_ss` | **Fixed 2.92.0.** Written through `defuse_special`. |
+| `NewStringUTF` given 4-byte UTF-8 (a CheckJNI crash); 32-bit overflow in `processUserPromptWithImage` | **Open** |
+| `probeVulkan` / `probeGpu` outside `switchMutex`; prefill can't be aborted | **Open** |
+| More taint leaks: `offerRuleCard`, `BooksViewModel` `own = true`, `QuickNoteViewModel.jot` | **Open** |
+| EPUB read whole before the size check (a zip bomb) | **Fixed 2.92.0.** Read within `MAX_TOTAL_BYTES`, at most 10,000 entries. |
+| `GgufCheck` 64-bit offset overflow; meaning and projector models skip `GgufCheck` | **Open** |
+| Unbounded reads in backup restore, the mailbox and `PaperFiles` | **Open** |
+| Sync: tombstone bounds and clock skew, `peer.seq` advancing past a failed `apply`, `seen` marked early, delete-before-write in `putSync` | **Open** |
+| Writer: editor shows an edit refused at 2 MB | **Fixed 2.95.1.** `onChange` reports refusal, and the field keeps what it had. |
+| Writer: `synopsisSave` not flushed, and cancelled by another document's notes | **Fixed 2.95.1.** Notes are kept per document and written by `flush()` through `WritingStore.updateLater`. |
+| Writer: UTF-8 bytes made on every key | **Fixed 2.95.1.** `DocSize.fits` counts without allocating (`DocSizeUnitTests`). |
+| `PdfPage` flashes white while zooming | **Fixed 2.92.0.** |
+| Write focus mode's invisible exit; folder actions behind long-press only | **Open** |
+| Notepad: `setShape` keeps the previous tool's colour; full screen on a phone drops the marker; `ToolPicker` and `PenPalette` don't scroll; removing a preset has no undo | **Open** |
+| `release` without R8; `trial` signed with the production key; `apk_check.py` defaults to report mode | **Open.** R8 is planned for 2.99. The shared trial key is deliberate for now. |
+| `ToolsPane` runs heavy maths during composition | **Open** |
+
+### P2
+
+| Finding | Status |
+|---|---|
+| `InkSurface` keeps `panBefore` through a pinch | **Fixed 2.92.0.** |
+| `skeleton_of` switch order, dead `benchModel`, `vulkanReplyDone` count, stale `.ink.sync`, unbounded `KEY_DONE`, `save_state` fsync | **Open** |
+| Design ratchet blind spots (multi-argument corners, `Color.White` / `Color.Black` outside the theme), ad-hoc breakpoints, duplicate snackbars, the Desk polling while stopped | **Open** |
+| Repository hygiene: stale root web prototype, uncached stroke data, no Gradle verification metadata, unused dependencies | **Open** |
+
+## Found here, not by a review
+
+| Finding | Status |
+|---|---|
+| Lint never ran (its checks crashed on the lint version) | **Fixed 2.92.2** (`android.experimental.lint.version`); its first real error **fixed 2.93.1**. |
+| Notes' sidebar waited for a wider page than a tablet held sideways gives | **Fixed 2.95.2.** Device previews are to be redrawn at the sizes Diagnostics reports (2.95.3). |
+
+SlothLynx's findings from the same review are tracked in its own repo.

@@ -299,6 +299,8 @@ favourites, the day's Chinese), Today and your pins on the right.
     land in Papers with their cards filled in. "Papers" here are research papers; "the paper" on
     its own is still the Sloth Express.
 - **Later**: the read-it-later shelf, read in the **Reader**.
+- **Try branch** (Llama 2.95.3): `try/NNNN-MMMM`, where new patches are applied and checked by CI
+  before `sloth-terminal` moves to them ("landing").
 - **Your notes on a paper** (Llama 2.94): writing on a PDF's pages with ✎, kept beside the PDF
   (which is never changed), shown on its pages as you read. Say "write on the page", "your
   notes on this paper"; avoid "annotations" and "markup" in the app. (Llama 2.95) A **copy with
