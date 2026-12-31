@@ -82,7 +82,11 @@ object ToolRouter {
             .joinToString(" ")
     }
 
-    fun route(message: String, now: ZonedDateTime): List<ToolRequest> {
+    /**
+     * [previous] (2.96.1): what you said before this in the chat, so a date sent in answer to "how
+     * many days until my birthday?" is worked out here too, not guessed by the model.
+     */
+    fun route(message: String, now: ZonedDateTime, previous: String? = null): List<ToolRequest> {
         val text = message.trim()
         if (text.isEmpty()) return emptyList()
         val lower = text.lowercase(Locale.ROOT).replace('’', '\'')
@@ -100,6 +104,8 @@ object ToolRouter {
         // Actions first: they're commands, and their numbers aren't sums.
         val action = lobster(lower, text) ?: memory(lower, text) ?: timer(lower, text) ?: alarm(lower, text) ?: note(lower, text)
         if (action != null) return listOf(action)
+        previous?.let { TimeTools.findAnswered(it, text, now) }
+            ?.let { return listOf(ToolRequest.Computed(ToolResult(ToolNames.DATES, it.label, it.text))) }
 
         library(lower, text)?.let { out += it }
         calendar(lower, now.toLocalDate())?.let { out += it }

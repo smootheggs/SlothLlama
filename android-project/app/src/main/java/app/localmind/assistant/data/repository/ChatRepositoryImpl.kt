@@ -81,6 +81,24 @@ class ChatRepositoryImpl @Inject constructor(
         engine.loadModel(personaModels.fileFor(personaId) ?: DEFAULT_MODEL_ID)
     }
 
+    override suspend fun readAhead(conversationId: String?, personaId: String) = withContext(Dispatchers.IO) {
+        val now = System.currentTimeMillis()
+        // A chat that isn't in the list yet reads as an empty one with this persona.
+        val conversation = conversationId?.let { dao.getConversationById(it) } ?: ConversationEntity(
+            id = "", title = "", personaId = personaId, modelId = DEFAULT_MODEL_ID, rollingSummary = null,
+            parentConversationId = null, isArchived = false, createdAt = now, updatedAt = now
+        )
+        if (ChatBusy.replying.value) return@withContext
+        val request = requestFor(conversation, content = "", before = emptySet()).first
+        // Work in the background steps aside for this as it does for a reply.
+        ChatBusy.beginTidy()
+        try {
+            engine.readAhead(request)
+        } finally {
+            ChatBusy.endTidy()
+        }
+    }
+
     override fun observeConversations(): Flow<List<Conversation>> =
         dao.observeActiveConversations().map { list ->
             list.map { it.toDomain() }
@@ -208,6 +226,67 @@ class ChatRepositoryImpl @Inject constructor(
     }.flowOn(Dispatchers.IO)
 
     /**
+     * What the model reads for a reply to [content] in [conversation], and whether older messages were
+     * folded into a summary since the last one. [before]: this exchange's own messages, not history.
+     */
+    private suspend fun requestFor(conversation: ConversationEntity, content: String, before: Set<String>): Pair<GenerationRequest, Boolean> {
+        val completed = dao.getMessagesForConversation(conversation.id)
+            // The new user message goes in <user_request>, so leave it out of the history.
+            .filter { it.id !in before && it.status == MessageStatus.COMPLETE.name }
+        val existingMessages = completed.map { PromptTurn(role = it.role, content = it.content) }
+        // (2.33) A long chat's oldest messages may be folded into a summary: the reply gets the
+        // summary and the messages after it. A summary whose messages have since changed is left out.
+        val folded = Compaction.split(
+            conversation.rollingSummary,
+            completed.filter { it.role == MessageRole.USER.name || it.role == MessageRole.ASSISTANT.name }
+                .map { Compaction.Turn(it.role, it.content, it.createdAt, it.updatedAt, 0) }
+        ).summary
+        val historyForReply = if (folded == null) existingMessages
+            else completed.filter { it.createdAt > folded.through }.map { PromptTurn(role = it.role, content = it.content) }
+        // The first reply after a fold says so, once.
+        val newlyFolded = folded != null &&
+            completed.none { it.role == MessageRole.ASSISTANT.name && it.createdAt > folded.made }
+
+        val persona = personaRepository.byId(conversation.personaId)
+        val replyTools = assistantSettings.replyTools.value && toolRunner.enabledFor(persona)
+        // (2.24) Short, Normal or Detailed, chosen for this chat.
+        val length = replyLengths.get(conversation.id)
+        return GenerationRequest(
+            conversationId = conversation.id,
+            // The persona's own model if it has one, otherwise the default model.
+            modelId = personaModels.fileFor(persona.id) ?: conversation.modelId,
+            // Chinese tutors get their character / romanization rules from Settings → Chinese.
+            // Tutors get the learner's level, a reply format for it, and (Chinese) the character rules.
+            personaSystemInstruction = TutorRules.systemInstructionFor(persona, chineseStyle.style.value, tutorLevels.levels.value),
+            // (2.96.1) After all that stays the same, so what's been read of that is kept from day to day.
+            changingInstruction = listOfNotNull(
+                app.localmind.assistant.domain.chat.ReplyLengthRules.instruction(length),
+                // (2.25) Every persona knows what day it is.
+                app.localmind.assistant.domain.chat.AssistantContext.dateLine(java.time.LocalDate.now(), java.time.ZoneId.systemDefault())
+            ).joinToString("\n\n"),
+            conversationSummary = folded?.text,
+            recentMessages = historyForReply,
+            retrievedPassages = emptyList(),
+            // What the user asked SlothLlama to remember (Settings → Memory), when memory is on.
+            userMemories = runCatching { memory.forPrompt(content.trim()) }.getOrDefault(emptyList()),
+            userPrompt = content.trim(),
+            temperature = persona.temperature,
+            // The engine keeps it within a third of the loaded context.
+            maxOutputTokens = app.localmind.assistant.domain.chat.ReplyLengthRules.maxTokens(length, persona.maxOutputTokens, 0),
+            // (2.34) The persona's own choice, else Settings → Thinking.
+            allowThinking = personaThinking.thinks(persona.id, assistantSettings.thinking.value),
+            // (2.32) Any document in the chat, this message included, that isn't the user's own.
+            outsideText = app.localmind.assistant.domain.attachments.Attachments.hasOutsideText(content) ||
+                existingMessages.any { app.localmind.assistant.domain.attachments.Attachments.hasOutsideText(it.content) },
+            speechLanguage = persona.speech,
+            // The Trader's and the Librarian's cards keep their lines (1.63), and (1.65) the
+            // model may look things up as it answers where the tools are on for this persona.
+            shape = CardShapes.forPersona(persona.id, tools = replyTools),
+            replyTools = replyTools
+        ) to newlyFolded
+    }
+
+    /**
      * (2.25) Writes a reply to [userEntity] (already in the chat): a new message, streamed. Used by
      * Send and by Try again, which keeps the earlier reply as a version.
      */
@@ -238,60 +317,8 @@ class ChatRepositoryImpl @Inject constructor(
         dao.insertMessage(assistantPlaceholder)
         emit(assistantPlaceholder.toDomain())
 
-        // 4. Retrieve conversation history for context assembly
-        val completed = dao.getMessagesForConversation(conversation.id)
-            // The new user message goes in <user_request>, so leave it out of the history.
-            .filter { it.id != assistantMsgId && it.id != userMsgId && it.status == MessageStatus.COMPLETE.name }
-        val existingMessages = completed.map { PromptTurn(role = it.role, content = it.content) }
-        // (2.33) A long chat's oldest messages may be folded into a summary: the reply gets the
-        // summary and the messages after it. A summary whose messages have since changed is left out.
-        val folded = Compaction.split(
-            conversation.rollingSummary,
-            completed.filter { it.role == MessageRole.USER.name || it.role == MessageRole.ASSISTANT.name }
-                .map { Compaction.Turn(it.role, it.content, it.createdAt, it.updatedAt, 0) }
-        ).summary
-        val historyForReply = if (folded == null) existingMessages
-            else completed.filter { it.createdAt > folded.through }.map { PromptTurn(role = it.role, content = it.content) }
-        // The first reply after a fold says so, once.
-        val newlyFolded = folded != null &&
-            completed.none { it.role == MessageRole.ASSISTANT.name && it.createdAt > folded.made }
-
-        val persona = personaRepository.byId(conversation.personaId)
-        val replyTools = assistantSettings.replyTools.value && toolRunner.enabledFor(persona)
-        // (2.24) Short, Normal or Detailed, chosen for this chat.
-        val length = replyLengths.get(conversation.id)
-        val request = GenerationRequest(
-            conversationId = conversation.id,
-            // The persona's own model if it has one, otherwise the default model.
-            modelId = personaModels.fileFor(persona.id) ?: conversation.modelId,
-            // Chinese tutors get their character / romanization rules from Settings → Chinese.
-            // Tutors get the learner's level, a reply format for it, and (Chinese) the character rules.
-            personaSystemInstruction = listOfNotNull(
-                TutorRules.systemInstructionFor(persona, chineseStyle.style.value, tutorLevels.levels.value),
-                app.localmind.assistant.domain.chat.ReplyLengthRules.instruction(length),
-                // (2.25) Every persona knows what day it is.
-                app.localmind.assistant.domain.chat.AssistantContext.dateLine(java.time.LocalDate.now(), java.time.ZoneId.systemDefault())
-            ).joinToString("\n\n"),
-            conversationSummary = folded?.text,
-            recentMessages = historyForReply,
-            retrievedPassages = emptyList(),
-            // What the user asked SlothLlama to remember (Settings → Memory), when memory is on.
-            userMemories = runCatching { memory.forPrompt(content.trim()) }.getOrDefault(emptyList()),
-            userPrompt = content.trim(),
-            temperature = persona.temperature,
-            // The engine keeps it within a third of the loaded context.
-            maxOutputTokens = app.localmind.assistant.domain.chat.ReplyLengthRules.maxTokens(length, persona.maxOutputTokens, 0),
-            // (2.34) The persona's own choice, else Settings → Thinking.
-            allowThinking = personaThinking.thinks(persona.id, assistantSettings.thinking.value),
-            // (2.32) Any document in the chat, this message included, that isn't the user's own.
-            outsideText = app.localmind.assistant.domain.attachments.Attachments.hasOutsideText(content) ||
-                existingMessages.any { app.localmind.assistant.domain.attachments.Attachments.hasOutsideText(it.content) },
-            speechLanguage = persona.speech,
-            // The Trader's and the Librarian's cards keep their lines (1.63), and (1.65) the
-            // model may look things up as it answers where the tools are on for this persona.
-            shape = CardShapes.forPersona(persona.id, tools = replyTools),
-            replyTools = replyTools
-        )
+        // 4. What the model reads: the instructions, the chat so far and this message
+        val (request, newlyFolded) = requestFor(conversation, content, before = setOf(assistantMsgId, userMsgId))
 
         // 5. Update assistant status to STREAMING
         dao.updateMessageContentAndStatus(
@@ -328,6 +355,9 @@ class ChatRepositoryImpl @Inject constructor(
                 }
 
                 is GenerationEvent.TokenDelta -> {
+                    if (textAccumulator.isEmpty()) {
+                        app.localmind.assistant.domain.chat.ReplyTimes.firstWord(assistantMsgId, System.currentTimeMillis() - now)
+                    }
                     textAccumulator.append(event.textDelta)
                     lastTokenCount++
                     val currentText = withTools(textAccumulator.toString())
@@ -462,7 +492,7 @@ class ChatRepositoryImpl @Inject constructor(
         }
         // (2.33) Once the reply is in, fold the oldest messages if the history is getting full.
         (engine.runtimeState.value as? app.localmind.assistant.domain.inference.EngineRuntimeState.Ready)?.let { ready ->
-            val room = ready.maxTokens * 2 / 3 - Compaction.estimate(request.personaSystemInstruction) - TOOLS_AND_MEMORY_TOKENS
+            val room = ready.maxTokens * 2 / 3 - Compaction.estimate(request.personaSystemInstruction + request.changingInstruction) - TOOLS_AND_MEMORY_TOKENS
             compactor.afterReply(conversation.id, room)
         }
     }

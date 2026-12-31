@@ -365,6 +365,7 @@ private fun ReplyFooter(message: ChatMessage, isLatest: Boolean) {
         )
     }
     val stats = buildList {
+        app.localmind.assistant.domain.chat.ReplyTimes.label(message.id)?.let { add(it) }
         message.generationSpeedTps?.takeIf { it > 0f }?.let { add("%.1f tokens/s".format(it)) }
         if (message.promptTokens > 0) {
             add(

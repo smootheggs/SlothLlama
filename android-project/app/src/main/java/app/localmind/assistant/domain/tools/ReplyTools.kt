@@ -196,7 +196,10 @@ tws ::= " "?
         append("<tool>{\"name\": \"…\", \"args\": {…}}</tool> and stop. The app writes the answer after it as ")
         append("<result>…</result>, and you carry on. Use a lookup only when you need it, at most $MAX_CALLS in one reply. Lookups: ")
         append("dictionary {\"word\"} (Chinese words only: Pinyin and meanings); calculate {\"expression\"}; ")
-        append("convert {\"amount\", \"from\", \"to\"} (units); date {} (today's date and time); ")
+        append("convert {\"amount\", \"from\", \"to\"} (units); date {\"from\", \"to\"} (empty: today's date and time; ")
+        // (2.96.1) Small models can't count days; the tablet can.
+        append("with days written YYYY-MM-DD: the exact days from one to the other, from today when only \"to\" is given, ")
+        append("and when a birthday next comes round; never count days yourself); ")
         append("library {\"query\"} (the user's own books and documents); notes {\"query\"} (the user's notes); ")
         append("flashcards {\"query\"} (the user's flashcards: with an empty query, how many are due and the due cards; otherwise the cards that match). ")
         if (calendar) append("calendar {\"from\", \"days\"} (the user's calendar: from is today, tomorrow or YYYY-MM-DD; days 1 to $MAX_CALENDAR_DAYS). ")

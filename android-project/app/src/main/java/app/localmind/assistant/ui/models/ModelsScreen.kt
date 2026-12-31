@@ -405,7 +405,7 @@ private fun GpuCard(
             val model = file.removeSuffix(GpuSettings.VISION_SUFFIX)
             Text(
                 if (photos) "SlothLlama closed while $model was reading a photo on the GPU, so its photos use the CPU now."
-                else "SlothLlama closed while $model was starting on the GPU, so it uses the CPU now.",
+                else "SlothLlama closed while $model was starting on the GPU, so it uses the CPU now, which is usually much slower.",
                 color = P.Warning, fontSize = 13.sp, lineHeight = 18.sp
             )
             TextButton(

@@ -371,6 +371,40 @@ class LlamaCppInferenceEngine @Inject constructor(
         runCatching { LlamaNative.stop(false) }
     }
 
+    /**
+     * (2.96.1) Reads the instructions and earlier messages a reply to [request] starts from. Nothing
+     * happens when they're already in the model's memory. On a GPU that hasn't yet written its first
+     * reply it's guarded against a driver crash as that reply is. The caller has called [begin].
+     */
+    suspend fun readAhead(request: GenerationRequest) = withContext(nativeThread) {
+        val file = loadedFile
+        if (file == null || cancelRequested || replying) return@withContext
+        val thinks = request.allowThinking && LlamaNative.supportsThinking()
+        LlamaNative.setThinking(thinks)
+        val chat = chatFor(request, thinks, hasPhoto = false)
+        if (nativeChat == chat.history) return@withContext
+        nativeChat = null
+        val guarded = gpuAttemptOpen || (loadedOnGpu && loadedWantsGpu == GpuSettings.VULKAN && gpu.vulkanGuarded(file.name))
+        if (guarded) gpu.beginAttempt(file.name)
+        val rc = try {
+            readChat(chat)
+        } finally {
+            if (guarded) gpu.endAttempt()
+        }
+        // Not to be mistaken for a chat already read when it was stopped or didn't fit: the reply says so itself.
+        if (rc == 0) nativeChat = chat.history
+    }
+
+    /** Has native code hold [chat]'s instructions and earlier messages, telling it which part to keep for next time. */
+    private fun readChat(chat: NativeChat): Int {
+        // Only the app's own words are kept, and only where a request says what changes (chats do).
+        LlamaNative.setStart(if (chat.effective.changingInstruction.isBlank()) "" else chat.effective.personaSystemInstruction.trim())
+        return LlamaNative.loadConversation(
+            chat.history.map { it.first }.toTypedArray(),
+            chat.history.map { it.second }.toTypedArray()
+        )
+    }
+
     /** A reply to [request] from the loaded model. The caller has called [begin]. */
     fun generate(request: GenerationRequest): Flow<GenerationEvent> = flow {
         val startTime = SystemClock.elapsedRealtime()
@@ -400,7 +434,8 @@ class LlamaCppInferenceEngine @Inject constructor(
         // A photo in this message (only the first counts) takes several hundred positions.
         val photo = Attachments.photosIn(request.userPrompt).firstOrNull()
 
-        val (effective, plan, desiredChat, userText) = chatFor(request, thinks, photo != null)
+        val chat = chatFor(request, thinks, photo != null)
+        val (effective, plan, desiredChat, userText) = chat
         emit(GenerationEvent.Started(request.modelId, plan.estimatedTokenCount))
 
         val projector = if (photo != null) library.projectorFor(file) else null
@@ -473,10 +508,7 @@ class LlamaCppInferenceEngine @Inject constructor(
                 }
             }
             if (nativeChat != desiredChat) {
-                val rc = LlamaNative.loadConversation(
-                    desiredChat.map { it.first }.toTypedArray(),
-                    desiredChat.map { it.second }.toTypedArray()
-                )
+                val rc = readChat(chat)
                 if (rc == LlamaNative.STOPPED) {
                     nativeChat = null
                     emit(GenerationEvent.Canceled(""))
@@ -561,6 +593,7 @@ class LlamaCppInferenceEngine @Inject constructor(
                         wrote = true
                         firstTokenAt = SystemClock.elapsedRealtime()
                         // The GPU has now read a real prompt and written a token: it works with this model.
+                        if (gpuAttemptOpen) gpu.worked(file.name)
                         gpuAttemptOpen = false
                     }
                     val visible = filter.push(piece)

@@ -16,6 +16,13 @@ interface ChatRepository {
     /** Loads the model [personaId] runs on (its own, or the default) ahead of the first message. */
     suspend fun warmUpForPersona(personaId: String)
 
+    /**
+     * (2.96.1) Has the model read what the next reply in this chat starts from (the persona's
+     * instructions, and the messages so far) before you send, so the reply starts sooner. Costs
+     * nothing when it's been read already. [conversationId] null: a new chat with [personaId].
+     */
+    suspend fun readAhead(conversationId: String?, personaId: String)
+
     /** Ids of chats whose title or messages contain [query] (case-insensitive for Latin text). */
     suspend fun searchConversationIds(query: String): Set<String>
 

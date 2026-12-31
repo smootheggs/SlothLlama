@@ -120,6 +120,13 @@ object LlamaNative {
     external fun usesModelTemplate(): Boolean
 
     /**
+     * (2.96.1) The beginning of the next chats' system prompt that stays the same from chat to chat
+     * and day to day ("" when that isn't known). It's kept as a saved start the first time
+     * [loadConversation] reads it, so nothing in it may be private: no memories, no messages.
+     */
+    external fun setStart(start: String)
+
+    /**
      * Sets the chat to [roles]/[contents] ("system" | "user" | "assistant"), keeping what the cache
      * already holds of it. 0 = ok, 1 = too long for the context, 2 = decode failed, [STOPPED].
      */

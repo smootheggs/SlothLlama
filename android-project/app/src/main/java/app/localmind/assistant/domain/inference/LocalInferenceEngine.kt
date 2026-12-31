@@ -16,6 +16,12 @@ interface LocalInferenceEngine {
     suspend fun loadModel(modelId: String): Result<Unit>
     suspend fun unloadModel()
     fun generate(request: GenerationRequest): Flow<GenerationEvent>
+    /**
+     * (2.96.1) Reads what a reply to [request] starts with (the instructions and the messages so far;
+     * its own message isn't used) before there's anything to answer, so the reply needn't wait for it.
+     * Steps aside for a reply about something else. Engines that can't do this do nothing.
+     */
+    suspend fun readAhead(request: GenerationRequest) {}
     suspend fun cancelGeneration()
     fun capabilities(): EngineCapabilities
 }
@@ -102,6 +108,12 @@ data class GenerationRequest(
     val conversationId: String,
     val modelId: String,
     val personaSystemInstruction: String,
+    /**
+     * (2.96.1) Instructions that change from day to day or chat to chat (the date, the reply's length).
+     * They come after everything that stays the same, so what the model has read of that can be kept:
+     * with the date in the middle, all of it was read again every day.
+     */
+    val changingInstruction: String = "",
     val conversationSummary: String?,
     val recentMessages: List<PromptTurn>,
     val retrievedPassages: List<RetrievedPassage>,

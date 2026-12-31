@@ -807,6 +807,9 @@ static bool markers_only_from_template(const std::vector<common_chat_msg> &msgs,
     return got == want;
 }
 
+// (2.96.1) The beginning of the system prompt that stays the same from chat to chat, when the app has said what it is.
+static std::string g_start;
+
 static size_t common_prefix(const llama_tokens &a, const llama_tokens &b) {
     size_t n = 0;
     const size_t limit = std::min(a.size(), b.size());
@@ -1716,11 +1719,19 @@ static int load_conversation(std::vector<common_chat_msg> msgs) {
         current_position = (llama_pos) keep;
     }
 
-    // What the system prompt shares with the last one (the persona's own words, before memories
-    // picked for this message) is saved once it's seen twice, so one-off prompts never write.
+    // What stays the same from chat to chat is saved as soon as it's been read, when the app has said
+    // what that is (2.96.1: the persona's words and the tools', never the date or a memory). Otherwise
+    // what the system prompt shares with the last one, once it's seen twice, so one-off prompts never
+    // write.
     const llama_tokens system_now(tokens.begin(), tokens.begin() + (long) system_tokens);
-    const size_t stable = common_prefix(g_last_system, system_now);
+    size_t stable = common_prefix(g_last_system, system_now);
     g_last_system = system_now;
+    const std::string start = defuse_special(g_start);
+    if (!start.empty() && system_tokens > 0 && msgs[0].content.compare(0, start.size(), start) == 0) {
+        common_chat_msg only_start = msgs[0];
+        only_start.content = start;
+        stable = std::min(system_tokens, common_prefix(tokenize_from_start(render_chat({ only_start }, false)), tokens));
+    }
 
     int rc = 0;
     if (!g_state_dir.empty() && (int) stable >= STATE_MIN_TOKENS && find_state(tokens, stable) < stable) {
@@ -1755,6 +1766,16 @@ static int load_conversation(std::vector<common_chat_msg> msgs) {
     LOGi("%s: %d messages, %d tokens (system: %d, reused: %d)", __func__, n, current_position,
          system_prompt_position, (int) reused);
     return 0;
+}
+
+/**
+ * (2.96.1) The beginning of the next chats' system prompt that never changes, "" when that isn't
+ * known: [load_conversation] keeps it as a saved start the first time it's read.
+ */
+extern "C"
+JNIEXPORT void JNICALL
+Java_app_localmind_llama_LlamaNative_setStart(JNIEnv *env, jobject /*unused*/, jstring jstart) {
+    g_start = text_of(env, jstart);
 }
 
 extern "C"

@@ -99,10 +99,22 @@ class GpuSettings @Inject constructor(@ApplicationContext context: Context) {
             _vulkanModels.value = emptySet()
             _vulkanStale.value = emptySet()
         }
-        prefs.getString(KEY_PENDING, null)?.let { crashed ->
-            val updated = _cpuOnlyModels.value + crashed
-            prefs.edit().remove(KEY_PENDING).putStringSet(KEY_CPU_ONLY, updated).commit()
-            _cpuOnlyModels.value = updated
+        // (2.96.1) Why the app went down, as Android recorded it. Any ending used to count as the GPU's
+        // fault, so an update installed (or the app swiped away) while a model was loading put that
+        // model on the CPU for good.
+        prefs.getString(KEY_PENDING, null)?.let { model ->
+            val ended = lastEnd(context)
+            val doubts = prefs.getInt(KEY_DOUBTS + model, 0) + 1
+            val edit = prefs.edit().remove(KEY_PENDING)
+            when (GpuBlame.of(ended?.reason, doubts, ended?.status ?: 0)) {
+                GpuBlame.Verdict.GPU -> {
+                    val updated = _cpuOnlyModels.value + model
+                    edit.putStringSet(KEY_CPU_ONLY, updated).remove(KEY_DOUBTS + model).commit()
+                    _cpuOnlyModels.value = updated
+                }
+                GpuBlame.Verdict.DOUBT -> edit.putInt(KEY_DOUBTS + model, doubts).commit()
+                GpuBlame.Verdict.NOT_THE_GPU -> edit.commit()
+            }
         }
     }
 
@@ -236,10 +248,22 @@ class GpuSettings @Inject constructor(@ApplicationContext context: Context) {
         if (prefs.contains(KEY_PENDING)) prefs.edit().remove(KEY_PENDING).commit()
     }
 
+    /** (2.96.1) [modelFile] wrote on the GPU: earlier endings that might have been its doing weren't. */
+    fun worked(modelFile: String) {
+        if (prefs.contains(KEY_DOUBTS + modelFile)) prefs.edit().remove(KEY_DOUBTS + modelFile).apply()
+    }
+
+    /** How the app's own process last ended, or null when Android doesn't say. */
+    private fun lastEnd(context: Context): android.app.ApplicationExitInfo? = runCatching {
+        context.getSystemService(android.app.ActivityManager::class.java)
+            .getHistoricalProcessExitReasons(null, 0, 8)
+            .firstOrNull { it.processName == context.packageName }
+    }.getOrNull()
+
     /** Lets a model try the GPU again. */
     fun retry(modelFile: String) {
         val updated = _cpuOnlyModels.value - modelFile
-        prefs.edit().putStringSet(KEY_CPU_ONLY, updated).apply()
+        prefs.edit().putStringSet(KEY_CPU_ONLY, updated).remove(KEY_DOUBTS + modelFile).apply()
         _cpuOnlyModels.value = updated
     }
 
@@ -264,6 +288,7 @@ class GpuSettings @Inject constructor(@ApplicationContext context: Context) {
         private const val KEY_ENABLED = "enabled"
         private const val KEY_CPU_ONLY = "cpu_only_models"
         private const val KEY_PENDING = "pending_attempt"
+        private const val KEY_DOUBTS = "doubts:"
         private const val KEY_VULKAN_MODELS = "vulkan_models"
         private const val KEY_VULKAN_OPENING = "vulkan_opening"
         private const val KEY_VULKAN_BROKEN = "vulkan_broken"

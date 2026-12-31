@@ -52,9 +52,9 @@ class ToolRunner @Inject constructor(
         settings.toolsOn.value && (persona.speech == null || settings.toolsForTutors.value)
 
     /** What [run] would do with [message], for the line above the message box. Nothing runs. */
-    fun preview(message: String, persona: Persona): List<Pair<String, String>> {
+    fun preview(message: String, persona: Persona, previous: String? = null): List<Pair<String, String>> {
         if (message.isBlank()) return emptyList()
-        val routed = ToolRouter.route(message, ZonedDateTime.now())
+        val routed = ToolRouter.route(message, ZonedDateTime.now(), previous)
         val requests = if (enabledFor(persona)) routed else routed.filter(::isDirect)
         return requests.map { r ->
             when {
@@ -65,8 +65,9 @@ class ToolRunner @Inject constructor(
         }
     }
 
-    suspend fun run(message: String, persona: Persona): Outcome {
-        val routed = ToolRouter.route(message, ZonedDateTime.now())
+    /** [previous]: what you said before [message] in this chat (2.96.1). */
+    suspend fun run(message: String, persona: Persona, previous: String? = null): Outcome {
+        val routed = ToolRouter.route(message, ZonedDateTime.now(), previous)
         // "Ask the lobster to …" and "remember that …" are direct orders, so they work even where
         // the tools are off.
         val requests = if (enabledFor(persona)) routed else routed.filter(::isDirect)

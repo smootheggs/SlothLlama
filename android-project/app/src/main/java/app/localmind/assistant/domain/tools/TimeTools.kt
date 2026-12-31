@@ -23,6 +23,37 @@ object TimeTools {
     private val DAY = DateTimeFormatter.ofPattern("EEEE d MMMM yyyy", Locale.ENGLISH)
     private val TIME = DateTimeFormatter.ofPattern("HH:mm", Locale.ENGLISH)
 
+    /**
+     * (2.96.1) A date sent in answer to a question that lacked one: "How many days until my next
+     * birthday?", then "August 13 1990". Each message alone says nothing to work out, so the model was
+     * left to count the days itself, and got it wrong. Null unless [question] waits for a date and
+     * [answer] is hardly more than one.
+     */
+    fun findAnswered(question: String, answer: String, now: ZonedDateTime): Result? {
+        val asked = question.lowercase(Locale.ROOT).replace('\u2019', '\'')
+        val said = SLASHED.replace(answer.lowercase(Locale.ROOT).replace('\u2019', '\'').trim()) { m -> unslashed(m) ?: m.value }
+        val today = now.toLocalDate()
+        if (!asksUntil(asked) || datesIn(asked, today).isNotEmpty()) return null
+        if (said.contains('?') || said.split(Regex("\\s+")).size > MAX_ANSWER_WORDS || datesIn(said, today).size != 1) return null
+        return dates("$asked $said", now)
+    }
+
+    /**
+     * (2.96.1) The days from [from] to [to], as the model asks for them while it answers: ISO dates, or
+     * any form [datesIn] reads. An empty [from] is today, and then a day gone by also says when it next
+     * comes round (a birthday's or an anniversary's). Null when a date can't be read.
+     */
+    fun between(from: String, to: String, now: ZonedDateTime): Result? {
+        val today = now.toLocalDate()
+        fun day(s: String) = datesIn(s.lowercase(Locale.ROOT), today).singleOrNull()
+        val start = if (from.isBlank()) today else day(from) ?: return null
+        val end = if (to.isBlank()) today else day(to) ?: return null
+        if (start != today) return span(start, end)
+        val plain = span(today, end, fromToday = true)
+        if (!end.isBefore(today)) return plain
+        return Result(plain.label, plain.text + " As a day that comes round every year: " + yearly(end, today).text)
+    }
+
     fun find(message: String, now: ZonedDateTime): Result? {
         val text = message.lowercase(Locale.ROOT).replace('’', '\'')
         return convertTime(text, now) ?: timeDifference(text, now) ?: timeIn(text, now) ?: dates(text, now)
@@ -227,12 +258,15 @@ object TimeTools {
             ?.let { return offsetDate(today, it.groupValues[1].toLong(), it.groupValues[2], false) }
 
         val found = datesIn(text, today)
-        val until = Regex("\\b(how (?:many|long)|days?|weeks?) (?:\\w+ )?(?:until|till|til|to go until|before|to)\\b").containsMatchIn(text) ||
-            Regex("\\bhow long until\\b|\\bcountdown\\b").containsMatchIn(text)
+        val until = asksUntil(text)
         val between = Regex("\\bbetween\\b|\\bfrom\\b.+\\bto\\b").containsMatchIn(text)
+        val howMany = Regex("\\bhow many days\\b").containsMatchIn(text)
         val weekday = Regex("\\bwhat day (?:of the week )?(?:is|was|will|does|did)\\b|\\bwhich day of the week\\b|\\bweekday\\b").containsMatchIn(text)
         return when {
-            found.size >= 2 && (between || until || Regex("\\bhow many days\\b").containsMatchIn(text)) -> span(found[0], found[1])
+            // (2.96.1) A birthday given with the year of birth: the next one is meant, not 1990's.
+            (until || between || howMany) && found.count { it != today } <= 1 && found.isNotEmpty() && YEARLY.containsMatchIn(text) ->
+                yearly(found.firstOrNull { it != today } ?: today, today)
+            found.size >= 2 && (between || until || howMany) -> span(found[0], found[1])
             found.isNotEmpty() && until -> span(today, found[0], fromToday = true)
             found.isNotEmpty() && weekday -> {
                 val d = found[0]
@@ -241,6 +275,39 @@ object TimeTools {
             }
             else -> null
         }
+    }
+
+    private val YEARLY = Regex("\\b(?:birthdays?|bday|b-day|anniversary|anniversaries|born)\\b")
+    private const val MAX_ANSWER_WORDS = 8
+
+    /** "How many days until …", "how long till …", "countdown". */
+    private fun asksUntil(text: String): Boolean =
+        Regex("\\b(how (?:many|long)|days?|weeks?) (?:\\w+ )?(?:until|till|til|to go until|before|to)\\b").containsMatchIn(text) ||
+            Regex("\\bhow long until\\b|\\bcountdown\\b").containsMatchIn(text)
+
+    private val SLASHED = Regex("(?<![\\d/.])(\\d{1,2})[/.](\\d{1,2})[/.](\\d{4})(?![\\d/])")
+
+    /** "8/13/1990" and "13.8.1990" as an ISO date; null when it could be read two ways ("3/4/1990"). */
+    private fun unslashed(m: MatchResult): String? {
+        val (a, b, year) = m.destructured
+        val x = a.toInt()
+        val y = b.toInt()
+        return when {
+            x > 12 && y in 1..12 -> "%s-%02d-%02d".format(Locale.ROOT, year, y, x)
+            y > 12 && x in 1..12 -> "%s-%02d-%02d".format(Locale.ROOT, year, x, y)
+            x == y -> "%s-%02d-%02d".format(Locale.ROOT, year, x, y)
+            else -> null
+        }
+    }
+
+    /** (2.96.1) The next time [day] comes round, today included, and how many years that makes. */
+    private fun yearly(day: LocalDate, today: LocalDate): Result {
+        val next = if (day.isBefore(today)) nextOccurrence(MonthDay.from(day), today) else day
+        val plain = span(today, next, fromToday = true)
+        val years = next.year - day.year
+        val since = if (years > 0) " That day it is $years ${if (years == 1) "year" else "years"} since ${DAY.format(day)}." else ""
+        return if (next == today) Result("Today: ${DAY.format(today)}", "It is today, ${DAY.format(today)}.$since")
+        else Result(plain.label, plain.text + since)
     }
 
     private fun offsetDate(today: LocalDate, n: Long, unit: String, past: Boolean): Result {
@@ -260,12 +327,14 @@ object TimeTools {
         val abs = kotlin.math.abs(days)
         val weeks = "${abs / 7} weeks and ${abs % 7} days"
         val label = if (fromToday) {
-            if (days >= 0) "$days days until ${DAY.format(b)}" else "${DAY.format(b)} was $abs days ago"
-        } else "$abs days between ${a} and ${b}"
+            if (days >= 0) "${plural(days)} until ${DAY.format(b)}" else "${DAY.format(b)} was ${plural(abs)} ago"
+        } else "${plural(abs)} between ${a} and ${b}"
         val text = if (fromToday) "Today is ${DAY.format(a)}. ${label.cap()} ($weeks)."
-        else "From ${DAY.format(a)} to ${DAY.format(b)} is $abs days ($weeks)."
+        else "From ${DAY.format(a)} to ${DAY.format(b)} is ${plural(abs)} ($weeks)."
         return Result(label, text)
     }
+
+    private fun plural(days: Long) = if (days == 1L) "1 day" else "$days days"
 
     /** Dates in [text], in order: ISO dates, "25 July 2027", "July 25", weekdays, holidays. */
     fun datesIn(text: String, today: LocalDate): List<LocalDate> {

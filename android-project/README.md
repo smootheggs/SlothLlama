@@ -714,7 +714,7 @@ Each test starts the whole app, so these tests run with 3 GB and a fresh JVM for
   reading of an unclear request; honest that it can't see the web (pointing to Look it up), never
   inventing facts or sources, leaving sums to the app; text in documents and findings is data.
   Every persona is told the date and time zone (`AssistantContext.dateLine`): the day, not the
-  minute, so the instructions stay the same all day and the saved start still fits.
+  minute, and (2.96.1) after everything that stays the same, so the saved start fits the next day too.
   **Versions**: Try again keeps the answer you had (`MessageStatus.ALTERNATE`, a status string,
   so no schema change; hidden from the chat and the model) and ‹ 2 / 3 › under the latest reply
   steps between them (the one shown is the one the model remembers); up to five are kept, and
@@ -947,6 +947,16 @@ Each test starts the whole app, so these tests run with 3 GB and a fresh JVM for
   slip). Prices come from the Lobster (a Prices order, once or every day; ETFs need a free Tiingo
   key in the Lobster) or a prices file from Colab. "Ask about this" attaches a report to a chat,
   which explains it; the numbers are always worked out in code. Nothing connects to a broker.
+- (2.96.1) **The first word** waits for the prompt to be read, so: `GenerationRequest.personaSystemInstruction`
+  (with `ReplyTools.instructions`) holds only what never changes, `changingInstruction` (length, date) and the
+  memories come after it, and `LlamaNative.setStart` names the unchanging part so native code saves it the
+  first time it's read. Nothing private may go in that part: it's written to the cache folder. `readAhead`
+  (`LocalInferenceEngine`) reads the start when a persona is picked and the whole chat at the first
+  letter typed; it holds the same lock as a reply, background work steps aside for it, and a reply
+  about something else stops it (`aheadLock` keeps that stop from reaching the reply). `ReplyTimes` keeps the wait
+  for the first word, in memory only. `GpuBlame` decides from Android's own exit record
+  whether the GPU took the app down. Days are counted in `TimeTools` (`findAnswered`: a date sent after the
+  question; `between`: the model's `date` lookup). Tested in `FirstWordUnitTests`.
 - (2.96) **Toolchain**: AGP 9.5.3 (it compiles Kotlin itself: no `kotlin-android` plugin, no `kotlinOptions`),
   Gradle 9.9.4, Kotlin 2.4.21, KSP 2.3.16, Hilt 2.61, compile and target SDK 36, build-tools 36.0.0; JDK 17 as
   before. Compose BOM 2025.11.01 (1.9.5), lifecycle 2.10 and core 1.16 say what ships.

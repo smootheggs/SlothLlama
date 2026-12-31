@@ -122,7 +122,7 @@ class ChatViewModel @Inject constructor(
         if (question.isBlank()) return emptyList<LibraryPassage>() to emptyList()
         val persona = uiState.value.activePersona
         val outcome = try {
-            tools.run(question, persona)
+            tools.run(question, persona, lastSaid())
         } catch (e: CancellationException) {
             throw e
         } catch (e: Throwable) {
@@ -133,6 +133,21 @@ class ChatViewModel @Inject constructor(
             .take(LIBRARY_PASSAGE_LIMIT)
         return passages to outcome?.results.orEmpty()
     }
+
+    /** Only ever saves time, so a problem with it is left for the reply itself to meet and explain. */
+    private suspend fun readAhead(conversationId: String?, personaId: String) {
+        try {
+            repository.readAhead(conversationId, personaId)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            android.util.Log.w("ChatViewModel", "Couldn't read ahead", e)
+        }
+    }
+
+    /** (2.96.1) What you typed last in the open chat, for a message that only answers it (a date). */
+    private fun lastSaid(): String? =
+        uiState.value.messages.lastOrNull { it.role == MessageRole.USER }?.let { Attachments.parse(it.content).text }
 
     /** The library passages for [question] (none if the switch is off or nothing matched). */
     private suspend fun lookUp(question: String): List<LibraryPassage> {
@@ -241,7 +256,21 @@ class ChatViewModel @Inject constructor(
         // sending a message loads the right model anyway).
         viewModelScope.launch {
             _selectedPersonaId.collect { personaId ->
-                if (!_isGenerating.value && !inBubble) repository.warmUpForPersona(personaId)
+                if (!_isGenerating.value && !inBubble) {
+                    repository.warmUpForPersona(personaId)
+                    // (2.96.1) And its instructions read, which are most of the wait before a first word.
+                    // On its own, so a change of persona needn't wait for this one's to be read.
+                    viewModelScope.launch { readAhead(null, personaId) }
+                }
+            }
+        }
+        // (2.96.1) As you start to type, the rest: the chat's own messages, and whatever other work
+        // took the model's memory since. Nothing is read again when it's all still there.
+        viewModelScope.launch {
+            _inputText.map { it.isNotBlank() }.distinctUntilChanged().collectLatest { typing ->
+                if (!typing || _isGenerating.value) return@collectLatest
+                val state = uiState.value
+                readAhead(state.activeConversationId, state.activePersona.id)
             }
         }
         bubbleConversationId?.let { id ->
@@ -610,7 +639,7 @@ class ChatViewModel @Inject constructor(
     @OptIn(FlowPreview::class)
     val toolPreview: StateFlow<List<Pair<String, String>>> = _inputText
         .debounce(200)
-        .map { text -> runCatching { tools.preview(text, uiState.value.activePersona) }.getOrDefault(emptyList()) }
+        .map { text -> runCatching { tools.preview(text, uiState.value.activePersona, lastSaid()) }.getOrDefault(emptyList()) }
         .flowOn(kotlinx.coroutines.Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 

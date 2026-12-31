@@ -4,6 +4,25 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 2.96.1 — 2026-12-31
+
+The assistant's first word, sooner, and days counted right.
+- **The instructions are read before you send, not after.** Gemma 4 reads about 840 tokens of the app's own
+  instructions before its first word. They were meant to be kept from one chat to the next, but today's date sat
+  in the middle of them, so each new day they were read again, and they were kept only when two chats
+  in a row had the same ones. The date now comes last, what never changes is kept the first time
+  it's read (never the date, your memories or your messages), and it's loaded as the app
+  opens. As you start to type, the chat so far is read too. The replies are the same.
+- **An update or a swipe no longer sends a model to the CPU.** If the app ended for any reason while a model was
+  starting on the GPU, the model ran on the CPU from then on. Android says why an app
+  ended: now a crash counts at once, being closed or short of memory only three times in a row, an update
+  never. If a model of yours is there already, **Models → Try the GPU again** puts it back.
+- **"How many days until my next birthday?" is answered by the tablet.** With the date in a second message
+  neither message had a sum in it, so the model counted 378 days where there are 225. The two are now
+  read together, a birthday with its year means the next one, and the model has a lookup for the days
+  between two dates. Dates like 8/13/1990 work; one that reads two ways (3/4/1990) is left alone.
+- **Under a reply: how long its first word took**, before the tokens a second, which never counted that wait.
+
 ## SlothLlama 2.96.0 — 2026-12-31
 
 The first step of the foundation for 3.0. Nothing should look or work differently: every page was drawn with

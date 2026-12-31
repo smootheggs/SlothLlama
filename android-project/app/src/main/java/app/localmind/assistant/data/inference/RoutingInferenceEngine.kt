@@ -117,7 +117,34 @@ class RoutingInferenceEngine @Inject constructor(
         }
     }
 
+    /** (2.96.1) What is being read ahead right now, or null. Guarded by [aheadLock], so a stop meant for it can't reach a reply that begins just after. */
+    private var ahead: GenerationRequest? = null
+    private val aheadLock = Any()
+
+    /** Stops what is being read ahead unless it's what [request] needs. What was read by then is kept. */
+    private fun stopReadingFor(request: GenerationRequest) = synchronized(aheadLock) {
+        if (ahead?.leadsTo(request) == false) llama.cancel()
+    }
+
+    private fun GenerationRequest.leadsTo(next: GenerationRequest): Boolean =
+        modelId == next.modelId && personaSystemInstruction == next.personaSystemInstruction &&
+            (recentMessages.isEmpty() || conversationId == next.conversationId)
+
+    override suspend fun readAhead(request: GenerationRequest) {
+        stopReadingFor(request)
+        switchMutex.withLock {
+            llama.begin()
+            synchronized(aheadLock) { ahead = request }
+            try {
+                if (loadLocked(request.modelId).isSuccess && llama.isLoaded) llama.readAhead(request)
+            } finally {
+                synchronized(aheadLock) { ahead = null }
+            }
+        }
+    }
+
     override fun generate(request: GenerationRequest): Flow<GenerationEvent> = flow {
+        stopReadingFor(request)
         switchMutex.withLock {
             llama.begin()
             val loaded = loadLocked(request.modelId)

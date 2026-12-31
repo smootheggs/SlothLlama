@@ -20,6 +20,7 @@ import app.localmind.assistant.domain.persona.SpeechLanguage
 import app.localmind.assistant.domain.tools.Calculator
 import app.localmind.assistant.domain.tools.Proposal
 import app.localmind.assistant.domain.tools.ReplyTools
+import app.localmind.assistant.domain.tools.TimeTools
 import app.localmind.assistant.domain.tools.ToolNames
 import app.localmind.assistant.domain.tools.Units
 import kotlinx.coroutines.CancellationException
@@ -79,7 +80,7 @@ class ReplyToolExecutor @Inject constructor(
                 ReplyTools.DICTIONARY -> dictionaryLookup(call.arg("word"))
                 ReplyTools.CALCULATE -> calculate(call.arg("expression"))
                 ReplyTools.CONVERT -> convert(call)
-                ReplyTools.DATE -> date()
+                ReplyTools.DATE -> date(call.arg("from"), call.arg("to"))
                 ReplyTools.LIBRARY -> libraryLookup(call.arg("query"))
                 ReplyTools.NOTES -> notesLookup(call.arg("query"))
                 ReplyTools.WIKIPEDIA -> wikipediaLookup(call.arg("title").ifEmpty { call.arg("query") }, call.arg("find"))
@@ -128,8 +129,14 @@ class ReplyToolExecutor @Inject constructor(
         return ToolStep(shown, ToolResult(ToolNames.UNITS, "Converted $shown".take(120), ""))
     }
 
-    private fun date(): ToolStep {
+    /** Today's date and time or, (2.96.1) given a day, the exact days to it, counted here and not by the model. */
+    private fun date(from: String, to: String): ToolStep {
         val now = ZonedDateTime.now()
+        if (from.isNotEmpty() || to.isNotEmpty()) {
+            val r = TimeTools.between(from, to, now)
+                ?: return ToolStep("Those dates couldn't be read. Write each as YYYY-MM-DD.")
+            return ToolStep(r.text, ToolResult(ToolNames.DATES, r.label, ""))
+        }
         val text = now.format(DateTimeFormatter.ofPattern("EEEE d MMMM yyyy, HH:mm (zzz)", Locale.ENGLISH))
         return ToolStep("It is $text.", ToolResult(ToolNames.DATES, "Checked the date: $text", ""))
     }
