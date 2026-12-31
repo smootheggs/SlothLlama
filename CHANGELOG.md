@@ -4,6 +4,16 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLobster 1.47.0 — 2026-12-31
+
+The same step SlothLlama took in 2.96. Nothing should look or work differently: every page was drawn with the
+old build and the new one, and only the clock had moved.
+- **Made for Android 16** (it was made for 15), with this year's build tools: Android Gradle plugin 9.5,
+  Gradle 9.9, Kotlin 2.4, Compose 1.9. The two apps are on the same versions again.
+- The radio's player and the web library stay as they were, so this changes one thing at a time.
+- Lint runs with every check on again.
+- `scripts/apply-patches.sh` takes patches named for either app; it passed over the Lobster's own.
+
 ## SlothLlama 2.96.1 — 2026-12-31
 
 The assistant's first word, sooner, and days counted right.

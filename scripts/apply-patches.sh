@@ -7,7 +7,7 @@
 #   scripts/apply-patches.sh --land     # CI was green: move sloth-terminal to the try branch
 #
 # What it does:
-# - takes the NNNN-SlothLlama-*.patch files there, in number order, one per number (a copy
+# - takes the NNNN-Sloth*.patch files there (either app), in number order, one per number (a copy
 #   downloaded twice, "… (1).patch", counts once: the newest is used);
 # - skips the ones already in sloth-terminal, matched by the commit's title as git reads it
 #   (2.95.5: a long title is wrapped onto a second line in the file, and was missed), and
@@ -71,7 +71,7 @@ done_titles=$(git log -400 --format='%s' "$base")
 declare -A pick=()
 declare -A when=()
 shopt -s nullglob
-for f in "$dir"/[0-9][0-9][0-9][0-9]-SlothLlama-*.patch; do
+for f in "$dir"/[0-9][0-9][0-9][0-9]-Sloth*.patch; do
     name=$(basename "$f")
     num=${name:0:4}
     t=$(stat -c %Y "$f")
@@ -81,7 +81,7 @@ for f in "$dir"/[0-9][0-9][0-9][0-9]-SlothLlama-*.patch; do
     fi
 done
 shopt -u nullglob
-[ ${#pick[@]} -gt 0 ] || fail "no NNNN-SlothLlama-*.patch files in $dir."
+[ ${#pick[@]} -gt 0 ] || fail "no NNNN-Sloth….patch files in $dir."
 
 # Each patch's commit title as git reads it (unwrapped, decoded, without "[PATCH]"), and the
 # newest patch already in.

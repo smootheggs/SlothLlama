@@ -1,11 +1,12 @@
 # The same versions SlothLlama uses (android-project/gradle/libs.versions.toml), so the two stay in step.
 [versions]
-agp = "8.7.2"
-kotlin = "2.0.21"
-coreKtx = "1.15.0"
-lifecycle = "2.8.7"
+# (1.47) AGP 9 compiles Kotlin itself (no kotlin-android plugin); it needs Gradle 9.6 or newer.
+agp = "9.5.3"
+kotlin = "2.4.21"
+coreKtx = "1.16.0"
+lifecycle = "2.10.0"
 activityCompose = "1.9.3"
-composeBom = "2024.10.01"
+composeBom = "2025.11.01"
 workRuntimeKtx = "2.10.0"
 okhttp = "4.12.0"
 jsoup = "1.18.1"
@@ -17,7 +18,7 @@ browser = "1.8.0"
 # (1.16) Google's sign-in on the device, for the hidden Drive folder that carries devices in step.
 playServicesAuth = "21.2.0"
 # (1.21) The radio: Media3 (ExoPlayer, the media session, HLS, and playing through OkHttp). 1.5.1
-# builds with this toolchain (compileSdk 35, AGP 8.7); move up with it.
+# is kept through the tools update (1.47), so the radio has one change at a time.
 media3 = "1.5.1"
 
 [libraries]
@@ -48,6 +49,5 @@ media3-datasource-okhttp = { group = "androidx.media3", name = "media3-datasourc
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
-kotlin-android = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }
 kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
 kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }

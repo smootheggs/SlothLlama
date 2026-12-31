@@ -223,6 +223,10 @@ New in 1.3:
   the two apps' letters, sizes and spacing match on every phone. Before, each phone drew the
   Lobster in its own font, with Material's letter spacing. Small print is 13 (it was 12); pills,
   buttons and chips are round.
+- (1.47) **Toolchain**: as SlothLlama's (2.96): AGP 9.5.3, which compiles Kotlin itself, Gradle 9.9.4, Kotlin
+  2.4.21, compile and target SDK 36, build-tools 36.0.0, JDK 17; Compose BOM 2025.11.01, lifecycle 2.10,
+  core 1.16, `android.dependency.useConstraints=true`. Media3 1.5.1 and OkHttp 4.12 are unchanged. The
+  screen check's sources are added with `kotlin.directories.add`, and each test class gets its own JVM.
 - (1.46.9) **Sync files are replaced safely**: `Mailbox.write(…, replace = true)` writes the new
   snapshot whole before the old one goes, and clears a `.tmp` left by a write cut short.
 - (1.46.8) **Robolectric's jars from a mirror**: `settings.gradle.kts` puts

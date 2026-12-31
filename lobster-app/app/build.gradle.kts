@@ -3,21 +3,20 @@ import java.util.Properties
 
 plugins {
     alias(libs.plugins.android.application)
-    alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
 }
 
 android {
     namespace = "app.slothlobster"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "app.slothlobster"
         minSdk = 29
-        targetSdk = 35
-        versionCode = 73
-        versionName = "1.46.9"
+        targetSdk = 36
+        versionCode = 74
+        versionName = "1.47.0"
         manifestPlaceholders["appLabel"] = "SlothLobster"
         // (1.45.1) 64-bit ARM only, like SlothLlama: every device it runs on is arm64, and the one
         // native library it carries (Compose's libandroidx.graphics.path) came for four CPUs, which
@@ -68,10 +67,6 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
-    kotlinOptions {
-        jvmTarget = "17"
-    }
-
     buildFeatures {
         compose = true
         buildConfig = true
@@ -82,12 +77,6 @@ android {
         // Every finding as text too (build/reports/lint-results-debug.txt): CI prints its errors and
         // keeps it with the HTML report. (A "stdout" file here only made a file of that name.)
         textReport = true
-        // ProduceStateDoesNotAssignValue is off, the one check off for the whole app: under this AGP's
-        // lint (8.7) it reports every produceState whose producer plainly sets `value` (all 14 in
-        // SlothLlama, one in the Lobster), a known false positive (issuetracker 368420773, listed as
-        // fixed in Android Studio Ladybug Feature Drop, whose lint is AGP 8.8's). Turn it back on
-        // with the AGP update.
-        disable += "ProduceStateDoesNotAssignValue"
     }
 
     packaging {
@@ -132,7 +121,7 @@ dependencies {
 // sideways. Only with -PscreenCheck, which CI's "screens" job passes: the APK and the ordinary unit
 // tests never compile or download any of this.
 if (project.hasProperty("screenCheck")) {
-    android.sourceSets.getByName("test").java.srcDir("src/screens/java")
+    android.sourceSets.getByName("test").kotlin.directories.add("src/screens/java")
     // (CI) Robolectric's Android jars come through Gradle, which caches them (and retries), instead of
     // Robolectric fetching them from Maven Central inside every test run, where a refused download
     // (429) failed all the pages as if they had crashed. It needs two (Robolectric 4.14.1, instrumented
@@ -231,11 +220,10 @@ if (project.hasProperty("screenCheck")) {
         it.systemProperty("robolectric-deps.properties", robolectricDeps.get().asFile.absolutePath)
         // A failed test says why in the log (the whole message and its causes), not only where.
         it.testLogging.exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
-        // (2.27.1) Each test starts the whole app on the JVM, and Robolectric keeps a little of every
-        // start: 60 in one JVM ran out of Gradle's 512 MB (the last ten upright pages failed with
-        // OutOfMemoryError). More room, and a fresh JVM every 15 tests.
+        // (1.47) A fresh JVM for each set of pages: Robolectric keeps a little of every start of the app,
+        // and forkEvery counts test classes, not tests (SlothLlama 2.95.10).
         it.maxHeapSize = "3g"
-        it.forkEvery = 15
+        it.forkEvery = 1
     }
     dependencies {
         testImplementation("org.robolectric:robolectric:4.14.1")

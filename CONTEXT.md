@@ -42,7 +42,7 @@ Details live elsewhere: `android-project/README.md` (what each part does), `docs
   anything kept from a chat holding outside text must set it, and `ToolResult.outside` stores it;
   (Llama 2.95.10) so do gists, rule cards and note drafts (`Gist.outside`, `Idea.withCard`, `NoteDraft.outside`);
   a book from a file or the Lobster is `Book.fromOutside`;
-  (Llama 2.96) AGP 9.5, Kotlin 2.4: versions in the catalog say what ships, Compose comes from one BOM, and
+  (Llama 2.96, Lobster 1.47) AGP 9.5, Kotlin 2.4: versions in the catalog say what ships, Compose comes from one BOM, and
   `useConstraints` stays on; a database change needs its Migration in `LocalMindDatabase.MIGRATIONS` and its schema file;
   (Llama 2.96.1) what changes (date, length, memories) goes after what stays in a prompt, and the kept start
   (`LlamaNative.setStart`) never holds anything private; sums and day counts are worked out in code, not by the model;
@@ -110,8 +110,8 @@ Details live elsewhere: `android-project/README.md` (what each part does), `docs
   it's kept, so a wrong jar never reaches the cache; bump the pins with the versions;
   an inline function's lambda can't be called inside a non-inline lambda (EconStore.replace is plain);
   a lint suppression is per element with a comment saying why, never a baseline;
-  the one whole-app exception: ProduceStateDoesNotAssignValue, off in the Lobster until its AGP ≥ 8.8 (on again in Llama 2.96)
-  (a toolchain false positive on every produceState); French core-word gender "mf" = either (`CoreText.genderName`);
+  no check is off for a whole app (Llama 2.96, Lobster 1.47); tests kept outside src/test are added with
+  `kotlin.directories.add` (AGP 9 no longer reads Kotlin from a `java.srcDir`); French core-word gender "mf" = either (`CoreText.genderName`);
   (Llama 2.63) taps pick Japanese by tutor or nearby kana (`DictionaryViewModel.lookUpEitherAt`);
   `JapaneseWordSheet`; `MarkdownContent(marked = …)` + `CitedNote` for library replies (passages from
   the question before, `MessageList.citedBy`); `ModelUpdateCards` on Models (muted repos in the

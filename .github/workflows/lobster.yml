@@ -53,12 +53,12 @@ jobs:
           echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
           echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
           yes | "$SDKM" --licenses > /dev/null || true
-          "$SDKM" --install "platforms;android-35" "build-tools;35.0.0"
+          "$SDKM" --install "platforms;android-36" "build-tools;36.0.0"
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
         with:
-          gradle-version: "8.11.1"
+          gradle-version: "9.9.4"
           cache-read-only: false
 
       # Mailbox encryption, link safety, search and page reading. (Since 2026-12-30) A failure stops the
@@ -124,7 +124,7 @@ jobs:
       # The Lobster is the one that goes online; make sure it asks only for what it needs.
       - name: Check the APK's permissions
         run: |
-          PERMS=$("$ANDROID_HOME"/build-tools/35.0.0/aapt2 dump permissions "$RUNNER_TEMP/out/SlothLobster.apk")
+          PERMS=$("$ANDROID_HOME"/build-tools/36.0.0/aapt2 dump permissions "$RUNNER_TEMP/out/SlothLobster.apk")
           echo "$PERMS"
           for bad in READ_CONTACTS READ_SMS SEND_SMS CAMERA RECORD_AUDIO ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION READ_EXTERNAL_STORAGE MANAGE_EXTERNAL_STORAGE READ_CALENDAR USE_EXACT_ALARM; do
             if echo "$PERMS" | grep -q "android.permission.$bad'"; then
@@ -137,12 +137,12 @@ jobs:
       # (1.36) Everything the Lobster holds, against the lists in .github/scripts/apk_check.py:
       # shown here, before you approve the signing, and enforced again in the sign job.
       - name: Check the APK against its allowlists
-        run: python3 -I .github/scripts/apk_check.py "$RUNNER_TEMP/out/SlothLobster.apk" lobster "$ANDROID_HOME/build-tools/35.0.0/aapt2" report
+        run: python3 -I .github/scripts/apk_check.py "$RUNNER_TEMP/out/SlothLobster.apk" lobster "$ANDROID_HOME/build-tools/36.0.0/aapt2" report
 
       - name: Read the version
         id: version
         run: |
-          LINE=$("$ANDROID_HOME"/build-tools/35.0.0/aapt2 dump badging "$RUNNER_TEMP/out/SlothLobster.apk" | head -1)
+          LINE=$("$ANDROID_HOME"/build-tools/36.0.0/aapt2 dump badging "$RUNNER_TEMP/out/SlothLobster.apk" | head -1)
           echo "$LINE"
           VERSION=$(echo "$LINE" | sed -n "s/.*versionName='\([0-9A-Za-z._-]*\)'.*/\1/p")
           [ -n "$VERSION" ] || { echo "::error::Couldn't read the version"; exit 1; }
@@ -178,12 +178,12 @@ jobs:
           echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
           echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
           yes | "$SDKM" --licenses > /dev/null || true
-          "$SDKM" --install "platforms;android-35" "build-tools;35.0.0"
+          "$SDKM" --install "platforms;android-36" "build-tools;36.0.0"
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
         with:
-          gradle-version: "8.11.1"
+          gradle-version: "9.9.4"
           cache-read-only: true
 
       - name: Run lint
@@ -234,12 +234,12 @@ jobs:
           echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
           echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
           yes | "$SDKM" --licenses > /dev/null || true
-          "$SDKM" --install "platforms;android-35" "build-tools;35.0.0"
+          "$SDKM" --install "platforms;android-36" "build-tools;36.0.0"
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
         with:
-          gradle-version: "8.11.1"
+          gradle-version: "9.9.4"
           # This job keeps its own cache: Robolectric's libraries are needed only by the screen
           # check and the previews, so with a read-only cache they came from Maven Central every run.
           cache-read-only: false
@@ -334,9 +334,9 @@ jobs:
           STRICT: ${{ vars.SLOTH_STRICT_CHECKS }}
         run: |
           SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
-          BT="$SDK/build-tools/35.0.0"
+          BT="$SDK/build-tools/36.0.0"
           if [ ! -x "$BT/aapt2" ]; then
-            yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" --install "build-tools;35.0.0" > /dev/null
+            yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" --install "build-tools;36.0.0" > /dev/null
           fi
           mode=report; [ "$STRICT" = "true" ] && mode=strict
           python3 -I checker/.github/scripts/apk_check.py in/SlothLobster.apk lobster "$BT/aapt2" "$mode"
@@ -350,9 +350,9 @@ jobs:
           SLOTH_KEY_ALIAS: ${{ secrets.SLOTH_KEY_ALIAS }}
         run: |
           SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
-          BT="$SDK/build-tools/35.0.0"
+          BT="$SDK/build-tools/36.0.0"
           if [ ! -x "$BT/apksigner" ]; then
-            yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" --install "build-tools;35.0.0" > /dev/null
+            yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" --install "build-tools;36.0.0" > /dev/null
           fi
           [ -n "$SLOTH_KEYSTORE_B64" ] && [ -n "$SLOTH_KEYSTORE_PASSWORD" ] || { echo "::error::The release environment has no signing key (SLOTH_KEYSTORE_B64, SLOTH_KEYSTORE_PASSWORD)"; exit 1; }
           APK=in/SlothLobster.apk
