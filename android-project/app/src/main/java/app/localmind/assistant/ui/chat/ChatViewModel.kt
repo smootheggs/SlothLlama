@@ -567,11 +567,17 @@ class ChatViewModel @Inject constructor(
      * Text sent from another app with "Ask SlothLlama": a new chat with the current persona, with
      * the question waiting in the message box so it can be edited (or the persona changed) first.
      */
+    /**
+     * "Ask SlothLlama" on text selected in another app. (2.92) The text comes as an outside
+     * document (cleaned of hidden characters, marked as not yours, so the chat is tainted and
+     * web offers stay off), with only the instruction in the box. It was typed into the box
+     * itself, which made another app's text read as yours.
+     */
     fun askAbout(text: String) {
         if (_isGenerating.value) return
-        createNewConversation()
         val chinese = text.any { it.code in 0x3400..0x9FFF }
-        _inputText.value = if (chinese) "Explain this word by word, with meanings:\n\n$text" else "Explain this:\n\n$text"
+        val prompt = if (chinese) "Explain this word by word, with meanings." else "Explain this."
+        receiveShare(prompt, photo = null, document = attachmentStore.textDocument("Selected text", text, own = false))
     }
 
     /**

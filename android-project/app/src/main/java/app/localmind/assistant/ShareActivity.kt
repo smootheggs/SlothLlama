@@ -329,7 +329,7 @@ class ShareActivity : ComponentActivity() {
             }
             if (link == null || t.text.length > link.length + 40) {
                 add(Choice(Icons.Outlined.Lightbulb, "Explain", "In a new chat") {
-                    textChat(t, if (long) "Explain the main points of this." else "Explain this:\n\n${t.text}")
+                    textChat(t, if (long) "Explain the main points of this." else "Explain this.")
                 })
                 add(Choice(Icons.Outlined.Compress, "Summarize", "The main points, in a new chat") {
                     textChat(t, "Summarize this in a few bullet points.", forceDocument = true)
@@ -338,10 +338,15 @@ class ShareActivity : ComponentActivity() {
                     textChat(t, BuiltInPersonas.READ_LIKE_A_TRADER, forceDocument = true, personaId = BuiltInPersonas.TRADER.id)
                 })
                 add(Choice(Icons.Outlined.Translate, "Translate", "Into English, in a new chat") {
-                    textChat(t, if (long) "Translate this into English." else "Translate this into English:\n\n${t.text}")
+                    textChat(t, "Translate this into English.")
                 })
                 add(Choice(Icons.Outlined.StickyNote2, "Save to Notes", "Kept on this tablet") {
-                    notes.add(text = if (t.text.length > NoteRules.MAX_QUOTE) t.text else "", quote = if (t.text.length > NoteRules.MAX_QUOTE) "" else t.text, source = t.subject?.takeIf { it.isNotBlank() }?.let { NoteSource(SourceKind.OTHER, it) })
+                    // (2.92) Another app's text is outside text however long: past MAX_QUOTE it's
+                    // kept as the note's text, which lost the outside mark the quote carries.
+                    notes.add(
+                        text = if (t.text.length > NoteRules.MAX_QUOTE) t.text else "", quote = if (t.text.length > NoteRules.MAX_QUOTE) "" else t.text,
+                        source = t.subject?.takeIf { it.isNotBlank() }?.let { NoteSource(SourceKind.OTHER, it) }, outside = true
+                    )
                     "Saved to Notes 📝"
                 })
                 if (long) {
@@ -357,10 +362,13 @@ class ShareActivity : ComponentActivity() {
 
     // --- opening a chat ---
 
-    /** Long text goes as a document; short text sits in the box itself. Returns null: no message. */
-    private fun textChat(t: Incoming.Text, prompt: String, forceDocument: Boolean = false, personaId: String? = null): String? {
-        val asDocument = forceDocument || t.text.length > SHORT_TEXT
-        val document = if (asDocument) attachments.textDocument(t.subject ?: "Shared text", t.text) else null
+    /**
+     * (2.92) Shared text always goes as an outside document (cleaned, marked as not yours), with
+     * only the instruction in the box. Short text used to sit in the box itself, as if you'd
+     * typed it. Returns null: no message.
+     */
+    private fun textChat(t: Incoming.Text, prompt: String, @Suppress("UNUSED_PARAMETER") forceDocument: Boolean = false, personaId: String? = null): String? {
+        val document = attachments.textDocument(t.subject ?: "Shared text", t.text, own = false)
         openChat(LaunchRequest.Shared(prompt = prompt, document = document, personaId = personaId))
         return null
     }

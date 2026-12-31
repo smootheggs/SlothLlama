@@ -1646,7 +1646,10 @@ static int append_to_reply(const std::string &text) {
     if (current_position + (int) tokens.size() + 64 >= g_n_ctx - OVERFLOW_HEADROOM) { return 1; }
     if (decode_tokens(tokens, 0, /* compute_last_logit */ true) != 0) { return 2; }
     // Any partial character the model was writing is done with; the result follows it.
-    assistant_ss << cached_token_chars << text;
+    // (2.92) Defused as it's kept: the reply becomes an assistant turn in the next prompt, which
+    // markers_only_from_template doesn't check, and a full rebuild tokenizes it with special
+    // tokens parsed. Kept raw, a marker inside a tool's result could open a real turn there.
+    assistant_ss << cached_token_chars << defuse_special(text);
     cached_token_chars.clear();
     stop_generation_position += (llama_pos) tokens.size();
     g_cache_ends_at_eog = false;

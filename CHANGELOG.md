@@ -4,6 +4,27 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 2.92.0 — 2026-12-30
+
+Fixes from an outside review (checked against the code; one of its findings was mistaken):
+- **Outside text stays outside.** Text selected in another app ("Ask SlothLlama") and short
+  shares ("Explain", "Translate") went into the chat box as if you'd typed them, so hidden
+  characters weren't cleaned and the chat wasn't marked as holding outside text (which keeps web
+  offers off). They now come as a document marked as not yours, with only the instruction in the
+  box. Shared text over 10,000 characters saved to Notes kept its outside mark too.
+- **Turn markers are defused for every model.** A marker like `<|im_start|>` written inside a
+  document or message is broken with a zero-width space so the model reads it as words. The
+  llama.cpp path did this; the path for `.task` and `.litertlm` models now does too. And a tool's
+  result kept in the reply is defused as well, so it can't open a turn when the chat is rebuilt.
+- **EPUBs** are read a piece at a time within the size limit (one huge chapter could run the app
+  out of memory before), and an archive with an absurd number of files is refused.
+- **PDFs**: leaving a paper while a page is being drawn no longer closes it under the drawing
+  (a possible crash). Zooming keeps the page showing while a sharper one is drawn (it went white).
+- **Notepad**: after a two-finger pinch, setting the pen down no longer undoes the pinch.
+- **Releases**: the unit tests (safety, outside text, sync, mailbox), the design checks and the
+  shared look now have to pass before a release is signed, for SlothLlama and the Lobster; the
+  Android regex check also runs in SlothLlama's build.
+
 ## SlothLlama 2.91.0 — 2026-12-30
 
 - **New pen, pencil and brush**, made for the notepad after Procreate's and Concepts':

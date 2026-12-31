@@ -945,6 +945,16 @@ Each test starts the whole app, so these tests run with 3 GB and a fresh JVM eve
   slip). Prices come from the Lobster (a Prices order, once or every day; ETFs need a free Tiingo
   key in the Lobster) or a prices file from Colab. "Ask about this" attaches a report to a chat,
   which explains it; the numbers are always worked out in code. Nothing connects to a broker.
+- (2.92) **Review fixes**: `ChatViewModel.askAbout` sends the selected text as
+  `attachmentStore.textDocument(..., own = false)` through `receiveShare`; `ShareActivity.textChat`
+  always attaches a document (own = false), and long shared notes pass `outside = true`.
+  `ChatTemplate.render` defuses every `CONTROL_MARKERS` entry in all turns (`defuse`, tested in
+  `ChatTemplateDefuseUnitTests`); native `append_to_reply` keeps `defuse_special(text)`.
+  `EpubText` reads entries with `readAtMost` (within `MAX_TOTAL_BYTES`) and caps `MAX_ENTRIES`.
+  `PdfPages.close` waits for an in-flight render (`tryLock`, else closes under the lock off the
+  main thread); `PdfPage` keeps its bitmap per page. `InkSurface` clears `panBefore` when a
+  second finger joins. CI: `tests` has no `continue-on-error` and `sign` needs it; the regex
+  check runs in `build`; the Lobster's unit tests and shared-look check block its build.
 - (2.91) **The notepad's own brushes** (`InkBrushes`): Jetpack Ink pinned at `1.1.0-alpha14`
   (`libs.versions.toml`), whose custom brush API is public from alpha03. `fountainPen`, `pencil`
   and `inkBrush` are `BrushFamily`s built from `BrushTip` behaviours (`SourceNode` → `ResponseNode`/

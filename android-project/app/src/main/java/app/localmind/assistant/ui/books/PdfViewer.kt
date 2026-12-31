@@ -95,7 +95,7 @@ private class PdfPages(context: Context, uri: Uri) : AutoCloseable {
     private val renderer = PdfRenderer(fd)
     private val lock = Mutex()
     private val cache = LruCache<Int, Bitmap>(6)
-    private var closed = false
+    @Volatile private var closed = false
 
     val count: Int = renderer.pageCount
 
@@ -121,10 +121,25 @@ private class PdfPages(context: Context, uri: Uri) : AutoCloseable {
         }?.also { cache.put(index, it) }
     }
 
+    /**
+     * (2.92) Closed once no page is being drawn: a page renders on IO under [lock], and closing the
+     * renderer and its file under it (leaving the paper mid-render) could crash in native code.
+     * Now, if a page is being drawn, the close waits for it, off the main thread.
+     */
     override fun close() {
         closed = true
+        if (lock.tryLock()) {
+            try { shut() } finally { lock.unlock() }
+        } else closer.launch { lock.withLock { shut() } }
+    }
+
+    private fun shut() {
         runCatching { renderer.close() }
         runCatching { fd.close() }
+    }
+
+    private companion object {
+        val closer = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.IO)
     }
 }
 
@@ -339,11 +354,15 @@ private fun GoToPage(current: Int, count: Int, onDismiss: () -> Unit, onGo: (Int
 
 @Composable
 private fun PdfPage(doc: PdfPages, index: Int, widthPx: Int) {
-    var bitmap by remember(index, widthPx) { mutableStateOf<Bitmap?>(null) }
-    var failed by remember(index, widthPx) { mutableStateOf(false) }
+    // (2.92) Kept per page, not per width: zooming draws the page again, sharper, and the old
+    // picture stays (scaled) until the new one is ready. Keyed on the width too, the page went
+    // white at every step of a zoom.
+    var bitmap by remember(index) { mutableStateOf<Bitmap?>(null) }
+    var failed by remember(index) { mutableStateOf(false) }
     LaunchedEffect(index, widthPx) {
-        bitmap = doc.page(index, widthPx)
-        failed = bitmap == null
+        val drawn = doc.page(index, widthPx)
+        if (drawn != null) bitmap = drawn
+        failed = drawn == null && bitmap == null
     }
     Box(
         Modifier

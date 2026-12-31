@@ -467,7 +467,9 @@ class InkSurface(context: Context) : FrameLayout(context) {
             }
             val fingers = active.filterValues { !it.pen && it.role != Role.IGNORE }.keys.toList()
             if (fingers.isNotEmpty() || !fingerDraws) {
-                if (active.values.none { it.role == Role.PAN }) panBefore = floatArrayOf(zoom, panX, panY)
+                // (2.92) A second finger makes it a pinch, which is meant: nothing to put back. Kept,
+                // lifting one finger and setting the pen down undid the pinch.
+                panBefore = if (active.values.none { it.role == Role.PAN }) floatArrayOf(zoom, panX, panY) else null
                 fingers.forEach { k ->
                     if (active[k]?.role != Role.PAN) {
                         cancelPointer(k, e)

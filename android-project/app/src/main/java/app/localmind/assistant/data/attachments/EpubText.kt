@@ -9,22 +9,46 @@ import java.util.zip.ZipInputStream
 object EpubText {
 
     private const val MAX_TOTAL_BYTES = 64L * 1024 * 1024
+    /** (2.92) More files than any real book has: a crafted archive, not read. */
+    private const val MAX_ENTRIES = 10_000
+
+    /**
+     * (2.92) The rest of the current entry, refused past [limit] bytes: read a piece at a time, so
+     * memory never holds more than the cap (plus one piece) whatever the entry claims or holds.
+     */
+    private fun readAtMost(input: java.io.InputStream, limit: Long): ByteArray {
+        val out = java.io.ByteArrayOutputStream()
+        val piece = ByteArray(64 * 1024)
+        var kept = 0L
+        while (true) {
+            val n = input.read(piece)
+            if (n < 0) break
+            kept += n
+            check(kept <= limit) { "This EPUB is too large to read." }
+            out.write(piece, 0, n)
+        }
+        return out.toByteArray()
+    }
 
     /** The book's chapters in reading order (the OPF spine), as plain text. */
     fun read(input: InputStream): String {
         val files = HashMap<String, ByteArray>()
         var total = 0L
+        var entries = 0
         ZipInputStream(input.buffered()).use { zip ->
             while (true) {
                 val entry = zip.nextEntry ?: break
+                check(++entries <= MAX_ENTRIES) { "This EPUB has too many files to read." }
                 val name = entry.name
                 val lower = name.lowercase()
                 if (!entry.isDirectory && (lower.endsWith(".opf") || lower.endsWith(".xml") ||
                         lower.endsWith(".xhtml") || lower.endsWith(".html") || lower.endsWith(".htm"))
                 ) {
-                    val bytes = zip.readBytes()
+                    // (2.92) Read only as much as is left of MAX_TOTAL_BYTES: readBytes() took the whole
+                    // entry first, so one huge (or zip-bomb) chapter could run out of memory
+                    // before the size was checked.
+                    val bytes = readAtMost(zip, MAX_TOTAL_BYTES - total)
                     total += bytes.size
-                    check(total <= MAX_TOTAL_BYTES) { "This EPUB is too large to read." }
                     files[name] = bytes
                 }
             }

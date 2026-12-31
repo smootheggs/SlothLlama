@@ -61,11 +61,10 @@ jobs:
           gradle-version: "8.11.1"
           cache-read-only: false
 
-      # Mailbox encryption, link safety, search and page reading. A failure is flagged in the
-      # summary but doesn't hold back the APK.
+      # Mailbox encryption, link safety, search and page reading. (Since 2026-12-30) A failure stops the
+      # build, so it's never signed: these guard the mailbox and the links it opens.
       - name: Run unit tests
         id: tests
-        continue-on-error: true
         working-directory: lobster-app
         run: |
           if gradle :app:testDebugUnitTest --console=plain; then
@@ -76,9 +75,8 @@ jobs:
             exit 1
           fi
 
-      # The look shared with SlothLlama: flagged like the tests, never holding back the APK.
+      # The look shared with SlothLlama: (since 2026-12-30) like the tests, a difference stops the build.
       - name: Check the look shared with SlothLlama (SharedLook.kt the same in both apps)
-        continue-on-error: true
         run: |
           if scripts/check-shared-look.sh; then
             echo "### ✅ SharedLook.kt matches SlothLlama's" >> "$GITHUB_STEP_SUMMARY"
