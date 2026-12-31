@@ -4,6 +4,14 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 2.95.7 — 2026-12-31
+
+- **The screen check gets its big downloads from a mirror.** It needs two Android jars of about
+  150 MB each from Robolectric, and Maven Central answered "too many requests" to CI for them,
+  three tries running. They now come from Google Cloud's long-standing mirror of Maven Central,
+  and only those two. Each is still checked against its pinned SHA-256 before a test uses it, so
+  where it came from can't change what runs.
+
 ## SlothLobster 1.46.7 — 2026-12-31
 
 - **A test that had been wrong since 1.26 is fixed.** It checks that a "Later only" section gives
