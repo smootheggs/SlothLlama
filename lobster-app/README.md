@@ -223,6 +223,8 @@ New in 1.3:
   the two apps' letters, sizes and spacing match on every phone. Before, each phone drew the
   Lobster in its own font, with Material's letter spacing. Small print is 13 (it was 12); pills,
   buttons and chips are round.
+- (1.46.7) **`LaterTests`** builds candidates as 1.26 keeps them (`others` with each outlet's
+  article), so its check that the top pool keeps every outlet can pass.
 - (1.46.6) **Mailbox reads stop at the limit**: `Mailbox.read` counts what it reads and gives up past
   the file limit, whatever size the folder's provider reports.
 - (1.46.5) **Each thing once**: `Find.recent` (what Search shows before you type) drops orders that

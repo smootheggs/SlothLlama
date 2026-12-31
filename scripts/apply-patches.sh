@@ -120,15 +120,28 @@ done
 
 first=$(basename "${todo[0]}"); last=$(basename "${todo[-1]}")
 branch="try/${first:0:4}-${last:0:4}"
+# On an earlier try branch (left there after it failed): start from $MAIN, which it will replace.
+case "$(git rev-parse --abbrev-ref HEAD)" in try/*) git checkout -q "$MAIN" ;; esac
 was=$(git rev-parse --abbrev-ref HEAD)
 if git show-ref -q --verify "refs/heads/$branch"; then
-    fail "$branch is already here. Delete it (git branch -D $branch) or land it first."
+    # The same patches tried again (sent again with a fix): the old try goes first.
+    say "Replacing the earlier $branch."
+    git branch -q -D "$branch"
+    git push -q "$REMOTE" --delete "$branch" 2>/dev/null || true
 fi
 
 # Termux has no /tmp of its own.
 err="${TMPDIR:-/tmp}/apply-patches.$$.err"
 trap 'rm -f "$err"' EXIT
 say "Applying ${#todo[@]} patch(es) onto $branch, from $MAIN:"
+# (1.46.7) An earlier try that wasn't landed (it failed, or a patch was sent again) is replaced:
+# every try starts from $MAIN with all the patches not yet in it, so the old one is out of date.
+for old in $(git for-each-ref --format='%(refname:short)' 'refs/heads/try/*'); do
+    [ "$old" = "$branch" ] && continue
+    say "  (replacing the earlier $old)"
+    git branch -q -D "$old"
+    git push -q "$REMOTE" --delete "$old" 2>/dev/null || true
+done
 git checkout -q -b "$branch" "$base"
 for f in "${todo[@]}"; do
     say "  $(basename "$f")"

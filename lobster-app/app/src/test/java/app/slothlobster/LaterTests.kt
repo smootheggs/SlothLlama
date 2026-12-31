@@ -10,8 +10,17 @@ import org.junit.Test
 /** 1.19: a "Later only" section's stories stay out of the top stories. */
 class LaterTests {
 
+    // (1.46.7) Since 1.26 each other outlet comes with its own article (others); also only names
+    // them. The test gave AP in also alone, so the pool could never hold AP: it failed from 1.26,
+    // unseen until 2.92.0 made these tests stop the build.
     private fun kept(vararg titles: String) = Editions.Sifted(
-        kept = titles.map { Editions.Candidate("Reuters", FeedItem(it, "https://example.com/" + it.lowercase().replace(' ', '-')), also = listOf("AP")) },
+        kept = titles.map {
+            val slug = it.lowercase().replace(' ', '-')
+            Editions.Candidate(
+                "Reuters", FeedItem(it, "https://example.com/$slug"), also = listOf("AP"),
+                others = listOf("AP" to FeedItem(it, "https://ap.example.com/$slug"))
+            )
+        },
         left = emptyList(), folded = 0, looked = titles.size
     )
 

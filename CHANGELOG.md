@@ -4,6 +4,16 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLobster 1.46.7 — 2026-12-31
+
+- **A test that had been wrong since 1.26 is fixed.** It checks that a "Later only" section gives
+  nothing to the top stories, and that the top stories keep every outlet that told them. Since 1.26
+  an outlet is kept with its own article, and the test still gave the second outlet by name only,
+  so it could never pass. Nobody saw, because the Lobster's tests didn't stop its build until
+  SlothLlama 2.92.0; 1.46.6 was the first Lobster change since. The app itself was right.
+- **The patch script replaces an earlier try** that wasn't landed (one that failed, or patches sent
+  again), on your tablet and on GitHub, so old try branches don't pile up.
+
 ## SlothLlama 2.95.6 and SlothLobster 1.46.6 — 2026-12-31
 
 Files you open or are sent are read within limits (from the outside review, confirmed in the code):
