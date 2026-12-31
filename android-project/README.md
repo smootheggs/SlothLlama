@@ -945,6 +945,21 @@ Each test starts the whole app, so these tests run with 3 GB and a fresh JVM eve
   slip). Prices come from the Lobster (a Prices order, once or every day; ETFs need a free Tiingo
   key in the Lobster) or a prices file from Colab. "Ask about this" attaches a report to a chat,
   which explains it; the numbers are always worked out in code. Nothing connects to a broker.
+- (2.94) **Writing on PDFs** (`domain/ink/PaperInk`, `ui/ink/Notepad.PaperWriting`,
+  `ui/books/PdfViewer`): a paper's writing is an `InkDoc` in `InkStore` with the id
+  `paper-` + the first 16 bytes of SHA-256 of the book's id (a plain file name whatever the id
+  holds), so backups and the newer-file guard come with it; `InkStore.sweep` keeps it, since no
+  note names it, and sync leaves it out (only notes' ink is synced). Only written pages are kept,
+  ids `p<index>`, at most `InkRules.MAX_PAGES`; with none left the file goes. In memory
+  (`PaperInk.open`) there's a page for every PDF page, and pages written past the end of a
+  replaced, shorter file are set aside (`beyond`) and saved with the rest. A page is 1,000 units
+  wide and `PaperInk.heightOf(ratio)` tall (width over height kept between 0.34 and 3, within
+  `InkCodec.MAX_XY`); the reader lays pages out in that same shape. `NotepadViewModel.openPaper`
+  opens it (no page adding or removing, no paper or rest-zoom changes); `InkSurface.underlay`
+  draws the PDF page under the writing and `fixedHeight` gives the page its shape. Reading,
+  `InkPainter.picture(…, clear = true, height = …)` draws the ink see-through over each written
+  page (at most 1,600 px wide). `PdfPages` keeps rendered pages by bytes (80 MB). Tested in
+  `PaperInkUnitTests`.
 - (2.93.1) **Lint's Compose checks** (they first ran in 2.92.2): `SettingsScreen` measures with
   one `BoxWithConstraints` around the page (`room()`); the one inside it was a `Box` in all but
   name, and `UnusedBoxWithConstraintsScope` is an error. A `BoxWithConstraints` whose scope
@@ -1079,6 +1094,10 @@ Each test starts the whole app, so these tests run with 3 GB and a fresh JVM eve
   kept. Pin, share as text, read in the Reader, delete with Undo, and **Ask about this note** or
   **Make flashcards**, which open a new chat with the note attached. A link is shown to copy,
   never opened.
+  (2.94) **Writing on PDFs**: ✎ in a paper's bar (or full screen's pill) writes on the page with
+  the notepad's tools; ‹ › go through the pages, Done goes back to reading. Your writing shows on
+  its pages as you read, and the pages are marked; ⋯ lists them and can clear them. The PDF is
+  never changed: the writing is kept beside it, in backups, not synced.
   (2.93) **Tags, links and smart folders.** `#tag` anywhere in a note or its list tags it
   (`#trade/fx` nests under `#trade`; quotes aren't read for tags). `[[Title]]` or
   `[[Title|shown]]` links to the note whose first line is that title (accents and case ignored;

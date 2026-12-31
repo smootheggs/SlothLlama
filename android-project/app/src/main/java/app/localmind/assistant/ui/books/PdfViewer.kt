@@ -33,6 +33,16 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import app.localmind.assistant.domain.books.PdfZoom
+import app.localmind.assistant.domain.ink.InkDoc
+import app.localmind.assistant.domain.ink.PaperInk
+import app.localmind.assistant.ui.ink.InkPainter
+import app.localmind.assistant.ui.ink.NotepadViewModel
+import app.localmind.assistant.ui.ink.PaperWriting
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.ui.draw.clip
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.localmind.assistant.ui.common.FloatingPill
 import app.localmind.assistant.ui.common.Immersive
 import app.localmind.assistant.ui.common.PillDivider
@@ -94,7 +104,10 @@ private class PdfPages(context: Context, uri: Uri) : AutoCloseable {
     private val fd: ParcelFileDescriptor = context.contentResolver.openFileDescriptor(uri, "r") ?: error("Couldn't open the file.")
     private val renderer = PdfRenderer(fd)
     private val lock = Mutex()
-    private val cache = LruCache<Int, Bitmap>(6)
+    /** (2.94) Kept by size, not count: a page drawn for a zoom or for writing on is many times a small one. */
+    private val cache = object : LruCache<Int, Bitmap>(CACHE_BYTES) {
+        override fun sizeOf(key: Int, value: Bitmap): Int = value.byteCount
+    }
     @Volatile private var closed = false
 
     val count: Int = renderer.pageCount
@@ -105,12 +118,12 @@ private class PdfPages(context: Context, uri: Uri) : AutoCloseable {
     }
 
     suspend fun page(index: Int, widthPx: Int): Bitmap? = lock.withLock {
-        if (closed) return@withLock null
-        cache.get(index)?.takeIf { it.width == widthPx }?.let { return@withLock it }
+        if (closed || index !in 0 until count) return@withLock null
+        val w = widthPx.coerceIn(200, 2400)
+        cache.get(index)?.takeIf { it.width == w }?.let { return@withLock it }
         withContext(Dispatchers.IO) {
             runCatching {
                 renderer.openPage(index).use { p ->
-                    val w = widthPx.coerceIn(200, 2400)
                     val h = (w / ratios[index]).toInt().coerceAtLeast(1)
                     val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
                     bmp.eraseColor(AndroidColor.WHITE)
@@ -140,6 +153,7 @@ private class PdfPages(context: Context, uri: Uri) : AutoCloseable {
 
     private companion object {
         val closer = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.IO)
+        const val CACHE_BYTES = 80 * 1024 * 1024
     }
 }
 
@@ -151,6 +165,10 @@ private class PdfPages(context: Context, uri: Uri) : AutoCloseable {
  * (2.90) Pinch to zoom (to 4 times), a double tap to zoom in or back, and full screen: the pages
  * edge to edge, with a pill for the page and the way out that fades after a moment of reading
  * (a tap brings it back). Full screen lasts while the paper is open, as on a handwritten note.
+ *
+ * (2.94) ✎ writes on the page you're at, with the notepad's tools ([PaperWriting]); Done comes
+ * back to reading there. Your writing shows on its pages as you read, and a page you've written
+ * on is marked. It's kept beside the paper ([PaperInk]); the PDF file is never changed.
  */
 @Composable
 fun PdfViewer(
@@ -167,6 +185,16 @@ fun PdfViewer(
     // After the one above, so it's asked first: Back leaves full screen before the paper.
     BackHandler(enabled = full) { full = false }
     var zoom by rememberSaveable(book.id) { mutableFloatStateOf(PdfZoom.MIN) }
+    // (2.94) Writing on the pages, with the notepad's tools and its view model (one per screen).
+    val notepad: NotepadViewModel = hiltViewModel()
+    var writing by rememberSaveable(book.id) { mutableStateOf(false) }
+    var menu by remember { mutableStateOf(false) }
+    var clearing by remember { mutableStateOf(false) }
+    val inkId = remember(book.id) { PaperInk.idFor(book.id) }
+    val inkUi by notepad.ui.collectAsStateWithLifecycle()
+    val ink = inkUi.doc?.takeIf { it.id == inkId }
+    val written = remember(ink) { ink?.let(PaperInk::written).orEmpty() }
+    DisposableEffect(notepad) { onDispose { notepad.flush() } }
     var pill by remember { mutableStateOf(true) }
     LaunchedEffect(full, pill) {
         if (full && pill) {
@@ -192,10 +220,29 @@ fun PdfViewer(
     LaunchedEffect(opened) {
         val doc = opened ?: return@LaunchedEffect
         if (startPage >= doc.count) list.scrollToItem((doc.count - 1).coerceAtLeast(0))
+        // (2.94) Your writing on this paper, ready to show and to add to.
+        notepad.openPaper(book.id, doc.ratios, list.firstVisibleItemIndex)
         snapshotFlow { list.firstVisibleItemIndex }.distinctUntilChanged().collect { onPage(it, doc.count) }
+    }
+    val writingOn = pages?.getOrNull()
+    if (writing && writingOn != null) {
+        PaperWriting(
+            vm = notepad, title = book.title, full = full, onFull = { full = it },
+            picture = { i, w -> writingOn.page(i, w) },
+            onDone = {
+                writing = false
+                val at = notepad.ui.value.page
+                scope.launch { list.scrollToItem(at.coerceIn(0, writingOn.count - 1)) }
+            }
+        )
+        return
     }
     Column(Modifier.fillMaxSize().background(P.Canvas)) {
         val doc = pages?.getOrNull()
+        val write = {
+            notepad.openPaper(book.id, doc?.ratios.orEmpty(), current)
+            writing = true
+        }
         if (!full) SlothTopBar(
             title = book.title,
             subtitle = if (doc == null) book.fileName else "on this tablet",
@@ -208,8 +255,19 @@ fun PdfViewer(
                     ) { Text("p. ${current + 1} / ${doc.count}", color = P.Text, style = SlothType.Body) }
                 }
                 app.localmind.assistant.ui.trading.QuietButton("Ask", onClick = onAsk)
+                if (doc != null) IconButton(onClick = write) {
+                    Icon(Icons.Outlined.Edit, contentDescription = "Write on this page", tint = P.Muted)
+                }
                 if (doc != null) IconButton(onClick = { full = true; pill = true }) {
                     Icon(Icons.Outlined.Fullscreen, contentDescription = "Full screen", tint = P.Muted)
+                }
+                if (doc != null) Box {
+                    IconButton(onClick = { menu = true }) { Icon(Icons.Outlined.MoreVert, contentDescription = "More", tint = P.Muted) }
+                    PaperMenu(
+                        open = menu, written = written, onDismiss = { menu = false },
+                        onGo = { p -> menu = false; scope.launch { list.scrollToItem(p.coerceIn(0, doc.count - 1)) } },
+                        onClear = { menu = false; clearing = true }
+                    )
                 }
             }
         )
@@ -258,7 +316,7 @@ fun PdfViewer(
                         verticalArrangement = Arrangement.spacedBy(if (full) 4.dp else 12.dp)
                     ) {
                         items(doc.count) { i ->
-                            PdfPage(doc, i, px)
+                            PdfPage(doc, i, px, ink)
                         }
                     }
                 }
@@ -266,11 +324,27 @@ fun PdfViewer(
                     shown = pill, page = current, count = doc.count,
                     onPage = { to -> scope.launch { list.animateScrollToItem(to.coerceIn(0, doc.count - 1)) } },
                     onGoTo = { jumping = true },
+                    onWrite = write,
                     onLeave = { full = false },
                     modifier = Modifier.align(Alignment.TopCenter).windowInsetsPadding(WindowInsets.displayCutout).padding(top = 12.dp)
                 )
             }
         }
+    }
+    if (clearing) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { clearing = false },
+            containerColor = P.Elevated,
+            title = { Text("Clear your notes on this paper?", color = P.Text, style = SlothType.Heading) },
+            text = {
+                Text(
+                    "Your writing on ${if (written.size == 1) "its 1 page" else "its ${written.size} pages"} goes, and can't be brought back with Undo. The PDF stays as it is.",
+                    color = P.Muted, style = SlothType.Body
+                )
+            },
+            confirmButton = { androidx.compose.material3.TextButton(onClick = { clearing = false; notepad.clearPaper(book.id) }) { Text("Clear", color = P.Danger) } },
+            dismissButton = { androidx.compose.material3.TextButton(onClick = { clearing = false }) { Text("Keep", color = P.Muted) } }
+        )
     }
     val doc = pages?.getOrNull()
     if (jumping && doc != null) {
@@ -287,7 +361,7 @@ private const val PILL_MS = 3000L
 /** (2.90) Full screen's pill: ‹ the page (tap it to go to any) ›, and the way out. */
 @Composable
 private fun FullScreenBar(
-    shown: Boolean, page: Int, count: Int, onPage: (Int) -> Unit, onGoTo: () -> Unit, onLeave: () -> Unit, modifier: Modifier
+    shown: Boolean, page: Int, count: Int, onPage: (Int) -> Unit, onGoTo: () -> Unit, onWrite: () -> Unit, onLeave: () -> Unit, modifier: Modifier
 ) {
     AnimatedVisibility(visible = shown, enter = fadeIn(), exit = fadeOut(), modifier = modifier) {
         FloatingPill {
@@ -302,12 +376,58 @@ private fun FullScreenBar(
                 Icon(Icons.Outlined.ChevronRight, contentDescription = "Next page", tint = if (page < count - 1) P.Text else P.Border)
             }
             PillDivider()
+            // (2.94) Write on this page, staying in full screen.
+            IconButton(onClick = onWrite) {
+                Icon(Icons.Outlined.Edit, contentDescription = "Write on this page", tint = P.Text)
+            }
             IconButton(onClick = onLeave) {
                 Icon(Icons.Outlined.FullscreenExit, contentDescription = "Leave full screen", tint = P.Text)
             }
         }
     }
 }
+
+/**
+ * (2.94) The paper's ⋯: the pages you've written on (a tap goes to one), and clearing your notes
+ * (asked first). The PDF itself is never changed.
+ */
+@Composable
+private fun PaperMenu(open: Boolean, written: List<Int>, onDismiss: () -> Unit, onGo: (Int) -> Unit, onClear: () -> Unit) {
+    androidx.compose.material3.DropdownMenu(expanded = open, onDismissRequest = onDismiss, modifier = Modifier.background(P.Elevated)) {
+        if (written.isEmpty()) {
+            androidx.compose.material3.DropdownMenuItem(
+                text = { Text("No notes on this paper yet. ✎ writes on a page.", color = P.Muted, style = SlothType.Small) },
+                onClick = onDismiss, enabled = false
+            )
+            return@DropdownMenu
+        }
+        androidx.compose.material3.DropdownMenuItem(
+            text = { Text("Pages I've written on", color = P.Faint, style = SlothType.Label) },
+            onClick = {}, enabled = false
+        )
+        written.take(MENU_PAGES).forEach { p ->
+            androidx.compose.material3.DropdownMenuItem(
+                text = { Text("Page ${p + 1}", color = P.Text, style = SlothType.Body) },
+                onClick = { onGo(p) }
+            )
+        }
+        if (written.size > MENU_PAGES) androidx.compose.material3.DropdownMenuItem(
+            text = { Text("and ${written.size - MENU_PAGES} more", color = P.Muted, style = SlothType.Small) },
+            onClick = {}, enabled = false
+        )
+        androidx.compose.material3.HorizontalDivider(color = P.Border)
+        androidx.compose.material3.DropdownMenuItem(
+            text = { Text("Clear my notes on this paper", color = P.Danger, style = SlothType.Body) },
+            onClick = onClear
+        )
+    }
+}
+
+/** (2.94) The written pages the ⋯ menu lists by name; past this it says how many more. */
+private const val MENU_PAGES = 12
+
+/** (2.94) Your writing over a page as you read is drawn at most this wide (it's scaled up when zoomed). */
+private const val INK_MAX_PX = 1600
 
 /** (2.1) A slider and a number: any page in two moves. [current] and the result count from 0. */
 @Composable
@@ -353,7 +473,7 @@ private fun GoToPage(current: Int, count: Int, onDismiss: () -> Unit, onGo: (Int
 }
 
 @Composable
-private fun PdfPage(doc: PdfPages, index: Int, widthPx: Int) {
+private fun PdfPage(doc: PdfPages, index: Int, widthPx: Int, ink: InkDoc?) {
     // (2.92) Kept per page, not per width: zooming draws the page again, sharper, and the old
     // picture stays (scaled) until the new one is ready. Keyed on the width too, the page went
     // white at every step of a zoom.
@@ -364,14 +484,34 @@ private fun PdfPage(doc: PdfPages, index: Int, widthPx: Int) {
         if (drawn != null) bitmap = drawn
         failed = drawn == null && bitmap == null
     }
+    // (2.94) Your writing on this page, drawn see-through over it (again only when it changes).
+    val inkPage = ink?.pages?.getOrNull(index)?.takeIf(PaperInk::hasInk)
+    var inkPicture by remember(index) { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
+    val inkKey = inkPage?.let { System.identityHashCode(it) }
+    LaunchedEffect(inkKey, widthPx) {
+        val from = ink
+        inkPicture = if (inkPage == null || from == null) null else withContext(Dispatchers.Default) {
+            runCatching {
+                InkPainter.picture(from, index, widthPx.coerceAtMost(INK_MAX_PX), clear = true, height = PaperInk.heightOf(doc.ratios[index]))?.asImageBitmap()
+            }.getOrNull()
+        }
+    }
     Box(
         Modifier
             .fillMaxWidth()
-            .aspectRatio(doc.ratios[index].coerceIn(0.3f, 3f))
+            // (2.94) The shape the writing is kept in, so it sits on the words it was written over.
+            .aspectRatio(PaperInk.ratio(doc.ratios[index]))
             .background(androidx.compose.ui.graphics.Color.White)
-            .semantics { contentDescription = "Page ${index + 1}" }
+            .semantics { contentDescription = if (inkPage != null) "Page ${index + 1}, with your notes" else "Page ${index + 1}" }
     ) {
-        bitmap?.let { Image(it.asImageBitmap(), contentDescription = null, contentScale = ContentScale.FillWidth, modifier = Modifier.fillMaxSize()) }
+        bitmap?.let { Image(it.asImageBitmap(), contentDescription = null, contentScale = ContentScale.FillBounds, modifier = Modifier.fillMaxSize()) }
+        inkPicture?.let { Image(it, contentDescription = null, contentScale = ContentScale.FillBounds, modifier = Modifier.fillMaxSize()) }
+        if (inkPage != null) Text(
+            "✎ your notes", color = P.Accent, style = SlothType.Label,
+            modifier = Modifier.align(Alignment.TopEnd).padding(6.dp)
+                .clip(app.localmind.assistant.ui.theme.SlothShapes.Round).background(P.AccentSoft)
+                .padding(horizontal = 8.dp, vertical = 2.dp)
+        )
         if (failed) {
             Text(
                 "Page ${index + 1} couldn't be drawn", color = androidx.compose.ui.graphics.Color(0xFF6E736C), fontSize = 13.sp,

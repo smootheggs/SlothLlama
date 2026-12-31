@@ -41,6 +41,9 @@ The rules the Home, Personas, Lobster, SlothDesk and SlothBooks pages follow. Ke
 - (2.85) **Tabs are `SlothTabs`** wherever a page has parts (SlothDesk, Music, the Reader's shelf,
   Flashcards, Notes' kinds): plain words, the moss underline. Pills and chips are for choices
   and filters within a part. A sideways row of chips is `slidingRow()` (faded where there's more).
+- (2.94) **Writing on a PDF** is the notepad on the PDF's page: the same rail, row, pill and pens,
+  with **Done** (primary) where the notepad has its menu, and no Paper. A page with your writing
+  is marked "✎ your notes" in its top corner (accent on accent-soft, the label type).
 - (2.93) **Notes' tags and smart folders** are chips over the list (a smart folder starts with
   ◎, a tag with #), or a **sidebar** (`NotesSidebar`, 240dp, the card colour) when the page is
   1100dp wide or more, so the list and the note keep their widths. A note's **Linked** part sits

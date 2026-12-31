@@ -299,6 +299,9 @@ favourites, the day's Chinese), Today and your pins on the right.
     land in Papers with their cards filled in. "Papers" here are research papers; "the paper" on
     its own is still the Sloth Express.
 - **Later**: the read-it-later shelf, read in the **Reader**.
+- **Your notes on a paper** (Llama 2.94): writing on a PDF's pages with ✎, kept beside the PDF
+  (which is never changed), shown on its pages as you read. Say "write on the page", "your
+  notes on this paper"; avoid "annotations" and "markup" in the app.
 - **Notes**: plain notes. (Llama 2.93) A **tag** is `#word` in a note's words (`#trade/fx` is a
   **nested tag** under `#trade`); a **link** is `[[Title]]` to the note whose first line is that
   **title**; **Linked here** lists the notes that link to it (say "linked here", avoid

@@ -4,6 +4,26 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 2.94.0 — 2026-12-30
+
+Writing on PDFs, the second step (2.90 brought full screen and zoom):
+- **✎ writes on the page you're at**, in a paper's bar or full screen's pill, with the notepad's
+  own tools: pen, pencil, brush, marker, highlighter, eraser, Select and shapes, your colours and
+  widths, the S Pen palette of your pens, palm rejection, smoothing, and two- and three-finger
+  taps for undo and redo. **‹ ›** go through the PDF's pages, writing on each, and **Done** comes
+  back to reading on the page you were at. Full screen works while you write too.
+- **Your writing shows as you read**, on the words you wrote it over, at any zoom, and a page
+  you've written on is marked "✎ your notes".
+- **⋯** lists the pages you've written on (a tap goes there) and can clear your notes on the
+  paper (it asks first).
+- **The PDF itself is never changed.** Your writing is kept beside it, on this tablet, as
+  handwriting is: only the pages you write on (up to 100 of a paper), in backups, and never
+  written over by an older SlothLlama. It doesn't go to your other devices, as the PDF doesn't.
+- Highlighting is freehand, as you chose. A copy of the PDF with your notes drawn in (to send or
+  print) is the next step.
+- The reader keeps drawn pages by their size, not their number, so zooming or writing can't pile
+  up very large pictures.
+
 ## SlothLlama 2.93.1 — 2026-12-30
 
 Lint passes again:

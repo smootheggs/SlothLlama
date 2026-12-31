@@ -137,6 +137,25 @@ class InkSurface(context: Context) : FrameLayout(context) {
         }
     private var penSeen = false
 
+    /**
+     * (2.94) A picture drawn under the writing, fitted to the page (a PDF's page, to write on);
+     * null for none. It's only shown: nothing of it is kept with the writing.
+     */
+    var underlay: android.graphics.Bitmap? = null
+        set(v) {
+            if (v === field) return
+            field = v
+            dry.invalidate()
+        }
+
+    /** (2.94) The page's height in units when its shape comes from outside (a PDF page's); NaN otherwise. */
+    var fixedHeight: Float = Float.NaN
+        set(v) {
+            if (v == field || (v.isNaN() && field.isNaN())) return
+            field = v
+            measurePage()
+        }
+
     // What's on the page, from the screen.
     private var page: InkPage = InkRules.newPage("none")
     private var strokes: List<InkStroke> = emptyList()
@@ -288,7 +307,7 @@ class InkSurface(context: Context) : FrameLayout(context) {
     private fun measurePage() {
         val p = page.copy(strokes = strokes)
         val w = InkRules.width(p)
-        val h = InkRules.height(p)
+        val h = if (fixedHeight.isFinite() && fixedHeight > 0f) fixedHeight else InkRules.height(p)
         if (w != pageW || h != pageH) {
             pageW = w
             pageH = h
@@ -988,12 +1007,19 @@ class InkSurface(context: Context) : FrameLayout(context) {
         private val moved = Matrix()
         private val turnMatrix = Matrix()
         private val handle = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+        private val underRect = android.graphics.RectF()
+        private val underPaint = Paint(Paint.FILTER_BITMAP_FLAG)
 
         override fun onDraw(canvas: Canvas) {
             canvas.drawColor(deskArgb)
             canvas.save()
             canvas.concat(worldToView)
             InkPainter.drawPaper(canvas, paperArgb, page, dark, scale(), pageW, pageH)
+            // (2.94) A PDF's page under the writing.
+            underlay?.takeIf { !it.isRecycled }?.let { b ->
+                underRect.set(0f, 0f, pageW, pageH)
+                canvas.drawBitmap(b, null, underRect, underPaint)
+            }
             edge.color = if (dark) 0x33FFFFFF else 0x22000000
             edge.strokeWidth = units(1f)
             canvas.drawRect(0f, 0f, pageW, pageH, edge)

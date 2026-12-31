@@ -17,6 +17,7 @@ import app.localmind.assistant.domain.ink.InkGeometry
 import app.localmind.assistant.domain.ink.InkHistory
 import app.localmind.assistant.domain.ink.InkPage
 import app.localmind.assistant.domain.ink.InkRules
+import app.localmind.assistant.domain.ink.PaperInk
 import app.localmind.assistant.domain.ink.InkSize
 import app.localmind.assistant.domain.ink.InkStroke
 import app.localmind.assistant.domain.ink.InkTemplate
@@ -97,8 +98,18 @@ data class NotepadUi(
     /** (2.76) A photo is being read in. */
     val addingPhoto: Boolean = false,
     /** (2.79) Where the ruler lies, once it's been moved (null: its first place on the page). */
-    val ruler: app.localmind.assistant.domain.ink.Ruler? = null
+    val ruler: app.localmind.assistant.domain.ink.Ruler? = null,
+    /**
+     * (2.94) Writing on a PDF: each of its pages' width over height (null for a handwritten
+     * note), and the PDF page drawn under the writing ([under], for page [underPage]).
+     */
+    val paperRatios: List<Float>? = null,
+    val under: android.graphics.Bitmap? = null,
+    val underPage: Int = -1
 ) {
+    /** (2.94) True while the doc is writing on a PDF. */
+    val onPaper: Boolean get() = paperRatios != null
+
     val current: InkPage? get() = doc?.pages?.getOrNull(page)
 
     /** The layer new strokes go on: the one chosen, if this page has it, else the page's top open one. */
@@ -144,8 +155,14 @@ class NotepadViewModel @Inject constructor(
         if (clean == openId) return
         flush()
         openId = clean
+        paperBeyond = emptyList()
         history.clear()
-        _ui.update { it.copy(doc = null, page = 0, loading = true, missing = false, unreadable = null, selection = emptySet(), canUndo = false, canRedo = false, readText = null) }
+        _ui.update {
+            it.copy(
+                doc = null, page = 0, loading = true, missing = false, unreadable = null, selection = emptySet(), canUndo = false, canRedo = false, readText = null,
+                paperRatios = null, under = null, underPage = -1
+            )
+        }
         viewModelScope.launch {
             val loaded = store.load(clean)
             // (2.72) A file that's here but can't be read is never replaced by a blank page.
@@ -158,6 +175,74 @@ class NotepadViewModel @Inject constructor(
 
     /** The bubble's handwriting, kept until it's saved as a note. */
     fun openDraft() = open(InkRules.DRAFT_ID, create = true)
+
+    // --- (2.94) writing on a PDF ----------------------------------------------------------------
+
+    /** Pages written on past the end of the paper's file (it was replaced by a shorter one): kept, not shown. */
+    private var paperBeyond: List<InkPage> = emptyList()
+
+    private val onPaper: Boolean get() = PaperInk.isPaperId(openId)
+
+    /**
+     * Opens your writing on the paper [bookId], whose pages have the shapes [ratios] (width over
+     * height), at page [at]. Opening the one that's open only moves to [at].
+     */
+    fun openPaper(bookId: String, ratios: List<Float>, at: Int) {
+        val id = PaperInk.idFor(bookId)
+        if (id == openId && _ui.value.paperRatios?.size == ratios.size) {
+            // Still being read: it opens at [at] when it's in.
+            if (_ui.value.doc == null) _ui.update { it.copy(page = at.coerceIn(0, (ratios.size - 1).coerceAtLeast(0))) } else goToPage(at)
+            return
+        }
+        flush()
+        openId = id
+        paperBeyond = emptyList()
+        history.clear()
+        val start = at.coerceIn(0, (ratios.size - 1).coerceAtLeast(0))
+        _ui.update {
+            it.copy(
+                doc = null, page = start, loading = true, missing = false, unreadable = null, selection = emptySet(), canUndo = false, canRedo = false, readText = null,
+                paperRatios = ratios, under = null, underPage = -1
+            )
+        }
+        viewModelScope.launch {
+            val saved = store.load(id)
+            // A file that's here but can't be read (from a newer SlothLlama) is never written over.
+            val why = if (saved == null) store.unreadable(id) else null
+            if (openId != id) return@launch
+            if (why != null) {
+                _ui.update { it.copy(loading = false, unreadable = why) }
+                return@launch
+            }
+            val opened = PaperInk.open(id, saved, ratios.size, System.currentTimeMillis())
+            paperBeyond = opened.beyond
+            _ui.update { it.copy(doc = opened.doc, loading = false) }
+        }
+    }
+
+    /** The PDF page [page] to draw under the writing, once it's drawn (kept only while it's that page). */
+    fun showUnder(page: Int, picture: android.graphics.Bitmap?) {
+        _ui.update { if (it.page == page && it.onPaper) it.copy(under = picture, underPage = page) else it }
+    }
+
+    /** Every note on the paper [bookId] goes (asked first, on the screen). */
+    fun clearPaper(bookId: String) {
+        val id = PaperInk.idFor(bookId)
+        if (openId == id) {
+            pendingSave?.cancel()
+            pendingSave = null
+            dirty = false
+            history.clear()
+            paperBeyond = emptyList()
+            _ui.update { s ->
+                s.copy(
+                    doc = s.doc?.let { d -> d.copy(pages = d.pages.map { p -> InkRules.newPage(p.id) }) },
+                    selection = emptySet(), canUndo = false, canRedo = false, message = "Your notes on this paper are cleared."
+                )
+            }
+        }
+        store.delete(id)
+    }
 
     // Strokes.
 
@@ -192,6 +277,11 @@ class NotepadViewModel @Inject constructor(
 
     fun addStroke(stroke: InkStroke) {
         val page = _ui.value.current ?: return
+        val doc = _ui.value.doc ?: return
+        if (onPaper && PaperInk.full(doc, paperBeyond, _ui.value.page)) {
+            _ui.update { it.copy(message = "You can write on up to ${PaperInk.MAX_WRITTEN} pages of a paper.") }
+            return
+        }
         if (!InkRules.canDrawOn(page, stroke.layer)) {
             layerBlocked()
             return
@@ -420,6 +510,8 @@ class NotepadViewModel @Inject constructor(
 
     /** (2.86.2) Pinched to [zoom]: a page smaller than the width is kept as the size to open at. */
     fun zoomed(zoom: Float) {
+        // (2.94) Zooming a PDF's page doesn't change the size your notepad's pages open at.
+        if (onPaper) return
         val keep = zoom.coerceIn(app.localmind.assistant.ui.ink.InkSurface.MIN_ZOOM, 1f)
         if (keep == _ui.value.pageZoom) return
         prefs.pageZoom = keep
@@ -566,6 +658,8 @@ class NotepadViewModel @Inject constructor(
     }
 
     fun addPage() {
+        // (2.94) A paper's pages are its PDF's.
+        if (onPaper) return
         val s = _ui.value
         val doc = s.doc ?: return
         if (doc.pages.size >= InkRules.MAX_PAGES) {
@@ -577,6 +671,7 @@ class NotepadViewModel @Inject constructor(
     }
 
     fun removePage() {
+        if (onPaper) return
         val s = _ui.value
         val doc = s.doc ?: return
         val gone = doc.pages.getOrNull(s.page)?.id
@@ -691,7 +786,14 @@ class NotepadViewModel @Inject constructor(
         pendingSave = null
         if (!dirty) return
         dirty = false
-        _ui.value.doc?.let(store::save)
+        val doc = _ui.value.doc ?: return
+        // (2.94) A paper keeps only the pages written on; with none left, its file goes.
+        if (onPaper) {
+            val kept = PaperInk.forSaving(doc, paperBeyond)
+            if (kept == null) store.delete(doc.id) else store.save(kept)
+            return
+        }
+        store.save(doc)
     }
 
     /**

@@ -101,6 +101,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
@@ -148,6 +149,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import app.localmind.assistant.domain.ink.InkTemplate
+import app.localmind.assistant.domain.ink.PaperInk
 import app.localmind.assistant.domain.ink.TemplateGroup
 import androidx.compose.material.icons.outlined.Translate
 import androidx.compose.runtime.rememberCoroutineScope
@@ -326,6 +328,121 @@ fun WritePane(
     ReadSheet(ui, vm, onUseText)
 }
 
+/**
+ * (2.94) Writing on a PDF's pages, with the notepad's own tools: on its side, the tool rail on
+ * the left and your pens on the right; upright, the tools along the top. ‹ › go through the PDF's
+ * pages (a paper's pages are its own, so none are added or taken away). [picture] draws a PDF
+ * page [widthPx] wide, to show under the writing; the PDF itself is never changed.
+ *
+ * Full screen is the reader's ([full], asked for and let go through [onFull]): the page edge to
+ * edge and the tools on one pill, with Done. [onDone] goes back to reading, on the page you're at.
+ */
+@Composable
+fun PaperWriting(
+    vm: NotepadViewModel,
+    title: String,
+    full: Boolean,
+    onFull: (Boolean) -> Unit,
+    picture: suspend (page: Int, widthPx: Int) -> android.graphics.Bitmap?,
+    onDone: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { vm.flush() }
+    DisposableEffect(vm) { onDispose { vm.flush() } }
+    val ui by vm.ui.collectAsStateWithLifecycle()
+    // Full screen's own Back (the reader's) comes first; then Back goes back to reading.
+    BackHandler(enabled = !full) { vm.flush(); onDone() }
+    val snackbar = remember { SnackbarHostState() }
+    LaunchedEffect(ui.message) {
+        ui.message?.let {
+            snackbar.showSnackbar(it)
+            vm.clearMessage()
+        }
+    }
+    var colourOpen by rememberSaveable { mutableStateOf(false) }
+    val done = { vm.flush(); onDone() }
+    LaunchedEffect(full, ui.doc != null) { if (full && ui.doc != null) vm.enteredFullScreen() }
+
+    BoxWithConstraints(modifier.fillMaxSize().background(P.Canvas)) {
+        val wide = room().wide
+        val onePill = maxWidth >= FULL_SCREEN_ONE_PILL
+        // The PDF's page, drawn twice as sharp as the screen is wide, so it holds up when zoomed.
+        val underPx = with(LocalDensity.current) { (maxWidth.roundToPx() * 2).coerceIn(UNDER_MIN_PX, UNDER_MAX_PX) }
+        val page = ui.page
+        LaunchedEffect(page, underPx, ui.doc?.id) {
+            if (ui.doc == null) return@LaunchedEffect
+            vm.showUnder(page, picture(page, underPx))
+        }
+        when {
+            ui.unreadable != null -> Column(Modifier.fillMaxSize()) {
+                PaperWritingBar(ui, vm, title, wide, onFull = null, onDone = done)
+                ui.unreadable?.let { UnreadablePages(it, Modifier.fillMaxSize()) }
+            }
+            ui.loading || ui.doc == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(color = P.Accent)
+            }
+            full -> FullScreenPage(ui, vm, wide = wide, onePill = onePill, onLeave = { onFull(false) }, onDone = done)
+            else -> Column(Modifier.fillMaxSize()) {
+                PaperWritingBar(ui, vm, title, wide, onFull = { onFull(true) }, onDone = done)
+                HorizontalDivider(color = P.Border)
+                if (wide) Row(Modifier.fillMaxSize()) {
+                    ToolRail(ui, vm, Modifier.fillMaxHeight(), onMore = { colourOpen = true })
+                    VerticalDivider(color = P.Border)
+                    Box(Modifier.weight(1f).fillMaxHeight()) {
+                        var drawing by remember { mutableStateOf(false) }
+                        InkCanvas(ui, vm, Modifier.fillMaxSize(), onDrawing = { drawing = it })
+                        SelectionBar(ui, vm, Modifier.align(Alignment.TopCenter).padding(top = 12.dp))
+                        SizeBar(ui, vm, Modifier.align(Alignment.BottomEnd).padding(16.dp))
+                        FloatingPill(Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp)) { PageSteps(ui, vm) }
+                        if (ui.penSeen) PenPalette(ui, vm, drawing, Modifier.align(Alignment.CenterEnd).padding(end = 12.dp))
+                    }
+                } else {
+                    ToolRow(ui, vm, onPaper = null)
+                    HorizontalDivider(color = P.Border)
+                    Box(Modifier.weight(1f).fillMaxWidth()) {
+                        InkCanvas(ui, vm, Modifier.fillMaxSize())
+                        SelectionBar(ui, vm, Modifier.align(Alignment.TopCenter).padding(top = 8.dp))
+                    }
+                    HorizontalDivider(color = P.Border)
+                    Row(
+                        Modifier.fillMaxWidth().heightIn(min = 56.dp).navigationBarsPadding(),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center
+                    ) { PageSteps(ui, vm) }
+                }
+            }
+        }
+        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 64.dp))
+    }
+    if (colourOpen) ColourSheet(ui, vm, onDismiss = { colourOpen = false })
+}
+
+/** (2.94) The bar over a PDF page you're writing on: back to reading, the page, undo and redo, full screen, Done. */
+@Composable
+private fun PaperWritingBar(ui: NotepadUi, vm: NotepadViewModel, title: String, wide: Boolean, onFull: (() -> Unit)?, onDone: () -> Unit) {
+    Row(Modifier.fillMaxWidth().statusBarsPadding().heightIn(min = 64.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        IconButton(onClick = onDone) {
+            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back to reading", tint = P.Text)
+        }
+        Column(Modifier.weight(1f)) {
+            Text(title, color = P.Text, style = SlothType.Body, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.semantics { heading() })
+            ui.doc?.let { d ->
+                Text("Writing · page ${ui.page + 1} of ${d.pages.size}", color = P.Faint, style = SlothType.Small, maxLines = 1)
+            }
+        }
+        if (ui.doc != null) UndoRedo(ui, vm)
+        if (onFull != null && ui.doc != null) IconButton(onClick = onFull) {
+            Icon(Icons.Outlined.Fullscreen, contentDescription = "Full screen", tint = P.Muted)
+        }
+        if (wide) Spacer(Modifier.width(4.dp))
+        SlothButton("Done", primary = true, onClick = onDone)
+        Spacer(Modifier.width(8.dp))
+    }
+}
+
+/** (2.94) The PDF's page under the writing is drawn this many pixels wide, at least and at most. */
+private const val UNDER_MIN_PX = 800
+private const val UNDER_MAX_PX = 2400
+
 // The page.
 
 @Composable
@@ -413,7 +530,7 @@ private fun InkCanvas(ui: NotepadUi, vm: NotepadViewModel, modifier: Modifier, o
                     }
                 }
             }
-            .semantics { contentDescription = "Page ${ui.page + 1}: write or draw here" },
+            .semantics { contentDescription = if (ui.onPaper) "Page ${ui.page + 1} of the PDF: write on it here" else "Page ${ui.page + 1}: write or draw here" },
         update = { surface ->
             surface.tool = ui.tool
             surface.colour = ui.colour
@@ -433,7 +550,10 @@ private fun InkCanvas(ui: NotepadUi, vm: NotepadViewModel, modifier: Modifier, o
             surface.picking = ui.picking
             surface.photos = ui.doc?.photos.orEmpty()
             surface.ruler = ui.ruler
-            surface.restZoom = ui.pageZoom
+            surface.restZoom = if (ui.onPaper) 1f else ui.pageZoom
+            // (2.94) On a PDF: the page's own shape, and the PDF's page under the writing.
+            surface.fixedHeight = ui.paperRatios?.getOrNull(ui.page)?.let(PaperInk::heightOf) ?: Float.NaN
+            surface.underlay = if (ui.onPaper && ui.underPage == ui.page) ui.under else null
             surface.show(page, ui.paperArgb, ui.selection, desk, accent, ui.penSeen)
         }
     )
@@ -631,7 +751,7 @@ private fun MoreColours(ui: NotepadUi, onClick: () -> Unit) {
 
 /** The tools along the top: a row that scrolls, then the colour and width, and Paper. */
 @Composable
-private fun ToolRow(ui: NotepadUi, vm: NotepadViewModel, onPaper: () -> Unit, compact: Boolean = false) {
+private fun ToolRow(ui: NotepadUi, vm: NotepadViewModel, onPaper: (() -> Unit)?, compact: Boolean = false) {
     var options by rememberSaveable { mutableStateOf(false) }
     val tools = if (compact) listOf(InkTool.PEN, InkTool.PENCIL, InkTool.BRUSH, InkTool.HIGHLIGHTER, InkTool.ERASER, InkTool.SELECT, InkTool.SHAPES) else InkTool.shown
     // (2.82) On a phone (and in the bubble) the tools fold into one button, the tool in hand and
@@ -658,7 +778,8 @@ private fun ToolRow(ui: NotepadUi, vm: NotepadViewModel, onPaper: () -> Unit, co
                 Text(widthLabel(ui), color = P.Muted, style = SlothType.Small, maxLines = 1, softWrap = false)
             }
         }
-        IconButton(onClick = onPaper) { Icon(Icons.Outlined.Description, contentDescription = "Paper", tint = P.Muted) }
+        // (2.94) On a PDF the paper is the PDF's.
+        if (onPaper != null) IconButton(onClick = onPaper) { Icon(Icons.Outlined.Description, contentDescription = "Paper", tint = P.Muted) }
     }
     }
     if (options) OptionsSheet(ui, vm, onDismiss = { options = false })
@@ -700,7 +821,7 @@ private val FULL_SCREEN_ONE_PILL = 520.dp
  * draw under.
  */
 @Composable
-private fun FullScreenPage(ui: NotepadUi, vm: NotepadViewModel, wide: Boolean, onePill: Boolean, onLeave: () -> Unit) {
+private fun FullScreenPage(ui: NotepadUi, vm: NotepadViewModel, wide: Boolean, onePill: Boolean, onLeave: () -> Unit, onDone: (() -> Unit)? = null) {
     var drawing by remember { mutableStateOf(false) }
     val alpha by androidx.compose.animation.core.animateFloatAsState(if (drawing) 0.3f else 1f, label = "pill")
     Box(Modifier.fillMaxSize()) {
@@ -718,6 +839,8 @@ private fun FullScreenPage(ui: NotepadUi, vm: NotepadViewModel, wide: Boolean, o
                     PageSteps(ui, vm)
                 }
                 PillDivider()
+                // (2.94) On a PDF: back to reading it.
+                if (onDone != null) TextButton(onClick = onDone) { Text("Done", color = P.Accent, style = SlothType.Small) }
                 IconButton(onClick = onLeave) {
                     Icon(Icons.Outlined.FullscreenExit, contentDescription = "Leave full screen", tint = P.Text)
                 }
@@ -759,6 +882,9 @@ private fun PageSteps(ui: NotepadUi, vm: NotepadViewModel) {
     )
     if (ui.page < doc.pages.lastIndex) IconButton(onClick = { vm.goToPage(ui.page + 1) }) {
         Icon(Icons.Outlined.ChevronRight, contentDescription = "Next page", tint = P.Text)
+    } else if (ui.onPaper) IconButton(onClick = {}, enabled = false) {
+        // (2.94) A PDF's pages are its own: no page to add after its last.
+        Icon(Icons.Outlined.ChevronRight, contentDescription = "Next page", tint = P.Border)
     } else IconButton(onClick = vm::addPage) {
         Icon(Icons.Outlined.Add, contentDescription = "Add a page", tint = P.Accent)
     }

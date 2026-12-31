@@ -6,6 +6,7 @@ import android.util.Log
 import app.localmind.assistant.domain.ink.InkCodec
 import app.localmind.assistant.domain.ink.InkDoc
 import app.localmind.assistant.domain.ink.InkRules
+import app.localmind.assistant.domain.ink.PaperInk
 import app.localmind.assistant.domain.ink.Paper
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
@@ -140,13 +141,13 @@ class InkStore @Inject constructor(@ApplicationContext context: Context) {
 
     /**
      * Removes files no note names (left by a note deleted while the app was closing), once they're
-     * a day old. The draft always stays.
+     * a day old. The draft always stays, and (2.94) so does writing on a PDF, which no note names.
      */
     suspend fun sweep(named: Set<String>) = withContext(Dispatchers.IO) {
         val dayAgo = System.currentTimeMillis() - DAY_MS
         dir.listFiles()?.forEach { f ->
             val id = f.name.removeSuffix(".ink")
-            if (!f.name.endsWith(".ink") || id == InkRules.DRAFT_ID || id in named || docs.containsKey(id)) return@forEach
+            if (!f.name.endsWith(".ink") || id == InkRules.DRAFT_ID || PaperInk.isPaperId(id) || id in named || docs.containsKey(id)) return@forEach
             if (f.lastModified() < dayAgo) f.delete()
         }
     }

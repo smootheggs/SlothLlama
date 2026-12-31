@@ -195,13 +195,14 @@ object InkPainter {
 
     /**
      * Page [index] of [doc] as a picture [widthPx] wide. [forReading]: black strokes on white with
-     * no paper lines or highlighting, which is what the text reader reads best.
+     * no paper lines or highlighting, which is what the text reader reads best. (2.94) [height]:
+     * the page's height in units when its shape comes from outside (a PDF page's).
      */
-    fun picture(doc: InkDoc, index: Int, widthPx: Int, forReading: Boolean = false, clear: Boolean = false): Bitmap? {
+    fun picture(doc: InkDoc, index: Int, widthPx: Int, forReading: Boolean = false, clear: Boolean = false, height: Float = Float.NaN): Bitmap? {
         val page = doc.pages.getOrNull(index) ?: return null
         val w = widthPx.coerceIn(64, 4000)
         val pageW = InkRules.width(page)
-        val pageH = InkRules.height(page)
+        val pageH = if (height.isFinite() && height > 0f) height else InkRules.height(page)
         val scale = w / pageW
         val h = (pageH * scale).toInt().coerceAtLeast(1)
         val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
