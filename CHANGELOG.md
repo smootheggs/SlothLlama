@@ -4,6 +4,23 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 2.91.0 — 2026-12-30
+
+- **New pen, pencil and brush**, made for the notepad after Procreate's and Concepts':
+  - **Pen**: a fine nib that swells a little as you press and tapers in and out of each stroke,
+    like a fountain pen.
+  - **Pencil**: graphite. A light hand gives a light grey line and pressing darkens it; leaning
+    the S Pen shades, broader and softer; there's a faint grain along the line, and strokes laid
+    over each other build up.
+  - **Brush**: an ink brush. Fine where it touches down, full under pressure, a little thinner
+    when quick, with a long tapered tail.
+  - With a finger (no pressure or tilt), Pen and Brush still taper in and out, and Pencil keeps its
+    grain.
+- These use Jetpack Ink 1.1 (1.1.0-alpha14, Google's test release, fixed to that version), the
+  first that lets an app design its own brushes. If a brush ever can't be made, the old one is used.
+  Notes are saved exactly as before, so they don't depend on the new brushes, and old notes are
+  drawn with them too.
+
 ## SlothLlama 2.90.0 — 2026-12-30
 
 - **PDFs in full screen**: ⛶ in a paper's bar gives the pages the whole screen, edge to edge. A pill

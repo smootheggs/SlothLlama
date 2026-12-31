@@ -945,6 +945,15 @@ Each test starts the whole app, so these tests run with 3 GB and a fresh JVM eve
   slip). Prices come from the Lobster (a Prices order, once or every day; ETFs need a free Tiingo
   key in the Lobster) or a prices file from Colab. "Ask about this" attaches a report to a chat,
   which explains it; the numbers are always worked out in code. Nothing connects to a broker.
+- (2.91) **The notepad's own brushes** (`InkBrushes`): Jetpack Ink pinned at `1.1.0-alpha14`
+  (`libs.versions.toml`), whose custom brush API is public from alpha03. `fountainPen`, `pencil`
+  and `inkBrush` are `BrushFamily`s built from `BrushTip` behaviours (`SourceNode` → `ResponseNode`/
+  `DampingNode`/`NoiseNode` → `TargetNode`: pressure to size or opacity, tilt to width and opacity,
+  speed to size, distance travelled and remaining for the tapers) and `BrushPaint` (the pencil
+  `SelfOverlap.ACCUMULATE`). The stylus and finger kinds differ: a finger's drop pressure and speed.
+  Each is made inside `made(...)`, which logs and falls back to the stock brush it replaced. No
+  textures (a pencil-grain texture would need a `TextureBitmapStore` in every renderer: the live
+  view, the page, thumbnails, exports); the grain is `NoiseNode` on opacity and size instead.
 - (2.90) **PDF full screen and zoom**: `PdfViewer` holds `full` (`rememberSaveable(book.id)`, with
   `Immersive` and a Back handler) and `zoom` (`domain/books/PdfZoom`, tested in `PdfZoomUnitTests`:
   1 to 4, double tap to 2, pages drawn at `renderPx`, in half steps up to 2400 px). Two fingers
