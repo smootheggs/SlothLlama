@@ -945,6 +945,10 @@ Each test starts the whole app, so these tests run with 3 GB and a fresh JVM eve
   slip). Prices come from the Lobster (a Prices order, once or every day; ETFs need a free Tiingo
   key in the Lobster) or a prices file from Colab. "Ask about this" attaches a report to a chat,
   which explains it; the numbers are always worked out in code. Nothing connects to a broker.
+- (2.95.6) **Bounded reads**: `data/files/ReadAtMost.kt` adds `gunzipAtMost`; `BackupManager`
+  reads and unpacks with `MAX_FILE_BYTES` / `MAX_PAYLOAD_BYTES` (256 MB) and checks the payload's
+  size when writing; `LobsterMailbox.read` and `PaperFiles.copyIn` read through `readAtMost`
+  (`ReadAtMostUnitTests`).
 - (2.95.4) **GGUF checks**: `GgufCheck`'s `Reader` knows the file's size and refuses any read or
   skip past it before allocating; tensor bounds are `offset > room || bytes > room - offset`
   (no sum to wrap); `ArithmeticException` from `multiplyExact` is a refusal. `MeaningModel.import`

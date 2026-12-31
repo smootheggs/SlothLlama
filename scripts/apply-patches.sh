@@ -149,5 +149,6 @@ done
 git push -q -u "$REMOTE" "$branch"
 say ""
 say "Pushed $branch: CI is building and testing it (it isn't signed or released)."
+say "GitHub's \"Create a pull request\" link above isn't needed: watch the run in Actions instead."
 say "When its checks are green:   scripts/apply-patches.sh --land"
 say "If something fails, send Claude the log; $MAIN hasn't moved."

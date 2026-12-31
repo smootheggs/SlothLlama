@@ -1,5 +1,6 @@
 package app.localmind.assistant.data.books
 
+import app.localmind.assistant.data.files.readAtMost
 import android.content.ContentValues
 import android.content.Context
 import android.net.Uri
@@ -48,8 +49,9 @@ class PaperFiles @Inject constructor(@ApplicationContext private val context: Co
             context.contentResolver.query(from, arrayOf(OpenableColumns.SIZE), null, null, null)?.use { c -> if (c.moveToFirst()) c.getLong(0) else -1L }
         }.getOrNull() ?: -1L
         check(size <= MAX_BYTES) { "$name is over ${MAX_BYTES / (1024 * 1024)} MB." }
-        val bytes = context.contentResolver.openInputStream(from)?.use { it.readBytes() } ?: error("Couldn't open $name.")
-        check(bytes.size <= MAX_BYTES) { "$name is over ${MAX_BYTES / (1024 * 1024)} MB." }
+        // (2.95.6) Read up to the limit and no further: the size asked for above can be unknown or wrong.
+        val input = context.contentResolver.openInputStream(from) ?: error("Couldn't open $name.")
+        val bytes = input.use { it.readAtMost(MAX_BYTES.toInt()) } ?: error("$name is over ${MAX_BYTES / (1024 * 1024)} MB.")
         return save(name, bytes, folder) to name
     }
 

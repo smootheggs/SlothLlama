@@ -3,6 +3,8 @@ package app.localmind.assistant.data.backup
 import android.content.Context
 import android.net.Uri
 import androidx.room.withTransaction
+import app.localmind.assistant.data.files.gunzipAtMost
+import app.localmind.assistant.data.files.readAtMost
 import app.localmind.assistant.BuildConfig
 import app.localmind.assistant.data.local.ConversationEntity
 import app.localmind.assistant.data.local.LocalMindDao
@@ -16,10 +18,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
-import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.security.SecureRandom
-import java.util.zip.GZIPInputStream
 import java.util.zip.GZIPOutputStream
 import javax.crypto.AEADBadTagException
 import javax.crypto.Cipher
@@ -150,7 +150,12 @@ class BackupManager @Inject constructor(
             ink = runCatching { ink.backupText() }.getOrNull(),
             writing = runCatching { writing.backupText() }.getOrNull()
         )
-        val payload = gzip(json.encodeToString(BackupContents.serializer(), contents).toByteArray())
+        val plain = json.encodeToString(BackupContents.serializer(), contents).toByteArray()
+        // (2.95.6) Never a backup too big to restore.
+        check(plain.size <= MAX_PAYLOAD_BYTES) {
+            "This backup would be ${plain.size / MB} MB, more than SlothLlama can restore (${MAX_PAYLOAD_BYTES / MB} MB). Clear old chats or handwriting you don't need, then try again."
+        }
+        val payload = gzip(plain)
         val bytes = if (password.isNullOrEmpty()) header(encrypted = false) + payload else seal(payload, password)
         val out = context.contentResolver.openOutputStream(uri, "wt") ?: error("Couldn't write to that location.")
         out.use { it.write(bytes) }
@@ -169,7 +174,9 @@ class BackupManager @Inject constructor(
      * backup's copy; nothing else is deleted. Settings take effect after the app restarts.
      */
     suspend fun restore(uri: Uri, password: String?): BackupSummary = withContext(Dispatchers.IO) {
-        val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: error("Couldn't open the file.")
+        // (2.95.6) Read and unpacked within limits: a crafted file can't fill the memory.
+        val bytes = context.contentResolver.openInputStream(uri)?.use { it.readAtMost(MAX_FILE_BYTES) }
+            ?: error("That file is over ${MAX_FILE_BYTES / MB} MB, or couldn't be opened: it isn't a SlothLlama backup.")
         checkHeader(bytes)
         val encrypted = (bytes[5].toInt() and FLAG_ENCRYPTED) != 0
         val payload = when {
@@ -303,7 +310,7 @@ class BackupManager @Inject constructor(
         ByteArrayOutputStream().also { out -> GZIPOutputStream(out).use { it.write(data) } }.toByteArray()
 
     private fun gunzip(data: ByteArray): ByteArray =
-        GZIPInputStream(ByteArrayInputStream(data)).use { it.readBytes() }
+        gunzipAtMost(data, MAX_PAYLOAD_BYTES) ?: error("This backup unpacks to more than ${MAX_PAYLOAD_BYTES / MB} MB, so it isn't one SlothLlama made.")
 
     private fun java.io.InputStream.readNBytesCompat(n: Int): ByteArray {
         val buf = ByteArray(n)
@@ -321,6 +328,14 @@ class BackupManager @Inject constructor(
 
     companion object {
         const val FORMAT = 1
+        private const val MB = 1024 * 1024
+        /**
+         * (2.95.6) A backup file, and what it unpacks to, are read up to here and no further. Past
+         * this the unpacked text wouldn't fit the app's memory as a string anyway, so nothing that
+         * restored before is refused now; a crafted file just can't take the memory with it.
+         */
+        const val MAX_FILE_BYTES = 256 * MB
+        const val MAX_PAYLOAD_BYTES = 256 * MB
         private val MAGIC = "SLLB".toByteArray()
         private const val VERSION: Byte = 1
         private const val FLAG_ENCRYPTED = 1

@@ -4,6 +4,19 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 2.95.6 and SlothLobster 1.46.6 — 2026-12-31
+
+Files you open or are sent are read within limits (from the outside review, confirmed in the code):
+- **Restoring a backup** read the whole file, then unpacked it with no limit. A small crafted
+  file can unpack to gigabytes and crash the app. Both now stop at 256 MB, past which a backup's
+  text wouldn't fit in memory anyway, so nothing that restored before is refused. SlothLlama also
+  won't make a backup too big to restore: it says so instead.
+- **The Lobster's mailbox**, in both apps, trusted the size the folder reports before reading.
+  A provider can give a wrong size, or 0 when it doesn't know, so the reading itself now stops at
+  the limit.
+- **Adding a paper** read the whole file before checking it was under 200 MB; it now stops at 200 MB.
+- The patch script now says that GitHub's "Create a pull request" link isn't needed.
+
 ## SlothLlama 2.95.5 — 2026-12-31
 
 - **The patch script reads every title.** A patch file wraps a long commit title onto a second

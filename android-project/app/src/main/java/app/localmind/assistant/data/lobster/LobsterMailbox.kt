@@ -5,6 +5,7 @@ import android.content.Intent
 import android.net.Uri
 import android.util.Log
 import androidx.documentfile.provider.DocumentFile
+import app.localmind.assistant.data.files.readAtMost
 import app.localmind.assistant.domain.models.ModelOrder
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
@@ -615,8 +616,10 @@ class LobsterMailbox @Inject constructor(
         root.findFile(name)?.takeIf { it.isDirectory } ?: root.createDirectory(name) ?: error("Can't write to the mailbox folder.")
 
     private fun read(file: DocumentFile, most: Long = MAX_FILE_BYTES): ByteArray? = try {
+        // (2.95.6) The size the folder's provider gives is a first check only: it can be wrong or
+        // unknown (0), so the reading itself stops at [most].
         if (file.length() > most) null
-        else context.contentResolver.openInputStream(file.uri)?.use { it.readBytes() }
+        else context.contentResolver.openInputStream(file.uri)?.use { it.readAtMost(most.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()) }
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {

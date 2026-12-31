@@ -250,8 +250,23 @@ class Mailbox(private val context: Context, private val prefs: SharedPreferences
         root.findFile(name)?.takeIf { it.isDirectory } ?: root.createDirectory(name) ?: error("Can't write to the mailbox folder.")
 
     private fun read(file: DocumentFile, most: Long = MAX_FILE_BYTES): ByteArray? = try {
+        // The size the folder's provider gives is a first check only (it can be wrong, or 0 when
+        // unknown): the reading itself stops past [most], so a huge file never fills memory.
         if (file.length() > most) null
-        else context.contentResolver.openInputStream(file.uri)?.use { it.readBytes() }
+        else context.contentResolver.openInputStream(file.uri)?.use { input ->
+            val out = java.io.ByteArrayOutputStream()
+            val buf = ByteArray(64 * 1024)
+            var total = 0L
+            var tooBig = false
+            while (true) {
+                val n = input.read(buf)
+                if (n < 0) break
+                total += n
+                if (total > most) { tooBig = true; break }
+                out.write(buf, 0, n)
+            }
+            if (tooBig) null else out.toByteArray()
+        }
     } catch (e: Exception) {
         Log.w(TAG, "Couldn't read ${file.name}", e)
         null
