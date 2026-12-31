@@ -419,7 +419,7 @@ jobs:
           case "$code" in
             0) echo "### ✅ Device previews drawn: see the device-previews artifact" >> "$GITHUB_STEP_SUMMARY" ;;
             2)
-              echo "### ⚠️ Device previews didn't run: Maven Central wouldn't hand over a test library after three tries. Not a drawing problem: run the failed jobs again." >> "$GITHUB_STEP_SUMMARY"
+              echo "### ⚠️ Device previews didn't run: Gradle couldn't download a library or plugin they need after three tries. Not a drawing problem: run the failed jobs again." >> "$GITHUB_STEP_SUMMARY"
               echo "::error::Couldn't download what the device previews need (not a drawing problem)"
               exit 1 ;;
             *)
@@ -506,7 +506,7 @@ jobs:
           case "$code" in
             0) echo "### ✅ Screen check: every page opened, sideways and upright" >> "$GITHUB_STEP_SUMMARY" ;;
             2)
-              echo "### ⚠️ Screen check didn't run: Maven Central wouldn't hand over a test library after three tries. Not a page crash: run the failed jobs again." >> "$GITHUB_STEP_SUMMARY"
+              echo "### ⚠️ Screen check didn't run: Gradle couldn't download a library or plugin it needs after three tries. Not a page crash: run the failed jobs again." >> "$GITHUB_STEP_SUMMARY"
               echo "::error::Couldn't download what the screen check needs (not a page crash)"
               exit 1 ;;
             *)

@@ -4,6 +4,19 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 2.92.2 — 2026-12-30
+
+CI after the toolchain update (the app itself is unchanged):
+- **Lint works again.** The lint checks that newer AndroidX libraries carry (Compose 1.9's and
+  lifecycle 2.10's, which came into the build with Ink 1.1) are built for lint 8.8.2 and crashed
+  under AGP 8.7.2's own lint. Lint now runs as 8.8.2 (`android.experimental.lint.version`, the
+  setting Google's Compose lint page gives for older AGP). It changes no APK: lint runs apart.
+- **A download that fails is called that.** When Gradle couldn't fetch a plugin, the screen check
+  reported "a page crashed". It now tries again, like a refused library, and if it still can't,
+  says it couldn't download what it needs.
+- Worth knowing: Compose 1.9's checks being there means Ink 1.1 brought a newer Compose runtime
+  than the app's own Compose list (since 2.91.0, not this release).
+
 ## SlothLlama 2.92.1 — 2026-12-30
 
 The build again (2.91.0 and 2.92.0 didn't build):

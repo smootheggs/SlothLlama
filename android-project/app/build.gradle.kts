@@ -28,8 +28,8 @@ android {
         applicationId = "app.localmind.assistant"
         minSdk = 33 // required by the llama.cpp module
         targetSdk = 35
-        versionCode = 245
-        versionName = "2.92.1"
+        versionCode = 246
+        versionName = "2.92.2"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -138,11 +138,11 @@ android {
         // Every finding as text too (build/reports/lint-results-debug.txt): CI prints its errors and
         // keeps it with the HTML report. (A "stdout" file here only made a file of that name.)
         textReport = true
-        // ProduceStateDoesNotAssignValue is off, the one check off for the whole app: under this AGP's
-        // lint (8.7) it reports every produceState whose producer plainly sets `value` (all 14 in
+        // ProduceStateDoesNotAssignValue is off, the one check off for the whole app: under AGP 8.7's
+        // lint it reported every produceState whose producer plainly sets `value` (all 14 in
         // SlothLlama, one in the Lobster), a known false positive (issuetracker 368420773, listed as
-        // fixed in Android Studio Ladybug Feature Drop, whose lint is AGP 8.8's). Turn it back on
-        // with the AGP update.
+        // fixed in Android Studio Ladybug Feature Drop, whose lint is AGP 8.8's). Lint is 8.8.2 now
+        // (gradle.properties): turn it back on in a change of its own, once its report is read.
         disable += "ProduceStateDoesNotAssignValue"
     }
 

@@ -945,6 +945,10 @@ Each test starts the whole app, so these tests run with 3 GB and a fresh JVM eve
   slip). Prices come from the Lobster (a Prices order, once or every day; ETFs need a free Tiingo
   key in the Lobster) or a prices file from Colab. "Ask about this" attaches a report to a chat,
   which explains it; the numbers are always worked out in code. Nothing connects to a broker.
+- (2.92.2) **Lint 8.8.2** (`android.experimental.lint.version` in `gradle.properties`): AndroidX's
+  lint checks (Compose 1.9, lifecycle 2.10) need lint 8.8.2's stable analysis API and crashed under
+  AGP 8.7.2's lint. `.github/scripts/gradle-check.sh` counts "could not resolve plugin artifact"
+  as a download failure (retried, exit 2), not a failed check.
 - (2.92.1) **Toolchain**: Kotlin 2.1.21, KSP 2.1.21-2.0.2 as KSP2 (`ksp.useKSP2=true` in
   `gradle.properties`), Hilt 2.57.2, Room 2.7.2 (`room.generateKotlin=false`, so the Java it
   generates is unchanged), androidx.hilt-work 1.3.0 (`hilt-navigation-compose` stays at 1.2.0:
