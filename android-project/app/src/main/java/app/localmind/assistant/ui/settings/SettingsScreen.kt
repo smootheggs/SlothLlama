@@ -216,7 +216,8 @@ fun SettingsScreen(
             subtitle = if (inGroup) "Settings" else null,
             onBack = { if (inGroup) { groupName = null; query = "" } else onBack() }
         )
-        BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+        // (2.93.1) A plain Box: the width is measured once, around the whole page (wideRoom above).
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
             val twoColumns = wideRoom
             val leftSections: @Composable () -> Unit = {
                 Section("Appearance") {

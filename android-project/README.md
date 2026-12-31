@@ -945,6 +945,10 @@ Each test starts the whole app, so these tests run with 3 GB and a fresh JVM eve
   slip). Prices come from the Lobster (a Prices order, once or every day; ETFs need a free Tiingo
   key in the Lobster) or a prices file from Colab. "Ask about this" attaches a report to a chat,
   which explains it; the numbers are always worked out in code. Nothing connects to a broker.
+- (2.93.1) **Lint's Compose checks** (they first ran in 2.92.2): `SettingsScreen` measures with
+  one `BoxWithConstraints` around the page (`room()`); the one inside it was a `Box` in all but
+  name, and `UnusedBoxWithConstraintsScope` is an error. A `BoxWithConstraints` whose scope
+  nothing reads is a `Box`.
 - (2.93) **Notes connect** (`domain/notes/NoteLinks`, `NoteQuery`; `ui/notes/NoteConnections`):
   tags and links are read from the note's words, so nothing new is stored on a note and sync,
   backups and exports are unchanged. `NoteLinks.tagsIn` is a character scanner (no regex), so a

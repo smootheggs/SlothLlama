@@ -4,6 +4,17 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 2.93.1 — 2026-12-30
+
+Lint passes again:
+- **Why it failed:** since 2.92.2 lint runs for real (before, it crashed before checking
+  anything), so Compose's own checks read the app for the first time. One of them stops the
+  build: Settings measured its page twice, the second time inside a box whose size nothing read.
+- **What changed:** that inner box is a plain one. The page is still measured once, around the
+  whole of Settings, so it lays out exactly as before.
+- Lint's other 186 findings are warnings (newer library versions, naming), which don't stop the
+  build.
+
 ## SlothLlama 2.93.0 — 2026-12-30
 
 Notes connect, the first of four steps learned from Obsidian, Evernote, Bear, Apple Notes and
