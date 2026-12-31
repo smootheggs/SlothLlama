@@ -426,7 +426,9 @@ class LlamaCppInferenceEngine @Inject constructor(
         try {
             if (projector != null && !LlamaNative.hasProjector()) {
                 status.set(EngineRuntimeState.Loading(file.name, "Getting ready to see photos"))
-                val rc = LlamaNative.loadProjector(projector.absolutePath, visionOnGpu)
+                // (2.95.4) Walked end to end before llama.cpp reads it, as the chat model is when it loads.
+                val refused = ModelLibrary.ggufProblem(projector)
+                val rc = if (refused != null) -1 else LlamaNative.loadProjector(projector.absolutePath, visionOnGpu)
                 status.set(
                     EngineRuntimeState.Ready(
                         file.name, loadedContext, canThink = LlamaNative.supportsThinking(),
@@ -437,10 +439,13 @@ class LlamaCppInferenceEngine @Inject constructor(
                     emit(
                         GenerationEvent.Error(
                             code = "VISION_LOAD_FAILED",
-                            userMessage = if (rc == 2) "The vision file added to this model isn't a vision projector."
-                            else "The vision file couldn't be loaded with this model; it may be for a different model.",
+                            userMessage = when {
+                                refused != null -> "The vision file added to this model can't be used: $refused."
+                                rc == 2 -> "The vision file added to this model isn't a vision projector."
+                                else -> "The vision file couldn't be loaded with this model; it may be for a different model."
+                            },
                             recommendedAction = "Models → this model → Photos: remove it and add the mmproj from the model's own Hugging Face page.",
-                            technicalDetails = "loadProjector returned $rc"
+                            technicalDetails = refused?.let { "GgufCheck: $it" } ?: "loadProjector returned $rc"
                         )
                     )
                     return@flow

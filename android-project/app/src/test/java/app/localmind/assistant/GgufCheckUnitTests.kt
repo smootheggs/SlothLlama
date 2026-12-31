@@ -68,4 +68,40 @@ class GgufCheckUnitTests {
         assertTrue(check(good.copyOf(60)).problem != null)
         assertEquals("not a GGUF file", check(ByteArray(64)).problem)
     }
+
+    /** (2.95.4) A file of one tensor described as [dims] of [type] at [offset], with [data] bytes after the header. */
+    private fun oneTensor(dims: List<Long>, type: Int, offset: Long, data: Int = 32): ByteArray {
+        val b = ByteBuffer.allocate(4096).order(ByteOrder.LITTLE_ENDIAN)
+        b.put("GGUF".toByteArray()); b.putInt(3); b.putLong(1); b.putLong(0)
+        val name = "t".toByteArray(); b.putLong(name.size.toLong()); b.put(name)
+        b.putInt(dims.size); dims.forEach { b.putLong(it) }; b.putInt(type); b.putLong(offset)
+        val headerEnd = b.position()
+        val total = (headerEnd + 31) / 32 * 32 + data
+        return b.array().copyOf(total)
+    }
+
+    @Test
+    fun `an offset and a size that add up past Long's end are refused`() {
+        // 2^60 floats = 2^62 bytes, at offset 2^62: together 2^63, which wrapped negative and passed.
+        val r = check(oneTensor(listOf(1L shl 40, 1L shl 20), type = 0, offset = 1L shl 62))
+        assertTrue(r.problem, r.problem!!.contains("past the end"))
+        // Each alone past the end too.
+        assertTrue(check(oneTensor(listOf(64), type = 0, offset = 1L shl 62)).problem!!.contains("past the end"))
+    }
+
+    @Test
+    fun `a size too large to work out is refused with a reason`() {
+        val r = check(oneTensor(listOf(1L shl 40, 1L shl 40, 1L shl 40), type = 0, offset = 0))
+        assertEquals("a size in it is impossibly large", r.problem)
+    }
+
+    @Test
+    fun `a text longer than the file is refused before it's read`() {
+        val b = ByteBuffer.allocate(64).order(ByteOrder.LITTLE_ENDIAN)
+        b.put("GGUF".toByteArray()); b.putInt(3); b.putLong(0); b.putLong(1)
+        b.putLong(1); b.put('x'.code.toByte()); b.putInt(8); b.putLong(30_000_000)
+        val bytes = b.array().copyOf(b.position() + 8)
+        val r = check(bytes)
+        assertTrue(r.problem, r.problem!!.contains("past the end"))
+    }
 }

@@ -945,6 +945,11 @@ Each test starts the whole app, so these tests run with 3 GB and a fresh JVM eve
   slip). Prices come from the Lobster (a Prices order, once or every day; ETFs need a free Tiingo
   key in the Lobster) or a prices file from Colab. "Ask about this" attaches a report to a chat,
   which explains it; the numbers are always worked out in code. Nothing connects to a broker.
+- (2.95.4) **GGUF checks**: `GgufCheck`'s `Reader` knows the file's size and refuses any read or
+  skip past it before allocating; tensor bounds are `offset > room || bytes > room - offset`
+  (no sum to wrap); `ArithmeticException` from `multiplyExact` is a refusal. `MeaningModel.import`
+  calls `ModelLibrary.ggufProblem` before `embedLoad`, and `LlamaCppInferenceEngine` before
+  `loadProjector` (`VISION_LOAD_FAILED` names the reason).
 - (2.95.3) **Applying patches** (`scripts/apply-patches.sh`, at the repo's root): new
   `NNNN-SlothLlama-*.patch` files from `~/storage/downloads` (or a folder given), matched to
   `origin/sloth-terminal` by commit title, are applied with `git am --3way` onto

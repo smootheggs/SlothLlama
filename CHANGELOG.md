@@ -4,6 +4,19 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 2.95.4 — 2026-12-31
+
+Model files, from the outside review (each confirmed in the code first):
+- **A crafted model file can't slip past the check by overflowing it.** Where a part of the file
+  starts and how long it is were added together. Two huge numbers could add up past what the
+  number can hold, come out negative, and pass as inside the file. They're now compared without
+  adding them. The check also measures each text and skip against what's left of the file before
+  reading it (a 32 MB text in a tiny file was set aside first), and a size too large to work out
+  is refused with a reason.
+- **Meaning models get the full check**, as chat models do. Only the file's first four letters
+  were checked before llama.cpp read it. **Vision files** are now checked again each time they're
+  loaded, as chat models are.
+
 ## SlothLlama 2.95.3 — 2026-12-31
 
 The way changes arrive, made safer (the first part of 3.0's groundwork):

@@ -91,6 +91,8 @@ class MeaningModel @Inject constructor(
                     check(got.equals(expectedSha256, ignoreCase = true)) { "$name doesn't match the SHA-256 Hugging Face publishes. Fetch it again." }
                 }
                 check(tmp.inputStream().use { s -> ByteArray(4).also { s.read(it) } }.contentEquals(GGUF)) { "$name isn't a GGUF model file." }
+                // (2.95.4) Walked end to end before llama.cpp's parser sees it, as chat models are.
+                app.localmind.assistant.data.models.ModelLibrary.ggufProblem(tmp)?.let { error("$name can't be used: $it.") }
                 // Try it before replacing anything: it must load and give a vector.
                 val code = withContext(thread) {
                     initNative()

@@ -32,7 +32,8 @@ How a finding is handled:
 | `probeVulkan` / `probeGpu` outside `switchMutex`; prefill can't be aborted | **Open** |
 | More taint leaks: `offerRuleCard`, `BooksViewModel` `own = true`, `QuickNoteViewModel.jot` | **Open** |
 | EPUB read whole before the size check (a zip bomb) | **Fixed 2.92.0.** Read within `MAX_TOTAL_BYTES`, at most 10,000 entries. |
-| `GgufCheck` 64-bit offset overflow; meaning and projector models skip `GgufCheck` | **Open** |
+| `GgufCheck` 64-bit offset overflow | **Fixed 2.95.4.** Confirmed: an offset and a size near 2^62 each added past `Long.MAX_VALUE`, wrapped negative and passed. Now compared without the sum. Texts and skips are also measured against what's left of the file before they're read, and a size too large to work out is refused with a reason (it threw). The three new tests fail on the old code. |
+| Meaning and projector models skip `GgufCheck` | **Fixed 2.95.4.** Meaning models: confirmed (only the magic was checked); now walked in full on import. Projectors: they were checked when added, not when loaded; now also when loaded, as chat models are. |
 | Unbounded reads in backup restore, the mailbox and `PaperFiles` | **Open** |
 | Sync: tombstone bounds and clock skew, `peer.seq` advancing past a failed `apply`, `seen` marked early, delete-before-write in `putSync` | **Open** |
 | Writer: editor shows an edit refused at 2 MB | **Fixed 2.95.1.** `onChange` reports refusal, and the field keeps what it had. |

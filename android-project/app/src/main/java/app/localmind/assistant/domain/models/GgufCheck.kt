@@ -16,6 +16,11 @@ import java.io.InputStream
  * F16, BF16, the classic and K quants, the IQ quants, MXFP4); for any other type the data must
  * still start inside the file and in order. It also reads the chat template the file carries,
  * so a changed file whose template changed can say so.
+ *
+ * (2.95.4) Nothing is read or set aside past the file's end: each text and skip is measured
+ * against what's left before it's read (a 32 MB text in a small file was allocated first), and
+ * every bound is compared without adding two large numbers (an offset and a size near 2^62 each
+ * could add up past Long's end, wrap negative and pass as inside the file).
  */
 object GgufCheck {
     const val MAX_TENSORS = 100_000L
@@ -50,13 +55,16 @@ object GgufCheck {
     }.getOrElse { Result("couldn't read the file (${it.message?.take(80)})") }
 
     fun check(input: InputStream, fileSize: Long): Result {
-        val r = Reader(DataInputStream(BufferedInputStream(input, 1 shl 16)))
+        val r = Reader(DataInputStream(BufferedInputStream(input, 1 shl 16)), fileSize)
         return try {
             walk(r, fileSize)
         } catch (e: EOFException) {
             Result("the file ends in the middle of its header")
         } catch (e: Bad) {
             Result(e.message)
+        } catch (e: ArithmeticException) {
+            // A size too large to work out (Math.multiplyExact): refused, with a reason.
+            Result("a size in it is impossibly large")
         }
     }
 
@@ -117,18 +125,25 @@ object GgufCheck {
         for (t in list.sortedBy { it.offset }) {
             if (t.offset < end) throw Bad("two tensors' data overlap")
             val bytes = t.bytes ?: 1L
-            if (t.offset + bytes > room) throw Bad("a tensor's data runs past the end of the file")
+            // offset + bytes > room, without the sum (both are at least 0 and room fits): it can't wrap.
+            if (t.offset > room || bytes > room - t.offset) throw Bad("a tensor's data runs past the end of the file")
             end = t.offset + (t.bytes ?: 0L)
         }
         return Result(null, architecture, template, tensors)
     }
 
-    /** Reads little-endian values, counting how far it has read. */
-    private class Reader(private val input: DataInputStream) {
+    /** Reads little-endian values, counting how far it has read, and never past [size]. */
+    private class Reader(private val input: DataInputStream, private val size: Long) {
         var read = 0L
         private val word = ByteArray(8)
 
-        fun bytes(n: Int): ByteArray = ByteArray(n).also { input.readFully(it); read += n }
+        /** True when [n] more bytes would go past the file's end. */
+        private fun past(n: Long) = n < 0 || n > size - read
+
+        fun bytes(n: Int): ByteArray {
+            if (past(n.toLong())) throw Bad("its metadata runs past the end of the file")
+            return ByteArray(n).also { input.readFully(it); read += n }
+        }
         fun u8(): Int { val b = input.readUnsignedByte(); read += 1; return b }
         fun u16(): Long { input.readFully(word, 0, 2); read += 2; return ((word[0].toLong() and 0xFF) or ((word[1].toLong() and 0xFF) shl 8)) }
         fun u32(): Long { input.readFully(word, 0, 4); read += 4; return le(4) }
@@ -142,6 +157,7 @@ object GgufCheck {
         }
 
         fun skip(n: Long) {
+            if (past(n)) throw Bad("its metadata runs past the end of the file")
             var left = n
             while (left > 0) {
                 val s = input.skip(left)
