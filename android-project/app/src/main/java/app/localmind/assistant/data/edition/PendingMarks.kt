@@ -1,5 +1,6 @@
 package app.localmind.assistant.data.edition
 
+import app.localmind.assistant.data.files.Sealed
 import android.util.Log
 import app.localmind.assistant.data.files.Durable
 import app.localmind.assistant.domain.edition.Brief
@@ -32,7 +33,7 @@ internal class PendingMarks(private val file: File) {
     class Marks(val reads: Map<String, Long>, val desk: List<DeskNote>, val briefs: List<Brief> = emptyList())
 
     private val json = Json { ignoreUnknownKeys = true }
-    private var doc: Doc = runCatching { json.decodeFromString(Doc.serializer(), file.readText()) }
+    private var doc: Doc = runCatching { json.decodeFromString(Doc.serializer(), Sealed.readText(file)) }
         .onFailure { if (file.exists()) Log.w(TAG, "Couldn't read the waiting marks", it) }
         .getOrDefault(Doc())
     private var dirty = false

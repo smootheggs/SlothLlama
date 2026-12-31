@@ -1,5 +1,6 @@
 package app.localmind.assistant.data.code
 
+import app.localmind.assistant.data.files.Sealed
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -117,7 +118,7 @@ class CodeRepository @Inject constructor(@ApplicationContext private val context
     suspend fun draft(track: String, e: CodePack.Exercise): String = withContext(Dispatchers.IO) {
         pending["$track/${e.slug}"]?.let { return@withContext it }
         val f = draftFile(track, e)
-        if (f.isFile) f.inputStream().use { it.readAtMost(CodeLimits.SOLUTION_MAX) }?.toString(Charsets.UTF_8)?.let { return@withContext it }
+        if (f.isFile) Sealed.readAtMost(f, CodeLimits.SOLUTION_MAX)?.toString(Charsets.UTF_8)?.let { return@withContext it }
         file(track, e, e.files.solution)
     }
 
@@ -251,7 +252,7 @@ class CodeRepository @Inject constructor(@ApplicationContext private val context
         fun load(track: String) {
             val f = File(trackDir(track), name)
             val read = runCatching {
-                f.takeIf { it.isFile }?.inputStream()?.use { it.readAtMost(MAX_STORE) }?.let { json.decodeFromString(map, it.toString(Charsets.UTF_8)) }
+                f.takeIf { it.isFile }?.let { Sealed.readAtMost(it, MAX_STORE) }?.let { json.decodeFromString(map, it.toString(Charsets.UTF_8)) }
             }.getOrNull().orEmpty()
             flow.value = flow.value + (track to read)
         }

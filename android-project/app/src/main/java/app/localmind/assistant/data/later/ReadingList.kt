@@ -1,5 +1,6 @@
 package app.localmind.assistant.data.later
 
+import app.localmind.assistant.data.files.Sealed
 import android.content.Context
 import app.localmind.assistant.data.files.Durable
 import app.localmind.assistant.data.lobster.LobsterCatch
@@ -83,7 +84,7 @@ class ReadingList @Inject constructor(@ApplicationContext context: Context) {
             readable = readable || existing?.readable == true
         )
         // A failed re-save never overwrites a good copy.
-        if (readable || existing == null || !existing.readable) File(dir, "${item.id}.md").writeText(text)
+        if (readable || existing == null || !existing.readable) Durable.writeText(File(dir, "${item.id}.md"), text)
         save(listOf(item) + _items.value.filterNot { it.id == item.id })
         item
     }
@@ -108,7 +109,7 @@ class ReadingList @Inject constructor(@ApplicationContext context: Context) {
             favourite = existing?.favourite ?: false,
             readable = true
         )
-        File(dir, "${item.id}.md").writeText(text.trim())
+        Durable.writeText(File(dir, "${item.id}.md"), text.trim())
         save(listOf(item) + _items.value.filterNot { it.id == item.id })
         item
     }
@@ -119,7 +120,7 @@ class ReadingList @Inject constructor(@ApplicationContext context: Context) {
     /** Whether a link is on the shelf (and not archived). */
     fun has(url: String): Boolean = url.isNotBlank() && _items.value.any { it.url == url && !it.archived }
 
-    fun text(id: String): String? = File(dir, "$id.md").takeIf { it.exists() }?.readText()
+    fun text(id: String): String? = File(dir, "$id.md").takeIf { it.exists() }?.let(Sealed::readText)
 
     fun setProgress(id: String, progress: Float) = change(id) {
         it.copy(progress = progress.coerceIn(0f, 1f), openedAt = System.currentTimeMillis())
@@ -141,7 +142,7 @@ class ReadingList @Inject constructor(@ApplicationContext context: Context) {
     fun putFromSync(item: LaterItem, body: String?) = synchronized(lock) {
         val have = _items.value.firstOrNull { it.id == item.id }
         if (body != null && (have == null || !have.readable || text(item.id) == null)) {
-            File(dir, "${item.id}.md").writeText(body)
+            Durable.writeText(File(dir, "${item.id}.md"), body)
         }
         val readable = item.readable && (body != null || text(item.id) != null)
         val next = item.copy(readable = readable, minutes = if (body != null) readingMinutes(body) else item.minutes.coerceIn(1, 600))
@@ -166,7 +167,7 @@ class ReadingList @Inject constructor(@ApplicationContext context: Context) {
         val b = json.decodeFromString(LaterBackup.serializer(), text)
         val have = _items.value.map { it.id }.toSet() + _items.value.map { it.url }.filter { it.isNotBlank() }
         val added = b.items.filter { it.id !in have && (it.url.isBlank() || it.url !in have) && b.texts[it.id] != null }
-        added.forEach { File(dir, "${it.id}.md").writeText(b.texts.getValue(it.id)) }
+        added.forEach { Durable.writeText(File(dir, "${it.id}.md"), b.texts.getValue(it.id)) }
         save((_items.value + added).sortedByDescending { it.savedAt })
     }
 
@@ -180,7 +181,7 @@ class ReadingList @Inject constructor(@ApplicationContext context: Context) {
     }
 
     private fun readIndex(): List<LaterItem> =
-        runCatching { if (index.exists()) json.decodeFromString(LIST, index.readText()) else emptyList() }.getOrDefault(emptyList())
+        runCatching { if (index.exists()) json.decodeFromString(LIST, Sealed.readText(index)) else emptyList() }.getOrDefault(emptyList())
 
     companion object {
         private val LIST = ListSerializer(LaterItem.serializer())

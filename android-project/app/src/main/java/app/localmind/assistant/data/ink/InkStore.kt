@@ -1,5 +1,8 @@
 package app.localmind.assistant.data.ink
 
+import app.localmind.assistant.data.files.Durable
+import app.localmind.assistant.data.files.SealedBox
+import app.localmind.assistant.data.files.Sealed
 import android.content.Context
 import android.util.AtomicFile
 import android.util.Log
@@ -68,11 +71,12 @@ class InkStore @Inject constructor(@ApplicationContext context: Context) {
     private fun loadNow(id: String): InkDoc? {
         docs[id]?.let { return it }
         val f = file(id) ?: return null
-        if (!f.exists() || f.length() > InkCodec.MAX_BYTES) return null
-        val bytes = runCatching { AtomicFile(f).readFully() }.getOrNull()
-        val doc = bytes?.let(InkCodec::decode)?.takeIf { it.id == id }
+        if (!f.exists() || f.length() > InkCodec.MAX_BYTES + SealedBox.OVERHEAD) return null
+        val kept = runCatching { AtomicFile(f).readFully() }.getOrNull()
+        // (2.97) A sealed file that won't open is kept as a damaged one is.
+        val doc = kept?.let { runCatching { Sealed.open(it) }.getOrNull() }?.let(InkCodec::decode)?.takeIf { it.id == id }
         if (doc == null) {
-            if (bytes != null) unreadable += id
+            if (kept != null) unreadable += id
             Log.w(TAG, "A handwritten note's file couldn't be read")
             return null
         }
@@ -111,14 +115,10 @@ class InkStore @Inject constructor(@ApplicationContext context: Context) {
 
     private fun write(f: File, doc: InkDoc) {
         unsaved += doc.id
-        val af = AtomicFile(f)
-        val out = runCatching { af.startWrite() }.getOrNull() ?: return
         try {
-            out.write(InkCodec.encode(doc))
-            af.finishWrite(out)
+            Durable.write(f, InkCodec.encode(doc), "a handwritten note")
             unsaved -= doc.id
         } catch (e: Exception) {
-            af.failWrite(out)
             Log.w(TAG, "A handwritten note couldn't be written", e)
         }
     }
@@ -162,14 +162,14 @@ class InkStore @Inject constructor(@ApplicationContext context: Context) {
     /** (2.72) True when [id]'s file says it's a version newer than this app reads. */
     private fun isNewer(id: String): Boolean {
         val f = file(id)?.takeIf { it.isFile } ?: return false
-        val head = runCatching { f.inputStream().use { s -> ByteArray(8).let { b -> b.copyOf(s.read(b).coerceAtLeast(0)) } } }.getOrNull() ?: return false
+        val head = runCatching { Sealed.readBytes(f).let { it.copyOf(minOf(8, it.size)) } }.getOrNull() ?: return false
         return (InkCodec.versionOf(head) ?: 0) > InkCodec.VERSION
     }
 
     /** (2.72) A file from a newer SlothLlama, as it is, so a backup carries it to where it can open. */
     private fun newerFile(id: String): ByteArray? {
-        val f = file(id)?.takeIf { it.isFile && it.length() <= InkCodec.MAX_BYTES } ?: return null
-        val bytes = runCatching { AtomicFile(f).readFully() }.getOrNull() ?: return null
+        val f = file(id)?.takeIf { it.isFile && it.length() <= InkCodec.MAX_BYTES + SealedBox.OVERHEAD } ?: return null
+        val bytes = runCatching { Sealed.open(AtomicFile(f).readFully()) }.getOrNull() ?: return null
         return bytes.takeIf { (InkCodec.versionOf(it) ?: 0) > InkCodec.VERSION }
     }
 

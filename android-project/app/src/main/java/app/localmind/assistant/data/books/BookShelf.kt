@@ -1,5 +1,6 @@
 package app.localmind.assistant.data.books
 
+import app.localmind.assistant.data.files.Sealed
 import android.content.Context
 import app.localmind.assistant.data.files.Durable
 import app.localmind.assistant.domain.books.Book
@@ -59,7 +60,7 @@ class BookShelf @Inject constructor(@ApplicationContext context: Context) {
         synchronized(lock) {
             if (loaded) return
             val f = if (!file.exists()) ShelfFile(version = VERSION) else runCatching {
-                json.decodeFromString(ShelfFile.serializer(), file.readText())
+                json.decodeFromString(ShelfFile.serializer(), Sealed.readText(file))
             }.getOrElse {
                 // Never write over a shelf that won't read: keep it aside, and start afresh.
                 runCatching { file.copyTo(File(file.parentFile, "shelf.unreadable.json"), overwrite = true) }

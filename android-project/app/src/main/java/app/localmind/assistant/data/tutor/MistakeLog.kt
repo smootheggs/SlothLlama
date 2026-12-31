@@ -1,5 +1,7 @@
 package app.localmind.assistant.data.tutor
 
+import app.localmind.assistant.data.files.Durable
+import app.localmind.assistant.data.files.Sealed
 import android.content.Context
 import android.util.AtomicFile
 import app.localmind.assistant.domain.tutor.Mistake
@@ -48,18 +50,11 @@ class MistakeLog @Inject constructor(@ApplicationContext context: Context) {
     private fun change(edit: (List<Mistake>) -> List<Mistake>) = synchronized(lock) {
         val next = edit(_mistakes.value)
         if (next == _mistakes.value) return@synchronized
-        val out = file.startWrite()
-        try {
-            out.write(json.encodeToString(LIST, next).toByteArray(Charsets.UTF_8))
-            file.finishWrite(out)
-            _mistakes.value = next
-        } catch (e: Throwable) {
-            file.failWrite(out)
-        }
+        if (runCatching { Durable.writeText(file.baseFile, json.encodeToString(LIST, next)) }.isSuccess) _mistakes.value = next
     }
 
     private fun read(): List<Mistake> = runCatching {
-        json.decodeFromString(LIST, file.readFully().toString(Charsets.UTF_8))
+        json.decodeFromString(LIST, Sealed.open(file.readFully()).toString(Charsets.UTF_8))
     }.getOrDefault(emptyList())
 
     private companion object {

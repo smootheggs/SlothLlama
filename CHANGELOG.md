@@ -4,6 +4,22 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 2.97.0 — 2026-12-31
+
+Your files, sealed on the tablet: the first of three steps. Nothing is sealed until you say so.
+- **Settings → Sealed on this tablet.** Notes, Writing, handwriting, photos, papers and their pictures, books,
+  recordings, sheets and the rest are encrypted (AES-256-GCM) with a key that the tablet's secure storage
+  keeps. There's nothing to unlock, and overnight work goes on. Chats, the library and settings come next, and
+  until then they aren't sealed.
+- **A backup comes first**, read back and compared byte for byte; if anything is missing from it, nothing is
+  sealed. Then the files are done one at a time while you work. Cut off anywhere, it goes on at the
+  next start. It can be undone in the same place.
+- **If the key ever doesn't open, nothing is written.** The app shows one page that says so, with Try again and
+  Start from a backup; your files stay exactly as they are.
+- **Every backup is read back now**, the weekly ones too, and says if a part couldn't be read. Such a part used to
+  be left out without a word.
+- Copies made to share a note or a PDF leave the app's cache after a day. They used to stay.
+
 ## SlothLobster 1.47.0 — 2026-12-31
 
 The same step SlothLlama took in 2.96. Nothing should look or work differently: every page was drawn with the

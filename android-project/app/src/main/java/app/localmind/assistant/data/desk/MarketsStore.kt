@@ -1,5 +1,6 @@
 package app.localmind.assistant.data.desk
 
+import app.localmind.assistant.data.files.Sealed
 import android.content.Context
 import app.localmind.assistant.data.files.Durable
 import app.localmind.assistant.domain.desk.Markets
@@ -43,8 +44,8 @@ class MarketsStore @Inject constructor(@ApplicationContext context: Context) {
     suspend fun load() = lock.withLock {
         if (loaded) return@withLock
         withContext(Dispatchers.IO) {
-            _data.value = runCatching { if (file.isFile) json.decodeFromString(Markets.Data.serializer(), file.readText()) else null }.getOrNull()
-            _asked.value = runCatching { if (asked.isFile) json.decodeFromString(Asked.serializer(), asked.readText()) else null }.getOrNull() ?: Asked()
+            _data.value = runCatching { if (file.isFile) json.decodeFromString(Markets.Data.serializer(), Sealed.readText(file)) else null }.getOrNull()
+            _asked.value = runCatching { if (asked.isFile) json.decodeFromString(Asked.serializer(), Sealed.readText(asked)) else null }.getOrNull() ?: Asked()
         }
         loaded = true
     }

@@ -1,5 +1,6 @@
 package app.localmind.assistant.data.trading
 
+import app.localmind.assistant.data.files.Sealed
 import android.content.Context
 import app.localmind.assistant.data.files.Durable
 import app.localmind.assistant.domain.trading.Idea
@@ -67,7 +68,7 @@ class IdeaBook @Inject constructor(@ApplicationContext context: Context) {
     suspend fun load() = lock.withLock {
         if (loaded) return@withLock
         _ideas.value = withContext(Dispatchers.IO) {
-            runCatching { json.decodeFromString(IdeaFile.serializer(), file.readText()).ideas }.getOrDefault(emptyList())
+            runCatching { json.decodeFromString(IdeaFile.serializer(), Sealed.readText(file)).ideas }.getOrDefault(emptyList())
         }
         loaded = true
     }

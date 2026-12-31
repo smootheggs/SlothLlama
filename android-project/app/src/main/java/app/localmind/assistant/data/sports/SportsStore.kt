@@ -1,5 +1,7 @@
 package app.localmind.assistant.data.sports
 
+import app.localmind.assistant.data.files.Durable
+import app.localmind.assistant.data.files.Sealed
 import android.content.Context
 import android.util.Log
 import app.localmind.assistant.domain.sports.Book
@@ -60,8 +62,8 @@ class SportsStore @Inject constructor(@ApplicationContext context: Context) {
     suspend fun load() = lock.withLock {
         if (loaded) return@withLock
         withContext(Dispatchers.IO) {
-            _results.value = if (resultsFile.exists()) runCatching { SportsFile.parse(resultsFile.readText()) }.getOrNull() else null
-            _yours.value = if (yoursFile.exists()) runCatching { json.decodeFromString(SportsYours.serializer(), yoursFile.readText()) }.getOrElse {
+            _results.value = if (resultsFile.exists()) runCatching { SportsFile.parse(Sealed.readText(resultsFile)) }.getOrNull() else null
+            _yours.value = if (yoursFile.exists()) runCatching { json.decodeFromString(SportsYours.serializer(), Sealed.readText(yoursFile)) }.getOrElse {
                 Log.w(TAG, "Couldn't read yours.json; set aside", it)
                 runCatching { yoursFile.copyTo(File(dir, "yours.unreadable.json"), overwrite = true) }
                 SportsYours()
@@ -70,14 +72,7 @@ class SportsStore @Inject constructor(@ApplicationContext context: Context) {
         loaded = true
     }
 
-    private fun write(file: File, text: String) {
-        val tmp = File(dir, file.name + ".tmp")
-        tmp.writeText(text)
-        if (!tmp.renameTo(file)) {
-            file.delete()
-            check(tmp.renameTo(file)) { "Couldn't save ${file.name}" }
-        }
-    }
+    private fun write(file: File, text: String) = Durable.writeText(file, text)
 
     /** Lays a bundle from the Lobster over what's kept. */
     suspend fun take(bundle: SportsBundle) {

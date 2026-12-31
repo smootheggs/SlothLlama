@@ -44,6 +44,9 @@ Details live elsewhere: `android-project/README.md` (what each part does), `docs
   a book from a file or the Lobster is `Book.fromOutside`;
   (Llama 2.96, Lobster 1.47) AGP 9.5, Kotlin 2.4: versions in the catalog say what ships, Compose comes from one BOM, and
   `useConstraints` stays on; a database change needs its Migration in `LocalMindDatabase.MIGRATIONS` and its schema file;
+  (Llama 2.97) **Sealed**: a file encrypted at rest with the tablet's key (avoid: "locked", which is what you
+  open with a fingerprint). A store reads through `Sealed` and writes through `Durable`, never a `File` directly, and
+  a new folder of the user's goes in `FileSealer.YOURS`; without the key nothing is written;
   (Llama 2.96.1) what changes (date, length, memories) goes after what stays in a prompt, and the kept start
   (`LlamaNative.setStart`) never holds anything private; sums and day counts are worked out in code, not by the model;
   (Llama 2.95.12) a page's own clock or polling runs in `WhileShown`, never a bare `LaunchedEffect`;

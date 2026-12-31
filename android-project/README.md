@@ -947,6 +947,18 @@ Each test starts the whole app, so these tests run with 3 GB and a fresh JVM for
   slip). Prices come from the Lobster (a Prices order, once or every day; ETFs need a free Tiingo
   key in the Lobster) or a prices file from Colab. "Ask about this" attaches a report to a chat,
   which explains it; the numbers are always worked out in code. Nothing connects to a broker.
+- (2.97) **Sealed files**: everything of yours under `files/` is read through `data/files/Sealed` and written
+  through `Durable` (which seals when it's on); a test (`SealedFilesUnitTests`) fails if a store reads or writes a
+  file directly, or if a folder isn't in `FileSealer.YOURS`. A sealed file is an 8-byte mark, a random IV, and
+  AES-256-GCM (`SealedBox`); plain and sealed files are told apart by the mark, so both can be there at once. The key
+  is random, wrapped by a Keystore key (`KeystoreWrapper`: no fingerprint, not tied to the screen lock), in
+  `no_backup/seal/key`; `on` says new files are sealed, `moving` that some may not be yet. `LocalMindApp`
+  opens it in `attachBaseContext`. If it can't (`Mode.LOST`), every write fails for the life of the process,
+  workers become `NothingRuns`, and every activity goes to `SealLostActivity`; stores that start afresh
+  on a file they can't read would otherwise save an empty one over it. `FileSealer` goes through
+  the files (`Sealed.move`: checked before it replaces, the date kept, one lock per file with `Durable`).
+  Plain on purpose: models, dictionaries, crash notes, and copies for other apps (`SharedCopies`, a day).
+  `BackupManager.export` reads every backup back. The real stores are tested in `ScreenCheckSealed`.
 - (2.96.1) **The first word** waits for the prompt to be read, so: `GenerationRequest.personaSystemInstruction`
   (with `ReplyTools.instructions`) holds only what never changes, `changingInstruction` (length, date) and the
   memories come after it, and `LlamaNative.setStart` names the unchanging part so native code saves it the

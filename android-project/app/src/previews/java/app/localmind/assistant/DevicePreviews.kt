@@ -19,6 +19,9 @@ import androidx.compose.ui.unit.dp
 import app.localmind.assistant.data.bench.BenchDevice
 import app.localmind.assistant.data.models.LocalModel
 import app.localmind.assistant.data.models.ModelFormat
+import app.localmind.assistant.data.files.FileSealer
+import app.localmind.assistant.data.files.Sealed
+import app.localmind.assistant.ui.settings.SealedCard
 import app.localmind.assistant.domain.bench.BenchRun
 import app.localmind.assistant.domain.edition.MarketTile
 import app.localmind.assistant.ui.edition.MarketStrip
@@ -70,6 +73,22 @@ abstract class DevicePreviews(private val device: String) {
     /** (2.57) The safety check, part way through a run, with one failure. */
     @Test
     fun safety() = shoot("safety") { SafetyContent(sampleSafety, SafetyActions({}, {}, {})) }
+
+    /** (2.97) Settings' card for sealed files, in each of its states, and the page shown when the key is lost. */
+    @Test
+    fun sealed() = shoot("sealed") {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(24.dp)) {
+            val off = Sealed.Status()
+            val on = Sealed.Status(Sealed.Mode.ON, settled = true, inHardware = true)
+            SealedCard(off, FileSealer.Progress(), false, null, {}, {})
+            SealedCard(off, FileSealer.Progress(), true, null, {}, {})
+            SealedCard(on.copy(settled = false), FileSealer.Progress(true, 312, 940), true, null, {}, {})
+            SealedCard(on, FileSealer.Progress(), true, null, {}, {})
+        }
+    }
+
+    @Test
+    fun sealLost() = shoot("seal-lost") { SealLostPage("Keystore operation failed", {}, {}) }
 
     @Test
     fun marketStrip() = shoot("market-strip") { Box(Modifier.padding(16.dp)) { MarketStrip(sampleTiles) } }

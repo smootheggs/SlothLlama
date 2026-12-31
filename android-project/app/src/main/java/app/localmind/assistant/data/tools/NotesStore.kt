@@ -1,5 +1,7 @@
 package app.localmind.assistant.data.tools
 
+import app.localmind.assistant.data.files.Durable
+import app.localmind.assistant.data.files.Sealed
 import android.content.Context
 import android.util.AtomicFile
 import android.util.Log
@@ -220,7 +222,7 @@ class NotesStore @Inject constructor(@ApplicationContext context: Context) {
     }
 
     private fun read(): List<Note> = runCatching {
-        if (!file.baseFile.exists()) emptyList() else json.decodeFromString(LIST, String(file.readFully(), Charsets.UTF_8))
+        if (!file.baseFile.exists()) emptyList() else json.decodeFromString(LIST, String(Sealed.open(file.readFully()), Charsets.UTF_8))
     }.getOrElse {
         // Kept aside rather than overwritten by the next save, so nothing is lost for good.
         Log.e(TAG, "Couldn't read notes; keeping the file as notes.unreadable.json", it)
@@ -231,14 +233,11 @@ class NotesStore @Inject constructor(@ApplicationContext context: Context) {
     @Synchronized
     private fun write(list: List<Note>): Boolean {
         behind = true
-        val out = runCatching { file.startWrite() }.getOrElse { Log.e(TAG, "Couldn't save notes", it); return false }
         return try {
-            out.write(json.encodeToString(LIST, list).toByteArray(Charsets.UTF_8))
-            file.finishWrite(out)
+            Durable.writeText(file.baseFile, json.encodeToString(LIST, list), "notes")
             behind = false
             true
         } catch (e: Exception) {
-            file.failWrite(out)
             Log.e(TAG, "Couldn't save notes", e)
             false
         }

@@ -1,5 +1,7 @@
 package app.localmind.assistant.data.edition
 
+import app.localmind.assistant.data.files.Durable
+import app.localmind.assistant.data.files.Sealed
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import java.io.ByteArrayOutputStream
@@ -18,11 +20,11 @@ class StoryPictures(private val dir: File) {
     fun load(name: String, widthPx: Int): Bitmap? {
         val f = file(name) ?: return null
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        BitmapFactory.decodeFile(f.path, bounds)
+        Sealed.picture(f, bounds)
         if (bounds.outWidth <= 0) return null
         var sample = 1
         while (bounds.outWidth / (sample * 2) >= widthPx) sample *= 2
-        return BitmapFactory.decodeFile(f.path, BitmapFactory.Options().apply { inSampleSize = sample })
+        return Sealed.picture(f, BitmapFactory.Options().apply { inSampleSize = sample })
     }
 
     /** Keeps [bytes] as [name], drawn again at [MAX_SIDE_PX] at most; the name, or null if it isn't a usable picture. Blocking. */
@@ -44,14 +46,7 @@ class StoryPictures(private val dir: File) {
         val out = ByteArrayOutputStream()
         scaled.compress(Bitmap.CompressFormat.JPEG, 82, out)
         dir.mkdirs()
-        val tmp = File(dir, "$name.tmp")
-        tmp.writeBytes(out.toByteArray())
-        val target = File(dir, name)
-        if (!tmp.renameTo(target)) {
-            target.delete()
-            if (!tmp.renameTo(target)) return null
-        }
-        return name
+        return if (runCatching { Durable.write(File(dir, name), out.toByteArray()) }.isSuccess) name else null
     }
 
     /** Drops the pictures of papers that are gone: each name starts with its paper's file name. */

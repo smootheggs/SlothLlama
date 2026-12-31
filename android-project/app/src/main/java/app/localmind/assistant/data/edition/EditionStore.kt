@@ -1,5 +1,6 @@
 package app.localmind.assistant.data.edition
 
+import app.localmind.assistant.data.files.Sealed
 import android.content.Context
 import android.util.Log
 import app.localmind.assistant.data.files.Durable
@@ -192,7 +193,7 @@ class EditionStore @Inject constructor(@ApplicationContext context: Context) {
         synchronized(lock) {
             if (loaded) return
             try {
-                _setup.value = if (!setupFile.exists()) EditionSetup() else runCatching { Editions.parseSetup(setupFile.readText()) }.getOrElse {
+                _setup.value = if (!setupFile.exists()) EditionSetup() else runCatching { Editions.parseSetup(Sealed.readText(setupFile)) }.getOrElse {
                     runCatching { setupFile.copyTo(File(dir, "setup.unreadable.json"), overwrite = true) }
                     EditionSetup()
                 }
@@ -201,7 +202,7 @@ class EditionStore @Inject constructor(@ApplicationContext context: Context) {
                 // (2.12) Breaking stories between papers, the old ones dropped.
                 _breaking.value = runCatching {
                     if (!breakingFile.isFile) emptyList()
-                    else Editions.json.decodeFromString(BREAKING_LIST, breakingFile.readText())
+                    else Editions.json.decodeFromString(BREAKING_LIST, Sealed.readText(breakingFile))
                         .filter { System.currentTimeMillis() - it.out.at < Breaking.KEEP_MS }
                 }.getOrElse {
                     Log.w(TAG, "Couldn't read the breaking stories", it)
@@ -220,7 +221,7 @@ class EditionStore @Inject constructor(@ApplicationContext context: Context) {
         dir.listFiles { f -> f.isFile && PAPER_NAME.matches(f.name) }
             .orEmpty().sortedByDescending { it.name }
 
-    private fun read(f: File): SavedEdition? = runCatching { Editions.parseSaved(f.readText()) }
+    private fun read(f: File): SavedEdition? = runCatching { Editions.parseSaved(Sealed.readText(f)) }
         .onFailure { Log.w(TAG, "Couldn't read ${f.name}", it) }
         .getOrNull()
 
@@ -395,7 +396,7 @@ class EditionStore @Inject constructor(@ApplicationContext context: Context) {
                 .map { (_, s) ->
                     fun withPic(st: EdStory): EdStory {
                         val file = s.pics[Editions.storyKey(st)]?.let { pictures.file(it) } ?: return st
-                        val bytes = runCatching { file.readBytes() }.getOrNull() ?: return st
+                        val bytes = runCatching { Sealed.readBytes(file) }.getOrNull() ?: return st
                         return st.copy(pic = java.util.Base64.getEncoder().encodeToString(bytes))
                     }
                     val e = s.edition.copy(top = s.edition.top.map(::withPic), sections = s.edition.sections.map { sec -> sec.copy(stories = sec.stories.map(::withPic)) })
@@ -614,7 +615,7 @@ class EditionStore @Inject constructor(@ApplicationContext context: Context) {
     /** For backups: the settings only. */
     suspend fun backupText(): String? = withContext(Dispatchers.IO) {
         loadBlocking()
-        if (setupFile.exists()) setupFile.readText() else null
+        if (setupFile.exists()) Sealed.readText(setupFile) else null
     }
 
     suspend fun mergeBackup(text: String) = withContext(Dispatchers.IO) {

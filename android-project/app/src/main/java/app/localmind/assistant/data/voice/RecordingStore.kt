@@ -1,10 +1,11 @@
 package app.localmind.assistant.data.voice
 
+import app.localmind.assistant.data.files.Durable
+import app.localmind.assistant.data.files.Sealed
 import android.content.Context
 import app.localmind.assistant.domain.voice.Recordings
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
-import java.io.FileOutputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.UUID
@@ -27,18 +28,18 @@ class RecordingStore @Inject constructor(@ApplicationContext context: Context) {
     fun begin(language: String): Recordings.Meta {
         val meta = Recordings.Meta(UUID.randomUUID().toString(), System.currentTimeMillis(), language)
         val d = dir(meta.id)!!.apply { mkdirs() }
-        File(d, META).writeText(Recordings.encodeMeta(meta))
+        Durable.writeText(File(d, META), Recordings.encodeMeta(meta))
         return meta
     }
 
     fun end(id: String) {
         val d = dir(id) ?: return
         val meta = meta(id) ?: return
-        File(d, META).writeText(Recordings.encodeMeta(meta.copy(endedAt = System.currentTimeMillis())))
+        Durable.writeText(File(d, META), Recordings.encodeMeta(meta.copy(endedAt = System.currentTimeMillis())))
     }
 
     fun meta(id: String): Recordings.Meta? = dir(id)?.let { File(it, META) }?.takeIf { it.isFile }
-        ?.let { runCatching { Recordings.decodeMeta(it.readText()) }.getOrNull() }?.takeIf { it.id == id }
+        ?.let { runCatching { Recordings.decodeMeta(Sealed.readText(it)) }.getOrNull() }?.takeIf { it.id == id }
 
     /** Keeps a piece of sound until it's written down: 16-bit samples, named by its start. */
     fun hold(id: String, startMs: Long, samples: FloatArray): File? {
@@ -46,7 +47,7 @@ class RecordingStore @Inject constructor(@ApplicationContext context: Context) {
         val f = File(d, "%012d.pcm".format(startMs))
         val buf = ByteBuffer.allocate(samples.size * 2).order(ByteOrder.LITTLE_ENDIAN)
         for (v in samples) buf.putShort((v.coerceIn(-1f, 1f) * 32767f).toInt().toShort())
-        FileOutputStream(f).use { out -> out.write(buf.array()); out.fd.sync() }
+        Durable.write(f, buf.array(), "the recording")
         return f
     }
 
@@ -58,7 +59,7 @@ class RecordingStore @Inject constructor(@ApplicationContext context: Context) {
     /** A held piece's sound, back as samples (at most one piece's worth). */
     fun samples(f: File, rate: Int): FloatArray? {
         if (!f.isFile || f.length() > (Recordings.MAX_PIECE_SECONDS + 10L) * rate * 2) return null
-        val bytes = f.readBytes()
+        val bytes = Sealed.readBytes(f)
         val buf = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
         return FloatArray(bytes.size / 2) { buf.getShort() / 32768f }
     }
@@ -66,15 +67,12 @@ class RecordingStore @Inject constructor(@ApplicationContext context: Context) {
     /** Keeps a piece's words (a line, synced) and lets its sound go. */
     fun written(id: String, piece: Recordings.Piece, sound: File?) {
         val d = dir(id) ?: return
-        FileOutputStream(File(d, PIECES), true).use { out ->
-            out.write((Recordings.encode(piece) + "\n").toByteArray(Charsets.UTF_8))
-            out.fd.sync()
-        }
+        Sealed.appendLine(File(d, PIECES), Recordings.encode(piece))
         sound?.delete()
     }
 
     fun pieces(id: String): List<Recordings.Piece> = dir(id)?.let { File(it, PIECES) }?.takeIf { it.isFile }
-        ?.readLines(Charsets.UTF_8)?.mapNotNull(Recordings::decode).orEmpty()
+        ?.let(Sealed::readLines)?.mapNotNull(Recordings::decode).orEmpty()
 
     /** Recordings left from before (the app was closed while one was under way). */
     fun unfinished(except: String?): List<Recordings.Meta> = root.listFiles { f -> f.isDirectory }.orEmpty()

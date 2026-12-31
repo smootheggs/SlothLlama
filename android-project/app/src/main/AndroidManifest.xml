@@ -75,6 +75,12 @@
             </intent-filter>
         </activity>
 
+        <!-- (2.97) All the app shows while your files are sealed and the key can't be opened. -->
+        <activity
+            android:name=".SealLostActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden" />
+
         <!-- (1.76) A chat floated over other apps as an Android bubble. Not exported: only the
              bubble's own notification opens it. Resizeable and embeddable, as bubbles require. -->
         <activity

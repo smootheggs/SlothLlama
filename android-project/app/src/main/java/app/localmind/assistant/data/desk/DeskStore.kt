@@ -1,5 +1,6 @@
 package app.localmind.assistant.data.desk
 
+import app.localmind.assistant.data.files.Sealed
 import android.content.Context
 import app.localmind.assistant.data.files.Durable
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -143,9 +144,9 @@ class DeskStore @Inject constructor(@ApplicationContext context: Context) {
     suspend fun load() = lock.withLock {
         if (loaded) return@withLock
         withContext(Dispatchers.IO) {
-            _state.value = runCatching { json.decodeFromString(DeskState.serializer(), stateFile.readText()) }
+            _state.value = runCatching { json.decodeFromString(DeskState.serializer(), Sealed.readText(stateFile)) }
                 .getOrDefault(DeskState())
-            _prices.value = runCatching { PriceBundle.parse(pricesFile.readText()) }.getOrNull()
+            _prices.value = runCatching { PriceBundle.parse(Sealed.readText(pricesFile)) }.getOrNull()
         }
         loaded = true
     }

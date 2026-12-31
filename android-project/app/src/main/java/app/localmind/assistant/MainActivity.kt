@@ -1,5 +1,7 @@
 package app.localmind.assistant
 
+import app.localmind.assistant.data.files.KeystoreWrapper
+import app.localmind.assistant.data.files.Sealed
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.isCtrlPressed
@@ -121,18 +123,28 @@ class LocalMindApp : Application(), Configuration.Provider {
     @Inject lateinit var autoBackup: app.localmind.assistant.data.backup.AutoBackup
     // (1.89) Made when the app first comes to the front, so changes to notes are passed on.
     @Inject lateinit var deviceSync: dagger.Lazy<app.localmind.assistant.data.sync.DeviceSync>
+    @Inject lateinit var fileSealer: dagger.Lazy<app.localmind.assistant.data.files.FileSealer>
     // (1.96) Sends the Express's settings to the Lobster a little after they change.
     @Inject lateinit var expressSender: dagger.Lazy<app.localmind.assistant.data.edition.ExpressSender>
 
     // WorkManager starts on demand with Hilt's worker factory (the default initializer is removed
     // in the manifest), so workers such as the flashcard reminder get their dependencies injected.
     override val workManagerConfiguration: Configuration
-        get() = Configuration.Builder().setWorkerFactory(workerFactory).build()
+        get() = Configuration.Builder().setWorkerFactory(if (Sealed.lost) NothingRuns else workerFactory).build()
+
+    /** (2.97) The sealing key first of all: everything made after this may read or write a file of yours. */
+    override fun attachBaseContext(base: android.content.Context) {
+        super.attachBaseContext(base)
+        Sealed.install(java.io.File(noBackupFilesDir, "seal"), KeystoreWrapper())
+    }
 
     override fun onCreate() {
+        if (Sealed.lost) SealLostActivity.guard(this)
         super.onCreate()
         // Crashes are noted in private storage for Settings → Diagnostics (nothing is sent).
         app.localmind.assistant.data.diagnostics.Diagnostics.install(this)
+        // (2.97) Without the key, nothing else starts: tidying and keeping in step would act on empty stores.
+        if (Sealed.lost) return
         AppShortcuts.publish(this)
         app.localmind.assistant.data.backup.AutoBackup.schedule(this, autoBackup.state.value.enabled)
         // (2.10) The Express's summaries are written while charging, with the app closed too.
@@ -141,6 +153,9 @@ class LocalMindApp : Application(), Configuration.Provider {
         ReviewReminder.schedule(this, assistantSettings.reviewReminder.value, assistantSettings.reminderHour.value, replace = false)
         // Tidy photos left behind by deleted chats, in the background.
         kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO).launch {
+            // (2.97) Goes on with sealing (or undoing it) where the last run was cut off.
+            runCatching { fileSealer.get().start() }
+            runCatching { app.localmind.assistant.data.files.SharedCopies.clearOld(cacheDir) }
             runCatching { attachmentStore.cleanUp() }
             // (2.16) Projects, the calls, World and the pasted briefings left the app: their data goes, once.
             runCatching { app.localmind.assistant.data.retired.RetiredData.clear(filesDir) }

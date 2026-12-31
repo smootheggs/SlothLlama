@@ -90,12 +90,13 @@ class AutoBackup @Inject constructor(
         schedule(context, _state.value.enabled)
     }
 
-    /** Backs up now, whatever the date. Returns what was saved; throws with a plain reason. */
-    suspend fun runNow(): String = lock.withLock {
+    /** Backs up now, whatever the date. Returns what was saved; throws with a plain reason. [whole]: only if nothing has to be left out. */
+    suspend fun runNow(whole: Boolean = false): String = lock.withLock {
         withContext(Dispatchers.IO) {
             try {
-                val summary = write()
-                val text = "${summary.chats} chats, ${summary.flashcards} flashcards, ${summary.personas} custom personas"
+                val summary = write(whole)
+                val text = "${summary.chats} chats, ${summary.flashcards} flashcards, ${summary.personas} custom personas" +
+                    if (summary.leftOut.isEmpty()) "" else "; without ${summary.leftOut.joinToString(", ")}, which couldn't be read"
                 record(ok = true, text)
                 text
             } catch (e: CancellationException) {
@@ -117,7 +118,7 @@ class AutoBackup @Inject constructor(
         runCatching { runNow() }.onFailure { notifyFailure(it.message) }
     }
 
-    private suspend fun write(): BackupSummary {
+    private suspend fun write(whole: Boolean): BackupSummary {
         val folderUri = prefs.getString(KEY_FOLDER, null)?.let(Uri::parse)
             ?: error("Choose a folder for automatic backups first.")
         val password = vault.load()?.toString(Charsets.UTF_8)
@@ -130,7 +131,7 @@ class AutoBackup @Inject constructor(
         val partial = tree.createFile("application/octet-stream", "$name.partial")
             ?: error("Couldn't create a file in the backup folder.")
         val summary = try {
-            backups.export(partial.uri, password)
+            backups.export(partial.uri, password, whole)
         } catch (e: Throwable) {
             partial.delete()
             throw e

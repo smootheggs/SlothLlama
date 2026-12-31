@@ -1,5 +1,6 @@
 package app.localmind.assistant.data.bench
 
+import app.localmind.assistant.data.files.Sealed
 import android.app.ActivityManager
 import android.content.Context
 import android.os.Build
@@ -44,7 +45,7 @@ class BenchStore @Inject constructor(@ApplicationContext private val context: Co
 
     private fun read(): List<BenchRun> = runCatching {
         if (!file.isFile || file.length() > MAX_FILE_BYTES) emptyList()
-        else json.decodeFromString(ListSerializer(BenchRun.serializer()), file.readText())
+        else json.decodeFromString(ListSerializer(BenchRun.serializer()), Sealed.readText(file))
     }.getOrDefault(emptyList())
 
     suspend fun add(run: BenchRun) = withContext(Dispatchers.IO) {

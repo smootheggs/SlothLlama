@@ -1,5 +1,6 @@
 package app.localmind.assistant.data.study
 
+import app.localmind.assistant.data.files.Sealed
 import android.content.Context
 import android.util.Log
 import app.localmind.assistant.data.files.Durable
@@ -38,7 +39,7 @@ class StudyBook @Inject constructor(@ApplicationContext context: Context) {
     suspend fun load() = lock.withLock {
         if (loaded) return@withLock
         _state.value = withContext(Dispatchers.IO) {
-            if (!file.exists()) StudyState() else runCatching { Study.decode(file.readText()) }.getOrElse {
+            if (!file.exists()) StudyState() else runCatching { Study.decode(Sealed.readText(file)) }.getOrElse {
                 Log.w(TAG, "Couldn't read study.json; set aside", it)
                 runCatching { file.copyTo(File(dir, "study.unreadable.json"), overwrite = true) }
                 StudyState()

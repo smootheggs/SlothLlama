@@ -1,5 +1,7 @@
 package app.localmind.assistant.data.attachments
 
+import app.localmind.assistant.data.files.Durable
+import app.localmind.assistant.data.files.Sealed
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -56,7 +58,7 @@ class AttachmentStore @Inject constructor(
         val name = "photo-${UUID.randomUUID()}.jpg"
         val file = File(dir, name)
         try {
-            file.outputStream().use { out -> check(bitmap.compress(Bitmap.CompressFormat.JPEG, 88, out)) { "Couldn't save the photo" } }
+            Durable.writeStream(file, "the photo") { out -> check(bitmap.compress(Bitmap.CompressFormat.JPEG, 88, out)) { "Couldn't save the photo" } }
         } catch (e: Throwable) {
             file.delete()
             throw e
@@ -70,11 +72,11 @@ class AttachmentStore @Inject constructor(
     suspend fun rgbFor(name: String, maxSide: Int = MODEL_SIDE): RgbImage? = withContext(Dispatchers.IO) {
         val file = photoFile(name) ?: return@withContext null
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        BitmapFactory.decodeFile(file.path, bounds)
+        Sealed.picture(file, bounds)
         if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return@withContext null
         var sample = 1
         while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= maxSide) sample *= 2
-        val decoded = BitmapFactory.decodeFile(file.path, BitmapFactory.Options().apply {
+        val decoded = Sealed.picture(file, BitmapFactory.Options().apply {
             inSampleSize = sample
             inPreferredConfig = Bitmap.Config.ARGB_8888
         }) ?: return@withContext null

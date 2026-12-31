@@ -1,5 +1,6 @@
 package app.localmind.assistant.data.write
 
+import app.localmind.assistant.data.files.Sealed
 import android.content.Context
 import android.net.Uri
 import android.util.Log
@@ -104,7 +105,7 @@ class WritingStore @Inject constructor(@ApplicationContext context: Context) {
     private fun readProject(dir: File): Project? {
         val f = File(dir, PROJECT)
         if (!f.isFile) return null
-        val text = runCatching { f.inputStream().use { it.readAtMost(MAX_PROJECT) } }.getOrNull()?.toString(Charsets.UTF_8) ?: return null
+        val text = runCatching { Sealed.readAtMost(f, MAX_PROJECT) }.getOrNull()?.toString(Charsets.UTF_8) ?: return null
         return Binder.decode(text)?.takeIf { it.id == dir.name }
     }
 
@@ -174,7 +175,7 @@ class WritingStore @Inject constructor(@ApplicationContext context: Context) {
         pending["$project/$doc"]?.let { return@withContext it }
         val f = docFile(project, doc) ?: return@withContext ""
         if (!f.isFile) return@withContext ""
-        f.inputStream().use { it.readAtMost(MAX_DOC_BYTES) }?.toString(Charsets.UTF_8) ?: error("This document is too big to open here.")
+        Sealed.readAtMost(f, MAX_DOC_BYTES)?.toString(Charsets.UTF_8) ?: error("This document is too big to open here.")
     }
 
     /** Each save's place in line, taken when it's asked for, so a slower older save can't land last. */
@@ -199,7 +200,7 @@ class WritingStore @Inject constructor(@ApplicationContext context: Context) {
                 val p = get(project) ?: return@withLock null
                 if (Binder.find(p, doc)?.isDocument != true) return@withLock null
                 if (text.isBlank() && f.isFile) {
-                    val was = runCatching { f.inputStream().use { it.readAtMost(MAX_DOC_BYTES) }?.toString(Charsets.UTF_8) }.getOrNull()
+                    val was = runCatching { Sealed.readAtMost(f, MAX_DOC_BYTES)?.toString(Charsets.UTF_8) }.getOrNull()
                     if (!was.isNullOrBlank()) snapLocked(project, doc, was, "before it was emptied", auto = true)
                 }
                 f.parentFile?.mkdirs()
@@ -252,7 +253,7 @@ class WritingStore @Inject constructor(@ApplicationContext context: Context) {
 
     private fun readSnaps(project: String, doc: String): List<Snap> {
         val f = snapDir(project, doc)?.let { File(it, INDEX) }?.takeIf { it.isFile } ?: return emptyList()
-        val text = runCatching { f.inputStream().use { it.readAtMost(MAX_INDEX) } }.getOrNull()?.toString(Charsets.UTF_8) ?: return emptyList()
+        val text = runCatching { Sealed.readAtMost(f, MAX_INDEX) }.getOrNull()?.toString(Charsets.UTF_8) ?: return emptyList()
         return Snapshots.decode(text)
     }
 
@@ -277,7 +278,7 @@ class WritingStore @Inject constructor(@ApplicationContext context: Context) {
         val id = Binder.validId(snap) ?: error("No such snapshot")
         val f = File(dir, "$id.md")
         if (!f.isFile) error("That snapshot has gone.")
-        f.inputStream().use { it.readAtMost(MAX_DOC_BYTES) }?.toString(Charsets.UTF_8) ?: error("That snapshot is too big to open here.")
+        Sealed.readAtMost(f, MAX_DOC_BYTES)?.toString(Charsets.UTF_8) ?: error("That snapshot is too big to open here.")
     }
 
     /** [doc]'s text as it is now (saved or waiting), kept as a snapshot named [name]. */

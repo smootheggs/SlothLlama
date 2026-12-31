@@ -1,5 +1,6 @@
 package app.localmind.assistant.data.calc
 
+import app.localmind.assistant.data.files.Sealed
 import android.content.Context
 import android.util.Log
 import app.localmind.assistant.data.files.Durable
@@ -35,7 +36,7 @@ class CalcStore @Inject constructor(@ApplicationContext context: Context) {
     suspend fun load() = lock.withLock {
         if (loaded) return@withLock
         _saved.value = withContext(Dispatchers.IO) {
-            if (!file.exists()) CalcSaved() else runCatching { Calc.decode(file.readText()) }.getOrElse {
+            if (!file.exists()) CalcSaved() else runCatching { Calc.decode(Sealed.readText(file)) }.getOrElse {
                 Log.w(TAG, "Couldn't read calc.json; set aside", it)
                 runCatching { file.copyTo(File(dir, "calc.unreadable.json"), overwrite = true) }
                 CalcSaved()

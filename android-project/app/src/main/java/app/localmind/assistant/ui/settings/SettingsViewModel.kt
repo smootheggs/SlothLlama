@@ -1,5 +1,6 @@
 package app.localmind.assistant.ui.settings
 
+import app.localmind.assistant.data.files.Sealed
 import android.app.Application
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
@@ -47,7 +48,8 @@ class SettingsViewModel @Inject constructor(
     private val assistant: AssistantSettingsStore,
     private val tutorLevels: TutorLevelStore,
     // (2.41) Synced memories waiting for a look.
-    private val memoryInbox: app.localmind.assistant.data.memory.MemoryInbox
+    private val memoryInbox: app.localmind.assistant.data.memory.MemoryInbox,
+    private val sealer: app.localmind.assistant.data.files.FileSealer
 ) : AndroidViewModel(app) {
 
     val reviewReminder: StateFlow<Boolean> = assistant.reviewReminder
@@ -120,6 +122,25 @@ class SettingsViewModel @Inject constructor(
 
     fun autoBackupNow() = run("Backing up…") { "Backup saved: ${autoBackup.runNow()}." }
 
+    // --- Sealed files (2.97) -----------------------------------------------------------------
+
+    val sealed: StateFlow<Sealed.Status> = Sealed.status
+    val sealing: StateFlow<app.localmind.assistant.data.files.FileSealer.Progress> = sealer.progress
+
+    /** A whole backup, read back and compared, comes first: it's the way back if the tablet ever loses the key. */
+    fun sealFiles() = run("Saving and checking a backup…") {
+        autoBackup.runNow(whole = true)
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Sealed.turnOn() }
+        sealer.start()
+        "Backup saved and checked. Your files are being sealed; you can go on working."
+    }
+
+    fun unsealFiles() = run("Undoing…") {
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Sealed.turnOff() }
+        sealer.start()
+        "Your files are being opened again."
+    }
+
     // --- Memory of you ----------------------------------------------------------------------
 
     val memoryOn: StateFlow<Boolean> = memoryStore.enabled
@@ -168,6 +189,13 @@ class SettingsViewModel @Inject constructor(
             app,
             listOf(
                 "Models" to "${models.size} (active: $active)",
+                "Sealed files" to Sealed.status.value.let { s ->
+                    when (s.mode) {
+                        Sealed.Mode.OFF -> if (s.settled) "off" else "being opened again"
+                        Sealed.Mode.ON -> (if (s.settled) "on" else "on, not finished") + if (s.inHardware == true) ", key in secure hardware" else ""
+                        Sealed.Mode.LOST -> "the key didn't open"
+                    }
+                },
                 "Automatic backup" to when {
                     !auto.enabled -> "off"
                     auto.lastAt == 0L -> "on, not run yet"
@@ -253,7 +281,8 @@ class SettingsViewModel @Inject constructor(
     }
 
     private fun BackupSummary.describe(): String =
-        "$chats chats, $flashcards flashcards, $personas custom personas" + if (memories > 0) ", $memories memories" else ""
+        "$chats chats, $flashcards flashcards, $personas custom personas" + (if (memories > 0) ", $memories memories" else "") +
+            if (leftOut.isEmpty()) "" else "; without ${leftOut.joinToString(", ")}, which couldn't be read"
 
     /** Runs [work] with a busy label; its result (if any) becomes the snackbar message. */
     private fun run(label: String, work: suspend () -> String?) {

@@ -549,6 +549,8 @@ fun SettingsScreen(
                     }
                 }
 
+                Section("Sealed on this tablet") { SealedSection(vm, auto, busy) }
+
                 Section("About") {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Image(
@@ -935,7 +937,7 @@ internal fun ToggleRow(title: String, detail: String, checked: Boolean, onChecke
 }
 
 @Composable
-private fun LinkRow(title: String, detail: String, onClick: () -> Unit) {
+internal fun LinkRow(title: String, detail: String, onClick: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()

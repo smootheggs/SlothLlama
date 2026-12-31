@@ -90,7 +90,9 @@ data class BackupSummary(
     /** After a restore: models the backup lists that aren't on this device. */
     val missingModels: List<String> = emptyList(),
     /** After a restore: Library files the backup lists that aren't on this device. */
-    val missingLibrary: List<String> = emptyList()
+    val missingLibrary: List<String> = emptyList(),
+    /** (2.97) After a backup: parts that couldn't be read, so aren't in it. */
+    val leftOut: List<String> = emptyList()
 )
 
 class WrongPasswordException : Exception("Wrong password, or the backup file is damaged.")
@@ -127,7 +129,18 @@ class BackupManager @Inject constructor(
 ) {
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
-    suspend fun export(uri: Uri, password: String?): BackupSummary = withContext(Dispatchers.IO) {
+    /**
+     * Writes a backup to [uri] and (2.97) reads it back: unlocked, unpacked and compared, byte for byte, with
+     * what was meant to be in it. A part that couldn't be read is named in the summary; it used to be
+     * left out without a word. With [whole], that stops the backup instead.
+     */
+    suspend fun export(uri: Uri, password: String?, whole: Boolean = false): BackupSummary = withContext(Dispatchers.IO) {
+        val left = mutableListOf<String>()
+        suspend fun part(name: String, read: suspend () -> String?): String? =
+            runCatching { read() }.onFailure {
+                if (it is kotlinx.coroutines.CancellationException) throw it
+                left += name
+            }.getOrNull()
         val contents = BackupContents(
             exportedAt = System.currentTimeMillis(),
             appVersion = BuildConfig.VERSION_NAME,
@@ -139,17 +152,18 @@ class BackupManager @Inject constructor(
             inventory = inventory(),
             memories = dao.getAllMemories(),
             desk = desk.backupText(),
-            later = runCatching { later.backupText() }.getOrNull(),
-            trading = runCatching { ideas.backupText() }.getOrNull(),
-            books = runCatching { books.backupText() }.getOrNull(),
-            edition = runCatching { editions.backupText() }.getOrNull(),
-            songs = runCatching { songs.backupText() }.getOrNull(),
-            study = runCatching { study.backupText() }.getOrNull(),
-            sports = runCatching { sports.backupText() }.getOrNull(),
-            notes = runCatching { notes.backupText() }.getOrNull(),
-            ink = runCatching { ink.backupText() }.getOrNull(),
-            writing = runCatching { writing.backupText() }.getOrNull()
+            later = part("Later") { later.backupText() },
+            trading = part("the idea book") { ideas.backupText() },
+            books = part("the bookshelf") { books.backupText() },
+            edition = part("the Express's settings") { editions.backupText() },
+            songs = part("the songbook") { songs.backupText() },
+            study = part("the review schedule") { study.backupText() },
+            sports = part("Sports") { sports.backupText() },
+            notes = part("notes") { notes.backupText() },
+            ink = part("handwriting") { ink.backupText() },
+            writing = part("Writing") { writing.backupText() }
         )
+        check(!whole || left.isEmpty()) { "The backup would be without ${left.joinToString(", ")}, which couldn't be read." }
         val plain = json.encodeToString(BackupContents.serializer(), contents).toByteArray()
         // (2.95.6) Never a backup too big to restore.
         check(plain.size <= MAX_PAYLOAD_BYTES) {
@@ -159,7 +173,11 @@ class BackupManager @Inject constructor(
         val bytes = if (password.isNullOrEmpty()) header(encrypted = false) + payload else seal(payload, password)
         val out = context.contentResolver.openOutputStream(uri, "wt") ?: error("Couldn't write to that location.")
         out.use { it.write(bytes) }
-        contents.summary()
+        val back = context.contentResolver.openInputStream(uri)?.use { it.readAtMost(MAX_FILE_BYTES) }
+        check(back != null && runCatching { gunzip(payloadOf(back, password)) }.getOrNull().contentEquals(plain)) {
+            "The backup didn't read back as it was written. Check the folder's drive or card, then try again."
+        }
+        contents.summary().copy(leftOut = left)
     }
 
     /** True if the backup at [uri] needs a password. */
@@ -177,14 +195,7 @@ class BackupManager @Inject constructor(
         // (2.95.6) Read and unpacked within limits: a crafted file can't fill the memory.
         val bytes = context.contentResolver.openInputStream(uri)?.use { it.readAtMost(MAX_FILE_BYTES) }
             ?: error("That file is over ${MAX_FILE_BYTES / MB} MB, or couldn't be opened: it isn't a SlothLlama backup.")
-        checkHeader(bytes)
-        val encrypted = (bytes[5].toInt() and FLAG_ENCRYPTED) != 0
-        val payload = when {
-            !encrypted -> bytes.copyOfRange(HEADER_SIZE, bytes.size)
-            password.isNullOrEmpty() -> throw PasswordRequiredException()
-            else -> unseal(bytes, password)
-        }
-        val contents = json.decodeFromString(BackupContents.serializer(), String(gunzip(payload)))
+        val contents = json.decodeFromString(BackupContents.serializer(), String(gunzip(payloadOf(bytes, password))))
         require(contents.format <= FORMAT) { "This backup was made by a newer version of SlothLlama. Update the app first." }
 
         database.withTransaction {
@@ -215,6 +226,16 @@ class BackupManager @Inject constructor(
             missingModels = contents.inventory.models - here.models.toSet(),
             missingLibrary = contents.inventory.library - here.library.toSet()
         )
+    }
+
+    /** The packed contents of a backup file, unlocked with [password] when it needs one. */
+    private fun payloadOf(bytes: ByteArray, password: String?): ByteArray {
+        checkHeader(bytes)
+        return when {
+            (bytes[5].toInt() and FLAG_ENCRYPTED) == 0 -> bytes.copyOfRange(HEADER_SIZE, bytes.size)
+            password.isNullOrEmpty() -> throw PasswordRequiredException()
+            else -> unseal(bytes, password)
+        }
     }
 
     private suspend fun inventory(): BackupInventory = runCatching {

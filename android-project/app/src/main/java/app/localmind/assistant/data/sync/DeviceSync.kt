@@ -1,5 +1,7 @@
 package app.localmind.assistant.data.sync
 
+import app.localmind.assistant.data.files.Durable
+import app.localmind.assistant.data.files.Sealed
 import android.content.Context
 import android.os.Build
 import android.provider.Settings
@@ -470,19 +472,11 @@ class DeviceSync @Inject constructor(
     // --- memory ---
 
     private fun readState(): SyncState = runCatching {
-        json.decodeFromString(SyncState.serializer(), stateFile.readFully().toString(Charsets.UTF_8))
+        json.decodeFromString(SyncState.serializer(), Sealed.open(stateFile.readFully()).toString(Charsets.UTF_8))
     }.getOrDefault(SyncState())
 
-    private fun writeState(s: SyncState) {
-        val out = stateFile.startWrite()
-        try {
-            out.write(json.encodeToString(SyncState.serializer(), s).toByteArray(Charsets.UTF_8))
-            stateFile.finishWrite(out)
-        } catch (e: Throwable) {
-            stateFile.failWrite(out)
-            throw e
-        }
-    }
+    private fun writeState(s: SyncState) =
+        Durable.writeText(stateFile.baseFile, json.encodeToString(SyncState.serializer(), s), "what's in step")
 
     private fun refreshView(memory: SyncState) {
         _state.value = _state.value.copy(

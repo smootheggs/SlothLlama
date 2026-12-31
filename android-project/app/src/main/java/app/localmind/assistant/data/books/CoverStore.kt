@@ -1,5 +1,6 @@
 package app.localmind.assistant.data.books
 
+import app.localmind.assistant.data.files.Sealed
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -35,11 +36,11 @@ class CoverStore @Inject constructor(@ApplicationContext private val context: Co
     fun load(name: String, widthPx: Int): Bitmap? {
         val f = file(name) ?: return null
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        BitmapFactory.decodeFile(f.path, bounds)
+        Sealed.picture(f, bounds)
         if (bounds.outWidth <= 0) return null
         var sample = 1
         while (bounds.outWidth / (sample * 2) >= widthPx) sample *= 2
-        return BitmapFactory.decodeFile(f.path, BitmapFactory.Options().apply { inSampleSize = sample })
+        return Sealed.picture(f, BitmapFactory.Options().apply { inSampleSize = sample })
     }
 
     /** Keeps [bytes] (a JPEG, PNG or WebP) as [name]; returns the name, or null if it isn't a usable picture. Blocking. */

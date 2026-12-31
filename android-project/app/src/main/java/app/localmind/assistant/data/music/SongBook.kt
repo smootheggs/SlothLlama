@@ -1,5 +1,7 @@
 package app.localmind.assistant.data.music
 
+import app.localmind.assistant.data.files.Durable
+import app.localmind.assistant.data.files.Sealed
 import android.content.Context
 import android.util.Log
 import app.localmind.assistant.domain.music.Song
@@ -35,7 +37,7 @@ class SongBook @Inject constructor(@ApplicationContext context: Context) {
     suspend fun load() = lock.withLock {
         if (loaded) return@withLock
         _songs.value = withContext(Dispatchers.IO) {
-            if (!file.exists()) emptyList() else runCatching { Songs.decode(file.readText()) }.getOrElse {
+            if (!file.exists()) emptyList() else runCatching { Songs.decode(Sealed.readText(file)) }.getOrElse {
                 Log.w(TAG, "Couldn't read songs.json; set aside", it)
                 runCatching { file.copyTo(File(dir, "songs.unreadable.json"), overwrite = true) }
                 emptyList()
@@ -51,12 +53,7 @@ class SongBook @Inject constructor(@ApplicationContext context: Context) {
             if (next == _songs.value) return@withLock
             _songs.value = next
             withContext(Dispatchers.IO) {
-                val tmp = File(dir, file.name + ".tmp")
-                tmp.writeText(Songs.encode(next))
-                if (!tmp.renameTo(file)) {
-                    file.delete()
-                    check(tmp.renameTo(file)) { "Couldn't save the songbook" }
-                }
+                Durable.writeText(file, Songs.encode(next), "the songbook")
             }
         }
     }

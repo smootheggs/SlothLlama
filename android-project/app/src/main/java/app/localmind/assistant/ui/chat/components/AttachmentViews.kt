@@ -1,5 +1,6 @@
 package app.localmind.assistant.ui.chat.components
 
+import app.localmind.assistant.data.files.Sealed
 import app.localmind.assistant.ui.theme.SlothType
 import androidx.compose.foundation.layout.heightIn
 import app.localmind.assistant.ui.theme.SlothShapes
@@ -85,10 +86,10 @@ fun PhotoThumbnail(name: String, maxSide: Dp, modifier: Modifier = Modifier) {
         value = withContext(Dispatchers.IO) {
             val file = findFile(name) ?: return@withContext null
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            BitmapFactory.decodeFile(file.path, bounds)
+            Sealed.picture(file, bounds)
             var sample = 1
             while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= pixels) sample *= 2
-            BitmapFactory.decodeFile(file.path, BitmapFactory.Options().apply { inSampleSize = sample })?.asImageBitmap()
+            Sealed.picture(file, BitmapFactory.Options().apply { inSampleSize = sample })?.asImageBitmap()
         }
     }
     val shape = SlothShapes.Card

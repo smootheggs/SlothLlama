@@ -1,5 +1,6 @@
 package app.localmind.assistant.data.econ
 
+import app.localmind.assistant.data.files.Sealed
 import android.content.Context
 import android.util.Log
 import app.localmind.assistant.data.files.Durable
@@ -77,7 +78,7 @@ class EconStore @Inject constructor(@ApplicationContext context: Context) {
 
     suspend fun load(): EconSaved = lock.withLock {
         withContext(Dispatchers.IO) {
-            if (!file.exists()) EconSaved() else runCatching { json.decodeFromString(EconSaved.serializer(), file.readText()) }.getOrElse {
+            if (!file.exists()) EconSaved() else runCatching { json.decodeFromString(EconSaved.serializer(), Sealed.readText(file)) }.getOrElse {
                 Log.w(TAG, "Couldn't read workspace.json; set aside", it)
                 runCatching { file.copyTo(File(dir, "workspace.unreadable.json"), overwrite = true) }
                 EconSaved()
@@ -94,7 +95,7 @@ class EconStore @Inject constructor(@ApplicationContext context: Context) {
         withContext(Dispatchers.IO) {
             if (!data.exists()) return@withContext null
             runCatching {
-                val bytes = data.inputStream().use { it.readAtMost(MAX_SAVED) } ?: return@withContext null
+                val bytes = Sealed.readAtMost(data, MAX_SAVED) ?: return@withContext null
                 EconData.csv(String(bytes, Charsets.UTF_8), MAX_SAVED)
             }.onFailure { Log.w(TAG, "Couldn't read the kept data", it) }.getOrNull()
         }
