@@ -4,6 +4,20 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 2.95.1 — 2026-12-30
+
+Write: three fixes from the outside review, each checked in the code first.
+- **What's shown is what's kept.** A paste that would make a document longer than one can be
+  (2 MB) was refused, but stayed on the page; every key after it was refused too, so typing
+  looked normal and none of it was saved. Now the page keeps the document as it was and says why.
+- **A document's notes are kept when you leave.** Notes in the Inspector were saved a moment
+  after the last key, and leaving Write within that moment, or typing in another document's notes,
+  lost them. They're now saved at once when you leave or open another document, and each
+  document's are kept on their own.
+- **Long chapters type smoothly.** The length check copied the whole document into bytes on
+  every key (megabytes of garbage in a long chapter); it now counts without copying, and only
+  near the limit.
+
 ## SlothLlama 2.95.0 — 2026-12-30
 
 Writing on PDFs, the third step: a copy with your notes in it.

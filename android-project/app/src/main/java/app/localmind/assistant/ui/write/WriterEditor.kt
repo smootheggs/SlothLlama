@@ -106,11 +106,14 @@ private fun CodeText.Edit.value() = TextFieldValue(text, TextRange(start, end))
  * [focus]: just the text, wider margins, no bar, and the line you're on kept near the middle
  * (typewriter scrolling). Otherwise the line you're on is kept in view. (2.75) [found]: find's
  * matches to show; [current]: the one you're on, selected and scrolled to.
+ *
+ * (2.95.1) [onChange] says whether the change was taken. One that isn't (the document would be
+ * longer than one can be) leaves the field as it was, so what's shown is always what's kept.
  */
 @Composable
 fun WriterEditor(
     text: String,
-    onChange: (String) -> Unit,
+    onChange: (String) -> Boolean,
     modifier: Modifier = Modifier,
     focus: Boolean = false,
     title: String = "Document",
@@ -129,14 +132,16 @@ fun WriterEditor(
     var tick by remember { mutableIntStateOf(0) }
 
     fun change(next: Markup.Edit) {
+        // Refused: nothing moves, not even the history.
+        if (next.text != text && !onChange(next.text)) return
         if (next.text != value.text) history.record(value.history(), typing = false)
         value = next.value()
         tick++
-        if (next.text != text) onChange(next.text)
     }
 
-    fun undo() { history.undo(value.history())?.let { value = it.value(); tick++; onChange(it.text) } }
-    fun redo() { history.redo(value.history())?.let { value = it.value(); tick++; onChange(it.text) } }
+    // Every step in the history was taken once, so it fits; if one's still refused, the field stays as it is.
+    fun undo() { history.undo(value.history())?.let { if (it.text == text || onChange(it.text)) { value = it.value(); tick++ } } }
+    fun redo() { history.redo(value.history())?.let { if (it.text == text || onChange(it.text)) { value = it.value(); tick++ } } }
 
     val styles = MarkStyles(P.Faint, P.Muted, P.CodeText, P.AccentSoft, P.Accent.copy(alpha = 0.4f), look.size.scale)
     val styling = remember(styles, found, current) { MarkdownStyling(styles, found, current) }
@@ -180,13 +185,15 @@ fun WriterEditor(
                     when {
                         list != null -> change(list)
                         next.text == before.text -> value = next
-                        else -> {
-                            // Typed through the keyboard: kept as it came, so the keyboard's word isn't reset.
+                        // Typed through the keyboard: kept as it came, so the keyboard's word isn't reset.
+                        onChange(next.text) -> {
                             history.record(before.history(), typing = abs(next.text.length - before.text.length) <= 1)
                             value = next
                             tick++
-                            onChange(next.text)
                         }
+                        // (2.95.1) Refused: the value isn't changed, so the field shows the kept text
+                        // and the keyboard is told so (Compose's way to filter input).
+                        else -> Unit
                     }
                 },
                 textStyle = SlothType.Writing.copy(

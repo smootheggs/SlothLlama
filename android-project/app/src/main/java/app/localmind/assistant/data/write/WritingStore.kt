@@ -161,6 +161,14 @@ class WritingStore @Inject constructor(@ApplicationContext context: Context) {
         }
     }
 
+    /**
+     * (2.95.1) [update], not tied to a screen, like [saveLater]: a change asked for as you leave
+     * is still made. Changes run one at a time, under the store's lock.
+     */
+    fun updateLater(id: String, change: (Project) -> Project) {
+        scope.launch { runCatching { update(id, change) }.onFailure { Log.w(TAG, "A project couldn't be saved", it) } }
+    }
+
     /** A document's text ("" for a new one). */
     suspend fun text(project: String, doc: String): String = withContext(Dispatchers.IO) {
         pending["$project/$doc"]?.let { return@withContext it }

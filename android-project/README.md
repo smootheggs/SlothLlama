@@ -945,6 +945,13 @@ Each test starts the whole app, so these tests run with 3 GB and a fresh JVM eve
   slip). Prices come from the Lobster (a Prices order, once or every day; ETFs need a free Tiingo
   key in the Lobster) or a prices file from Colab. "Ask about this" attaches a report to a chat,
   which explains it; the numbers are always worked out in code. Nothing connects to a broker.
+- (2.95.1) **Write fixes**: `WriterEditor`'s `onChange` returns whether `WritingViewModel.edit`
+  took the change; a refused one leaves the field's value as it was (the controlled-field way to
+  filter input), so the editor can't show text the document doesn't hold. Documents' notes are
+  kept per (project, document) in `synopses` until written, and `flush()` (leaving, another
+  document or project, `ON_STOP`, `onCleared`) writes them through `WritingStore.updateLater`,
+  which outlives the screen; each write reads the newest text when it runs. `DocSize.fits`
+  checks the UTF-8 length without allocating (`DocSizeUnitTests` checks it against the bytes).
 - (2.95) **A paper's copy with your notes** (`ui/books/PaperCopy`, `domain/books/ImagePdf`,
   `PaperCopyRules`): each page is rendered with `PdfRenderer` (`RENDER_MODE_FOR_PRINT`, 150 dpi,
   at most 3,000 px a side), the page's ink drawn over it (`InkPainter.picture`, clear, at the

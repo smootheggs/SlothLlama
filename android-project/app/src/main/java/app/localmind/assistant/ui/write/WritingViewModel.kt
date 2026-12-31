@@ -4,6 +4,7 @@ import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.localmind.assistant.data.write.WritingStore
+import app.localmind.assistant.domain.write.DocSize
 import app.localmind.assistant.domain.write.Binder
 import app.localmind.assistant.domain.write.BinderNode
 import app.localmind.assistant.domain.write.Compile
@@ -106,6 +107,13 @@ class WritingViewModel @Inject constructor(
 
     private var saving: Job? = null
     private var synopsisSave: Job? = null
+
+    /**
+     * (2.95.1) Each document's notes as last typed, until they're kept, by project and document.
+     * Every save writes the newest, so an older save can't land last, and notes typed in one
+     * document no longer cancel another's that hadn't been kept yet.
+     */
+    private val synopses = java.util.concurrent.ConcurrentHashMap<Pair<String, String>, String>()
 
     /** (2.75) The open document's snapshots, newest first, and the one being read. */
     private val _snaps = MutableStateFlow<List<Snap>>(emptyList())
@@ -245,13 +253,30 @@ class WritingViewModel @Inject constructor(
         viewModelScope.launch { store.emptyTrash(id) }
     }
 
-    /** A document's own notes, saved a moment after you stop typing. */
+    /**
+     * A document's own notes, saved a moment after you stop typing, and (2.95.1) at once when
+     * you leave ([flush]): leaving within that moment lost them.
+     */
     fun setSynopsis(id: String, text: String) {
         val pid = _openId.value ?: return
+        synopses[pid to id] = text
         synopsisSave?.cancel()
         synopsisSave = viewModelScope.launch {
             delay(SAVE_AFTER_MS)
-            store.update(pid) { Binder.setSynopsis(it, id, text, now()) }
+            saveSynopses()
+        }
+    }
+
+    /** Every document's notes not kept yet, written off the screen's own life. */
+    private fun saveSynopses() {
+        for (key in synopses.keys.toList()) {
+            val (pid, id) = key
+            store.updateLater(pid) { p ->
+                // The newest as it's written; nothing when a later save has kept it already.
+                val text = synopses[key] ?: return@updateLater p
+                synopses.remove(key, text)
+                Binder.setSynopsis(p, id, text, now())
+            }
         }
     }
 
@@ -282,13 +307,18 @@ class WritingViewModel @Inject constructor(
         _doc.value = null
     }
 
-    /** The editor changed: shown now, saved a moment after the last key. */
-    fun edit(text: String) {
-        val d = _doc.value ?: return
-        if (text == d.text) return
-        if (text.toByteArray(Charsets.UTF_8).size > WritingStore.MAX_DOC_BYTES) {
+    /**
+     * The editor changed: shown now, saved a moment after the last key. (2.95.1) False when the
+     * change is refused (it would make the document longer than one can be), so the editor keeps
+     * what it had: it showed the refused text, and every key after it was refused too, unsaved.
+     */
+    fun edit(text: String): Boolean {
+        val d = _doc.value ?: return false
+        if (text == d.text) return true
+        // (2.95.1) Counted without copying the whole text into bytes on every key.
+        if (!DocSize.fits(text, WritingStore.MAX_DOC_BYTES)) {
             say("This document is as long as one can be: start another for what comes next.")
-            return
+            return false
         }
         _doc.value = d.copy(text = text, saved = false)
         if (_find.value?.query?.isNotEmpty() == true) research()
@@ -299,10 +329,13 @@ class WritingViewModel @Inject constructor(
                 .onSuccess { _doc.value = _doc.value?.takeIf { it.id == d.id && it.text == text }?.copy(saved = true) ?: _doc.value }
                 .onFailure { if (it !is CancellationException) say("Couldn't save: ${it.message}") }
         }
+        return true
     }
 
-    /** What's in the editor, saved now (off the screen's own life, so leaving can't lose it). */
+    /** What's in the editor and (2.95.1) the documents' notes, saved now (off the screen's own life, so leaving can't lose them). */
     fun flush() {
+        synopsisSave?.cancel()
+        saveSynopses()
         val d = _doc.value ?: return
         saving?.cancel()
         if (!d.saved) {
@@ -479,7 +512,7 @@ class WritingViewModel @Inject constructor(
                     val old = textOf(p, id)
                     val (new, n) = Find.replaceAll(old, f.query, f.with, f.options)
                     if (n == 0) continue
-                    if (new.toByteArray(Charsets.UTF_8).size > WritingStore.MAX_DOC_BYTES) continue
+                    if (!DocSize.fits(new, WritingStore.MAX_DOC_BYTES)) continue
                     store.takeSnapshot(p.id, id, "before Replace all (“${f.query.take(40)}”)", auto = true, text = old)
                     store.saveText(p.id, id, new)
                     if (_doc.value?.id == id) _doc.value = OpenDoc(p.id, id, new)
