@@ -15,6 +15,7 @@ import app.localmind.assistant.domain.attachments.LibraryPassage
 import app.localmind.assistant.data.meaning.ChatBusy
 import app.localmind.assistant.data.meaning.MeaningModel
 import app.localmind.assistant.data.meaning.MeaningModelState
+import app.localmind.assistant.data.meaning.VectorTable
 import app.localmind.assistant.data.meaning.Vectors
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -30,12 +31,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
 import java.io.File
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.math.ceil
-import kotlin.math.ln
 
 /** A book, document or Wikipedia file in the library. */
 data class LibraryItem(
@@ -105,8 +103,7 @@ class LibraryStore @Inject constructor(
     val meaningIndex: StateFlow<MeaningIndex> = _meaningIndex.asStateFlow()
 
     /** Vectors held in memory for searching, for one model; null when they need reading again. */
-    private class VectorCache(val model: String, val chunks: LongArray, val docs: LongArray, val dims: Int, val data: FloatArray)
-    @Volatile private var cache: VectorCache? = null
+    @Volatile private var cache: VectorTable? = null
 
     /**
      * Gives every document passage a vector, in the background, a few at a time, pausing while a
@@ -210,46 +207,16 @@ class LibraryStore @Inject constructor(
         _meaningIndex.value = counts(meaning.readyId).copy(running = indexJob?.isActive == true)
     }
 
-    private fun vectorCache(model: String): VectorCache? {
-        cache?.takeIf { it.model == model }?.let { return it }
-        val chunks = ArrayList<Long>()
-        val docs = ArrayList<Long>()
-        var dims = 0
-        var data = FloatArray(0)
-        db.readableDatabase.rawQuery(
-            "SELECT v.chunk_id, c.doc_id, v.vec FROM vectors v JOIN chunks c ON c.id = v.chunk_id WHERE v.model = ?",
-            arrayOf(model)
-        ).use { c ->
-            while (c.moveToNext()) {
-                val v = Vectors.fromBytes(c.getBlob(2))
-                if (dims == 0) {
-                    dims = v.size
-                    data = FloatArray(dims * maxOf(c.count, 1))
-                }
-                if (v.size != dims) continue
-                System.arraycopy(v, 0, data, chunks.size * dims, dims)
-                chunks += c.getLong(0)
-                docs += c.getLong(1)
-            }
-        }
-        if (chunks.isEmpty()) return null
-        return VectorCache(model, chunks.toLongArray(), docs.toLongArray(), dims, data).also { cache = it }
-    }
+    private fun vectorCache(model: String): VectorTable? = cache?.takeIf { it.model == model } ?: VectorTable.read(
+        model,
+        db.readableDatabase.rawQuery("SELECT v.chunk_id, c.doc_id, v.vec FROM vectors v JOIN chunks c ON c.id = v.chunk_id WHERE v.model = ?", arrayOf(model))
+    ).also { cache = it }
 
-    /** The passages closest in meaning to [question] among enabled documents: (chunk id, similarity). */
-    private suspend fun searchByMeaning(question: String, enabledDocs: Set<Long>): List<Pair<Long, Float>> {
+    /** The passages closest in meaning to [q] (a question's vector) among enabled documents: (chunk id, similarity). */
+    private suspend fun searchByMeaning(q: FloatArray, enabledDocs: Set<Long>): List<Pair<Long, Float>> {
         val model = meaning.readyId ?: return emptyList()
         val vectors = withContext(Dispatchers.IO) { vectorCache(model) } ?: return emptyList()
-        val q = meaning.embedQuery(question) ?: return emptyList()
-        return withContext(Dispatchers.Default) {
-            val scored = ArrayList<Pair<Long, Float>>()
-            for (i in vectors.chunks.indices) {
-                if (vectors.docs[i] !in enabledDocs) continue
-                scored += vectors.chunks[i] to Vectors.similarity(q, vectors.data, i, vectors.dims)
-            }
-            scored.sortByDescending { it.second }
-            scored.take(MEANING_CANDIDATES)
-        }
+        return withContext(Dispatchers.Default) { vectors.nearest(q, MEANING_CANDIDATES) { it in enabledDocs } }
     }
 
     /** Reads a document in full, cuts it into passages and indexes them. */
@@ -487,6 +454,8 @@ class LibraryStore @Inject constructor(
         } finally {
             w.endTransaction()
         }
+        // (3.0) Deleted rows' words stay in SQLite's word index until its parts are merged, and in the file until overwritten.
+        runCatching { w.execSQL("INSERT INTO chunks_fts (chunks_fts) VALUES ('optimize')") }.onFailure { Log.w(TAG, "Old words couldn't be merged away", it) }
         cache = null
         _meaningIndex.value = counts(meaning.readyId).copy(running = indexJob?.isActive == true)
         if (uri != null) {
@@ -580,12 +549,9 @@ class LibraryStore @Inject constructor(
      */
     private suspend fun searchDocuments(question: String, limit: Int): List<LibraryPassage> {
         val byWords = searchByWords(question)
-        val enabled = withContext(Dispatchers.IO) {
-            db.readableDatabase.rawQuery("SELECT id FROM documents WHERE enabled = 1 AND kind = ?", arrayOf(LibraryKind.DOCUMENT.name))
-                .use { c -> buildSet { while (c.moveToNext()) add(c.getLong(0)) } }
-        }
+        val enabled = enabledDocuments()
         val byMeaning = if (enabled.isEmpty() || meaning.state.value !is MeaningModelState.Ready) emptyList()
-        else runCatching { searchByMeaning(question, enabled) }
+        else runCatching { meaning.embedQuery(question)?.let { searchByMeaning(it, enabled) }.orEmpty() }
             .onFailure { if (it is CancellationException) throw it; Log.w(TAG, "Meaning search failed", it) }
             .getOrDefault(emptyList())
         return withContext(Dispatchers.IO) {
@@ -606,7 +572,6 @@ class LibraryStore @Inject constructor(
         }
     }
 
-    /** Passages with enough of the question's words, best first: (chunk id, document id). */
     /**
      * (1.86) Documents with a passage that answers [query], best first, one passage each, for
      * search everything. Every document counts, whether or not chats may look in it.
@@ -625,7 +590,42 @@ class LibraryStore @Inject constructor(
         }
     }
 
-    private suspend fun searchByWords(question: String, onlyEnabled: Boolean = true): List<Pair<Long, Long>> {
+    private suspend fun enabledDocuments(): Set<Long> = withContext(Dispatchers.IO) {
+        db.readableDatabase.rawQuery("SELECT id FROM documents WHERE enabled = 1 AND kind = ?", arrayOf(LibraryKind.DOCUMENT.name))
+            .use { c -> buildSet { while (c.moveToNext()) add(c.getLong(0)) } }
+    }
+
+    // --- Ask my tablet (3.0) -----------------------------------------------------------------
+
+    /** What in the library may answer a question: passages by its words, and by its meaning [q] (with how near). */
+    class Candidates(val byWords: List<Long>, val byMeaning: List<Pair<Long, Float>>)
+
+    /** Passages for [question] among the documents switched on and [wanted]. */
+    suspend fun candidates(question: String, q: FloatArray?, wanted: (Long) -> Boolean): Candidates {
+        if (meaning.state.value is MeaningModelState.Ready) startMeaningIndex()
+        val docs = enabledDocuments().filterTo(HashSet(), wanted)
+        if (docs.isEmpty()) return Candidates(emptyList(), emptyList())
+        return Candidates(
+            searchByWords(question, among = docs).map { it.first },
+            if (q == null) emptyList() else searchByMeaning(q, docs)
+        )
+    }
+
+    /** A passage and where it is: its document, and how far in (0 to 1), to open it near there. */
+    class Passage(val doc: Long, val name: String, val heading: String, val text: String, val addedAt: Long, val far: Float)
+
+    suspend fun passageOf(chunk: Long): Passage? = withContext(Dispatchers.IO) {
+        db.readableDatabase.rawQuery(
+            "SELECT d.id, d.name, c.heading, c.text, d.added_at, c.ord, d.chunks FROM chunks c JOIN documents d ON d.id = c.doc_id WHERE c.id = ?",
+            arrayOf(chunk.toString())
+        ).use { c ->
+            if (!c.moveToFirst()) null
+            else Passage(c.getLong(0), c.getString(1), c.getString(2).orEmpty(), c.getString(3).orEmpty(), c.getLong(4), c.getInt(5).toFloat() / maxOf(c.getInt(6), 1))
+        }
+    }
+
+    /** Passages with enough of the question's words, best first: (chunk id, document id). */
+    private suspend fun searchByWords(question: String, onlyEnabled: Boolean = true, among: Set<Long>? = null): List<Pair<Long, Long>> {
         val terms = SearchTokens.forQuery(dictionary.toSimplified(question)).take(MAX_QUERY_TERMS)
         if (terms.isEmpty()) return emptyList()
         return withContext(Dispatchers.IO) {
@@ -639,8 +639,8 @@ class LibraryStore @Inject constructor(
                 arrayOf(match)
             ).use { c ->
                 while (c.moveToNext()) {
-                    val (score, matched) = bm25(c.getBlob(1))
-                    if (matched >= needed) scored += Triple(c.getLong(0), c.getLong(2), score)
+                    val (score, matched) = Bm25.score(c.getBlob(1))
+                    if (matched >= needed && (among == null || c.getLong(2) in among)) scored += Triple(c.getLong(0), c.getLong(2), score)
                 }
             }
             scored.sortByDescending { it.third }
@@ -651,30 +651,6 @@ class LibraryStore @Inject constructor(
     private fun docOfChunk(chunkId: Long): Long? =
         db.readableDatabase.rawQuery("SELECT doc_id FROM chunks WHERE id = ?", arrayOf(chunkId.toString()))
             .use { if (it.moveToFirst()) it.getLong(0) else null }
-
-    /**
-     * BM25 for one row from matchinfo 'pcnalx' (32-bit native-order ints: phrases, columns,
-     * rows, average length, this row's length, then per phrase: hits here, hits everywhere,
-     * rows with a hit). Also returns how many of the query's words the row has.
-     */
-    private fun bm25(blob: ByteArray): Pair<Double, Int> {
-        val ints = ByteBuffer.wrap(blob).order(ByteOrder.nativeOrder()).asIntBuffer()
-        val phrases = ints.get(0)
-        val rows = ints.get(2).toDouble().coerceAtLeast(1.0)
-        val avg = ints.get(3).toDouble().coerceAtLeast(1.0)
-        val length = ints.get(4).toDouble()
-        var score = 0.0
-        var matched = 0
-        for (i in 0 until phrases) {
-            val hits = ints.get(5 + 3 * i).toDouble()
-            if (hits <= 0) continue
-            matched++
-            val docs = ints.get(5 + 3 * i + 2).toDouble()
-            val idf = ln((rows - docs + 0.5) / (docs + 0.5) + 1.0)
-            score += idf * hits * (K1 + 1) / (hits + K1 * (1 - B + B * length / avg))
-        }
-        return score to matched
-    }
 
     private fun passage(chunkId: Long): LibraryPassage? =
         db.readableDatabase.rawQuery(
@@ -749,8 +725,6 @@ class LibraryStore @Inject constructor(
         const val TAG = "LibraryStore"
         /** Files of the Wikipedia folder you removed from the library, by name. */
         const val KEY_DISMISSED = "wiki_dismissed"
-        const val K1 = 1.2
-        const val B = 0.75
         const val MAX_QUERY_TERMS = 24
         /** A passage must have at least this share of the question's words. */
         const val MIN_TERM_SHARE = 0.4

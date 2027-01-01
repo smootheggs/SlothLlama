@@ -15,7 +15,7 @@ import java.io.File
 import java.io.RandomAccessFile
 
 /**
- * (2.98) The app's two databases (the chats, and the library), sealed with SQLCipher: every page is
+ * (2.98) The app's databases (the chats, the library, and since 3.0 Ask my tablet's index), sealed with SQLCipher: every page is
  * AES-256 with its own check, under a key made from the sealing key and the database's name.
  *
  * A database can't change its kind while it's open, so it's done the first time it's opened after the
@@ -30,6 +30,9 @@ object SealedDb {
 
     const val CHATS = "localmind.db"
     const val LIBRARY = "library.db"
+    /** (3.0) Ask my tablet's index: made from the rest, so never the only copy. */
+    const val RECALL = "recall.db"
+    val ALL = listOf(CHATS, LIBRARY, RECALL)
 
     private val _kept = MutableStateFlow<Map<String, Kept>>(emptyMap())
     /** What each database was when it was opened. */
@@ -183,12 +186,12 @@ object SealedDb {
     }
 
     /** Databases here that aren't as the setting says yet: they're done as they're next opened, after a restart. */
-    fun waiting(context: Context): List<String> = listOf(CHATS, LIBRARY).filter { n ->
+    fun waiting(context: Context): List<String> = ALL.filter { n ->
         context.getDatabasePath(n).let { it.exists() && isSealed(it) != Sealed.everything }
     }
 
     /** The databases' files that are sealed, to set aside when the key is gone for good. */
-    fun sealedFiles(context: Context): List<File> = listOf(CHATS, LIBRARY).map(context::getDatabasePath).filter(::isSealed)
+    fun sealedFiles(context: Context): List<File> = ALL.map(context::getDatabasePath).filter(::isSealed)
         .flatMap { f -> (listOf("") + SIDE).map { File(f.path + it) } }
 
     private const val TAG = "SealedDb"

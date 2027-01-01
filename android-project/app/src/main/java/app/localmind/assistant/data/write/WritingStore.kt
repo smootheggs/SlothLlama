@@ -219,6 +219,9 @@ class WritingStore @Inject constructor(@ApplicationContext context: Context) {
         Sealed.readAtMost(f, MAX_DOC_BYTES)?.toString(Charsets.UTF_8) ?: error("This document is too big to open here.")
     }
 
+    /** (3.0) Changes when the document's text does; null when nothing's been written in it. */
+    fun stampOf(project: String, doc: String): String? = docFile(project, doc)?.takeIf { it.isFile }?.let { "${it.lastModified()}:${it.length()}" }
+
     /** Each save's place in line, taken when it's asked for, so a slower older save can't land last. */
     private val order = AtomicLong()
     private val lastSaved = HashMap<String, Long>()

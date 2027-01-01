@@ -954,6 +954,13 @@ Each test starts the whole app, so these tests run with 3 GB and a fresh JVM for
   slip). Prices come from the Lobster (a Prices order, once or every day; ETFs need a free Tiingo
   key in the Lobster) or a prices file from Colab. "Ask about this" attaches a report to a chat,
   which explains it; the numbers are always worked out in code. Nothing connects to a broker.
+- (3.0) **Ask my tablet** (`domain/recall`, `data/recall`, `ui/recall`): `RecallIndex` keeps an index of its own
+  (`recall.db`, sealed by `SealedDb`, never backed up) of notes, non-private drafts, chats, saved pages, book cards and
+  highlights, each with a stamp so only what changed is read again. Library documents stay in the library's index
+  (`LibraryStore.candidates`); the two are fused into one ranking (`Vectors.fuse`), and `Recall.choose` picks what fits. The
+  answer comes from `Recall.INSTRUCTION` and those passages with no tools, and `CitedLines` checks it. `watch` takes
+  out what's locked or deleted as it happens. `PageMatch` finds a passage's page. Tests: `RecallUnitTests`,
+  `ScreenCheckRecall` (the real stores), and a walk.
 - (2.99) **Locks** (`data/files/Locks`, `LockBox`, `AuthKey`; `ui/common/LockParts`): a locked item is an entry in
   `files/locked/index.json` (title, date, paths), and `Durable` locks any file under those paths as it's written. Each file has
   its own AES-256-GCM key, wrapped for one RSA-3072 public key, so locking never needs a finger: an edit saved as

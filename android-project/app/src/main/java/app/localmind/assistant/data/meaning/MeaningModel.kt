@@ -39,7 +39,7 @@ sealed interface MeaningModelState {
 class MeaningModel @Inject constructor(
     @ApplicationContext private val context: Context,
     private val gpu: GpuSettings
-) {
+) : Meanings {
     private val dir = File(context.filesDir, "meaning")
     private val file = File(dir, "model.gguf")
     private val prefs = context.getSharedPreferences("meaning", Context.MODE_PRIVATE)
@@ -50,7 +50,7 @@ class MeaningModel @Inject constructor(
     val state: StateFlow<MeaningModelState> = _state.asStateFlow()
 
     /** The ready model's id, or null. */
-    val readyId: String? get() = (_state.value as? MeaningModelState.Ready)?.id
+    override val readyId: String? get() = (_state.value as? MeaningModelState.Ready)?.id
 
     @Volatile private var loaded = false
     private var idleJob: Job? = null
@@ -127,7 +127,7 @@ class MeaningModel @Inject constructor(
     }
 
     /** A question's vector, or null if there's no model (or it failed). */
-    suspend fun embedQuery(text: String): FloatArray? =
+    override suspend fun embedQuery(text: String): FloatArray? =
         embed(QUERY_PREFIX + text.trim().take(MAX_CHARS))
 
     /**
@@ -137,7 +137,7 @@ class MeaningModel @Inject constructor(
     suspend fun embedForGrouping(prompted: String): FloatArray? = embed(prompted.trim().take(MAX_CHARS))
 
     /** A passage's vector, or null if there's no model (or it failed). */
-    suspend fun embedDocument(title: String, text: String): FloatArray? =
+    override suspend fun embedDocument(title: String, text: String): FloatArray? =
         embed("title: ${title.trim().ifEmpty { "none" }} | text: " + text.trim().take(MAX_CHARS))
 
     private suspend fun embed(input: String): FloatArray? {
@@ -212,4 +212,12 @@ class MeaningModel @Inject constructor(
         const val QUERY_PREFIX = "task: search result | query: "
         val GGUF = "GGUF".toByteArray()
     }
+}
+
+/** (3.0) What turns words into meaning, as the searches need it. */
+interface Meanings {
+    /** The ready model's id, or null. */
+    val readyId: String?
+    suspend fun embedQuery(text: String): FloatArray?
+    suspend fun embedDocument(title: String, text: String): FloatArray?
 }

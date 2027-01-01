@@ -21,7 +21,7 @@ class CommandsUnitTests {
     @Test fun `no command sends anything`() = assertTrue(Commands.ALL.none { it.id.contains("send") })
     @Test fun `every page id is a real place`() {
         val pages = setOf("HOME", "CHAT", "PERSONAS", "FLASHCARDS", "DICTIONARY", "CORE", "PINYIN", "PRACTICE", "CODE", "MUSIC", "BOOKS",
-            "WIKI", "EDITION", "ATLAS", "READER", "DESK", "SPORTS", "ECON", "NOTES", "WRITE", "CALC", "LOBSTER", "MODELS", "SAFETY", "DEVICES", "SETTINGS")
+            "WIKI", "EDITION", "ATLAS", "READER", "DESK", "SPORTS", "ECON", "NOTES", "WRITE", "CALC", "LOBSTER", "MODELS", "SAFETY", "DEVICES", "SETTINGS", "ASK")
         Commands.ALL.filter { it.id.startsWith("go:") }.forEach { assertTrue(it.id, it.id.removePrefix("go:") in pages) }
     }
 }

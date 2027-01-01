@@ -81,7 +81,7 @@ class BooksViewModel @Inject constructor(
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     /** (2.1) The page (from 0) to open [book] at. */
-    fun pageOf(book: Book): Int = places.of(book.id)?.page ?: 0
+    fun pageOf(book: Book): Int = found?.takeIf { it.first == book.id }?.second ?: places.of(book.id)?.page ?: 0
 
     /** (2.1) You're on [page] of [pages] in [book]. */
     fun readingAt(book: Book, page: Int, pages: Int) = places.at(book.id, page, pages)
@@ -506,7 +506,24 @@ class BooksViewModel @Inject constructor(
         _reading.value = book
     }
 
+    /** (3.0) The page a passage was found on, for the viewer to open at; your own place otherwise. */
+    private var found: Pair<String, Int>? = null
+
+    /** (3.0) Opens the file [doc] was read from, at the page that holds passage [id]. False when it isn't a PDF on your shelf. */
+    fun openPassage(doc: Long, id: Long): Boolean {
+        val book = shelf.books.value.firstOrNull { it.libraryId == doc } ?: return false
+        if (!book.hasFile || book.fileName.endsWith(".epub", ignoreCase = true) || !files.exists(book.file)) return false
+        viewModelScope.launch {
+            found = runCatching {
+                library.passageOf(id)?.let { p -> book.id to attachments.pageHolding(Uri.parse(book.file), p.text, p.far) }
+            }.onFailure { if (it is CancellationException) throw it }.getOrNull()
+            open(book)
+        }
+        return true
+    }
+
     fun closeViewer() {
+        found = null
         _reading.value = null
     }
 

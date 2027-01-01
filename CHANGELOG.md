@@ -4,6 +4,23 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 3.0.0 — 2027-01-01
+
+One memory, part one: **Ask my tablet**. One question over everything you keep, answered with its sources.
+- **It looks in** your notes, papers, books, Write drafts, chats and saved pages, by words and, with the meaning model, by what
+  they mean. Chips narrow it to one place; ⋯ → Where it looks switches a place off and takes out what was read of it.
+- **Every answer names its sources by number.** A tap opens one where it lives: a paper at its page, a document at the passage,
+  the draft, the note, the chat. Sideways the sources sit beside the answer, upright under it.
+- **It's checked.** Each cited line is matched against its passage, and one that isn't there is marked. With nothing
+  found the model isn't asked, since it would only guess. Without a model, what was found still shows.
+- **Whose words they are is always shown**: papers, pages and quotes are marked as from outside and never obeyed, and the
+  model's own earlier replies come last and say so. An answer saved as a note keeps its sources and the mark.
+- **What it never reads**: anything you've locked (it leaves at once, answers that drew on it too) and Write projects marked
+  private. New projects are private, so switch that off under Export and settings for the ones it should read.
+- What it has read is kept on the tablet, sealed with the rest, and left out of backups: it can be made again.
+- A document removed from the Library now takes its words out of the search index with it; they used to linger in the file.
+- Open it from Know, from Search (your words become the question), or pin it to Home.
+
 ## SlothLlama 2.99.1 — 2026-12-31
 
 Nothing changes in the app itself. This makes the smaller, faster build (**SlothLlama Trial**) ready to try on the tablet.

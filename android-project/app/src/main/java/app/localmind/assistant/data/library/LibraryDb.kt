@@ -36,6 +36,11 @@ class LibraryDb(context: Context) : SupportSQLiteOpenHelper.Callback(VERSION) {
         createVectors(db)
     }
 
+    /** (3.0) What's deleted is overwritten, not only marked free. */
+    override fun onOpen(db: SupportSQLiteDatabase) {
+        db.query("PRAGMA secure_delete = ON").use { it.moveToFirst() }
+    }
+
     override fun onUpgrade(db: SupportSQLiteDatabase, oldVersion: Int, newVersion: Int) {
         if (oldVersion < 2) createVectors(db)
     }

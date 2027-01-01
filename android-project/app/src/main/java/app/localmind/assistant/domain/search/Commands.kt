@@ -35,6 +35,7 @@ object Commands {
         Command("go:DESK", "Markets", "Know › The world", listOf("markets", "slothdesk", "desk", "trading", "rules", "ideas", "gold", "prices", "yields")),
         Command("go:SPORTS", "Sports", "Know › The world", listOf("sports", "games", "odds", "leagues", "nba", "football")),
         Command("go:ECON", "Econometrics", "SlothDesk › Calculators", listOf("econometrics", "regression", "csv", "statistics")),
+        Command("go:ASK", "Ask my tablet", "Know › Your own", listOf("ask", "question", "answer", "my tablet", "sources", "what did i")),
         Command("go:NOTES", "Notes", "Know › Your own", listOf("notes", "notepad", "handwriting", "recording", "quote")),
         Command("go:WRITE", "Write", "Know › Your own", listOf("write", "writing", "draft", "project", "binder", "compile", "epub", "word", "pdf", "manuscript")),
         Command("go:CALC", "Calculator", "Home", listOf("calculator", "sums", "maths", "math")),

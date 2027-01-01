@@ -5,6 +5,7 @@ import app.localmind.assistant.ui.common.Place
 import app.localmind.assistant.data.home.HomeSettings
 import android.text.format.DateUtils
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.EditNote
@@ -91,6 +92,8 @@ fun HomeRoute(
     onSports: () -> Unit = {},
     onCalc: () -> Unit = {},
     onNotes: () -> Unit,
+    /** (3.0) Ask my tablet. */
+    onAskTablet: () -> Unit = {},
     onDesk: () -> Unit = {},
     /** The Later shelf (in the Reader). */
     onLater: () -> Unit = {},
@@ -268,6 +271,7 @@ fun HomeRoute(
     val calcTile = HomeTile(Icons.Outlined.Calculate, "Calculator", "", onCalc, key = "calculator")
     val notesTile = HomeTile(Icons.Outlined.StickyNote2, "Notes", "", onNotes, key = "notes")
     // (2.80) Write sits with Notes, under Know › Your own: what you make yourself.
+    val askTile = HomeTile(Icons.Outlined.AutoAwesome, "Ask my tablet", "", onAskTablet, key = "ask")
     val writeTile = HomeTile(Icons.Outlined.EditNote, "Write", "", onWriting, key = "write")
     val tools = listOf(calcTile, notesTile) + buildList {
         // The Lobster is a place you go, not a thing to weigh: it joined this row in 1.37.
@@ -347,7 +351,7 @@ fun HomeRoute(
                 listOf(
                     PlaceSection("Reading", tiles = knowArranged),
                     PlaceSection("The world", tiles = actArranged),
-                    PlaceSection("Your own", tiles = listOf(notesTile, writeTile))
+                    PlaceSection("Your own", tiles = listOf(askTile, notesTile, writeTile))
                 )
             )
             return
@@ -366,7 +370,7 @@ fun HomeRoute(
     }
     // Pinned: any place, by its key, in your order. What isn't pinned can be.
     // (2.87.1) Write too: it left this list when it moved to Your own (2.80), and Home lost its pin.
-    val pinnable = (tools + writeTile + knowArranged + actArranged + learn).distinctBy { it.key }
+    val pinnable = (tools + askTile + writeTile + knowArranged + actArranged + learn).distinctBy { it.key }
     val pinned = settings.pinned.mapNotNull { key -> pinnable.firstOrNull { it.key == key } }
 
     HomeScreen(

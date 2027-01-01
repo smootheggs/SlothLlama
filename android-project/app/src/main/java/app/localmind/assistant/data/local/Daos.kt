@@ -225,6 +225,10 @@ interface LocalMindDao {
     @Query("SELECT * FROM conversations ORDER BY createdAt ASC")
     suspend fun getAllConversations(): List<ConversationEntity>
 
+    /** (3.0) Per chat, how many messages and when the latest changed: enough to know it's as it was. */
+    @Query("SELECT conversationId, COUNT(*) AS messages, MAX(updatedAt) AS latest FROM messages GROUP BY conversationId")
+    suspend fun messageStamps(): List<MessageStamp>
+
     @Query("SELECT * FROM messages ORDER BY createdAt ASC")
     suspend fun getAllMessages(): List<MessageEntity>
 
@@ -295,3 +299,6 @@ abstract class LocalMindDatabase : RoomDatabase() {
         val MIGRATIONS: Array<androidx.room.migration.Migration> = arrayOf(MIGRATION_1_2)
     }
 }
+
+/** (3.0) See [LocalMindDao.messageStamps]. */
+data class MessageStamp(val conversationId: String, val messages: Int, val latest: Long)

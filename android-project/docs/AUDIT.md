@@ -83,6 +83,8 @@ How a finding is handled:
 | A note being locked was in the list twice for a moment, which would have closed the app | **Fixed 2.99**, before it shipped. Found by the walk through the real app. |
 | Handwriting saved just as its lock came off could have stayed locked with no lock to open it | **Fixed 2.99**, before it shipped (`Locks.release`). |
 | A message could name any path as its photo (`![photo](…:..)`), and locking a chat locks its photos | **Fixed 2.99**, before it shipped. Only the app's own photo names count. |
+| A search index outliving what it was made from: a deleted or newly locked note's words staying in it | **Ruled out in 3.0** for Ask my tablet: taken out as it happens, the word index merged and the space overwritten (`RecallIndex.watch`, `forgetWords`), with tests that read the file. |
+| A document removed from the Library left its words in `library.db`'s word index until SQLite happened to merge it | **Fixed 3.0.** Merged as it's removed, and overwritten. |
 | Android deletes a database it finds damaged: the chats would have gone without a word | **Fixed 2.98.** Set aside. |
 | Words read from a photo, added to the bubble's note, saved as the user's own | **Fixed 2.95.10.** `NoteDraft.outside`. |
 | The screen check's `forkEvery = 15` counts test classes, so every set of pages shared one JVM (over 5 GB) | **Fixed 2.95.10.** `forkEvery = 1`. |

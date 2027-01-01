@@ -175,6 +175,15 @@ class WritingViewModel @Inject constructor(
         _openId.value = id
     }
 
+    /** (3.0) Straight to a document, from Ask my tablet. */
+    fun openAt(project: String, doc: String) {
+        viewModelScope.launch {
+            store.load()
+            openProject(project)
+            openDoc(doc)
+        }
+    }
+
     // --- (2.99) locked projects ------------------------------------------------------------------
 
     fun openLocked(id: String) {

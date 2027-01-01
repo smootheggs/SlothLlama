@@ -166,7 +166,8 @@ class ReaderViewModel @Inject constructor(
         viewModelScope.launch { runCatching { library.refresh() } }
     }
 
-    fun open(source: ReaderSource, ref: String) {
+    /** (3.0) [passage]: open where this text is, instead of where you last were. */
+    fun open(source: ReaderSource, ref: String, passage: String? = null) {
         viewModelScope.launch {
             _loading.value = true
             _doc.value = null
@@ -176,6 +177,9 @@ class ReaderViewModel @Inject constructor(
                 val loaded = load(source, ref)?.let { d ->
                     d.copy(blocks = withContext(Dispatchers.Default) { readerBlocks(d.text) })
                 }
+                if (loaded != null && passage != null) withContext(Dispatchers.Default) {
+                    app.localmind.assistant.domain.recall.PageMatch.find(passage, 0, loaded.blocks.size) { loaded.blocks[it].text }
+                }?.let { savePosition(loaded.key, it) }
                 _doc.value = loaded
                 if (loaded == null) _message.value = "That isn't there any more."
                 loaded?.let { d ->

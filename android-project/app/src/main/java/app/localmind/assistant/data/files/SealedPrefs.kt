@@ -133,7 +133,7 @@ class SealedPrefs internal constructor(private val file: File, private val plain
         /** The settings files with words of yours in them. The rest are switches, sizes and which model runs what. */
         val YOURS = listOf(
             "ask", "highlights", "home", "lobster", "look_ups", "memory_inbox", "notes", "prompts", "reader", "reading_places",
-            "search", "starters", "trading_inputs", "wiki"
+            "search", "recall", "starters", "trading_inputs", "wiki"
         )
 
         private val writer = Executors.newSingleThreadExecutor { r -> Thread(r, "settings-writer").apply { isDaemon = true } }

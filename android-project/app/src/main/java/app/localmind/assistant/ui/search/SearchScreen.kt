@@ -26,6 +26,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.AutoStories
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.Close
@@ -81,7 +82,9 @@ fun SearchScreen(
     onOpen: (SearchHit) -> Unit,
     onSeeAll: (SearchKind, String) -> Unit,
     /** (2.83) Opens or does a command ([app.localmind.assistant.domain.search.Commands]); null: none shown. */
-    onCommand: ((String) -> Unit)? = null
+    onCommand: ((String) -> Unit)? = null,
+    /** (3.0) Takes the words to Ask my tablet as a question; null: not offered. */
+    onAsk: ((String) -> Unit)? = null
 ) {
     val query by viewModel.query.collectAsStateWithLifecycle()
     val kind by viewModel.kind.collectAsStateWithLifecycle()
@@ -110,6 +113,18 @@ fun SearchScreen(
                         items(groups, key = { it.first.name }) { (k, hits) ->
                             SlothChip("${k.label}  ${hits.size}", on = kind == k, spoken = "${k.label}, ${hits.size} found") { viewModel.pickKind(k) }
                         }
+                    }
+                }
+                // (3.0) The same words as a question, answered from what's found.
+                if (onAsk != null && query.isNotBlank()) Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 10.dp).heightIn(min = 52.dp).clip(SlothShapes.Row).background(P.AccentSoft)
+                        .clickable(role = Role.Button) { viewModel.keep(); onAsk(query.trim()) }.padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Icon(Icons.Outlined.AutoAwesome, contentDescription = null, tint = P.Accent, modifier = Modifier.size(20.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("Ask my tablet", color = P.Text, style = SlothType.Body)
+                        Text("An answer from your things, with its sources", color = P.Muted, style = SlothType.Small, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
                 // (2.83) Go to and do: the places and actions the words name, above your things.

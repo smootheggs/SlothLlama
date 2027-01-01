@@ -18,6 +18,7 @@ import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.text.PDFTextStripper
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.nio.charset.Charset
@@ -199,6 +200,30 @@ class AttachmentStore @Inject constructor(
             error(if (isPdf) "No text could be read in $name, not even from its pictures." else "$name is empty.")
         }
         Extracted(name, text, pages, scanned)
+    }
+
+    /**
+     * (3.0) The page (from 0) of the PDF at [uri] where [passage] starts, looked for outward from about
+     * [far] of the way in (0 to 1). A scan has no text to look in: then it's the page about that far.
+     */
+    suspend fun pageHolding(uri: Uri, passage: String, far: Float): Int = withContext(Dispatchers.IO) {
+        if (!pdfReady) {
+            PDFBoxResourceLoader.init(context)
+            pdfReady = true
+        }
+        (context.contentResolver.openInputStream(uri) ?: error("Can't open the file")).use { stream ->
+            PDDocument.load(stream).use { doc ->
+                val pages = doc.numberOfPages
+                val guess = (far * minOf(pages, MAX_LIBRARY_PDF_PAGES)).toInt().coerceIn(0, maxOf(pages - 1, 0))
+                val strip = PDFTextStripper()
+                app.localmind.assistant.domain.recall.PageMatch.find(passage, guess, minOf(pages, MAX_LIBRARY_PDF_PAGES)) { i ->
+                    ensureActive()
+                    strip.startPage = i + 1
+                    strip.endPage = i + 1
+                    strip.getText(doc)
+                } ?: guess
+            }
+        }
     }
 
     /** Deletes photos no message mentions any more (chats deleted, photos removed in an edit). */

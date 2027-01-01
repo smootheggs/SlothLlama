@@ -21,6 +21,14 @@ import app.localmind.assistant.data.models.LocalModel
 import app.localmind.assistant.data.models.ModelFormat
 import app.localmind.assistant.data.files.FileSealer
 import app.localmind.assistant.data.files.Locks
+import app.localmind.assistant.data.recall.RecallState
+import app.localmind.assistant.domain.library.CitedLines
+import app.localmind.assistant.domain.recall.RecallPlace
+import app.localmind.assistant.domain.recall.RecallRef
+import app.localmind.assistant.domain.recall.Recalled
+import app.localmind.assistant.ui.recall.AskTabletActions
+import app.localmind.assistant.ui.recall.AskTabletPage
+import app.localmind.assistant.ui.recall.AskedTurn
 import app.localmind.assistant.data.files.Sealed
 import app.localmind.assistant.ui.common.LockStrip
 import app.localmind.assistant.ui.common.LockedCard
@@ -90,6 +98,33 @@ abstract class DevicePreviews(private val device: String) {
             SealedCard(on.copy(settled = false, everything = true), FileSealer.Progress(true, 312, 940), true, null, {}, {}, waiting = true)
             SealedCard(on.copy(everything = true), FileSealer.Progress(), true, null, {}, {})
         }
+    }
+
+    /** (3.0) Ask my tablet with an answer, its sources beside it or under it. */
+    @Test
+    fun askTablet() = shoot("ask-tablet") { AskTabletPage(held, listOf(answered), null, emptyList(), byMeaning = true, AskTabletActions(), onBack = {}) }
+
+    /** (3.0) Before anything's asked, and when nothing was found. */
+    @Test
+    fun askTabletEmpty() = shoot("ask-tablet-start") {
+        AskTabletPage(held.copy(read = 1_200, toRead = 4_100), emptyList(), null, listOf("When is the boiler man coming?", "What did Gibbs say about equilibrium?"), byMeaning = true, AskTabletActions(), onBack = {})
+    }
+
+    @Test
+    fun askTabletNothing() = shoot("ask-tablet-nothing") {
+        AskTabletPage(held, listOf(AskedTurn("Who won in 1974?", RecallPlace.NOTES, AskedTurn.Step.NOTHING)), RecallPlace.NOTES, emptyList(), byMeaning = false, AskTabletActions(), onBack = {})
+    }
+
+    private val held = RecallState(mapOf(RecallPlace.NOTES to 312, RecallPlace.PAPERS to 14, RecallPlace.BOOKS to 6, RecallPlace.CHATS to 88, RecallPlace.WRITE to 2, RecallPlace.SAVED to 9), privateProjects = 1, read = 4_100, toRead = 4_100)
+    private val answered: AskedTurn = run {
+        val sources = listOf(
+            Recalled(RecallPlace.PAPERS, RecallRef.OfDocument(1, 1), "On the Equilibrium of Heterogeneous Substances", "Conditions of equilibrium", "The function is a minimum when the body is in equilibrium at constant temperature and pressure, as may be shown from the preceding condition.", outside = true, at = 1_790_000_000_000),
+            Recalled(RecallPlace.NOTES, RecallRef.OfNote("n"), "Thermo, week 3", "", "The system runs downhill in G until nothing changes.", outside = false, at = 1_795_000_000_000),
+            Recalled(RecallPlace.SAVED, RecallRef.OfPage("s"), "Free energy, explained badly", "example.com", "Free energy is a marketing term, says this page.", outside = true, at = 1_796_000_000_000),
+            Recalled(RecallPlace.CHATS, RecallRef.OfChat("c"), "Free energy", "SlothLlama's reply", "It falls because the total entropy rises.", outside = false, at = 1_797_000_000_000, reply = true)
+        )
+        val answer = "The function is a minimum when the body is in equilibrium at constant temperature and pressure [1]. You noted that the system runs downhill in G until nothing changes [2]."
+        AskedTurn("Why is Gibbs free energy a minimum?", null, AskedTurn.Step.DONE, sources, answer, CitedLines.check(answer, sources.map { it.text }))
     }
 
     /** (2.99) Settings' part about locks, a list with locked items closed and open, and the strip over an open one. */

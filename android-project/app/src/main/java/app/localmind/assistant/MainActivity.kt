@@ -4,6 +4,7 @@ import app.localmind.assistant.data.files.Locks
 import app.localmind.assistant.data.files.SealedDb
 import app.localmind.assistant.data.files.KeystoreWrapper
 import app.localmind.assistant.data.files.Sealed
+import app.localmind.assistant.domain.recall.RecallRef
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.isCtrlPressed
@@ -126,6 +127,7 @@ class LocalMindApp : Application(), Configuration.Provider {
     // (1.89) Made when the app first comes to the front, so changes to notes are passed on.
     @Inject lateinit var deviceSync: dagger.Lazy<app.localmind.assistant.data.sync.DeviceSync>
     @Inject lateinit var library: dagger.Lazy<app.localmind.assistant.data.library.LibraryStore>
+    @Inject lateinit var recall: dagger.Lazy<app.localmind.assistant.data.recall.RecallIndex>
     @Inject lateinit var chatLocks: dagger.Lazy<app.localmind.assistant.data.chat.ChatLocks>
     @Inject lateinit var fileSealer: dagger.Lazy<app.localmind.assistant.data.files.FileSealer>
     // (1.96) Sends the Express's settings to the Lobster a little after they change.
@@ -166,6 +168,9 @@ class LocalMindApp : Application(), Configuration.Provider {
             runCatching { Locks.tidy() }
             // (2.98) The chats are done as they open; the library now, not when it's next searched.
             runCatching { if (SealedDb.LIBRARY in SealedDb.waiting(this@LocalMindApp)) library.get().refresh() }
+            // (3.0) Anything locked leaves Ask my tablet's index as it's locked; the index itself waits for its page.
+            runCatching { recall.get().watch() }
+            runCatching { if (SealedDb.RECALL in SealedDb.waiting(this@LocalMindApp)) recall.get().refresh() }
             runCatching { app.localmind.assistant.data.files.SharedCopies.clearOld(cacheDir) }
             runCatching { attachmentStore.cleanUp() }
             // (2.16) Projects, the calls, World and the pasted briefings left the app: their data goes, once.
@@ -341,7 +346,7 @@ class MainActivity : ComponentActivity() {
 /** (2.82) Where a phone's bar shows: the four places (and the fifth you chose, worked out where it's drawn). */
 private val BAR_PLACES = setOf(Destination.HOME, Destination.LEARN, Destination.KNOW, Destination.CHAT)
 
-private enum class Destination { HOME, LEARN, KNOW, CHAT, PERSONAS, MODELS, BENCHMARK, SAFETY, SETTINGS, FLASHCARDS, DICTIONARY, LIBRARY, NOTES, LOBSTER, READER, DESK, CORE, BOOKS, EDITION, ATLAS, MUSIC, SPORTS, CALC, ECON, PHOTO, PINYIN, SEARCH, DEVICES, PRACTICE, WIKI, CODE, WRITE }
+private enum class Destination { HOME, LEARN, KNOW, CHAT, PERSONAS, MODELS, BENCHMARK, SAFETY, SETTINGS, FLASHCARDS, DICTIONARY, LIBRARY, NOTES, LOBSTER, READER, DESK, CORE, BOOKS, EDITION, ATLAS, MUSIC, SPORTS, CALC, ECON, PHOTO, PINYIN, SEARCH, DEVICES, PRACTICE, WIKI, CODE, WRITE, ASK }
 
 /**
  * (1.73) Which place a screen belongs to, for the rail and the bar. Models, Personas, the benchmark
@@ -354,7 +359,7 @@ private fun placeOf(d: Destination): Place? = when (d) {
     Destination.LEARN, Destination.FLASHCARDS, Destination.DICTIONARY, Destination.CORE, Destination.MUSIC, Destination.PHOTO,
     Destination.PINYIN, Destination.PRACTICE, Destination.CODE -> Place.LEARN
     Destination.KNOW, Destination.LIBRARY, Destination.BOOKS, Destination.NOTES, Destination.EDITION, Destination.ATLAS, Destination.WIKI,
-    Destination.READER, Destination.DESK, Destination.SPORTS, Destination.ECON, Destination.WRITE -> Place.KNOW
+    Destination.READER, Destination.DESK, Destination.SPORTS, Destination.ECON, Destination.WRITE, Destination.ASK -> Place.KNOW
     Destination.PERSONAS, Destination.MODELS, Destination.BENCHMARK, Destination.SAFETY, Destination.SETTINGS, Destination.SEARCH,
     Destination.DEVICES -> null
 }
@@ -616,6 +621,24 @@ private fun SlothRoot(
             }
         }
     }
+    // (3.0) Ask my tablet: one for the whole app, so Back from a source returns to its answer.
+    val askTabletVm: app.localmind.assistant.ui.recall.AskTabletViewModel = hiltViewModel()
+    val askTablet: (String) -> Unit = { q -> askTabletVm.ask(q); navigate(Destination.ASK) }
+    val writingVm: app.localmind.assistant.ui.write.WritingViewModel = hiltViewModel()
+    val openRecalled: (app.localmind.assistant.domain.recall.Recalled) -> Unit = { s ->
+        when (val ref = s.ref) {
+            is RecallRef.OfNote -> { notesViewModel.open(ref.id); navigate(Destination.NOTES) }
+            is RecallRef.OfChat -> { chatViewModel.selectConversation(ref.id); navigate(Destination.CHAT) }
+            is RecallRef.OfDraft -> { writingVm.openAt(ref.project, ref.doc); navigate(Destination.WRITE) }
+            is RecallRef.OfCard -> { books.showBook(ref.book); navigate(Destination.BOOKS) }
+            is RecallRef.OfHighlight -> navigate(Destination.BOOKS)
+            is RecallRef.OfPage -> { reader.open(ReaderSource.LATER, ref.id, passage = s.text); navigate(Destination.READER) }
+            // A paper at its page; a document that isn't a PDF on the shelf, in the reader at the passage.
+            is RecallRef.OfDocument ->
+                if (books.openPassage(ref.id, ref.passage)) navigate(Destination.BOOKS)
+                else { reader.open(ReaderSource.LIBRARY, ref.id.toString(), passage = s.text); navigate(Destination.READER) }
+        }
+    }
     // "Open in Notes" and the like: the kind's own page, searching the same words.
     val seeAll: (app.localmind.assistant.domain.search.SearchKind, String) -> Unit = { kind, q ->
         when (kind) {
@@ -786,6 +809,7 @@ private fun SlothRoot(
                                 onWriting = { navigate(Destination.WRITE) },
                                 onSports = { navigate(Destination.SPORTS) },
                                 onNotes = { navigate(Destination.NOTES) },
+                                onAskTablet = { navigate(Destination.ASK) },
                                 onCalc = { calcTools = false; navigate(Destination.CALC) },
                                 onDesk = { navigate(Destination.DESK) },
                                 onLater = {
@@ -898,7 +922,7 @@ private fun SlothRoot(
                                 )
                             }
                             Destination.SEARCH -> app.localmind.assistant.ui.search.SearchScreen(
-                                viewModel = searchVm, onBack = goBack, onOpen = openHit, onSeeAll = seeAll, onCommand = runCommand
+                                viewModel = searchVm, onBack = goBack, onOpen = openHit, onSeeAll = seeAll, onCommand = runCommand, onAsk = askTablet
                             )
                             Destination.NOTES -> NotesScreen(
                                 viewModel = notesViewModel,
@@ -939,6 +963,7 @@ private fun SlothRoot(
                             )
                             Destination.MUSIC -> app.localmind.assistant.ui.music.MusicScreen(viewModel = hiltViewModel(), onBack = goHome)
                             Destination.CODE -> app.localmind.assistant.ui.code.CodeScreen(viewModel = hiltViewModel(), onBack = goHome)
+                            Destination.ASK -> app.localmind.assistant.ui.recall.AskTabletScreen(viewModel = askTabletVm, onBack = goBack, onOpen = openRecalled)
                             Destination.WRITE -> app.localmind.assistant.ui.write.WritingScreen(viewModel = hiltViewModel(), onBack = goHome)
                             Destination.SPORTS -> app.localmind.assistant.ui.sports.SportsScreen(viewModel = hiltViewModel(), onBack = goHome)
                             Destination.CALC -> app.localmind.assistant.ui.calc.CalcScreen(
@@ -1009,7 +1034,8 @@ private fun SlothRoot(
                         searchSheet = false
                         seeAll(kind, q)
                     },
-                    onCommand = { id -> searchSheet = false; runCommand(id) }
+                    onCommand = { id -> searchSheet = false; runCommand(id) },
+                    onAsk = { q -> searchSheet = false; askTablet(q) }
                 )
             }
         }

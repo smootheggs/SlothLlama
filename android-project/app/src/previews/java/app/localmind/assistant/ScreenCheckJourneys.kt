@@ -145,6 +145,30 @@ abstract class Journeys(private val device: String) {
         sees("Passport number\nX1234567")
     }
 
+    /** (3.0) A question from Ask my tablet: what was found shows even with no model to answer, opens where it lives, and is there on the way back. */
+    @Test
+    fun theTabletIsAsked() {
+        open("ASK")
+        val recall = ApplicationProvider.getApplicationContext<LocalMindApp>().recall.get()
+        (recall.javaClass.getDeclaredField("notes").apply { isAccessible = true }.get(recall) as NotesStore).run { add("Boiler\nThe boiler man comes on Friday at noon"); add("Milk, eggs") }
+        settle()
+        compose.onAllNodes(said("Your question")).onFirst().performSemanticsAction(SemanticsActions.SetText) { it(androidx.compose.ui.text.AnnotatedString("When is the boiler man coming?")) }
+        settle()
+        tap("Ask")
+        sees("Sources · 1")
+        picture("ask-found")
+        compose.onAllNodes(hasText("Boiler") and tappable).onFirst().performSemanticsAction(SemanticsActions.OnClick)
+        settle()
+        sees("Boiler\nThe boiler man comes on Friday at noon")
+        // On a phone out of the note, then out of Notes; beside its list, once.
+        for (i in 1..2) if (count("When is the boiler man coming?") == 0) { app!!.onActivity { it.onBackPressedDispatcher.onBackPressed() }; settle() }
+        sees("When is the boiler man coming?")
+        sees("Sources · 1")
+        tap("Start over")
+        assertEquals(0, count("Sources · 1"))
+        sees("Asked before")
+    }
+
     /** The open note's own ⋯: on a wide page the list has one too, before it. */
     private fun menu() {
         compose.onAllNodes(said("More") and tappable).onLast().performSemanticsAction(SemanticsActions.OnClick)
