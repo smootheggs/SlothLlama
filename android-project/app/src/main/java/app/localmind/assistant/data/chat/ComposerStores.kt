@@ -1,5 +1,6 @@
 package app.localmind.assistant.data.chat
 
+import app.localmind.assistant.data.files.yourPrefs
 import android.content.Context
 import app.localmind.assistant.domain.chat.ReplyLength
 import app.localmind.assistant.domain.chat.SavedPrompt
@@ -19,7 +20,7 @@ import javax.inject.Singleton
  */
 @Singleton
 class SavedPromptStore @Inject constructor(@ApplicationContext context: Context) {
-    private val prefs = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+    private val prefs = context.yourPrefs(FILE)
     private val json = Json { ignoreUnknownKeys = true }
     private val serializer = ListSerializer(SavedPrompt.serializer())
 
@@ -123,7 +124,7 @@ data class ChatLookUp(
  */
 @Singleton
 class LookUpStore @Inject constructor(@ApplicationContext context: Context) {
-    private val prefs = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+    private val prefs = context.yourPrefs(FILE)
     private val json = Json { ignoreUnknownKeys = true }
     private val serializer = ListSerializer(ChatLookUp.serializer())
 

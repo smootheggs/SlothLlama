@@ -1,5 +1,6 @@
 package app.localmind.assistant.data.lobster
 
+import app.localmind.assistant.data.files.yourPrefs
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -100,7 +101,7 @@ class LobsterMailbox @Inject constructor(
 ) {
 
     // Not in SlothLlama's backups: the key stays on this tablet (pair again after a restore).
-    private val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    private val prefs = context.yourPrefs(PREFS)
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
     private val io = Dispatchers.IO.limitedParallelism(1)
 

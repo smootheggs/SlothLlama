@@ -5,6 +5,7 @@ import app.localmind.assistant.data.files.FileSealer
 import app.localmind.assistant.data.files.KeyWrapper
 import app.localmind.assistant.data.files.Sealed
 import app.localmind.assistant.data.files.SealedBox
+import app.localmind.assistant.data.files.SealedPrefs
 import app.localmind.assistant.data.files.SharedCopies
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
@@ -269,5 +270,16 @@ class SealedFilesUnitTests {
         assertTrue(folders.size > 15)
         assertEquals(emptySet<String>(), folders - FileSealer.YOURS.toSet() - notYours)
         assertNotEquals(0, FileSealer.YOURS.size)
+        // (2.98) Settings with words of yours are asked for by yourPrefs, wherever they're named.
+        val names = SealedPrefs.YOURS.toSet()
+        val asked = main.walk().filter { it.extension == "kt" && "/data/files/" !in it.path }.flatMap { f ->
+            val text = f.readText()
+            Regex("""getSharedPreferences\(\s*([A-Za-z_".]+)""").findAll(text).map { it.groupValues[1] }.flatMap { a ->
+                if (a.startsWith("\"")) listOf(a.trim('"')) else if (a == "file") emptyList()
+                // A constant: the one nearest after the call, as each class keeps its own.
+                else listOfNotNull(Regex("const val $a\\s*=\\s*\"([^\"]*)\"").findAll(text).map { it.groupValues[1] }.toList().let { v -> if (v.size == 1) v[0] else null })
+            }.map { it to f.name }
+        }.filter { it.first in names }.toList()
+        assertEquals(emptyList<Pair<String, String>>(), asked)
     }
 }

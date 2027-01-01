@@ -27,8 +27,10 @@ object DatabaseModule {
     ): LocalMindDatabase = Room.databaseBuilder(
         context,
         LocalMindDatabase::class.java,
-        "localmind.db"
+        app.localmind.assistant.data.files.SealedDb.CHATS
     )
+        // (2.98) Plain or sealed, whichever it is; sealing happens as it's opened.
+        .openHelperFactory(app.localmind.assistant.data.files.SealedDb.Factory())
         // (2.96) No fallback: with one, a version shipped without its migration would have emptied the
         // database without a word. Now it stops with an error, and the chats are still there.
         .addMigrations(*LocalMindDatabase.MIGRATIONS)

@@ -1,5 +1,6 @@
 package app.localmind.assistant.data.tools
 
+import app.localmind.assistant.data.files.yourPrefs
 import app.localmind.assistant.data.files.Durable
 import app.localmind.assistant.data.files.Sealed
 import android.content.Context
@@ -33,7 +34,7 @@ import javax.inject.Singleton
  */
 @Singleton
 class NotesStore @Inject constructor(@ApplicationContext context: Context) {
-    private val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    private val prefs = context.yourPrefs(PREFS)
     private val file = AtomicFile(File(File(context.filesDir, "notes").apply { mkdirs() }, "notes.json"))
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = false }
     private val lock = Any()

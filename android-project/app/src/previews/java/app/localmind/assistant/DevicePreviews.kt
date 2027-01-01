@@ -82,8 +82,9 @@ abstract class DevicePreviews(private val device: String) {
             val on = Sealed.Status(Sealed.Mode.ON, settled = true, inHardware = true)
             SealedCard(off, FileSealer.Progress(), false, null, {}, {})
             SealedCard(off, FileSealer.Progress(), true, null, {}, {})
-            SealedCard(on.copy(settled = false), FileSealer.Progress(true, 312, 940), true, null, {}, {})
             SealedCard(on, FileSealer.Progress(), true, null, {}, {})
+            SealedCard(on.copy(settled = false, everything = true), FileSealer.Progress(true, 312, 940), true, null, {}, {}, waiting = true)
+            SealedCard(on.copy(everything = true), FileSealer.Progress(), true, null, {}, {})
         }
     }
 

@@ -20,7 +20,7 @@ import javax.inject.Singleton
  * time in the background ([Sealed.move]). Cut off anywhere, it goes on at the next start.
  */
 @Singleton
-class FileSealer @Inject constructor(@ApplicationContext context: Context) {
+class FileSealer @Inject constructor(@ApplicationContext private val context: Context) {
     data class Progress(val running: Boolean = false, val done: Int = 0, val total: Int = 0, val failed: List<String> = emptyList())
 
     private val roots = YOURS.map { File(context.filesDir, it) } + File(context.noBackupFilesDir, "bench.json")
@@ -37,7 +37,9 @@ class FileSealer @Inject constructor(@ApplicationContext context: Context) {
         // One already running may be going the other way for the rest of its files, so it's begun again.
         job?.cancel()
         job = scope.launch {
-            val failed = goThrough(roots) { done, total -> _progress.value = Progress(true, done, total) }
+            // (2.98) Settings with words of yours move into files first, so they're gone through with the rest.
+            val settings = if (Sealed.everything) SealedPrefs.moveAllIn(context).map { "settings: $it" } else emptyList()
+            val failed = settings + goThrough(roots) { done, total -> _progress.value = Progress(true, done, total) }
             _progress.value = _progress.value.copy(running = false, failed = failed)
         }
     }
@@ -48,7 +50,7 @@ class FileSealer @Inject constructor(@ApplicationContext context: Context) {
         /** The folders under files/ that hold what's yours. A new one that writes through [Durable] belongs here. */
         val YOURS = listOf(
             "attachments", "books", "calc", "code", "desk", "econ", "editions", "ink", "later", "music", "notes",
-            "recordings", "sports", "study", "sync", "trading", "tutor", "writing"
+            "recordings", "settings", "sports", "study", "sync", "trading", "tutor", "writing"
         )
 
         /** Goes through [roots] and says which files couldn't be done; settled when there are none. */

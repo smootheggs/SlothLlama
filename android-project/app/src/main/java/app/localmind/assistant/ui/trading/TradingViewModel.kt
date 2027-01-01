@@ -1,5 +1,6 @@
 package app.localmind.assistant.ui.trading
 
+import app.localmind.assistant.data.files.yourPrefs
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.localmind.assistant.data.ask.AskInbox
@@ -40,7 +41,7 @@ class TradingViewModel @Inject constructor(
 ) : ViewModel() {
 
     /** The calculators' last inputs, kept between visits (on this tablet only, not in backups). */
-    val inputs = CalcInputs(context.getSharedPreferences("trading_inputs", Context.MODE_PRIVATE))
+    val inputs = CalcInputs(context.yourPrefs("trading_inputs"))
 
     /** The latest numbers SlothDesk has that the calculators can start from. */
     val deskFacts: StateFlow<DeskFacts?> = desk.prices

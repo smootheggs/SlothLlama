@@ -1,5 +1,6 @@
 package app.localmind.assistant.ui.wiki
 
+import app.localmind.assistant.data.files.yourPrefs
 import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -39,7 +40,7 @@ class WikiViewModel @Inject constructor(
     library: app.localmind.assistant.data.library.LibraryStore
 ) : ViewModel() {
 
-    private val prefs = context.getSharedPreferences("wiki", Context.MODE_PRIVATE)
+    private val prefs = context.yourPrefs("wiki")
 
     private val _files = MutableStateFlow<List<WikiFile>?>(null)
     /** Your Kiwix files (null until read). */

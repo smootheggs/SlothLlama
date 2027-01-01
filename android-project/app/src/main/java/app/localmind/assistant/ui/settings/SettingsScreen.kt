@@ -573,6 +573,9 @@ fun SettingsScreen(
                     japaneseLicense?.let { text ->
                         LinkRow("Japanese sources", "JMdict, KANJIDIC2 (EDRDG, CC BY-SA 4.0), KanjiVG, Kanjium and TinySegmenter") { dictionarySources = text }
                     }
+                    LinkRow("Encryption", "SQLCipher, by Zetetic (BSD licence)") {
+                        dictionarySources = runCatching { context.assets.open("licenses/sqlcipher.txt").bufferedReader().use { it.readText() } }.getOrNull()
+                    }
                     LinkRow(
                         "Diagnostics",
                         "Version, device and " + when (crashCount) {

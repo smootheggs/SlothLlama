@@ -1,5 +1,6 @@
 package app.localmind.assistant.ui.ask
 
+import app.localmind.assistant.data.files.yourPrefs
 import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -69,7 +70,7 @@ class AskViewModel @Inject constructor(
     private val askInbox: AskInbox
 ) : ViewModel() {
 
-    private val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    private val prefs = context.yourPrefs(PREFS)
 
     /** Everyone who can answer: the built-in personas and your own. */
     val personas: StateFlow<List<Persona>> = personaRepository.personas

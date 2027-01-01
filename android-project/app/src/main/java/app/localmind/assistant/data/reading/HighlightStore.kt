@@ -1,5 +1,6 @@
 package app.localmind.assistant.data.reading
 
+import app.localmind.assistant.data.files.yourPrefs
 import android.content.Context
 import app.localmind.assistant.domain.reading.Highlight
 import app.localmind.assistant.domain.reading.Highlights
@@ -21,7 +22,7 @@ import javax.inject.Singleton
  */
 @Singleton
 class HighlightStore @Inject constructor(@ApplicationContext context: Context) {
-    private val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    private val prefs = context.yourPrefs(PREFS)
     private val json = Json { ignoreUnknownKeys = true }
 
     private val _all = MutableStateFlow(read())

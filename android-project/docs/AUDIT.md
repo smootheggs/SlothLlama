@@ -78,7 +78,8 @@ How a finding is handled:
 | Any ending of the app while a model started on the GPU (an update, a swipe) put the model on the CPU for good | **Fixed 2.96.1.** `GpuBlame`, from Android's exit record. |
 | Parts of a backup that couldn't be read were left out silently, and no backup was ever read back | **Fixed 2.97.** Read back and compared; what's missing is named. |
 | Copies made for sharing stayed in the cache | **Fixed 2.97.** Gone after a day. |
-| Files, chats, library and settings plain in the app's private storage (Android's own encryption only) | **Files: 2.97**, when turned on. Chats, library and settings: open, next. |
+| Files, chats, library and settings plain in the app's private storage (Android's own encryption only) | **Fixed 2.97 (files) and 2.98 (chats, library, settings)**, when turned on. |
+| Android deletes a database it finds damaged: the chats would have gone without a word | **Fixed 2.98.** Set aside. |
 | Words read from a photo, added to the bubble's note, saved as the user's own | **Fixed 2.95.10.** `NoteDraft.outside`. |
 | The screen check's `forkEvery = 15` counts test classes, so every set of pages shared one JVM (over 5 GB) | **Fixed 2.95.10.** `forkEvery = 1`. |
 | Cut-off labels at real sizes: Notes' count, the tuner's sixth string, the Atlas's quizzes, the Library's button | **Fixed 2.95.10.** Seen in the screen check's own pictures. |

@@ -1,5 +1,6 @@
 package app.localmind.assistant.ui.search
 
+import app.localmind.assistant.data.files.yourPrefs
 import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -32,7 +33,7 @@ class SearchViewModel @Inject constructor(
     @ApplicationContext context: Context,
     private val engine: EverythingSearch
 ) : ViewModel() {
-    private val prefs = context.getSharedPreferences("search", Context.MODE_PRIVATE)
+    private val prefs = context.yourPrefs("search")
 
     private val _query = MutableStateFlow("")
     val query: StateFlow<String> = _query.asStateFlow()

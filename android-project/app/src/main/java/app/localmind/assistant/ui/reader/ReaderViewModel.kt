@@ -1,5 +1,6 @@
 package app.localmind.assistant.ui.reader
 
+import app.localmind.assistant.data.files.yourPrefs
 import app.localmind.assistant.domain.edition.Editions
 import android.content.Context
 import android.content.SharedPreferences
@@ -82,7 +83,7 @@ class ReaderViewModel @Inject constructor(
     /** The papers' lead pictures, for an Express story's. */
     val pictures: app.localmind.assistant.data.edition.StoryPictures get() = editions.pictures
 
-    private val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    private val prefs = context.yourPrefs(PREFS)
 
     val mailboxState: StateFlow<MailboxState> = mailbox.state
     val libraryItems: StateFlow<List<LibraryItem>?> = library.items

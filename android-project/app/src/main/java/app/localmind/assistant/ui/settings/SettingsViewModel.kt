@@ -1,5 +1,6 @@
 package app.localmind.assistant.ui.settings
 
+import app.localmind.assistant.data.files.SealedDb
 import app.localmind.assistant.data.files.Sealed
 import android.app.Application
 import android.net.Uri
@@ -127,12 +128,23 @@ class SettingsViewModel @Inject constructor(
     val sealed: StateFlow<Sealed.Status> = Sealed.status
     val sealing: StateFlow<app.localmind.assistant.data.files.FileSealer.Progress> = sealer.progress
 
+    private val _waiting = MutableStateFlow<List<String>>(emptyList())
+    /** (2.98) Databases that wait for the next start to be sealed (or opened again), and what became of each. */
+    val databasesWaiting: StateFlow<List<String>> = _waiting.asStateFlow()
+    val databases: StateFlow<Map<String, SealedDb.Kept>> = SealedDb.kept
+
+    init {
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            kotlinx.coroutines.flow.combine(Sealed.status, SealedDb.kept) { _, _ -> SealedDb.waiting(app) }.collect { _waiting.value = it }
+        }
+    }
+
     /** A whole backup, read back and compared, comes first: it's the way back if the tablet ever loses the key. */
     fun sealFiles() = run("Saving and checking a backup…") {
         autoBackup.runNow(whole = true)
-        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Sealed.turnOn() }
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Sealed.turnOn(everything = true) }
         sealer.start()
-        "Backup saved and checked. Your files are being sealed; you can go on working."
+        "Backup saved and checked. Your files are being sealed now, and the chats and library at the next start."
     }
 
     fun unsealFiles() = run("Undoing…") {
@@ -192,10 +204,11 @@ class SettingsViewModel @Inject constructor(
                 "Sealed files" to Sealed.status.value.let { s ->
                     when (s.mode) {
                         Sealed.Mode.OFF -> if (s.settled) "off" else "being opened again"
-                        Sealed.Mode.ON -> (if (s.settled) "on" else "on, not finished") + if (s.inHardware == true) ", key in secure hardware" else ""
+                        Sealed.Mode.ON -> (if (!s.everything) "files only" else if (s.settled && SealedDb.waiting(app).isEmpty()) "everything" else "on, not finished") + if (s.inHardware == true) ", key in secure hardware" else ""
                         Sealed.Mode.LOST -> "the key didn't open"
                     }
                 },
+                "Databases" to SealedDb.kept.value.entries.joinToString { (n, k) -> "$n ${k.state.name.lowercase()}" + (k.problem?.let { " ($it)" } ?: "") }.ifEmpty { "not opened yet" },
                 "Automatic backup" to when {
                     !auto.enabled -> "off"
                     auto.lastAt == 0L -> "on, not run yet"

@@ -27,7 +27,14 @@ import app.localmind.assistant.ui.theme.SlothPalette as P
 internal fun SealedSection(vm: SettingsViewModel, auto: AutoBackupState, busy: String?) {
     val status by vm.sealed.collectAsStateWithLifecycle()
     val progress by vm.sealing.collectAsStateWithLifecycle()
-    SealedCard(status, progress, auto.ready, busy, vm::sealFiles, vm::unsealFiles)
+    val waiting by vm.databasesWaiting.collectAsStateWithLifecycle()
+    val databases by vm.databases.collectAsStateWithLifecycle()
+    val context = androidx.compose.ui.platform.LocalContext.current
+    SealedCard(
+        status, progress, auto.ready, busy, vm::sealFiles, vm::unsealFiles,
+        waiting = waiting.isNotEmpty(), problem = databases.values.firstNotNullOfOrNull { it.problem },
+        onRestart = { app.localmind.assistant.SealLostActivity.startAgain(context) }
+    )
 }
 
 @Composable
@@ -37,26 +44,29 @@ internal fun SealedCard(
     backupReady: Boolean,
     busy: String?,
     onSeal: () -> Unit,
-    onUndo: () -> Unit
+    onUndo: () -> Unit,
+    waiting: Boolean = false,
+    problem: String? = null,
+    onRestart: () -> Unit = {}
 ) {
     var ask by remember { mutableStateOf<Boolean?>(null) }
     val on = status.mode == Sealed.Mode.ON
     Column(Modifier.fillMaxWidth()) {
         Text(
-            "Notes, Writing, handwriting, photos, papers, books, cards' schedule and the rest of your files, encrypted with a key " +
-                "this tablet's secure storage keeps. There's nothing to unlock. Chats, the library and settings " +
-                "come next; until then they aren't sealed.",
+            "Your chats, cards, memories, library, notes, Writing, handwriting, photos and papers, encrypted with a key this " +
+                "tablet's secure storage keeps. There's nothing to unlock.",
             color = P.Muted, style = SlothType.Small, modifier = Modifier.padding(start = 4.dp, bottom = 4.dp)
         )
-        if (!on) {
+        if (!on || !status.everything) {
             LinkRow(
-                "Back up, then seal my files",
+                if (on) "Back up, then seal the chats, library and settings too" else "Back up, then seal everything",
                 busy ?: if (backupReady) "Saves a backup and checks it first. You can undo it here"
                 else "Choose a backup folder and password above first: a backup is the way back if the tablet loses the key"
             ) { if (busy == null && backupReady) ask = true }
-        } else {
+        }
+        if (on) {
             Text(
-                if (!status.settled) "Sealing…" else "Sealed" + when (status.inHardware) {
+                if (!status.settled) "Sealing…" else (if (status.everything) "Sealed" else "Files sealed") + when (status.inHardware) {
                     true -> ". The key is in secure hardware"
                     false -> ". This tablet keeps the key in software"
                     null -> ""
@@ -77,6 +87,20 @@ internal fun SealedCard(
                 color = P.Warning, style = SlothType.Small, modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp)
             )
         }
+        if (waiting) {
+            HorizontalDivider(color = P.Border)
+            LinkRow(
+                "Restart SlothLlama now",
+                if (status.everything) "The chats and library are sealed as the app starts. The first start takes a little longer"
+                else "The chats and library are opened again as the app starts"
+            ) { if (busy == null) onRestart() }
+        }
+        if (problem != null) {
+            Text(
+                "A database couldn't be changed and is as it was: $problem", color = P.Warning, style = SlothType.Small,
+                modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp)
+            )
+        }
         if (on) {
             HorizontalDivider(color = P.Border)
             LinkRow("Undo sealing", busy ?: "Your files go back to plain ones in the app's private storage") { if (busy == null) ask = false }
@@ -86,11 +110,11 @@ internal fun SealedCard(
         AlertDialog(
             onDismissRequest = { ask = null },
             containerColor = P.Elevated,
-            title = { Text(if (seal) "Seal your files?" else "Undo sealing?", color = P.Text, style = SlothType.Title) },
+            title = { Text(if (seal) "Seal everything?" else "Undo sealing?", color = P.Text, style = SlothType.Title) },
             text = {
                 Text(
                     if (seal) "A backup is saved to your folder and read back first; if anything is missing from it, nothing is sealed. " +
-                        "Keep its password: if this tablet ever loses the key, that backup is the only way to these files."
+                        "Keep its password: if this tablet ever loses the key, that backup is the only way back. Library documents aren't in backups, so keep their files too."
                     else "New and existing files are kept plain again. Android still encrypts the tablet's storage as it does for every app.",
                     color = P.Muted, style = SlothType.Body
                 )

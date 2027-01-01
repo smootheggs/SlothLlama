@@ -1,5 +1,6 @@
 package app.localmind.assistant.data.memory
 
+import app.localmind.assistant.data.files.yourPrefs
 import android.content.Context
 import app.localmind.assistant.data.local.LocalMindDao
 import app.localmind.assistant.data.local.UserMemoryEntity
@@ -31,7 +32,7 @@ class MemoryInbox @Inject constructor(
     @ApplicationContext context: Context,
     private val dao: LocalMindDao
 ) {
-    private val prefs = context.getSharedPreferences("memory_inbox", Context.MODE_PRIVATE)
+    private val prefs = context.yourPrefs("memory_inbox")
     private val json = Json { ignoreUnknownKeys = true }
     private val lock = Any()
 

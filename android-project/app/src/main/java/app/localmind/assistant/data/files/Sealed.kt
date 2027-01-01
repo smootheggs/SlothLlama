@@ -32,15 +32,22 @@ object Sealed {
     enum class Mode { OFF, ON, LOST }
 
     /** [settled]: every file is as [mode] says; false while files are still being sealed or opened. */
-    data class Status(val mode: Mode = Mode.OFF, val settled: Boolean = true, val inHardware: Boolean? = null, val why: String? = null)
+    data class Status(
+        val mode: Mode = Mode.OFF, val settled: Boolean = true, val inHardware: Boolean? = null, val why: String? = null,
+        /** (2.98) The chats, the library and your settings too, not only files (2.97 sealed only those). */
+        val everything: Boolean = false
+    )
 
     class NoKeyException(why: String?) : IOException("Your files are sealed, and the key couldn't be opened" + (why?.let { ": $it" } ?: "."))
 
     private val _status = MutableStateFlow(Status())
     val status: StateFlow<Status> = _status.asStateFlow()
     val lost: Boolean get() = _status.value.mode == Mode.LOST
+    /** The databases and settings are to be sealed as well. */
+    val everything: Boolean get() = _status.value.let { it.mode == Mode.ON && it.everything }
 
     @Volatile private var box: SealedBox? = null
+    @Volatile private var key: ByteArray? = null
     /** Which turning on or off this is, so a run that belongs to the one before can't call this one done. */
     @Volatile internal var turn = 0
         private set
@@ -52,14 +59,20 @@ object Sealed {
     private val onFile get() = File(home!!, "on")
     /** Here: some files may not be as the setting says yet. */
     private val movingFile get() = File(home!!, "moving")
+    /** Here: [Status.everything]. */
+    private val everythingFile get() = File(home!!, "everything")
+    /** Here: a database is sealed, or was about to be. */
+    private val databasesFile get() = File(home!!, "databases")
 
     /** Finds the state and opens the key. Called once, before anything reads or writes a file. */
     fun install(home: File, wrapper: KeyWrapper, pause: (Long) -> Unit = Thread::sleep) {
         this.home = home
         this.wrapper = wrapper
         box = null
+        key = null
         val on = onFile.exists()
-        val moving = movingFile.exists()
+        val moving = movingFile.exists() || databasesFile.exists()
+        val everything = on && everythingFile.exists()
         if (!keyFile.exists()) {
             _status.value = if (on || moving) Status(Mode.LOST, why = "the key's file is missing") else Status()
             return
@@ -69,38 +82,45 @@ object Sealed {
         for (wait in RETRIES) {
             try {
                 if (wait > 0) pause(wait)
-                box = SealedBox(wrapper.unwrap(keyFile.readBytes()))
+                val k = wrapper.unwrap(keyFile.readBytes())
+                box = SealedBox(k)
+                key = k
                 break
             } catch (e: Exception) {
                 problem = e
             }
         }
         _status.value = when {
-            box != null -> Status(if (on) Mode.ON else Mode.OFF, settled = !moving, inHardware = if (on) wrapper.inHardware() else null)
+            box != null -> Status(if (on) Mode.ON else Mode.OFF, settled = !movingFile.exists(), inHardware = if (on) wrapper.inHardware() else null, everything = everything)
             on || moving -> Status(Mode.LOST, why = problem?.message ?: problem?.javaClass?.simpleName)
             // Undone long ago: nothing needs the key.
             else -> Status()
         }
     }
 
-    /** Turns sealing on for new writes; what's here already is left to [FileSealer]. The key is made, kept, and tried first. */
+    /**
+     * Turns sealing on for new writes; what's here already is left to [FileSealer] and, with [everything], to
+     * [SealedDb] at the next start. The key is made, kept, and tried first.
+     */
     @Synchronized
-    fun turnOn() {
+    fun turnOn(everything: Boolean = false) {
         checkKey()
         val h = home ?: error("Not ready yet.")
         val w = wrapper!!
         if (box == null) {
             h.mkdirs()
-            val key = SealedBox.newKey()
-            raw(keyFile, w.wrap(key))
+            val k = SealedBox.newKey()
+            raw(keyFile, w.wrap(k))
             // Read back from the disk and opened by the Keystore again, before anything depends on it.
-            check(w.unwrap(keyFile.readBytes()).contentEquals(key)) { "This tablet's secure storage didn't give the key back, so nothing was sealed." }
-            box = SealedBox(key)
+            check(w.unwrap(keyFile.readBytes()).contentEquals(k)) { "This tablet's secure storage didn't give the key back, so nothing was sealed." }
+            box = SealedBox(k)
+            key = k
         }
+        if (everything) raw(everythingFile, byteArrayOf(1))
         raw(movingFile, byteArrayOf(1))
         raw(onFile, byteArrayOf(1))
         turn++
-        _status.value = Status(Mode.ON, settled = false, inHardware = w.inHardware())
+        _status.value = Status(Mode.ON, settled = false, inHardware = w.inHardware(), everything = everythingFile.exists())
     }
 
     /** Undoes it: new writes are plain, and [FileSealer] opens the rest. The key stays, in case a sealed file turns up. */
@@ -109,6 +129,7 @@ object Sealed {
         checkKey()
         raw(movingFile, byteArrayOf(1))
         onFile.delete()
+        everythingFile.delete()
         turn++
         _status.value = Status(Mode.OFF, settled = false)
     }
@@ -130,6 +151,18 @@ object Sealed {
         check(lost) { "The key opens: nothing needs setting aside." }
         aside.mkdirs()
         (folders + home!!).filter { it.exists() }.forEach { check(it.renameTo(File(aside, it.name))) { "Couldn't move ${it.name}" } }
+    }
+
+    /** A key of its own for [purpose], made from the sealing key; the same one each time. */
+    fun keyFor(purpose: String): ByteArray {
+        val k = key ?: throw NoKeyException(_status.value.why)
+        return javax.crypto.Mac.getInstance("HmacSHA256").run { init(javax.crypto.spec.SecretKeySpec(k, "HmacSHA256")); doFinal("slothllama:$purpose".toByteArray()) }
+    }
+
+    /** Noted before a database is sealed, and taken back once none is: without the key, the app must not take it for damaged. */
+    @Synchronized
+    fun databasesSealed(any: Boolean) {
+        if (any) { if (!databasesFile.exists()) raw(databasesFile, byteArrayOf(1)) } else databasesFile.delete()
     }
 
     private fun checkKey() {

@@ -65,6 +65,7 @@ APPS = {
             r"libimage_processing_util_jni\.so", r"libsurface_util_jni\.so",      # androidx.camera:camera-core (1.87)
             r"libink\.so", r"libgraphics-core\.so",                               # androidx.ink and its androidx.graphics:graphics-core (2.21)
             r"libllm_inference_engine_jni\.so",                                   # com.google.mediapipe:tasks-genai (LiteRT models)
+            r"libsqlcipher\.so",                                                  # net.zetetic:sqlcipher-android (sealed databases, 2.98)
             r"libmlkit_google_ocr_pipeline\.so",                                  # com.google.mlkit:text-recognition (Read a photo, 1.64)
         ],
         "no_network": True,

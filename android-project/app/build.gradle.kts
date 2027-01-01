@@ -27,8 +27,8 @@ android {
         applicationId = "app.localmind.assistant"
         minSdk = 33 // required by the llama.cpp module
         targetSdk = 36
-        versionCode = 265
-        versionName = "2.97.0"
+        versionCode = 266
+        versionName = "2.98.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -188,6 +188,10 @@ dependencies {
     implementation(libs.androidx.room.runtime)
     implementation(libs.androidx.room.ktx)
     ksp(libs.androidx.room.compiler)
+    // (2.98) Sealed databases. No network code; its one native library is on the APK check's list.
+    implementation(libs.sqlcipher.android)
+    implementation(libs.androidx.sqlite)
+    implementation(libs.androidx.sqlite.framework)
 
     // DataStore
     implementation(libs.androidx.datastore.preferences)
@@ -399,7 +403,12 @@ if (project.hasProperty("devicePreviews")) {
         it.systemProperty("roborazzi.test.record", "true")
         it.dependsOn(writeRobolectricDeps)
         it.dependsOn(unpackInkNative)
-        it.systemProperty("java.library.path", layout.buildDirectory.dir("ink-native").get().asFile.absolutePath)
+        // (2.98) -PsqlcipherHost=DIR: SQLCipher built for this machine, for ScreenCheckSealedDb (skipped without).
+        it.systemProperty(
+            "java.library.path",
+            listOfNotNull(layout.buildDirectory.dir("ink-native").get().asFile.absolutePath, providers.gradleProperty("sqlcipherHost").orNull)
+                .joinToString(File.pathSeparator)
+        )
         it.systemProperty("robolectric-deps.properties", robolectricDeps.get().asFile.absolutePath)
         // A failed test says why in the log (the whole message and its causes), not only where.
         it.testLogging.exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL

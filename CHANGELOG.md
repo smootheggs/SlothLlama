@@ -4,6 +4,22 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 2.98.0 — 2026-12-31
+
+The second of three steps: your chats, cards, memories, library and settings, sealed too.
+- **Settings → Sealed on this tablet → Back up, then seal everything.** If you sealed your files with 2.97, the same
+  place offers the rest. A checked backup comes first, as before.
+- **The chats and the library** are sealed with SQLCipher (AES-256, each page with its own check) as the app next
+  starts; there's a button to restart it then. Each is copied, compared with the old one row by row and
+  checked on its own before it takes its place, so if it's cut off or can't be done, the old one is still
+  there, and Settings says why. It can be undone the same way.
+- **Settings that hold your words** (a note's draft, highlights, searches, prompts, your name and birthday) are sealed.
+  Plain switches and sizes aren't.
+- **A damaged chat database is kept.** Android deletes one it finds damaged, without a word; now it's set
+  aside beside the new one.
+- The library's documents aren't in backups, as before: keep their files.
+- One new library, SQLCipher 4.22 (Zetetic, BSD licence), which has no network code. It adds about 2 MB.
+
 ## SlothLlama 2.97.0 — 2026-12-31
 
 Your files, sealed on the tablet: the first of three steps. Nothing is sealed until you say so.

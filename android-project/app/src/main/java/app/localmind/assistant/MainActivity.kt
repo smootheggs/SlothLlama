@@ -1,5 +1,6 @@
 package app.localmind.assistant
 
+import app.localmind.assistant.data.files.SealedDb
 import app.localmind.assistant.data.files.KeystoreWrapper
 import app.localmind.assistant.data.files.Sealed
 import androidx.compose.ui.input.key.type
@@ -123,6 +124,7 @@ class LocalMindApp : Application(), Configuration.Provider {
     @Inject lateinit var autoBackup: app.localmind.assistant.data.backup.AutoBackup
     // (1.89) Made when the app first comes to the front, so changes to notes are passed on.
     @Inject lateinit var deviceSync: dagger.Lazy<app.localmind.assistant.data.sync.DeviceSync>
+    @Inject lateinit var library: dagger.Lazy<app.localmind.assistant.data.library.LibraryStore>
     @Inject lateinit var fileSealer: dagger.Lazy<app.localmind.assistant.data.files.FileSealer>
     // (1.96) Sends the Express's settings to the Lobster a little after they change.
     @Inject lateinit var expressSender: dagger.Lazy<app.localmind.assistant.data.edition.ExpressSender>
@@ -155,6 +157,8 @@ class LocalMindApp : Application(), Configuration.Provider {
         kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO).launch {
             // (2.97) Goes on with sealing (or undoing it) where the last run was cut off.
             runCatching { fileSealer.get().start() }
+            // (2.98) The chats are done as they open; the library now, not when it's next searched.
+            runCatching { if (SealedDb.LIBRARY in SealedDb.waiting(this@LocalMindApp)) library.get().refresh() }
             runCatching { app.localmind.assistant.data.files.SharedCopies.clearOld(cacheDir) }
             runCatching { attachmentStore.cleanUp() }
             // (2.16) Projects, the calls, World and the pasted briefings left the app: their data goes, once.
@@ -166,6 +170,8 @@ class LocalMindApp : Application(), Configuration.Provider {
                 deviceSync.get().syncSoon()
                 expressSender.get().start()
             }
+            // (2.98) What was just changed in settings is on the disk before the app may be closed.
+            override fun onStop(owner: androidx.lifecycle.LifecycleOwner) = app.localmind.assistant.data.files.SealedPrefs.settle()
         })
     }
 }

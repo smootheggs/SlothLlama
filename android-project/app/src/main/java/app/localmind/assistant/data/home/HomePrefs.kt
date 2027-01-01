@@ -1,5 +1,6 @@
 package app.localmind.assistant.data.home
 
+import app.localmind.assistant.data.files.yourPrefs
 import android.content.Context
 import android.content.SharedPreferences
 import app.localmind.assistant.domain.home.GreetingLanguage
@@ -112,7 +113,7 @@ enum class BarSlot(val label: String) {
  */
 @Singleton
 class HomePrefs @Inject constructor(@ApplicationContext context: Context) {
-    private val prefs: SharedPreferences = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+    private val prefs: SharedPreferences = context.yourPrefs(FILE)
     private val _settings = MutableStateFlow(read())
     val settings: StateFlow<HomeSettings> = _settings.asStateFlow()
 

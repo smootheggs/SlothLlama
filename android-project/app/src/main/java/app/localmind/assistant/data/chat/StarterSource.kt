@@ -1,5 +1,6 @@
 package app.localmind.assistant.data.chat
 
+import app.localmind.assistant.data.files.yourPrefs
 import android.content.Context
 import app.localmind.assistant.data.settings.AssistantSettingsStore
 import app.localmind.assistant.data.study.FlashcardRepository
@@ -39,7 +40,7 @@ class StarterSource @Inject constructor(
     // (2.82) Today's queue, as Flashcards counts it.
     private val study: app.localmind.assistant.data.study.StudyBook
 ) {
-    private val prefs = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+    private val prefs = context.yourPrefs(FILE)
 
     suspend fun forNewChat(persona: Persona): List<Starter> {
         // A persona of your own: its own ideas, or the general assistant's when it has none.

@@ -1,5 +1,6 @@
 package app.localmind.assistant.data.books
 
+import app.localmind.assistant.data.files.yourPrefs
 import android.content.Context
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -18,7 +19,7 @@ data class ReadingPlace(val bookId: String, val page: Int, val pages: Int, val a
  */
 @Singleton
 class ReadingPlaces @Inject constructor(@ApplicationContext context: Context) {
-    private val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    private val prefs = context.yourPrefs(PREFS)
     private val _all = MutableStateFlow(read())
 
     /** Every place, newest first. */

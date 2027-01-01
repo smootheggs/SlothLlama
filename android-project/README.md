@@ -947,6 +947,15 @@ Each test starts the whole app, so these tests run with 3 GB and a fresh JVM for
   slip). Prices come from the Lobster (a Prices order, once or every day; ETFs need a free Tiingo
   key in the Lobster) or a prices file from Colab. "Ask about this" attaches a report to a chat,
   which explains it; the numbers are always worked out in code. Nothing connects to a broker.
+- (2.98) **Sealed databases and settings**: Room and `LibraryDb` open through `SealedDb.Factory`, which finds out what
+  the file is (or changes it, when `Sealed.everything` says otherwise) at the first open, off the main thread:
+  `sqlcipher_export` into `<name>.sealing`, layout and rows compared, reopened and checked, then renamed over the
+  old one. The key is `Sealed.keyFor("database:<name>")`, raw, so there's no key stretching at each open. The
+  marker `no_backup/seal/databases` makes a lost key known as lost while any database is sealed; `everything` is
+  the setting. A plain database Android calls damaged is set aside (`Careful`), never deleted. Settings files with
+  the user's words (`SealedPrefs.YOURS`) are asked for with `Context.yourPrefs(name)`, never `getSharedPreferences`.
+  Tests: `ScreenCheckSealedDb`; its database half needs SQLCipher built for the machine
+  (`-PsqlcipherHost=DIR`) and is skipped without it, as in CI.
 - (2.97) **Sealed files**: everything of yours under `files/` is read through `data/files/Sealed` and written
   through `Durable` (which seals when it's on); a test (`SealedFilesUnitTests`) fails if a store reads or writes a
   file directly, or if a folder isn't in `FileSealer.YOURS`. A sealed file is an 8-byte mark, a random IV, and

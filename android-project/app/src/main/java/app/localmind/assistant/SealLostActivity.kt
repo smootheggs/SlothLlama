@@ -1,5 +1,6 @@
 package app.localmind.assistant
 
+import app.localmind.assistant.data.files.SealedDb
 import android.app.Activity
 import android.app.Application
 import android.content.Context
@@ -65,7 +66,7 @@ class SealLostActivity : ComponentActivity() {
                     onRetry = { startAgain(this) },
                     onSetAside = {
                         val names = FileSealer.YOURS
-                        Sealed.setAside(names.map { File(filesDir, it) }, File(filesDir, "set-aside/${System.currentTimeMillis()}"))
+                        Sealed.setAside(names.map { File(filesDir, it) } + SealedDb.sealedFiles(this), File(filesDir, "set-aside/${System.currentTimeMillis()}"))
                         startAgain(this)
                     }
                 )
@@ -75,7 +76,7 @@ class SealLostActivity : ComponentActivity() {
 
     companion object {
         /** A new process: what this one found out about the key is kept to its end. */
-        private fun startAgain(context: Context) {
+        internal fun startAgain(context: Context) {
             val main = Intent(context, MainActivity::class.java)
             context.startActivity(Intent.makeRestartActivityTask(main.component))
             Runtime.getRuntime().exit(0)
@@ -134,7 +135,7 @@ fun SealLostPage(why: String?, onRetry: () -> Unit, onSetAside: () -> Unit) {
             } else {
                 Text(
                     "The sealed files are set aside (kept, not deleted) and SlothLlama opens without them. Then restore your " +
-                        "last backup in Settings → Backup. Your chats and library aren't sealed yet, so they stay.",
+                        "last backup in Settings → Backup. Library documents aren't in backups: import those again.",
                     color = P.Warning, style = SlothType.Body
                 )
                 TextButton(onClick = onSetAside, modifier = Modifier.fillMaxWidth()) {

@@ -290,7 +290,7 @@ class LibraryStore @Inject constructor(
         val w = db.writableDatabase
         w.beginTransaction()
         val id = try {
-            val newId = w.insertOrThrow("documents", null, ContentValues().apply {
+            val newId = w.insert("documents", android.database.sqlite.SQLiteDatabase.CONFLICT_NONE, ContentValues().apply {
                 put("name", docName)
                 put("kind", LibraryKind.DOCUMENT.name)
                 put("detail", detail)
@@ -431,7 +431,7 @@ class LibraryStore @Inject constructor(
     /** Describes a Kiwix file and gives it a row. */
     private suspend fun insertWiki(uri: Uri, fileName: String): Long {
         val info = kiwix.describe(uri, fileName)
-        return db.writableDatabase.insertOrThrow("documents", null, ContentValues().apply {
+        return db.writableDatabase.insert("documents", android.database.sqlite.SQLiteDatabase.CONFLICT_NONE, ContentValues().apply {
             put("name", info.title)
             put("kind", LibraryKind.WIKI.name)
             put("uri", uri.toString())

@@ -1,5 +1,6 @@
 package app.localmind.assistant.data.backup
 
+import app.localmind.assistant.data.files.yourPrefs
 import android.content.Context
 import android.net.Uri
 import androidx.room.withTransaction
@@ -248,8 +249,11 @@ class BackupManager @Inject constructor(
 
     // --- Settings --------------------------------------------------------------------------
 
+    private fun prefs(file: String) =
+        if (file in app.localmind.assistant.data.files.SealedPrefs.YOURS) context.yourPrefs(file) else context.getSharedPreferences(file, Context.MODE_PRIVATE)
+
     private fun readSettings(): Map<String, Map<String, String>> = SETTINGS_FILES.associateWith { file ->
-        context.getSharedPreferences(file, Context.MODE_PRIVATE).all.mapNotNull { (key, value) ->
+        prefs(file).all.mapNotNull { (key, value) ->
             when (value) {
                 is Boolean -> key to "b:$value"
                 is Int -> key to "i:$value"
@@ -263,7 +267,7 @@ class BackupManager @Inject constructor(
 
     private fun writeSettings(settings: Map<String, Map<String, String>>) {
         settings.filterKeys { it in SETTINGS_FILES }.forEach { (file, values) ->
-            val editor = context.getSharedPreferences(file, Context.MODE_PRIVATE).edit()
+            val editor = prefs(file).edit()
             values.forEach { (key, tagged) ->
                 val value = tagged.substringAfter(':', "")
                 when (tagged.substringBefore(':')) {
