@@ -38,7 +38,8 @@ object SealedDb {
     /** What each database was when it was opened. */
     val kept: StateFlow<Map<String, Kept>> = _kept.asStateFlow()
 
-    @Volatile private var loaded: Boolean? = null
+    /** Whether this run of the app has loaded SQLCipher; null until it's been tried. */
+    @Volatile internal var loaded: Boolean? = null
     /** SQLCipher's own library; missing, databases stay plain. */
     private fun cipher(): Boolean = loaded ?: runCatching { System.loadLibrary("sqlcipher") }
         .onFailure { runCatching { Log.w(TAG, "SQLCipher isn't here", it) } }.isSuccess.also { loaded = it }
@@ -139,6 +140,8 @@ object SealedDb {
             val file = c.context.getDatabasePath(name)
             val kept = ready(file)
             if (!Sealed.lost) Sealed.databasesSealed(kept.state == State.SEALED || sealedFiles(c.context).isNotEmpty())
+            // (3.0.1) Every time, not only when something is being sealed: on a start with all of it sealed already, nothing else loads it.
+            if (kept.state == State.SEALED) check(cipher()) { "This device can't open SQLCipher, and $name is sealed with it. It's left as it is." }
             val made = if (kept.state == State.SEALED) CipherHelper(c, key(name)) else FrameworkSQLiteOpenHelperFactory().create(
                 SupportSQLiteOpenHelper.Configuration.builder(c.context).name(name).callback(Careful(c.callback, file))
                     .noBackupDirectory(c.useNoBackupDirectory).allowDataLossOnRecovery(false).build()

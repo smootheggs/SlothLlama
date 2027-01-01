@@ -977,6 +977,8 @@ Each test starts the whole app, so these tests run with 3 GB and a fresh JVM for
   marker `no_backup/seal/databases` makes a lost key known as lost while any database is sealed; `everything` is
   the setting. A plain database Android calls damaged is set aside (`Careful`), never deleted. Settings files with
   the user's words (`SealedPrefs.YOURS`) are asked for with `Context.yourPrefs(name)`, never `getSharedPreferences`.
+  (3.0.1) `SealedDb` loads SQLCipher before it opens any sealed database, not only to convert one: the process
+  that finds them all sealed has loaded nothing. Tests stand in for that new process by clearing `SealedDb.loaded`.
   Tests: `ScreenCheckSealedDb`; its database half needs SQLCipher built for the machine
   (`-PsqlcipherHost=DIR`) and is skipped without it, as in CI.
 - (2.97) **Sealed files**: everything of yours under `files/` is read through `data/files/Sealed` and written

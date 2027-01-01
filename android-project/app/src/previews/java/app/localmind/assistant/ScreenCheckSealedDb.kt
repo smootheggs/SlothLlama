@@ -52,7 +52,8 @@ class ScreenCheckSealedDb {
     private val chatsFile get() = context.getDatabasePath(SealedDb.CHATS)
     private val libraryFile get() = context.getDatabasePath(SealedDb.LIBRARY)
 
-    private fun reopen(keyOpens: Boolean = true) { SealedPrefs.settle(); SealedPrefs.forget(); Sealed.install(home, Vault(keyOpens)) {} }
+    /** As a new run of the app: what the last one held in memory, SQLCipher too, is gone. */
+    private fun reopen(keyOpens: Boolean = true) { SealedPrefs.settle(); SealedPrefs.forget(); SealedDb.loaded = null; Sealed.install(home, Vault(keyOpens)) {} }
     @Before fun begin() = reopen()
     @After fun end() { home.deleteRecursively(); reopen() }
 
@@ -132,6 +133,22 @@ class ScreenCheckSealedDb {
         assertFalse(File(home, "databases").exists())
         // Android's own SQLite reads it again.
         SQLiteDatabase.openDatabase(chatsFile.path, null, SQLiteDatabase.OPEN_READONLY).use { assertEquals(LocalMindDatabase.VERSION, it.version) }
+    }
+
+    /**
+     * (3.0.1) Every other check here seals its databases in the same process, and a library once loaded stays loaded, so
+     * none of them could see that a start with it all sealed already never asked for SQLCipher: on a tablet, the second
+     * start after sealing stopped at once.
+     */
+    @Test
+    fun `a start that finds everything sealed loads SQLCipher itself`() {
+        cipherIsHere()
+        fill(20); fillLibrary(); Sealed.turnOn(everything = true); reopen()
+        val before = everything(); val found = search()
+        reopen(); assertNull(SealedDb.loaded)
+        assertEquals(before, everything()); assertEquals(true, SealedDb.loaded)
+        reopen(); assertNull(SealedDb.loaded)
+        assertEquals(found, search()); assertEquals(true, SealedDb.loaded)
     }
 
     @Test

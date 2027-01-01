@@ -4,6 +4,14 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 3.0.1 — 2027-01-01
+
+**Fixes the app stopping as soon as it's opened.** It installs over the top, and everything you have stays as it was.
+- With everything sealed, the app opened on the first start after sealing and stopped at once on each one after. The library
+  that reads sealed databases was only loaded while one was being sealed, so a start that found them all sealed already asked
+  for the chats without it. It's now loaded every time. This was there from 2.98.0, not only in 3.0.0.
+- No check saw it, because each one sealed its databases itself first. One now starts with them sealed already.
+
 ## SlothLlama 3.0.0 — 2027-01-01
 
 One memory, part one: **Ask my tablet**. One question over everything you keep, answered with its sources.

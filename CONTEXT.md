@@ -52,7 +52,7 @@ Details live elsewhere: `android-project/README.md` (what each part does), `docs
   notes, chats or projects leaves `Locks.isLocked` ones out, a backup or sync never writes one plain, and a page showing one
   lets it go on `Locks.onClose`;
   (Llama 2.98) a settings file with the user's words is `yourPrefs(name)`, listed in `SealedPrefs.YOURS`; a database opens
-  through `SealedDb.Factory`;
+  through `SealedDb.Factory`; (Llama 3.0.1) a check of anything kept between runs also starts from it as a new process finds it;
   (Llama 2.97) **Sealed**: a file encrypted at rest with the tablet's key (avoid: "locked", which is what you
   open with a fingerprint). A store reads through `Sealed` and writes through `Durable`, never a `File` directly, and
   a new folder of the user's goes in `FileSealer.YOURS`; without the key nothing is written;
