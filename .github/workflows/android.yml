@@ -15,6 +15,7 @@ on:
       - ".gitmodules"
       - ".github/workflows/android.yml"
       - ".github/scripts/apk_check.py"
+      - ".github/scripts/r8_check.py"
   workflow_dispatch:
     inputs:
       # (2.27) The way out if the screen check itself is ever wrong: run the workflow by hand from
@@ -227,6 +228,8 @@ jobs:
           if echo "$PERMS" | grep -E -q "android.permission.(INTERNET|ACCESS_NETWORK_STATE|ACCESS_WIFI_STATE|CHANGE_NETWORK_STATE)'"; then
             echo "::error::The trial APK asks for network access."; exit 1
           fi
+          # (2.99.1) What native code, the manifest and strings ask for by name has to be there still.
+          python3 -I "$GITHUB_WORKSPACE/.github/scripts/r8_check.py" "$RUNNER_TEMP/out/SlothLlama.apk" "$APK" "$ANDROID_HOME/build-tools/36.0.0/aapt2"
           cp "$APK" "$RUNNER_TEMP/out/SlothLlama-trial.apk"
           echo "### ✅ Trial build ready: SlothLlama Trial (R8); signed in the slothllama-trial-apk artifact once you approve the sign job" >> "$GITHUB_STEP_SUMMARY"
 

@@ -65,3 +65,8 @@
 # (2.21) Jetpack Ink reaches its native code by name. Its own consumer rules keep that; this is a
 # backstop for the trial build's R8.
 -keepclasseswithmembernames class androidx.ink.** { native <methods>; }
+
+# (2.99.1) Looked up by name and signature in native code, and not covered by their libraries' own rules. Found by
+# .github/scripts/r8_check.py, which compares the two APKs on every build.
+-keep class androidx.hardware.SyncFenceV19 { *; }
+-keep class androidx.ink.geometry.MutableVec { *; }

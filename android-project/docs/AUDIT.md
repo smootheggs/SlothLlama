@@ -45,7 +45,7 @@ How a finding is handled:
 | `PdfPage` flashes white while zooming | **Fixed 2.92.0.** |
 | Write focus mode's invisible exit; folder actions behind long-press only | **Fixed 2.95.12.** The exit also took taps meant for the text under it. ⋯ is on the open row only since 2.86, on purpose; a folder could never be that row, so an open folder now counts as one. |
 | Notepad: `setShape` keeps the previous tool's colour; full screen on a phone drops the marker; `ToolPicker` and `PenPalette` don't scroll; removing a preset has no undo | **Fixed 2.95.12.** `setShape` had the shapes' colour and size but not their own custom colour, width or see-through. |
-| `release` without R8; `trial` signed with the production key; `apk_check.py` defaults to report mode | **Open.** R8 comes next, in a release of its own. The shared trial key is deliberate for now. |
+| `release` without R8; `trial` signed with the production key; `apk_check.py` defaults to report mode | **Open.** R8 is checked on every build since 2.99.1 (`r8_check.py`, `shrunk_check.py`); the release takes it once the trial has held up on the tablet. The shared trial key is deliberate for now. |
 | `ToolsPane` runs heavy maths during composition | **Fixed 2.95.12.** Solve already ran in the background (1.60); the rest does now, through `ToolAnswers`. |
 
 ### P2

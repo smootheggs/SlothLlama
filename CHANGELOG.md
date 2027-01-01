@@ -4,6 +4,16 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 2.99.1 — 2026-12-31
+
+Nothing changes in the app itself. This makes the smaller, faster build (**SlothLlama Trial**) ready to try on the tablet.
+- **The trial is 145 MB, down from 205 MB**, with a fifth of the classes. It installs beside the app, with its own data.
+- **Every build now checks the trial** for anything that native code, the manifest or a string asks for by
+  name and that shrinking took out. Two classes of that kind weren't protected by any rule, and are now.
+- **The real app's pages have been run on the shrunk code**: every page at the phone's and tablets' sizes, the walks
+  through them, and the stores, sealed databases and locks. All 180 pass, and the pages look the same.
+- Once the trial has held up on the tablet, the release gets the same treatment.
+
 ## SlothLlama 2.99.0 — 2026-12-31
 
 The third of three steps: lock what you like, on top of sealing.

@@ -204,10 +204,17 @@ Each test starts the whole app, so these tests run with 3 GB and a fresh JVM for
    Home, the Express, the reader and chats, compiled at install (ProfileInstaller writes it on the
    first launch of a sideloaded install), so an update isn't slow until the tablet idles.
    (2.17) **The trial build** (`gradle :app:assembleTrial`, and CI's `slothllama-trial-apk`
-   artifact): the release with R8's optimiser on (names kept, so stack traces read) and the newer
-   Compose, installed beside the app as **SlothLlama Trial** with its own data. Install it from
-   the artifact, try the Express, a chat, voice, a PDF and Wikipedia; once it holds up, the release
-   switches R8 and the newer Compose on. A failed trial build never holds back the APK.
+   artifact): the release with R8's optimiser on (names kept, so stack traces read), installed
+   beside the app as **SlothLlama Trial** with its own data. Once it holds up on the tablet, the
+   release switches R8 on. A failed trial build never holds back the APK. (2.99.1) Two checks come first:
+   - `.github/scripts/r8_check.py <full.apk> <shrunk.apk> [aapt2]`, in every build: a class or method that a native
+     library, the manifest or a string asks for by name must still be there. A new find is either kept
+     in `proguard-rules.pro` or explained in the script's `FINE`.
+   - `scripts/shrunk_check.py`, by hand after changing a keep rule, a library or AGP: R8 shrinks the app for the
+     JVM with the trial's own rules, and the screen check, its walks and its store tests run on the result.
+
+   What's left for the tablet is the native code at work: a reply from a model, writing by hand, reading a photo,
+   the microphone, a PDF, Wikipedia, and sealing with a lock.
    The first build compiles llama.cpp and takes several minutes; later builds are quick.
    The app needs Android 13+ (minSdk 33).
 

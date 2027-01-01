@@ -27,8 +27,8 @@ android {
         applicationId = "app.localmind.assistant"
         minSdk = 33 // required by the llama.cpp module
         targetSdk = 36
-        versionCode = 267
-        versionName = "2.99.0"
+        versionCode = 268
+        versionName = "2.99.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -78,7 +78,8 @@ android {
             isDebuggable = false
             // R8 is off here until the trial build below (R8 on, the same keep rules) has held up
             // on the tablet: its optimiser makes Compose noticeably faster, but a missing keep rule
-            // would stop the app at launch, and only a device can show that.
+            // would stop the app where it's reached. (2.99.1) r8_check.py and shrunk_check.py find
+            // most of that without a device; the native libraries at work still need the tablet.
             isMinifyEnabled = false
             isShrinkResources = false
             proguardFiles(
