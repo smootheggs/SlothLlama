@@ -961,6 +961,12 @@ Each test starts the whole app, so these tests run with 3 GB and a fresh JVM for
   answer comes from `Recall.INSTRUCTION` and those passages with no tools, and `CitedLines` checks it. `watch` takes
   out what's locked or deleted as it happens. `PageMatch` finds a passage's page. Tests: `RecallUnitTests`,
   `ScreenCheckRecall` (the real stores), and a walk.
+- (3.0.2) **A chat looks in what you keep** through `KeptSearch`, which asks `RecallIndex` and leaves out the model's own replies, your chats
+  (unless it's those you ask about) and the open chat. `ToolRouter` knows a question about your own things (`ToolRequest.Kept`; one that only
+  points back takes the question before it) and `ToolRunner` looks before the model answers; the in-reply `library` lookup, and `notes` when no
+  note matches, use it too. Nothing found is said to the model as a result, never left out. A passage carries `own` and `ref` (`RecallRef.code`)
+  in its `<source>`, so it opens where it lives and your own words don't count as outside text. `Unsourced` marks a finished reply
+  (`MessageNotes.UNSOURCED`) that claims a look the app didn't make. Tests: `KeptUnitTests`, `ScreenCheckRecall`, two walks.
 - (2.99) **Locks** (`data/files/Locks`, `LockBox`, `AuthKey`; `ui/common/LockParts`): a locked item is an entry in
   `files/locked/index.json` (title, date, paths), and `Durable` locks any file under those paths as it's written. Each file has
   its own AES-256-GCM key, wrapped for one RSA-3072 public key, so locking never needs a finger: an edit saved as

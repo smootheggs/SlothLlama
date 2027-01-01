@@ -7,10 +7,13 @@ import app.localmind.assistant.data.library.LibraryStore
 import app.localmind.assistant.data.lobster.LobsterMailbox
 import app.localmind.assistant.data.lobster.OrderKind
 import app.localmind.assistant.data.settings.AssistantSettingsStore
+import app.localmind.assistant.data.recall.KeptSearch
 import app.localmind.assistant.domain.attachments.LibraryPassage
 import app.localmind.assistant.domain.attachments.ToolResult
 import app.localmind.assistant.domain.notes.Note
 import app.localmind.assistant.domain.persona.Persona
+import app.localmind.assistant.domain.recall.Recall
+import app.localmind.assistant.domain.recall.RecallPlace
 import app.localmind.assistant.domain.tools.ToolNames
 import app.localmind.assistant.domain.tools.ToolRequest
 import app.localmind.assistant.domain.tools.ToolRouter
@@ -39,7 +42,8 @@ class ToolRunner @Inject constructor(
     private val dictionary: ChineseDictionary,
     private val library: LibraryStore,
     private val mailbox: LobsterMailbox,
-    private val memory: app.localmind.assistant.data.memory.MemoryStore
+    private val memory: app.localmind.assistant.data.memory.MemoryStore,
+    private val kept: KeptSearch
 ) {
     class Outcome(val results: List<ToolResult>, val passages: List<LibraryPassage>) {
         val isEmpty: Boolean get() = results.isEmpty() && passages.isEmpty()
@@ -65,8 +69,8 @@ class ToolRunner @Inject constructor(
         }
     }
 
-    /** [previous]: what you said before [message] in this chat (2.96.1). */
-    suspend fun run(message: String, persona: Persona, previous: String? = null): Outcome {
+    /** [previous]: what you said before [message] in this chat (2.96.1), and (3.0.2) which [chat] it is. */
+    suspend fun run(message: String, persona: Persona, previous: String? = null, chat: String? = null): Outcome {
         val routed = ToolRouter.route(message, ZonedDateTime.now(), previous)
         // "Ask the lobster to …" and "remember that …" are direct orders, so they work even where
         // the tools are off.
@@ -85,10 +89,23 @@ class ToolRunner @Inject constructor(
                         results += ToolResult(ToolNames.NOTES, "Note saved", "Saved to the user's notes (Notes page): \"${request.text}\".")
                     }
                     ToolRequest.ListNotes -> results += listNotes()
-                    is ToolRequest.SearchNotes -> results += searchNotes(request.query)
+                    is ToolRequest.SearchNotes -> {
+                        // (3.0.2) With no note holding those very words, what you keep is searched, notes first.
+                        if (notes.search(request.query).isNotEmpty()) results += searchNotes(request.query)
+                        else look(ToolRequest.Kept(request.query, setOf(RecallPlace.NOTES), "notes"), chat, passages, results)
+                    }
                     is ToolRequest.Calendar -> results += agenda(request)
                     is ToolRequest.Define -> define(request.words)?.let { results += it }
-                    is ToolRequest.Library -> passages += library.search(request.query)
+                    is ToolRequest.Library -> {
+                        val found = library.search(request.query)
+                        passages += found
+                        // (3.0.2) Said, or the model may answer as if it had been there.
+                        if (found.isEmpty()) results += ToolResult(
+                            "library", "Nothing in your library about “${request.query.take(60)}”",
+                            "The user's library was searched for \"${request.query}\" and has nothing about it. Say so; if you answer from what you know, say that too, and name no document."
+                        )
+                    }
+                    is ToolRequest.Kept -> look(request, chat, passages, results)
                     is ToolRequest.Lobster -> results += lobster(request.text)
                     is ToolRequest.Remember -> results += remember(request.text)
                     is ToolRequest.Forget -> results += forget(request.text)
@@ -101,6 +118,24 @@ class ToolRunner @Inject constructor(
             }
         }
         return Outcome(results, passages)
+    }
+
+    /** (3.0.2) Looks in what you keep, and says plainly when it isn't there, or is somewhere other than asked. */
+    private suspend fun look(r: ToolRequest.Kept, chat: String?, passages: MutableList<LibraryPassage>, results: MutableList<ToolResult>) {
+        val k = kept.find(r.query, r.places, chat)
+        passages += Recall.passages(k.found)
+        val private = KeptSearch.privately(k.privateProjects)
+        when {
+            k.found.isEmpty() -> results += ToolResult(
+                ToolNames.KEPT, "Nothing in what you keep about “${r.query.take(60)}”" + if (k.privateProjects > 0) " (private projects aren't read)" else "",
+                "The user's ${r.name} and everything else they keep here were searched for \"${r.query}\", and nothing was found.$private " +
+                    "Say so plainly. Don't say what their writing says, and don't name a document: there isn't one."
+            )
+            k.elsewhere -> results += ToolResult(
+                ToolNames.KEPT, "Not in your ${r.name}; found in ${KeptSearch.from(k.found)}",
+                "Nothing was found in the user's ${r.name}; the passages come from elsewhere in what they keep (${KeptSearch.from(k.found)}).$private Say so."
+            )
+        }
     }
 
     private fun isDirect(r: ToolRequest): Boolean =

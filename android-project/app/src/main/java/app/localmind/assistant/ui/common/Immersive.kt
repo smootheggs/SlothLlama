@@ -35,8 +35,8 @@ fun Immersive(on: Boolean) {
 }
 
 /**
- * (2.87) Asks the rail to step aside while [on] (Write, held upright or while you type), so the
- * page has its width. The page's sheet and the system's bars stay as they are, and on a phone held
+ * (2.87) Asks the rail to step aside while [on], so the page has its width. (3.0.2) Only Write on a phone on its
+ * side while you type: on a tablet the rail stays, and full screen ([Immersive]) is what puts it away. The page's sheet and the system's bars stay as they are, and on a phone held
  * upright, where there's no rail, nothing changes.
  */
 @Composable

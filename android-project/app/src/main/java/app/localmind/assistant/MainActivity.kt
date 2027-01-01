@@ -625,19 +625,23 @@ private fun SlothRoot(
     val askTabletVm: app.localmind.assistant.ui.recall.AskTabletViewModel = hiltViewModel()
     val askTablet: (String) -> Unit = { q -> askTabletVm.ask(q); navigate(Destination.ASK) }
     val writingVm: app.localmind.assistant.ui.write.WritingViewModel = hiltViewModel()
-    val openRecalled: (app.localmind.assistant.domain.recall.Recalled) -> Unit = { s ->
-        when (val ref = s.ref) {
+    val openRecalled: (RecallRef, String) -> Unit = { ref, passage ->
+        when (ref) {
             is RecallRef.OfNote -> { notesViewModel.open(ref.id); navigate(Destination.NOTES) }
             is RecallRef.OfChat -> { chatViewModel.selectConversation(ref.id); navigate(Destination.CHAT) }
             is RecallRef.OfDraft -> { writingVm.openAt(ref.project, ref.doc); navigate(Destination.WRITE) }
             is RecallRef.OfCard -> { books.showBook(ref.book); navigate(Destination.BOOKS) }
             is RecallRef.OfHighlight -> navigate(Destination.BOOKS)
-            is RecallRef.OfPage -> { reader.open(ReaderSource.LATER, ref.id, passage = s.text); navigate(Destination.READER) }
+            is RecallRef.OfPage -> { reader.open(ReaderSource.LATER, ref.id, passage = passage); navigate(Destination.READER) }
             // A paper at its page; a document that isn't a PDF on the shelf, in the reader at the passage.
             is RecallRef.OfDocument ->
                 if (books.openPassage(ref.id, ref.passage)) navigate(Destination.BOOKS)
-                else { reader.open(ReaderSource.LIBRARY, ref.id.toString(), passage = s.text); navigate(Destination.READER) }
+                else { reader.open(ReaderSource.LIBRARY, ref.id.toString(), passage = passage); navigate(Destination.READER) }
         }
+    }
+    // (3.0.2) A passage a chat found in what you keep opens where it lives, as Ask my tablet's sources do.
+    val openPassage: (app.localmind.assistant.domain.attachments.LibraryPassage) -> Unit = { p ->
+        RecallRef.of(p.ref)?.let { openRecalled(it, p.text) } ?: openSource(p)
     }
     // "Open in Notes" and the like: the kind's own page, searching the same words.
     val seeAll: (app.localmind.assistant.domain.search.SearchKind, String) -> Unit = { kind, q ->
@@ -821,7 +825,7 @@ private fun SlothRoot(
                                 onSearch = openSearch
                             )
                             Destination.CHAT -> androidx.compose.runtime.CompositionLocalProvider(
-                                app.localmind.assistant.ui.chat.components.LocalOpenSource provides openSource
+                                app.localmind.assistant.ui.chat.components.LocalOpenSource provides openPassage
                             ) { ChatScreen(
                                 viewModel = chatViewModel,
                                 onOpenPersonas = { navigate(Destination.PERSONAS) },
@@ -833,6 +837,7 @@ private fun SlothRoot(
                                 onOpenLibrary = { navigate(Destination.LIBRARY) },
                                 onOpenNotes = { navigate(Destination.NOTES) },
                                 onOpenLobster = openLobster,
+                                onAskTablet = askTablet,
                                 onSaveIdea = { reply ->
                                     // (2.58) An idea from a chat holding outside text keeps that mark.
                                     if (trading.draftFrom(reply, chatViewModel.holdsOutsideText())) navigate(Destination.DESK)
@@ -963,7 +968,7 @@ private fun SlothRoot(
                             )
                             Destination.MUSIC -> app.localmind.assistant.ui.music.MusicScreen(viewModel = hiltViewModel(), onBack = goHome)
                             Destination.CODE -> app.localmind.assistant.ui.code.CodeScreen(viewModel = hiltViewModel(), onBack = goHome)
-                            Destination.ASK -> app.localmind.assistant.ui.recall.AskTabletScreen(viewModel = askTabletVm, onBack = goBack, onOpen = openRecalled)
+                            Destination.ASK -> app.localmind.assistant.ui.recall.AskTabletScreen(viewModel = askTabletVm, onBack = goBack, onOpen = { openRecalled(it.ref, it.text) })
                             Destination.WRITE -> app.localmind.assistant.ui.write.WritingScreen(viewModel = hiltViewModel(), onBack = goHome)
                             Destination.SPORTS -> app.localmind.assistant.ui.sports.SportsScreen(viewModel = hiltViewModel(), onBack = goHome)
                             Destination.CALC -> app.localmind.assistant.ui.calc.CalcScreen(

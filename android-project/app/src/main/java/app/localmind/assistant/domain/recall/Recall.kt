@@ -25,6 +25,33 @@ sealed interface RecallRef {
     data class OfCard(val book: String) : RecallRef
     /** Something you highlighted while reading. */
     data class OfHighlight(val id: String) : RecallRef
+
+    /** (3.0.2) As a message keeps it beside the passage, so the chat can open it later; [of] reads it back. */
+    val code: String get() = when (this) {
+        is OfNote -> "note:$id"
+        is OfDraft -> "draft:$project/$doc"
+        is OfChat -> "chat:$id"
+        is OfPage -> "page:$id"
+        is OfDocument -> "document:$id/$passage"
+        is OfCard -> "card:$book"
+        is OfHighlight -> "highlight:$id"
+    }
+
+    companion object {
+        fun of(code: String): RecallRef? {
+            val id = code.substringAfter(':', "").ifEmpty { return null }
+            return when (code.substringBefore(':')) {
+                "note" -> OfNote(id)
+                "draft" -> id.split('/').takeIf { it.size == 2 }?.let { OfDraft(it[0], it[1]) }
+                "chat" -> OfChat(id)
+                "page" -> OfPage(id)
+                "document" -> id.split('/').mapNotNull(String::toLongOrNull).takeIf { it.size == 2 }?.let { OfDocument(it[0], it[1]) }
+                "card" -> OfCard(id)
+                "highlight" -> OfHighlight(id)
+                else -> null
+            }
+        }
+    }
 }
 
 /** One passage found for a question. */
@@ -100,7 +127,7 @@ object Recall {
             r.ref is RecallRef.OfHighlight -> "highlighted by the user"
             else -> r.place.one.lowercase()
         }
-        LibraryPassage(r.title, listOf(r.where, kind, if (r.outside) "from outside" else "").filter { it.isNotBlank() }.joinToString(" · "), r.text)
+        LibraryPassage(r.title, listOf(r.where, kind, if (r.outside) "from outside" else "").filter { it.isNotBlank() }.joinToString(" · "), r.text, own = !r.outside, ref = r.ref.code)
     }
 
     val INSTRUCTION = """

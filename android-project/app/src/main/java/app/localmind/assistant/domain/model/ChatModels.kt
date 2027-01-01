@@ -70,6 +70,8 @@ object MessageNotes {
     const val TRIMMED = "TRIMMED"
     /** (2.33) The first reply after the chat's oldest messages were folded into a summary. */
     const val FOLDED = "FOLDED"
+    /** (3.0.2) It speaks of having looked in your things, and nothing was looked up (see `Unsourced`). */
+    const val UNSOURCED = "UNSOURCED"
 }
 
 fun ChatMessage.hasNote(note: String): Boolean =

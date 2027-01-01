@@ -4,6 +4,20 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 3.0.2 — 2027-01-01
+
+Chats can look in your writing, and don't get to pretend they did.
+- **Ask about your own things in any chat**: "according to my writings…", "what do my notes say about…", "search my documents
+  for…". The app looks first, in drafts, notes, papers, books and saved pages as Ask my tablet does, and the line above the box
+  says where it will look. What it found is above your question, and a tap opens the draft or note itself.
+- "Where does it say that?" looks up the question before it. With nothing there the model is told so, and told when a Write
+  project wasn't read because it's private. Before, a chat couldn't search Write at all, and wasn't told that nothing was found.
+- **A reply that claims to have read your things when nothing was looked up now says so under it**, with a button that puts the question to
+  Ask my tablet. A model's own earlier replies are never handed back to it as your writing.
+- The rail stays when you open a Write project with the tablet upright. Full screen (⛶) is what puts it away.
+- Write's Private switch said nothing could read Write yet, which stopped being true in 3.0.0. It now says what it does.
+- The chat's Send, Stop and recording buttons have names for a screen reader.
+
 ## SlothLlama 3.0.1 — 2027-01-01
 
 **Fixes the app stopping as soon as it's opened.** It installs over the top, and everything you have stays as it was.

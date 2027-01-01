@@ -2,6 +2,7 @@ package app.localmind.assistant.domain.tools
 
 import app.localmind.assistant.domain.attachments.ToolResult
 import app.localmind.assistant.domain.calc.Checks
+import app.localmind.assistant.domain.recall.RecallPlace
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.ZonedDateTime
@@ -20,6 +21,8 @@ sealed interface ToolRequest {
     data class Calendar(val from: LocalDate, val days: Int, val label: String) : ToolRequest
     data class Define(val words: List<String>) : ToolRequest
     data class Library(val query: String) : ToolRequest
+    /** (3.0.2) Something said to be in what you keep ("according to my writings …"): looked for in [places] first. [name]: what you called them. */
+    data class Kept(val query: String, val places: Set<RecallPlace>, val name: String) : ToolRequest
     /** An order for the SlothLobster ("ask the lobster to …"). */
     data class Lobster(val text: String) : ToolRequest
     /** "Remember that …": keep a fact about the user (Settings → Memory). */
@@ -47,6 +50,8 @@ object ToolNames {
     const val WORKING = "working"
     /** (2.28) The model read your flashcards while it answered. */
     const val FLASHCARDS = "flashcards"
+    /** (3.0.2) What you keep was searched: drafts, notes, papers and the rest. */
+    const val KEPT = "kept"
 }
 
 /**
@@ -68,6 +73,7 @@ object ToolRouter {
         is ToolRequest.Calendar -> ToolNames.CALENDAR to "Will read your calendar for ${request.label}"
         is ToolRequest.Define -> ToolNames.DICTIONARY to "Will look up ${request.words.joinToString(", ")}"
         is ToolRequest.Library -> "library" to "Will search your library for “${request.query}”"
+        is ToolRequest.Kept -> ToolNames.KEPT to "Will look in your ${request.name} for “${request.query.take(60)}”"
         is ToolRequest.Lobster -> ToolNames.LOBSTER to "Will send this to the Lobster"
         is ToolRequest.Remember -> ToolNames.MEMORY to "Will remember this about you"
         is ToolRequest.Forget -> ToolNames.MEMORY to "Will forget the closest memory"
@@ -107,7 +113,7 @@ object ToolRouter {
         previous?.let { TimeTools.findAnswered(it, text, now) }
             ?.let { return listOf(ToolRequest.Computed(ToolResult(ToolNames.DATES, it.label, it.text))) }
 
-        library(lower, text)?.let { out += it }
+        (kept(text, previous) ?: library(lower, text))?.let { out += it }
         calendar(lower, now.toLocalDate())?.let { out += it }
         define(lower, text)?.let { out += it }
 
@@ -300,6 +306,64 @@ object ToolRouter {
             .filter { it.isNotEmpty() }.distinct().take(3).toList()
         return if (words.isEmpty()) null else ToolRequest.Define(words)
     }
+
+    // --- what you keep ---
+
+    private const val WRITING = "writings?|drafts?|manuscripts?|essays?|stories|novels?|write projects?|writing projects?"
+    private const val PAPERS = "documents?|docs|files|papers|pdfs?"
+    private const val THINGS = "$WRITING|$PAPERS|notes?|notebooks?|saved pages|saved articles|reading list|(?:old |past |earlier |previous )?(?:chats?|conversations?)|tablet"
+    /** Said outright to be looked in. */
+    private val KEPT_SURE = Regex(
+        "\\b(?:according to|based on|anywhere (?:in|on)|(?:search|check|look (?:in|on|through)|go through))\\s+(?:all\\s+(?:of\\s+)?)?my\\s+(?:own\\s+)?($THINGS)\\b(?:\\s+(?:for|about))?[,:]?",
+        RegexOption.IGNORE_CASE
+    )
+    /** "… in my drafts", "do my notes say …": only in a question, and not one asking for help with the writing itself. */
+    private val KEPT_ASKED = Regex(
+        "\\b(?:(?:in|from|across|through)\\s+(?:all\\s+(?:of\\s+)?)?my\\s+(?:own\\s+)?($WRITING|$PAPERS|notes?|notebooks?|chats?|conversations?)\\b[,:]?|" +
+            "(?:does|do|did)\\s+my\\s+(?:own\\s+)?($WRITING|$PAPERS|notes?|notebooks?)\\s+(?:say|mention|tell me|have|contain)\\b(?:\\s+(?:about|on))?)",
+        RegexOption.IGNORE_CASE
+    )
+    private val WROTE = Regex("\\bwhat (?:did|have) i (?:write|written)\\s+(?:about|on)\\b", RegexOption.IGNORE_CASE)
+    private val QUESTION = Regex("\\?\\s*$|^(?:what|when|where|who|whom|whose|which|why|how|is|are|was|were|do|does|did|have|has|can|could|find|show|tell)\\b", RegexOption.IGNORE_CASE)
+    private val HELP = Regex("\\b(?:help|improve|how (?:do|can|could|should|would) i|should i|can i|tips?|advice|better|fix|correct|rewrite|proofread|translate)\\b", RegexOption.IGNORE_CASE)
+    /** Words that only point at what was said before ("where does it say that?"). */
+    private val LEANS = ("a an the is are was were be it its that this these those there then so and or of in on to for from with by at as " +
+        "what when where who whom whose which why how do does did have has had can could will would should i me my you your please " +
+        "say says said mention mentions mentioned tell written write wrote find found show search look check again exactly sure " +
+        "anything something passage page quote source part line about really one they them").split(' ').toSet()
+    private const val LONGEST_ASKED = 300
+
+    /**
+     * (3.0.2) A question about your own things, which the app looks up itself: a small model asked
+     * "according to my writings, …" may answer as if it had looked. A question that only points back
+     * ("where does it say that?") is looked up with the one before it.
+     */
+    private fun kept(text: String, previous: String?): ToolRequest.Kept? {
+        if (text.length > LONGEST_ASKED || '\n' in text) return null
+        val sure = KEPT_SURE.find(text)
+        val m = sure ?: WROTE.find(text) ?: KEPT_ASKED.find(text)?.takeIf { QUESTION.containsMatchIn(text) } ?: return null
+        val name = m.groupValues.drop(1).firstOrNull { it.isNotEmpty() }?.lowercase(Locale.ROOT) ?: "writing"
+        val (places, called) = when {
+            Regex(WRITING).matches(name) -> setOf(RecallPlace.WRITE, RecallPlace.NOTES) to "drafts and notes"
+            Regex(PAPERS).matches(name) -> setOf(RecallPlace.PAPERS, RecallPlace.BOOKS) to "papers and books"
+            name.startsWith("note") -> setOf(RecallPlace.NOTES) to "notes"
+            name.startsWith("saved") || name == "reading list" -> setOf(RecallPlace.SAVED) to "saved pages"
+            name == "tablet" -> (RecallPlace.entries.toSet() - RecallPlace.CHATS) to "things"
+            else -> setOf(RecallPlace.CHATS) to "chats"
+        }
+        if (sure == null && RecallPlace.NOTES != places.singleOrNull() && HELP.containsMatchIn(text)) return null
+        val bare = bare(text)
+        // Nothing of its own to look for: what was asked before says what "that" is.
+        val query = if (says(bare)) bare else previous?.take(LONGEST_ASKED)?.let(::bare)?.takeIf(::says) ?: return null
+        return ToolRequest.Kept(query, places, called)
+    }
+
+    /** [text] without where to look. */
+    private fun bare(text: String): String =
+        listOf(KEPT_SURE, WROTE, KEPT_ASKED).fold(text) { t, r -> r.replace(t, " ") }.replace(Regex("\\s+"), " ").trim(' ', ',', ':', '?', '.', '!')
+
+    private fun says(words: String): Boolean =
+        words.lowercase(Locale.ROOT).split(Regex("[^\\p{L}\\p{N}]+")).any { it.isNotEmpty() && it !in LEANS }
 
     // --- library ---
 

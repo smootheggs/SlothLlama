@@ -123,12 +123,16 @@ class ChatViewModel @Inject constructor(
     private suspend fun extrasFor(question: String): Pair<List<LibraryPassage>, List<ToolResult>> {
         if (question.isBlank()) return emptyList<LibraryPassage>() to emptyList()
         val persona = uiState.value.activePersona
+        // (3.0.2) Looking through what you keep can take a moment the first time: the box says so.
+        _lookingUp.value = tools.preview(question, persona, lastSaid()).any { it.first == app.localmind.assistant.domain.tools.ToolNames.KEPT }
         val outcome = try {
-            tools.run(question, persona, lastSaid())
+            tools.run(question, persona, lastSaid(), uiState.value.activeConversationId)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Throwable) {
             null
+        } finally {
+            _lookingUp.value = false
         }
         val passages = (lookUp(question) + outcome?.passages.orEmpty())
             .distinctBy { it.title to it.text.take(80) }
@@ -524,6 +528,12 @@ class ChatViewModel @Inject constructor(
         val reply = all.firstOrNull { it.id == replyId } ?: return
         val q = app.localmind.assistant.domain.chat.LookUpRules.questionFor(reply, all) ?: return
         lookItUp(q)
+    }
+
+    /** (3.0.2) The question the reply [replyId] answered. */
+    fun questionFor(replyId: String): String? {
+        val all = uiState.value.messages
+        return all.firstOrNull { it.id == replyId }?.let { app.localmind.assistant.domain.chat.LookUpRules.questionFor(it, all) }
     }
 
     private fun lookItUp(question: String) {

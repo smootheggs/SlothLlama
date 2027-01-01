@@ -160,6 +160,8 @@ fun ChatScreen(
      * name, the model and a way into the app, with no chat list.
      */
     onOpenInApp: (() -> Unit)? = null,
+    /** (3.0.2) A question taken to Ask my tablet. */
+    onAskTablet: ((String) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val inBubble = onOpenInApp != null
@@ -334,7 +336,8 @@ fun ChatScreen(
                 versions = uiState.latestVersions,
                 onShowVersion = viewModel::showVersion,
                 onLookItUp = if (lookUpAllowed) viewModel::lookItUpFor else null,
-                onShowFolded = viewModel::showFoldedSummary
+                onShowFolded = viewModel::showFoldedSummary,
+                onAskTablet = onAskTablet?.let { ask -> { reply -> viewModel.questionFor(reply)?.let(ask) } }
             ),
             LocalWordTapAction provides wordTap,
             LocalPhotoFile provides viewModel::photoFile

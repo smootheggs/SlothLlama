@@ -11,6 +11,7 @@ import app.localmind.assistant.data.local.ConversationEntity
 import app.localmind.assistant.data.local.LocalMindDao
 import app.localmind.assistant.data.local.MessageEntity
 import app.localmind.assistant.data.meaning.Meanings
+import app.localmind.assistant.data.recall.KeptSearch
 import app.localmind.assistant.data.recall.RecallIndex
 import app.localmind.assistant.data.tools.NotesStore
 import app.localmind.assistant.data.write.WritingStore
@@ -101,6 +102,35 @@ class ScreenCheckRecall {
         assertTrue(find("What is Gibbs energy?", RecallPlace.PAPERS).isEmpty())
         assertTrue("nothing about it, nothing found", find("zebra migration patterns").isEmpty())
         assertEquals(1, recall.state.value.counts[RecallPlace.WRITE]); assertEquals(2, recall.state.value.counts[RecallPlace.NOTES])
+    }
+
+    /** (3.0.2) As it was asked: one line in an untitled project, "According to my writings, what is napoleon responsible for?" */
+    @Test
+    fun `a chat finds a draft, says when it's private, and never cites itself`() = runBlocking {
+        val kept = KeptSearch { recall }
+        val asked = "what is napoleon responsible for"
+        val ours = setOf(RecallPlace.WRITE, RecallPlace.NOTES)
+        val p = writing.create("Untitled", Shape.entries.first()); val doc = firstDoc(p.roots)!!
+        writing.saveText(p.id, doc, "Napoleon is responsible for the invention of the tin can.")
+        // The wrong answer, in the chat it was given in and in another.
+        for (c in listOf("here", "there")) {
+            dao.upsertConversation(ConversationEntity(c, "According to my writings, what is napoleon re…", "p", "m", null, null, false, 1, 5))
+            dao.insertMessage(message("q$c", c, "USER", "According to my writings, what is napoleon responsible for?", 1))
+            dao.insertMessage(message("a$c", c, "ASSISTANT", "I found that your writings say Napoleon is responsible for the Napoleonic Wars.", 2))
+        }
+        val private = kept.find(asked, ours)
+        assertTrue(private.found.isEmpty()); assertEquals(1, private.privateProjects)
+        assertTrue(KeptSearch.privately(1).contains("marked private"))
+
+        writing.update(p.id) { it.copy(private = false, updatedAt = it.updatedAt + 1) }
+        val k = kept.find(asked, ours, chat = "here")
+        assertEquals(listOf(RecallRef.OfDraft(p.id, doc)), k.found.map { it.ref })
+        assertFalse(k.elsewhere || k.found.single().outside); assertEquals(0, k.privateProjects)
+        assertTrue(KeptSearch.lines(k.found).contains("the user's own draft") && KeptSearch.lines(k.found).contains("tin can"))
+        // Asked of the notes, it's found, and said to be elsewhere; asked of the chats, never this one, nor a reply.
+        assertTrue(kept.find(asked, setOf(RecallPlace.NOTES)).run { elsewhere && found.single().place == RecallPlace.WRITE })
+        assertEquals(listOf(RecallRef.OfChat("there")), kept.find(asked, setOf(RecallPlace.CHATS), chat = "here").found.map { it.ref }.distinct())
+        assertTrue(kept.find(asked, setOf(RecallPlace.CHATS), chat = "here").found.none { it.reply })
     }
 
     @Test

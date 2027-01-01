@@ -12,7 +12,6 @@ import app.localmind.assistant.ui.common.room
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import app.localmind.assistant.ui.common.Room
 import app.localmind.assistant.ui.common.RailAside
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.Spacer
@@ -298,7 +297,6 @@ private fun ProjectView(vm: WritingViewModel, p: Project, doc: OpenDoc?) {
     // narrow one it opens the binder over the document.
     var binderShown by rememberSaveable { mutableStateOf(true) }
     var binderSheet by rememberSaveable { mutableStateOf(false) }
-    val window = LocalConfiguration.current
     val typing = WindowInsets.isImeVisible
     val find by vm.find.collectAsStateWithLifecycle()
     val day = LocalDate.now().toEpochDay()
@@ -306,9 +304,9 @@ private fun ProjectView(vm: WritingViewModel, p: Project, doc: OpenDoc?) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val here = room()
         val wide = here.wide
-        // The rail steps aside on a tablet held upright, and while you type. Not where its width
-        // would turn one pane into two: that would rebuild the page under the keyboard.
-        RailAside(window.screenHeightDp > window.screenWidthDp || (typing && doc != null && (wide || here == Room.PHONE_SIDEWAYS)))
+        // (3.0.2) The rail stays, whichever way the tablet is held; full screen is what puts it away. Only a phone on
+        // its side, with the keyboard up, has too little left for both.
+        RailAside(typing && doc != null && here == Room.PHONE_SIDEWAYS)
         // Read here: inside a Row or the top bar's actions, the layout scopes hide maxWidth.
         val roomForInspector = maxWidth >= 1100.dp
         BackHandler(enabled = !wide && doc != null) { vm.closeDoc() }
@@ -679,9 +677,9 @@ private fun SettingsSheet(vm: WritingViewModel, p: Project, doc: OpenDoc?, onDis
             SectionLabel("Private")
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("Keep it out of the model and the library", style = SlothType.Body, color = P.Text)
+                    Text("Keep it out of answers", style = SlothType.Body, color = P.Text)
                     Text(
-                        "Nothing in Write reaches them yet either way. When it can (asking about a project in a chat), only projects with this off will.",
+                        "On, neither Ask my tablet nor a chat can read this project. Off, they can when you ask about your writing; what a chat quotes stays in that chat.",
                         style = SlothType.Small, color = P.Muted
                     )
                 }

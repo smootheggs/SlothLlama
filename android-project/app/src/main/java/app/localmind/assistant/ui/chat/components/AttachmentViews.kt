@@ -203,7 +203,7 @@ fun LibraryChip(passages: List<LibraryPassage>, modifier: Modifier = Modifier) {
             Spacer(Modifier.width(8.dp))
             Column(Modifier.weight(1f, fill = false)) {
                 Text(
-                    "From your library",
+                    if (passages.any { it.ref.isNotEmpty() }) "Found on your tablet" else "From your library",
                     color = P.Text, fontSize = 13.sp, maxLines = 1
                 )
                 Text(
@@ -272,7 +272,7 @@ internal fun toolIcon(tool: String): ImageVector = when (tool) {
     ToolNames.MEMORY -> Icons.Outlined.Psychology
     ToolNames.WORKING -> Icons.Outlined.FactCheck
     ToolNames.FLASHCARDS -> Icons.Outlined.Style
-    "library" -> Icons.Outlined.LocalLibrary
+    "library", ToolNames.KEPT -> Icons.Outlined.LocalLibrary
     else -> Icons.Outlined.Build
 }
 

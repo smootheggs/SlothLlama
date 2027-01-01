@@ -29,7 +29,9 @@ data class ChatActions(
     /** (2.25) Ask the Lobster to look up the question a reply answered (by the reply's id); null when it isn't set up. */
     val onLookItUp: ((String) -> Unit)? = null,
     /** (2.33) See the summary the chat's oldest messages were folded into. */
-    val onShowFolded: (() -> Unit)? = null
+    val onShowFolded: (() -> Unit)? = null,
+    /** (3.0.2) Put the question a reply answered (by the reply's id) to Ask my tablet. */
+    val onAskTablet: ((String) -> Unit)? = null
 )
 
 val LocalChatActions = compositionLocalOf { ChatActions() }

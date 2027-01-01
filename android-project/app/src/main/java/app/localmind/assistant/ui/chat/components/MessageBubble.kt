@@ -24,10 +24,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -308,6 +310,21 @@ private fun VersionSwitcher(v: app.localmind.assistant.domain.chat.Versions, onS
     }
 }
 
+/** (3.0.2) Under a reply that speaks of your own things when nothing of them was read. */
+@Composable
+private fun Unlooked(onAsk: (() -> Unit)?) {
+    Column(Modifier.padding(top = 6.dp)) {
+        Text(
+            "Nothing was looked up for this reply, so what it says about your own things, and any title it names, may be made up.",
+            color = P.Warning, style = SlothType.Small
+        )
+        if (onAsk != null) Text(
+            "Look it up with Ask my tablet", color = P.Accent, style = SlothType.Small, fontWeight = FontWeight.Medium,
+            modifier = Modifier.clip(SlothShapes.Row).clickable(role = Role.Button, onClick = onAsk).heightIn(min = 48.dp).wrapContentHeight(Alignment.CenterVertically)
+        )
+    }
+}
+
 /** Continue (if cut off), a note when the chat outgrew the context, and a quiet speed / context line. */
 @Composable
 private fun ReplyFooter(message: ChatMessage, isLatest: Boolean) {
@@ -349,6 +366,8 @@ private fun ReplyFooter(message: ChatMessage, isLatest: Boolean) {
             color = P.Faint, fontSize = 11.sp, lineHeight = 15.sp, modifier = Modifier.padding(top = 6.dp)
         )
     }
+    // (3.0.2) The app knows whether anything was looked up; the model only says so.
+    if (message.hasNote(MessageNotes.UNSOURCED)) Unlooked(chat.onAskTablet?.let { ask -> { ask(message.id) } })
     // (1.59) The sums written in the reply, checked by the number engine: the model never marks
     // its own arithmetic. (1.60) Worked out off the main thread, and remembered, so scrolling
     // through a long chat doesn't redo it.

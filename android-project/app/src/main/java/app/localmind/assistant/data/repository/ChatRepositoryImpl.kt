@@ -401,7 +401,14 @@ class ChatRepositoryImpl @Inject constructor(
                     val notes = listOfNotNull(
                         MessageNotes.LENGTH.takeIf { event.stoppedAtLimit },
                         MessageNotes.TRIMMED.takeIf { event.historyTrimmed },
-                        MessageNotes.FOLDED.takeIf { newlyFolded }
+                        MessageNotes.FOLDED.takeIf { newlyFolded },
+                        // (3.0.2) The model's word that it looked isn't taken: the app knows whether it did.
+                        MessageNotes.UNSOURCED.takeIf {
+                            looked.isEmpty() && app.localmind.assistant.domain.chat.Unsourced.claims(
+                                app.localmind.assistant.domain.attachments.Attachments.parse(finalContent).text,
+                                listOf(content) + request.recentMessages.map { it.content }
+                            )
+                        }
                     ).joinToString(",").ifEmpty { null }
                     // (1.91) A language tutor's "✏️" correction joins the mistake log, with what you wrote.
                     runCatching {

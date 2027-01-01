@@ -19,7 +19,13 @@ import androidx.test.core.app.ApplicationProvider
 import app.localmind.assistant.data.files.KeyWrapper
 import app.localmind.assistant.data.files.Locks
 import app.localmind.assistant.data.files.Sealed
+import app.localmind.assistant.data.local.ConversationEntity
+import app.localmind.assistant.data.local.LocalMindDao
+import app.localmind.assistant.data.local.MessageEntity
 import app.localmind.assistant.data.tools.NotesStore
+import app.localmind.assistant.data.write.WritingStore
+import app.localmind.assistant.domain.write.Binder
+import app.localmind.assistant.domain.write.Shape
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -169,6 +175,70 @@ abstract class Journeys(private val device: String) {
         sees("Asked before")
     }
 
+    /** (3.0.2) A chat asked about your writing looks in it first, and the passage it found opens the draft. */
+    @Test
+    fun aChatFindsADraft() {
+        open("CHAT")
+        val recall = ApplicationProvider.getApplicationContext<LocalMindApp>().recall.get()
+        val writing = recall.javaClass.getDeclaredField("writing").apply { isAccessible = true }.get(recall) as WritingStore
+        kotlinx.coroutines.runBlocking {
+            val p = writing.create("Tins", Shape.entries.first())
+            writing.saveText(p.id, p.roots.flatMap(Binder::documents).first(), "Napoleon is responsible for the invention of the tin can.")
+            writing.update(p.id) { it.copy(private = false) }
+        }
+        settle()
+        compose.onAllNodes(hasContentDescription("Ask anything", substring = true) and SemanticsMatcher("the box") { it.config.getOrNull(SemanticsActions.SetText) != null }).onFirst()
+            .performSemanticsAction(SemanticsActions.SetText) { it(androidx.compose.ui.text.AnnotatedString("According to my writings, what is napoleon responsible for?")) }
+        settle(); settle()
+        sees("Will look in your drafts and notes for “what is napoleon responsible for”")
+        picture("chat-will-look")
+        tap("Send")
+        settle(); settle()
+        picture("chat-looked")
+        sees("Found on your tablet")
+        tap("Found on your tablet")
+    }
+
+    /** (3.0.2) A reply that says it looked, and didn't, says so under it; Ask my tablet takes its question. */
+    @Test
+    fun aMadeUpSourceIsSaid() {
+        open("CHAT")
+        val recall = ApplicationProvider.getApplicationContext<LocalMindApp>().recall.get()
+        val dao = recall.javaClass.getDeclaredField("dao").apply { isAccessible = true }.get(recall) as LocalMindDao
+        fun said(id: String, role: String, words: String, note: String?) = MessageEntity(
+            id = id, conversationId = "made-up", role = role, content = words, status = "COMPLETE", errorCode = note, parentMessageId = null, modelIdUsed = null,
+            personaIdUsed = null, isCloudResponse = false, promptTokens = 0, completionTokens = 0, generationSpeedTps = null, createdAt = if (role == "USER") 1 else 2, updatedAt = 2
+        )
+        kotlinx.coroutines.runBlocking {
+            dao.upsertConversation(ConversationEntity("made-up", "Napoleon", "persona-general-assistant", "m", null, null, false, 1, System.currentTimeMillis()))
+            dao.insertMessage(said("made-q", "USER", "What is Napoleon responsible for?", null))
+            dao.insertMessage(said("made-a", "ASSISTANT", "The specific reference is in a document titled \"European History Notes\" [1].", "UNSOURCED"))
+        }
+        settle()
+        if (count("Show chats") > 0) tap("Show chats") else if (count("Open chats") > 0) tap("Open chats")
+        tap("Napoleon")
+        sees("Nothing was looked up for this reply, so what it says about your own things, and any title it names, may be made up.")
+        picture("chat-made-up")
+        tap("Look it up with Ask my tablet")
+        sees("What is Napoleon responsible for?")
+        sees("Ask my tablet")
+    }
+
+    /** (3.0.2) The rail stays when a project is open, whichever way the tablet is held. */
+    protected fun theRailStays() {
+        open("WRITE")
+        sees("Know")
+        tap("Start a project")
+        type("Title", "A book")
+        tap("Create")
+        sees("Know")
+        picture("write-project-rail")
+        tap("Full screen")
+        assertEquals("full screen puts it away", 0, count("Know"))
+        tap("Leave full screen")
+        sees("Know")
+    }
+
     /** The open note's own ⋯: on a wide page the list has one too, before it. */
     private fun menu() {
         compose.onAllNodes(said("More") and tappable).onLast().performSemanticsAction(SemanticsActions.OnClick)
@@ -195,6 +265,7 @@ abstract class Journeys(private val device: String) {
 
 @Config(sdk = [34], qualifiers = "w1138dp-h711dp-land-360dpi")
 class ScreenCheckTabletJourneys : Journeys("tablet") {
+    @Test fun theRailStaysInAProject() = theRailStays()
 
     /** Write's full screen: in, and out by a button that's there to be seen. */
     @Test
@@ -245,6 +316,7 @@ class ScreenCheckPhoneJourneys : Journeys("phone") {
 /** The tablet upright, where Write is one pane, as on a phone. Not on the phone itself: there a text field in a dialog (any app's) never settles under Robolectric. */
 @Config(sdk = [34], qualifiers = "w711dp-h1138dp-port-360dpi")
 class ScreenCheckUprightTabletJourneys : Journeys("tablet-upright") {
+    @Test fun theRailStaysInAProject() = theRailStays()
 
     /** Write's full screen: in, and out by a button that's there to be seen. */
     @Test

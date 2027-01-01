@@ -51,8 +51,10 @@ The rules the Home, Personas, Lobster, SlothDesk and SlothBooks pages follow. Ke
   at its foot under a line of counts (a tap folds it), links in the accent colour, small-caps labels.
 - (2.85) **Coral marks outside text** on a chat's attachments, and anything that asks the Lobster.
 - (2.87) **A page's room** (`room()`) is its width with the *window's* height, so the keyboard never
-  turns two panes into one. A page of writing may ask the rail to step aside (`RailAside`), but
-  never where the rail's width would change the page from one pane to two.
+  turns two panes into one. (3.0.2) On a tablet the rail stays on every page, held either way; only full
+  screen puts it away. `RailAside` is for a phone on its side with the keyboard up.
+- (3.0.2) **A reply that says it read your things when nothing was read** has a line under it saying so, in the
+  warning colour, with the way to look properly. What was looked up is shown by the app, never on the model's word.
 - (2.87) **A reading page's bar** steps aside as you read on (`QuietBar`); four icons in it at most,
   the rest under the text or in a menu.
 - (2.87) **Charts** are ruled at round values (`ChartAxis`), time runs in months, and a legend shows

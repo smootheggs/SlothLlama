@@ -250,7 +250,7 @@ fun ChatInputBar(
                     Row(Modifier.padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                         CircularProgressIndicator(Modifier.size(12.dp), color = P.Accent, strokeWidth = 1.5.dp)
                         Spacer(Modifier.width(8.dp))
-                        Text("Looking in your library…", color = P.Accent, style = SlothType.Small)
+                        Text("Looking through what you keep…", color = P.Accent, style = SlothType.Small)
                     }
                 }
                 val placeholder = when {
@@ -571,7 +571,9 @@ private fun RoundAction(
             .clip(CircleShape)
             // (2.3) Send and Stop in white on OLED black (black on White), as in SlothLobster.
             .background(if (filled) P.Inverse else P.Border)
-            .clickable(role = Role.Button, enabled = enabled, onClickLabel = contentDescription, onClick = onClick),
+            .clickable(role = Role.Button, enabled = enabled, onClick = onClick)
+            // (3.0.2) Its name, as a screen reader says it: the icon has none.
+            .semantics { this.contentDescription = contentDescription },
         contentAlignment = Alignment.Center
     ) {
         icon(if (filled) P.OnInverse else P.Faint)

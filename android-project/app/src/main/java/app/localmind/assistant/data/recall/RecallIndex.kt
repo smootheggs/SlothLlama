@@ -423,13 +423,18 @@ class RecallIndex @Inject constructor(
      * What answers [question], best first, in [only] (everywhere when null). Brought up to date first, so
      * what you wrote a moment ago counts and what you deleted doesn't.
      */
-    suspend fun find(question: String, only: RecallPlace? = null): List<Recalled> = withContext(Dispatchers.IO) {
+    suspend fun find(question: String, only: RecallPlace? = null): List<Recalled> = find(question, only?.let(::setOf) ?: RecallPlace.entries.toSet())
+
+    /** The same in several places (3.0.2), at most [max] passages of [tokens], without what [skip] says to leave out. */
+    suspend fun find(
+        question: String, within: Set<RecallPlace>, max: Int = Recall.MAX_PASSAGES, tokens: Int = Recall.MAX_TOKENS, skip: (Recalled) -> Boolean = { false }
+    ): List<Recalled> = withContext(Dispatchers.IO) {
         val asked = question.trim()
         if (asked.isEmpty()) return@withContext emptyList()
         runCatching { library.refresh() }
         refresh()
         val off = off()
-        val places = (only?.let(::setOf) ?: RecallPlace.entries.toSet()) - off
+        val places = within - off
         val q = runCatching { meaning.embedQuery(asked) }.onFailure { if (it is CancellationException) throw it }.getOrNull()
 
         val (words, near) = lock.withLock { byWords(asked, places) to q?.let { nearest(it, places) }.orEmpty() }
@@ -453,7 +458,7 @@ class RecallIndex @Inject constructor(
                 )
             }
         }
-        Recall.choose(found)
+        Recall.choose(found.filterNot(skip), max, tokens)
     }
 
     private suspend fun byWords(question: String, places: Set<RecallPlace>): List<Long> {
