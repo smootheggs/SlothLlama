@@ -1,5 +1,6 @@
 package app.localmind.assistant.data.attachments
 
+import app.localmind.assistant.data.files.Locks
 import app.localmind.assistant.data.files.Durable
 import app.localmind.assistant.data.files.Sealed
 import android.content.Context
@@ -208,6 +209,8 @@ class AttachmentStore @Inject constructor(
         val now = System.currentTimeMillis()
         files.forEach { f ->
             // Recent ones may be attached to a message that hasn't been sent yet.
+            // (2.99) A locked chat's messages aren't here to mention its photos.
+            if (Locks.holds(f)) return@forEach
             if (f.name !in referenced && now - f.lastModified() > GRACE_MS) f.delete()
         }
     }

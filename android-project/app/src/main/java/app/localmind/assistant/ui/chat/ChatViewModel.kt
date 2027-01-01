@@ -1,5 +1,6 @@
 package app.localmind.assistant.ui.chat
 
+import app.localmind.assistant.data.files.Locks
 import android.net.Uri
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
@@ -47,6 +48,7 @@ import javax.inject.Inject
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class ChatViewModel @Inject constructor(
+    private val chatLocks: app.localmind.assistant.data.chat.ChatLocks,
     private val repository: ChatRepository,
     personaRepository: PersonaRepository,
     private val transcriber: VoiceTranscriber,
@@ -566,6 +568,57 @@ class ChatViewModel @Inject constructor(
 
     fun setDrawerOpen(isOpen: Boolean) {
         _isDrawerOpen.value = isOpen
+    }
+
+    // --- (2.99) locked chats ---------------------------------------------------------------------
+
+    /** Opens a locked chat. Once it's been through your finger. */
+    fun openLocked(id: String) {
+        if (_isGenerating.value) return
+        viewModelScope.launch {
+            try {
+                chatLocks.bringOut(id)
+                repository.getConversation(id)?.let { _selectedPersonaId.value = it.personaId }
+                selectConversation(id)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _errorMessage.value = "It didn't open: ${e.message}"
+            }
+        }
+    }
+
+    fun lockChat(conversation: Conversation) {
+        if (_isGenerating.value) return
+        viewModelScope.launch {
+            if (uiState.value.activeConversationId == conversation.id) letGoOfChat()
+            runCatching {
+                chatLocks.lock(conversation.id)
+                bubbles.remove(listOf(conversation.id))
+            }.onSuccess { Locks.close() }.onFailure { _errorMessage.value = "It couldn't be locked: ${it.message}" }
+        }
+    }
+
+    fun unlockChat(conversation: Conversation) {
+        viewModelScope.launch { runCatching { chatLocks.unlock(conversation.id) }.onFailure { _errorMessage.value = "The lock couldn't be taken off: ${it.message}" } }
+    }
+
+    fun lockNow() = Locks.close()
+
+    /** A new chat in place of a locked one: what was typed in it goes too. */
+    private fun letGoOfChat() {
+        _activeConversationId.value = DRAFT_ID
+        _inputText.value = ""
+        _editingMessage.value = null
+        _attachments.value = PendingAttachments()
+    }
+
+    init {
+        viewModelScope.launch {
+            Locks.status.map { it.open }.distinctUntilChanged().collect { open ->
+                if (!open && _activeConversationId.value?.let { Locks.isLocked(Locks.Kind.CHAT, it) } == true) letGoOfChat()
+            }
+        }
     }
 
     fun selectConversation(conversationId: String) {

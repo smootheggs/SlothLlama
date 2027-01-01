@@ -1,5 +1,12 @@
 package app.localmind.assistant.ui.notes
 
+import app.localmind.assistant.ui.common.rememberUnlocker
+import app.localmind.assistant.ui.common.LockedCard
+import app.localmind.assistant.ui.common.LockStrip
+import app.localmind.assistant.ui.common.LockQuestion
+import app.localmind.assistant.data.files.Locks
+import androidx.compose.material.icons.outlined.LockOpen
+import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.ui.draw.shadow
 import app.localmind.assistant.ui.common.slidingRow
 import android.content.ActivityNotFoundException
@@ -305,9 +312,10 @@ private fun NotesBar(
 ) {
     var menu by remember { mutableStateOf(false) }
     val notes by viewModel.notes.collectAsStateWithLifecycle()
+    val locks by Locks.status.collectAsStateWithLifecycle()
     SlothTopBar(
         title = "Notes",
-        subtitle = "${notes.size} ${if (notes.size == 1) "note" else "notes"}" + if (narrow) "" else " · on this tablet",
+        subtitle = (notes.size + locks.of(Locks.Kind.NOTE).size).let { "$it ${if (it == 1) "note" else "notes"}" } + if (narrow) "" else " · on this tablet",
         onBack = onBack,
         actions = {
             if (!narrow) IconButton(onClick = onFloat) {
@@ -376,6 +384,10 @@ private fun NoteList(viewModel: NotesViewModel, selectedId: String?, chips: Bool
     val filter by viewModel.filter.collectAsStateWithLifecycle()
     val query by viewModel.query.collectAsStateWithLifecycle()
     val inkChanged by viewModel.inkChanged.collectAsStateWithLifecycle()
+    // (2.99) Locked notes, in their places by date: only in the whole list, since nothing else may look at them.
+    val locks by Locks.status.collectAsStateWithLifecycle()
+    val locked = if (query.isBlank() && filter == NoteFilter.ALL && notebook == NoteRules.ALL) locks.of(Locks.Kind.NOTE) else emptyList()
+    val unlocker = rememberUnlocker()
 
     Column(Modifier.fillMaxSize()) {
         SearchField(query, viewModel::search, Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp))
@@ -405,6 +417,7 @@ private fun NoteList(viewModel: NotesViewModel, selectedId: String?, chips: Bool
         // (2.93) Smart folders and the most used tags.
         if (chips) TagChips(viewModel)
         when {
+            locked.isNotEmpty() -> Unit
             all.isEmpty() -> Text(
                 "No notes yet. Tap New note, or save a passage from the Reader, a photo's text, a shared page " +
                     "or a chat reply. In a chat you can also say \"take a note: the wifi code is on the fridge\".",
@@ -420,8 +433,10 @@ private fun NoteList(viewModel: NotesViewModel, selectedId: String?, chips: Bool
             verticalArrangement = Arrangement.spacedBy(10.dp),
             modifier = Modifier.fillMaxSize()
         ) {
-            items(shown, key = { it.id }) { n ->
-                NoteCard(
+            items(withLocked(shown, locked), key = { it.key }) { row ->
+                val n = row.note
+                if (n == null) LockedCard(row.locked!!, locks, selected = row.key == selectedId) { unlocker.unlock("Open a locked note") { viewModel.open(row.key) } }
+                else NoteCard(
                     n, isSelected = n.id == selectedId,
                     picture = viewModel::inkPicture,
                     pictureKey = inkChanged
@@ -429,6 +444,21 @@ private fun NoteList(viewModel: NotesViewModel, selectedId: String?, chips: Bool
             }
         }
     }
+}
+
+/** A row of the list: a note, or a locked one's entry. */
+internal class NoteRow(val note: Note?, val locked: Locks.Item?) {
+    val key: String get() = note?.id ?: locked!!.id
+    val pinned: Boolean get() = note?.pinned ?: locked!!.pinned
+    val at: Long get() = note?.createdAt ?: locked!!.at
+}
+
+/** (2.99) [locked] put among [notes]: pinned ones first, then by date, as the notes are already. */
+internal fun withLocked(notes: List<Note>, locked: List<Locks.Item>): List<NoteRow> {
+    if (locked.isEmpty()) return notes.map { NoteRow(it, null) }
+    // While one is being locked (or its lock taken off) it's in both for a moment: shown once, or the list fails.
+    val ids = locked.mapTo(HashSet()) { it.id }
+    return (notes.filterNot { it.id in ids }.map { NoteRow(it, null) } + locked.map { NoteRow(null, it) }).sortedWith(compareByDescending<NoteRow> { it.pinned }.thenByDescending { it.at })
 }
 
 @Composable
@@ -540,7 +570,11 @@ private fun HandwritingPreview(n: Note, picture: (suspend (String) -> ImageBitma
 private fun HandwrittenNote(note: Note, wide: Boolean, viewModel: NotesViewModel, full: Boolean, onFull: ((Boolean) -> Unit)?) {
     val notepad: NotepadViewModel = hiltViewModel()
     val stored by viewModel.notes.collectAsStateWithLifecycle()
-    val saved = stored.any { it.id == note.id }
+    val locks by Locks.status.collectAsStateWithLifecycle()
+    val locked = locks.has(Locks.Kind.NOTE, note.id)
+    val saved = locked || stored.any { it.id == note.id }
+    var locking by remember { mutableStateOf(false) }
+    if (locking) LockQuestion("note", onDismiss = { locking = false }, onLock = { notepad.flush(); viewModel.lockOpen() })
     // (2.73) The note to another device: the share sheet, or a file you pick.
     val context = androidx.compose.ui.platform.LocalContext.current
     val scope = androidx.compose.runtime.rememberCoroutineScope()
@@ -581,6 +615,13 @@ private fun HandwrittenNote(note: Note, wide: Boolean, viewModel: NotesViewModel
                     } catch (e: ActivityNotFoundException) {
                         // No file picker on the device: nothing to do.
                     }
+                }
+                // (2.99) Opens only with your fingerprint or PIN.
+                if (locked) MenuRow(Icons.Outlined.Lock, "Lock now") { dismiss(); notepad.flush(); viewModel.lockNow() }
+                MenuRow(if (locked) Icons.Outlined.LockOpen else Icons.Outlined.Lock, if (locked) "Remove the lock" else "Lock this note") {
+                    dismiss()
+                    notepad.flush()
+                    if (locked) viewModel.unlockOpen() else locking = true
                 }
                 MenuRow(Icons.Outlined.PushPin, if (note.pinned) "Unpin" else "Pin to the top") { dismiss(); viewModel.togglePin() }
                 MenuRow(Icons.Outlined.DeleteOutline, "Delete the note") { dismiss(); viewModel.delete() }
@@ -655,7 +696,11 @@ private fun SendToWriteSheet(viewModel: NotesViewModel, onDismiss: () -> Unit) {
 private fun NoteEditor(note: Note, wide: Boolean, viewModel: NotesViewModel, onRead: (String) -> Unit) {
     val context = LocalContext.current
     val stored by viewModel.notes.collectAsStateWithLifecycle()
-    val saved = stored.any { it.id == note.id }
+    val locks by Locks.status.collectAsStateWithLifecycle()
+    val locked = locks.has(Locks.Kind.NOTE, note.id)
+    val saved = locked || stored.any { it.id == note.id }
+    var locking by remember { mutableStateOf(false) }
+    if (locking) LockQuestion("note", onDismiss = { locking = false }, onLock = viewModel::lockOpen)
     var menu by remember { mutableStateOf(false) }
     var editSource by remember { mutableStateOf(false) }
     var sendToWrite by remember { mutableStateOf(false) }
@@ -689,13 +734,19 @@ private fun NoteEditor(note: Note, wide: Boolean, viewModel: NotesViewModel, onR
             Box {
                 IconButton(onClick = { menu = true }) { Icon(Icons.Outlined.MoreVert, contentDescription = "More", tint = P.Muted) }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, modifier = Modifier.background(P.Elevated)) {
-                    if (saved) {
+                    if (saved && !locked) {
                         DropdownMenuItem(
                             text = { Text("Read in the Reader", color = P.Text) },
                             leadingIcon = { Icon(Icons.Outlined.AutoStories, contentDescription = null, tint = P.Muted) },
                             onClick = { menu = false; onRead(note.id) }
                         )
                     }
+                    // (2.99) Opens only with your fingerprint or PIN.
+                    if (saved && !note.isEmpty) DropdownMenuItem(
+                        text = { Text(if (locked) "Remove the lock" else "Lock this note", color = P.Text) },
+                        leadingIcon = { Icon(if (locked) Icons.Outlined.LockOpen else Icons.Outlined.Lock, contentDescription = null, tint = P.Muted) },
+                        onClick = { menu = false; if (locked) viewModel.unlockOpen() else locking = true }
+                    )
                     // (2.81) Into one of Write's projects, as a jot in its Notes folder.
                     DropdownMenuItem(
                         text = { Text("Send to Write…", color = P.Text) },
@@ -726,6 +777,7 @@ private fun NoteEditor(note: Note, wide: Boolean, viewModel: NotesViewModel, onR
             }
         }
         HorizontalDivider(color = P.Border)
+        if (locked) LockStrip(onLockNow = viewModel::lockNow)
         if (sendToWrite) SendToWriteSheet(viewModel, onDismiss = { sendToWrite = false })
 
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
@@ -768,7 +820,8 @@ private fun NoteEditor(note: Note, wide: Boolean, viewModel: NotesViewModel, onR
             }
         }
         HorizontalDivider(color = P.Border)
-        Row(
+        // (2.99) Not for a locked note: each would write its words into an ordinary chat.
+        if (!locked) Row(
             Modifier.fillMaxWidth().slidingRow().padding(horizontal = 12.dp, vertical = 10.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {

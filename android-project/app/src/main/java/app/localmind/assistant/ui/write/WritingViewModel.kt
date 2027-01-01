@@ -1,5 +1,6 @@
 package app.localmind.assistant.ui.write
 
+import app.localmind.assistant.data.files.Locks
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -23,6 +24,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -82,7 +84,7 @@ class WritingViewModel @Inject constructor(
 
     /** Projects not deleted, last changed first. */
     val projects: StateFlow<List<Project>> =
-        store.projects.map { all -> all.filter { it.deletedAt == 0L } }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+        store.projects.map { all -> all.filter { it.deletedAt == 0L && !Locks.isLocked(Locks.Kind.PROJECT, it.id) } }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     /** Deleted projects, still kept. */
     val deleted: StateFlow<List<Project>> =
@@ -92,7 +94,10 @@ class WritingViewModel @Inject constructor(
 
     /** The open project, as the store has it now. */
     val project: StateFlow<Project?> =
-        combine(store.projects, _openId) { all, id -> id?.let { i -> all.firstOrNull { it.id == i && it.deletedAt == 0L } } }
+        combine(store.projects, _openId, Locks.status) { all, id, locks ->
+            // (2.99) A locked one only while the lock is open.
+            id?.takeIf { locks.open || !locks.has(Locks.Kind.PROJECT, it) }?.let { i -> all.firstOrNull { it.id == i && it.deletedAt == 0L } }
+        }
             .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     private val _doc = MutableStateFlow<OpenDoc?>(null)
@@ -170,6 +175,40 @@ class WritingViewModel @Inject constructor(
         _openId.value = id
     }
 
+    // --- (2.99) locked projects ------------------------------------------------------------------
+
+    fun openLocked(id: String) {
+        viewModelScope.launch { runCatching { store.bringOut(id) }.onSuccess { openProject(id) }.onFailure { say("It didn't open: ${it.message}") } }
+    }
+
+    fun lockProject() {
+        val id = _openId.value ?: return
+        closeProject()
+        viewModelScope.launch { runCatching { store.lock(id) }.onSuccess { Locks.close(); say("Locked") }.onFailure { say("It couldn't be locked: ${it.message}") } }
+    }
+
+    fun unlockProject() {
+        val id = _openId.value ?: return
+        flush()
+        viewModelScope.launch { runCatching { store.unlock(id) }.onSuccess { say("An ordinary project again") }.onFailure { say("The lock couldn't be taken off: ${it.message}") } }
+    }
+
+    fun lockNow() {
+        closeProject()
+        Locks.close()
+    }
+
+    /** What's typed reaches the store before it locks: after, the project can't be changed. */
+    private val beforeClose = Locks.beforeClose { if (_openId.value?.let { Locks.isLocked(Locks.Kind.PROJECT, it) } == true) flush() }
+
+    init {
+        viewModelScope.launch {
+            Locks.status.map { it.open }.distinctUntilChanged().collect { open ->
+                if (!open && _openId.value?.let { Locks.isLocked(Locks.Kind.PROJECT, it) } == true) closeProject()
+            }
+        }
+    }
+
     fun closeProject() {
         flush()
         _find.value = null
@@ -182,6 +221,7 @@ class WritingViewModel @Inject constructor(
     fun setPrivate(on: Boolean) = change { it.copy(private = on, updatedAt = now()) }
 
     fun deleteProject(id: String) {
+        if (Locks.isLocked(Locks.Kind.PROJECT, id)) return say("Take the lock off first, then delete it.")
         if (_openId.value == id) closeProject()
         viewModelScope.launch { store.delete(id); say("Project deleted. It's kept for ${Binder.TRASH_DAYS} days under Recently deleted.") }
     }
@@ -601,6 +641,7 @@ class WritingViewModel @Inject constructor(
 
     override fun onCleared() {
         flush()
+        beforeClose()
     }
 
     companion object {

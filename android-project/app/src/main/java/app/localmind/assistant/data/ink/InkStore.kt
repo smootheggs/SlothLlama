@@ -1,7 +1,8 @@
 package app.localmind.assistant.data.ink
 
+import app.localmind.assistant.data.files.Locks
+import app.localmind.assistant.data.files.LockBox
 import app.localmind.assistant.data.files.Durable
-import app.localmind.assistant.data.files.SealedBox
 import app.localmind.assistant.data.files.Sealed
 import android.content.Context
 import android.util.AtomicFile
@@ -49,6 +50,14 @@ class InkStore @Inject constructor(@ApplicationContext context: Context) {
      */
     private val unreadable = ConcurrentHashMap.newKeySet<String>()
 
+    init {
+        // (2.99) As it locks, what was opened of locked notes leaves the memory (one not saved yet stays until it is).
+        Locks.onClose { docs.keys.filter { id -> id !in unsaved && file(id)?.let(Locks::holds) == true }.forEach(docs::remove) }
+    }
+
+    /** The path of a note's pages under files/, as [Locks] names it. */
+    fun pathOf(id: String): String? = file(id)?.let { "ink/${it.name}" }
+
     /** Bumped after every save, so thumbnails know to draw again. */
     private val _changed = MutableStateFlow(0L)
     val changed: StateFlow<Long> = _changed.asStateFlow()
@@ -71,8 +80,10 @@ class InkStore @Inject constructor(@ApplicationContext context: Context) {
     private fun loadNow(id: String): InkDoc? {
         docs[id]?.let { return it }
         val f = file(id) ?: return null
-        if (!f.exists() || f.length() > InkCodec.MAX_BYTES + SealedBox.OVERHEAD) return null
+        if (!f.exists() || f.length() > InkCodec.MAX_BYTES + LockBox.OVERHEAD) return null
         val kept = runCatching { AtomicFile(f).readFully() }.getOrNull()
+        // (2.99) Locked isn't damaged: it opens with the lock.
+        if (!Locks.isOpen && kept != null && LockBox.isLocked(kept)) return null
         // (2.97) A sealed file that won't open is kept as a damaged one is.
         val doc = kept?.let { runCatching { Sealed.open(it) }.getOrNull() }?.let(InkCodec::decode)?.takeIf { it.id == id }
         if (doc == null) {
@@ -118,6 +129,8 @@ class InkStore @Inject constructor(@ApplicationContext context: Context) {
         try {
             Durable.write(f, InkCodec.encode(doc), "a handwritten note")
             unsaved -= doc.id
+            // (2.99) The last save of a locked note as it closed: on the disk now, so out of the memory.
+            if (!Locks.isOpen && Locks.holds(f)) docs.remove(doc.id, doc)
         } catch (e: Exception) {
             Log.w(TAG, "A handwritten note couldn't be written", e)
         }
@@ -152,6 +165,8 @@ class InkStore @Inject constructor(@ApplicationContext context: Context) {
         dir.listFiles()?.forEach { f ->
             val id = f.name.removeSuffix(".ink")
             if (!f.name.endsWith(".ink") || id == InkRules.DRAFT_ID || PaperInk.isPaperId(id) || id in named || docs.containsKey(id)) return@forEach
+            // (2.99) A locked note isn't among the names; its pages are its own.
+            if (Locks.holds(f)) return@forEach
             if (f.lastModified() < dayAgo) f.delete()
         }
     }
@@ -168,7 +183,7 @@ class InkStore @Inject constructor(@ApplicationContext context: Context) {
 
     /** (2.72) A file from a newer SlothLlama, as it is, so a backup carries it to where it can open. */
     private fun newerFile(id: String): ByteArray? {
-        val f = file(id)?.takeIf { it.isFile && it.length() <= InkCodec.MAX_BYTES + SealedBox.OVERHEAD } ?: return null
+        val f = file(id)?.takeIf { it.isFile && it.length() <= InkCodec.MAX_BYTES + LockBox.OVERHEAD } ?: return null
         val bytes = runCatching { Sealed.open(AtomicFile(f).readFully()) }.getOrNull() ?: return null
         return bytes.takeIf { (InkCodec.versionOf(it) ?: 0) > InkCodec.VERSION }
     }
@@ -176,6 +191,8 @@ class InkStore @Inject constructor(@ApplicationContext context: Context) {
     /** Every doc for a backup: its file's bytes in Base64. */
     suspend fun backupText(): String = withContext(Dispatchers.IO) {
         val ids = (dir.listFiles()?.mapNotNull { f -> f.name.takeIf { it.endsWith(".ink") }?.removeSuffix(".ink") }.orEmpty() + docs.keys).distinct()
+            // (2.99) Locked pages go in a backup with their note, or not at all.
+            .filterNot { id -> file(id)?.let(Locks::holds) == true }
         val saved = ids.mapNotNull { id ->
             loadNow(id)?.let { Saved(id, Base64.getEncoder().encodeToString(InkCodec.encode(it))) } ?: newerFile(id)?.let { Saved(id, Base64.getEncoder().encodeToString(it)) }
         }
@@ -194,7 +211,7 @@ class InkStore @Inject constructor(@ApplicationContext context: Context) {
         var taken = 0
         for (s in saved) {
             val id = InkRules.validId(s.id) ?: continue
-            if (!wanted(id)) continue
+            if (!wanted(id) || file(id)?.let(Locks::holds) == true) continue
             if (s.data.length > InkCodec.MAX_BYTES * 4 / 3 + 4) continue
             val bytes = runCatching { Base64.getDecoder().decode(s.data) }.getOrNull() ?: continue
             val doc = InkCodec.decode(bytes)?.takeIf { it.id == id } ?: continue

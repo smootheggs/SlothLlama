@@ -4,6 +4,26 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 2.99.0 — 2026-12-31
+
+The third of three steps: lock what you like, on top of sealing.
+- **Lock a note, a chat or a Write project.** Notes and chats from their ⋯ menu, a project under Export and settings.
+  It opens with your fingerprint or the device's PIN, asked by Android itself and checked by the secure hardware.
+  Everything has to be sealed first (Settings → Sealed on this tablet).
+- **A minute's grace.** What you opened locks a minute after you leave the app or the screen goes off; back
+  sooner, it's still open. **Lock now** is at the top of anything open. What you typed last is kept, locked.
+- **A locked item leaves everything else**: search, look-ups, the model, and your other devices (a locked note goes
+  from them at the next sync). Lists show its title and a lock; **Hide locked titles too** hides the title. While something's
+  open, screenshots are off and the Recents card is blank.
+- **Backups with a password carry locked items, still locked.** For that, a copy of the lock's key is kept under the
+  tablet's seal, and it also brings them back if you take the screen lock off. Turn **Locked items in backups** off
+  and only your finger or PIN on this tablet opens them: lose either, and they're gone. Settings says so.
+- A backup made before you locked something still holds it as it was, under that backup's password.
+- Locked chats are kept by "Delete all conversations", and a locked project has to have its lock taken off before it can be deleted.
+- Undoing sealing waits until the locks are off.
+- Write's "private" mark is an eye now, so a lock always means locked.
+- One new permission, for Android's fingerprint sheet (`USE_BIOMETRIC`). Still no network.
+
 ## SlothLlama 2.98.0 — 2026-12-31
 
 The second of three steps: your chats, cards, memories, library and settings, sealed too.

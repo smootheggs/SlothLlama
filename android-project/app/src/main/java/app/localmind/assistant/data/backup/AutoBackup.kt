@@ -96,7 +96,7 @@ class AutoBackup @Inject constructor(
             try {
                 val summary = write(whole)
                 val text = "${summary.chats} chats, ${summary.flashcards} flashcards, ${summary.personas} custom personas" +
-                    if (summary.leftOut.isEmpty()) "" else "; without ${summary.leftOut.joinToString(", ")}, which couldn't be read"
+                    summary.aboutLocked + if (summary.leftOut.isEmpty()) "" else "; without ${summary.leftOut.joinToString(", ")}, which couldn't be read"
                 record(ok = true, text)
                 text
             } catch (e: CancellationException) {

@@ -1,5 +1,12 @@
 package app.localmind.assistant.ui.chat
 
+import app.localmind.assistant.ui.common.rememberUnlocker
+import app.localmind.assistant.ui.common.LockStrip
+import app.localmind.assistant.ui.common.LockQuestion
+import app.localmind.assistant.domain.model.Conversation
+import app.localmind.assistant.data.files.Locks
+import androidx.compose.material.icons.outlined.LockOpen
+import androidx.compose.material.icons.outlined.Lock
 import app.localmind.assistant.domain.chat.shortModelName
 import app.localmind.assistant.ui.theme.SlothType
 import app.localmind.assistant.ui.theme.SlothShapes
@@ -284,12 +291,19 @@ fun ChatScreen(
         action()
     }
 
+    // (2.99) Locked chats have a group of their own, open or not.
+    val locks by Locks.status.collectAsStateWithLifecycle()
+    val unlocker = rememberUnlocker()
+    var locking by remember { mutableStateOf<Conversation?>(null) }
+    locking?.let { c -> LockQuestion("chat", onDismiss = { locking = null }, onLock = { viewModel.lockChat(c) }) }
     val drawerContent: @Composable () -> Unit = {
                 ConversationDrawerContent(
-                    conversations = searchResults?.let { ids ->
+                    conversations = (searchResults?.let { ids ->
                         (uiState.conversations + uiState.archivedConversations).filter { it.id in ids }
-                    } ?: uiState.conversations,
-                    archivedConversations = if (searchResults == null) uiState.archivedConversations else emptyList(),
+                    } ?: uiState.conversations).filterNot { locks.has(Locks.Kind.CHAT, it.id) },
+                    archivedConversations = if (searchResults == null) uiState.archivedConversations.filterNot { locks.has(Locks.Kind.CHAT, it.id) } else emptyList(),
+                    locks = locks,
+                    onOpenLocked = { id -> closeDrawerThen { unlocker.unlock("Open a locked chat") { viewModel.openLocked(id) } } },
                     searchQuery = searchQuery,
                     onSearchQueryChange = viewModel::onSearchQueryChange,
                     activeConversationId = uiState.activeConversationId,
@@ -385,6 +399,8 @@ fun ChatScreen(
                                     generating = uiState.isGenerating,
                                     onNew = viewModel::createNewConversation,
                                     onFloat = { floatAsBubble(persona.id) },
+                                    locked = uiState.activeConversation?.let { locks.has(Locks.Kind.CHAT, it.id) } == true,
+                                    onLock = { uiState.activeConversation?.let { c -> if (locks.has(Locks.Kind.CHAT, c.id)) viewModel.unlockChat(c) else locking = c } },
                                     onRename = { uiState.activeConversation?.let(viewModel::requestRenameConversation) },
                                     onArchive = { uiState.activeConversation?.let(viewModel::archiveConversation) },
                                     onDelete = { uiState.activeConversation?.let(viewModel::requestDeleteConversation) }
@@ -393,6 +409,7 @@ fun ChatScreen(
                             colors = TopAppBarDefaults.topAppBarColors(containerColor = P.Canvas)
                         )
                         HorizontalDivider(color = P.Border)
+                        if (!inBubble && uiState.activeConversation?.let { locks.has(Locks.Kind.CHAT, it.id) } == true) LockStrip(onLockNow = viewModel::lockNow)
                     }
                 }),
                 bottomBar = {
@@ -729,6 +746,8 @@ private fun ChatMenu(
     generating: Boolean,
     onNew: () -> Unit,
     onFloat: () -> Unit,
+    locked: Boolean,
+    onLock: () -> Unit,
     onRename: () -> Unit,
     onArchive: () -> Unit,
     onDelete: () -> Unit
@@ -745,13 +764,20 @@ private fun ChatMenu(
                 enabled = !generating,
                 onClick = { open = false; onNew() }
             )
-            // (1.78) Any chat can float, a new one too: the bubble is the tutor's.
-            DropdownMenuItem(
+            // (1.78) Any chat can float, a new one too: the bubble is the tutor's. (2.99) Not a locked one.
+            if (!locked) DropdownMenuItem(
                 text = { Text("Float as a bubble", color = P.Text) },
                 leadingIcon = { Icon(Icons.Outlined.PictureInPictureAlt, contentDescription = null, tint = P.Muted) },
                 onClick = { open = false; onFloat() }
             )
             if (canChange) {
+                // (2.99) Opens only with your fingerprint or PIN.
+                DropdownMenuItem(
+                    text = { Text(if (locked) "Remove the lock" else "Lock this chat", color = P.Text) },
+                    leadingIcon = { Icon(if (locked) Icons.Outlined.LockOpen else Icons.Outlined.Lock, contentDescription = null, tint = P.Muted) },
+                    enabled = !generating,
+                    onClick = { open = false; onLock() }
+                )
                 DropdownMenuItem(
                     text = { Text("Rename", color = P.Text) },
                     leadingIcon = { Icon(Icons.Outlined.DriveFileRenameOutline, contentDescription = null, tint = P.Muted) },

@@ -1,5 +1,6 @@
 package app.localmind.assistant.ui.notes
 
+import app.localmind.assistant.data.files.Locks
 import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
@@ -270,6 +271,8 @@ class NotesViewModel @Inject constructor(
     private var openedTitle: String = _editing.value?.let(NoteLinks::title).orEmpty()
 
     private fun noticeRename(n: Note?) {
+        // (2.99) A locked note's title isn't written into the others.
+        if (n != null && Locks.isLocked(Locks.Kind.NOTE, n.id)) { openedTitle = ""; return }
         val old = openedTitle
         openedTitle = ""
         val new = n?.let(NoteLinks::title).orEmpty()
@@ -340,6 +343,54 @@ class NotesViewModel @Inject constructor(
     /** For Home's quick note. */
     fun add(text: String) {
         if (text.isNotBlank()) store.add(text)
+    }
+
+    // --- (2.99) locked notes ---------------------------------------------------------------------
+
+    /** Locks the open note, and closes it. Once it's been through your finger. */
+    fun lockOpen() {
+        flush()
+        val n = _editing.value?.takeIf { !it.isEmpty && store.get(it.id) != null } ?: return
+        letGo()
+        pictures.evictAll()
+        viewModelScope.launch {
+            kotlinx.coroutines.withContext(Dispatchers.IO) { runCatching { store.lock(n.id) } }
+                .onSuccess { Locks.close(); _message.value = "Locked" }
+                .onFailure { _message.value = "It couldn't be locked: ${it.message}" }
+        }
+    }
+
+    /** Takes the open note's lock off for good. */
+    fun unlockOpen() {
+        flush()
+        val n = _editing.value ?: return
+        viewModelScope.launch {
+            kotlinx.coroutines.withContext(Dispatchers.IO) { runCatching { store.unlock(n.id) } }
+                .onSuccess { _message.value = "An ordinary note again" }
+                .onFailure { _message.value = "The lock couldn't be taken off: ${it.message}" }
+        }
+    }
+
+    /** Saves the open note and puts everything locked away. */
+    fun lockNow() {
+        flush()
+        Locks.close()
+    }
+
+    private fun letGo() {
+        pendingSave?.cancel()
+        openedTitle = ""
+        _editing.value = null
+        saved[OPEN] = null
+    }
+
+    init {
+        viewModelScope.launch {
+            Locks.status.map { it.open }.distinctUntilChanged().collect { open ->
+                val n = _editing.value
+                if (!open && n != null && Locks.isLocked(Locks.Kind.NOTE, n.id)) { flush(); letGo(); pictures.evictAll() }
+            }
+        }
     }
 
     fun open(id: String) {

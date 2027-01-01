@@ -1,5 +1,6 @@
 package app.localmind.assistant.data.repository
 
+import app.localmind.assistant.data.files.Locks
 import app.localmind.assistant.data.local.ConversationEntity
 import app.localmind.assistant.data.local.LocalMindDao
 import app.localmind.assistant.data.local.MessageEntity
@@ -33,6 +34,8 @@ import app.localmind.assistant.domain.chat.AnswerVersions
 import app.localmind.assistant.domain.chat.Compaction
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.withContext
 import java.util.UUID
 import javax.inject.Inject
@@ -57,7 +60,8 @@ class ChatRepositoryImpl @Inject constructor(
     private val replyLengths: app.localmind.assistant.data.chat.ReplyLengthStore,
     // (2.33) Folds a long chat's oldest messages into a summary after a reply.
     private val compactor: app.localmind.assistant.data.chat.ChatCompactor,
-    private val personaThinking: app.localmind.assistant.data.persona.PersonaThinkingStore
+    private val personaThinking: app.localmind.assistant.data.persona.PersonaThinkingStore,
+    private val chatLocks: app.localmind.assistant.data.chat.ChatLocks
 ) : ChatRepository {
 
     override val engineState: StateFlow<EngineRuntimeState>
@@ -74,7 +78,8 @@ class ChatRepositoryImpl @Inject constructor(
         val q = query.trim()
         if (q.isEmpty()) return emptySet()
         val pattern = q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
-        return dao.conversationIdsMatching(pattern).toSet()
+        // (2.99) A locked chat isn't found by its words, even while it's open.
+        return dao.conversationIdsMatching(pattern).filterNot { Locks.isLocked(Locks.Kind.CHAT, it) }.toSet()
     }
 
     override suspend fun warmUpForPersona(personaId: String) {
@@ -100,14 +105,15 @@ class ChatRepositoryImpl @Inject constructor(
     }
 
     override fun observeConversations(): Flow<List<Conversation>> =
-        dao.observeActiveConversations().map { list ->
-            list.map { it.toDomain() }
-        }.flowOn(Dispatchers.IO)
+        dao.observeActiveConversations().combine(Locks.status) { list, locks ->
+            // (2.99) A locked chat is here only while the lock is open.
+            list.filter { locks.open || !locks.has(Locks.Kind.CHAT, it.id) }.map { it.toDomain() }
+        }.distinctUntilChanged().flowOn(Dispatchers.IO)
 
     override fun observeArchivedConversations(): Flow<List<Conversation>> =
-        dao.observeArchivedConversations().map { list ->
-            list.map { it.toDomain() }
-        }.flowOn(Dispatchers.IO)
+        dao.observeArchivedConversations().combine(Locks.status) { list, locks ->
+            list.filter { locks.open || !locks.has(Locks.Kind.CHAT, it.id) }.map { it.toDomain() }
+        }.distinctUntilChanged().flowOn(Dispatchers.IO)
 
     override fun observeMessages(conversationId: String): Flow<List<ChatMessage>> =
         dao.observeMessages(conversationId).map { list ->
@@ -154,10 +160,13 @@ class ChatRepositoryImpl @Inject constructor(
     override suspend fun deleteConversation(conversationId: String) =
         withContext(Dispatchers.IO) {
             dao.deleteConversation(conversationId)
+            chatLocks.forget(conversationId)
             bubbles.remove(listOf(conversationId))
         }
 
     override suspend fun deleteAllConversations() = withContext(Dispatchers.IO) {
+        // (2.99) Locked chats stay: each is deleted on its own, opened.
+        chatLocks.putAway()
         dao.deleteAllConversations()
         bubbles.removeAll()
     }

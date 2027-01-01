@@ -27,8 +27,8 @@ android {
         applicationId = "app.localmind.assistant"
         minSdk = 33 // required by the llama.cpp module
         targetSdk = 36
-        versionCode = 266
-        versionName = "2.98.0"
+        versionCode = 267
+        versionName = "2.99.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {

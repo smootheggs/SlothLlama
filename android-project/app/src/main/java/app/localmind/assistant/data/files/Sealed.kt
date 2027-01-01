@@ -173,6 +173,8 @@ object Sealed {
 
     /** [bytes] as they were before sealing (or as they are, when they weren't sealed). */
     fun open(bytes: ByteArray): ByteArray {
+        // (2.99) Locked ones open only while the lock is.
+        if (LockBox.isLocked(bytes)) return Locks.open(bytes)
         if (!SealedBox.isSealed(bytes)) return bytes
         return (box ?: throw NoKeyException(_status.value.why)).open(bytes)
     }
@@ -183,7 +185,7 @@ object Sealed {
 
     /** At most [limit] bytes of what [f] holds, or null when it holds more. */
     fun readAtMost(f: File, limit: Int): ByteArray? =
-        f.inputStream().use { it.readAtMost(limit + SealedBox.OVERHEAD) }?.let(::open)?.takeIf { it.size <= limit }
+        f.inputStream().use { it.readAtMost(limit + LockBox.OVERHEAD) }?.let(::open)?.takeIf { it.size <= limit }
 
     /** A picture, read at [options]' size; null when it won't decode. */
     fun picture(f: File, options: BitmapFactory.Options): Bitmap? {
@@ -250,7 +252,8 @@ object Sealed {
             }.toByteArray()
         } else {
             val head = f.inputStream().use { s -> ByteArray(SealedBox.MARK.size).let { b -> b.copyOf(s.read(b).coerceAtLeast(0)) } }
-            if (SealedBox.isSealed(head) == seal) return@writing Moved.ALREADY
+            // (2.99) Locked is locked, whichever way sealing goes.
+            if (LockBox.isLocked(head) || SealedBox.isSealed(head) == seal) return@writing Moved.ALREADY
             check(f.length() <= MOST) { "${f.name} is too big to seal in one piece" }
             val now = f.readBytes()
             val plain = open(now)

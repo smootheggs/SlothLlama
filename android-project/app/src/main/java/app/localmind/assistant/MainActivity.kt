@@ -1,5 +1,6 @@
 package app.localmind.assistant
 
+import app.localmind.assistant.data.files.Locks
 import app.localmind.assistant.data.files.SealedDb
 import app.localmind.assistant.data.files.KeystoreWrapper
 import app.localmind.assistant.data.files.Sealed
@@ -125,6 +126,7 @@ class LocalMindApp : Application(), Configuration.Provider {
     // (1.89) Made when the app first comes to the front, so changes to notes are passed on.
     @Inject lateinit var deviceSync: dagger.Lazy<app.localmind.assistant.data.sync.DeviceSync>
     @Inject lateinit var library: dagger.Lazy<app.localmind.assistant.data.library.LibraryStore>
+    @Inject lateinit var chatLocks: dagger.Lazy<app.localmind.assistant.data.chat.ChatLocks>
     @Inject lateinit var fileSealer: dagger.Lazy<app.localmind.assistant.data.files.FileSealer>
     // (1.96) Sends the Express's settings to the Lobster a little after they change.
     @Inject lateinit var expressSender: dagger.Lazy<app.localmind.assistant.data.edition.ExpressSender>
@@ -138,6 +140,8 @@ class LocalMindApp : Application(), Configuration.Provider {
     override fun attachBaseContext(base: android.content.Context) {
         super.attachBaseContext(base)
         Sealed.install(java.io.File(noBackupFilesDir, "seal"), KeystoreWrapper())
+        // (2.99) What you locked starts closed.
+        Locks.install(filesDir, java.io.File(noBackupFilesDir, "locks"), app.localmind.assistant.data.files.KeystoreAuthKey(this), android.os.SystemClock::elapsedRealtime)
     }
 
     override fun onCreate() {
@@ -157,6 +161,9 @@ class LocalMindApp : Application(), Configuration.Provider {
         kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO).launch {
             // (2.97) Goes on with sealing (or undoing it) where the last run was cut off.
             runCatching { fileSealer.get().start() }
+            // (2.99) Anything locked that was open, or half way, when the app was last stopped. Before the photos are tidied.
+            runCatching { chatLocks.get().putAway() }
+            runCatching { Locks.tidy() }
             // (2.98) The chats are done as they open; the library now, not when it's next searched.
             runCatching { if (SealedDb.LIBRARY in SealedDb.waiting(this@LocalMindApp)) library.get().refresh() }
             runCatching { app.localmind.assistant.data.files.SharedCopies.clearOld(cacheDir) }
@@ -167,11 +174,16 @@ class LocalMindApp : Application(), Configuration.Provider {
         // (1.89) Whatever the Lobster brought from your other devices, merged as the app opens.
         androidx.lifecycle.ProcessLifecycleOwner.get().lifecycle.addObserver(object : androidx.lifecycle.DefaultLifecycleObserver {
             override fun onStart(owner: androidx.lifecycle.LifecycleOwner) {
+                Locks.back()
                 deviceSync.get().syncSoon()
                 expressSender.get().start()
             }
             // (2.98) What was just changed in settings is on the disk before the app may be closed.
-            override fun onStop(owner: androidx.lifecycle.LifecycleOwner) = app.localmind.assistant.data.files.SealedPrefs.settle()
+            override fun onStop(owner: androidx.lifecycle.LifecycleOwner) {
+                // (2.99) Left, or the screen went off: what's open locks in a minute.
+                Locks.left()
+                app.localmind.assistant.data.files.SealedPrefs.settle()
+            }
         })
     }
 }
@@ -206,8 +218,11 @@ class MainActivity : ComponentActivity() {
             val immersive = remember { app.localmind.assistant.ui.common.ImmersiveState() }
 
             // Privacy screen: no screenshots or recordings, and a blank card in Recents.
-            DisposableEffect(privacyScreen) {
-                if (privacyScreen) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+            // (2.99) And while something locked is open, whatever that setting says.
+            val locks by Locks.status.collectAsStateWithLifecycle()
+            val secure = privacyScreen || locks.open
+            DisposableEffect(secure) {
+                if (secure) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
                 else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
                 onDispose { }
             }

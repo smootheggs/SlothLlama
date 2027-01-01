@@ -42,6 +42,8 @@ APPS = {
             "android.permission.FOREGROUND_SERVICE_MICROPHONE",
             "com.android.alarm.permission.SET_ALARM",
             "android.permission.READ_CALENDAR",
+            # (2.99) Android's fingerprint or PIN sheet, for what you lock.
+            "android.permission.USE_BIOMETRIC",
             # WorkManager's own
             "android.permission.WAKE_LOCK",
             "android.permission.RECEIVE_BOOT_COMPLETED",

@@ -49,7 +49,7 @@ class FileSealer @Inject constructor(@ApplicationContext private val context: Co
 
         /** The folders under files/ that hold what's yours. A new one that writes through [Durable] belongs here. */
         val YOURS = listOf(
-            "attachments", "books", "calc", "code", "desk", "econ", "editions", "ink", "later", "music", "notes",
+            "attachments", "books", "calc", "code", "desk", "econ", "editions", "ink", "later", "locked", "music", "notes",
             "recordings", "settings", "sports", "study", "sync", "trading", "tutor", "writing"
         )
 

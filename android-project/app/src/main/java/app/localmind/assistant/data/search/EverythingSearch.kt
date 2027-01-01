@@ -1,5 +1,6 @@
 package app.localmind.assistant.data.search
 
+import app.localmind.assistant.data.files.Locks
 import android.util.Log
 import app.localmind.assistant.data.atlas.AtlasRepository
 import app.localmind.assistant.data.books.BookShelf
@@ -89,7 +90,7 @@ class EverythingSearch @Inject constructor(
         val titled = dao.conversationsTitled(pattern, limit)
         val said = dao.messagesMatching(pattern, CHAT_CANDIDATES)
         (titled + said)
-            .filter { SearchRules.matches(words, it.title, it.content) }
+            .filter { SearchRules.matches(words, it.title, it.content) && !Locks.isLocked(Locks.Kind.CHAT, it.conversationId) }
             .distinctBy { it.conversationId }
             .map { m ->
                 SearchHit(

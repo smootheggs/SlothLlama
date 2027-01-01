@@ -44,6 +44,9 @@ Details live elsewhere: `android-project/README.md` (what each part does), `docs
   a book from a file or the Lobster is `Book.fromOutside`;
   (Llama 2.96, Lobster 1.47) AGP 9.5, Kotlin 2.4: versions in the catalog say what ships, Compose comes from one BOM, and
   `useConstraints` stays on; a database change needs its Migration in `LocalMindDatabase.MIGRATIONS` and its schema file;
+  (Llama 2.99) **Locked**: opens only with the user's fingerprint or PIN (`Locks`), on top of sealed. A store that lists or hands out
+  notes, chats or projects leaves `Locks.isLocked` ones out, a backup or sync never writes one plain, and a page showing one
+  lets it go on `Locks.onClose`;
   (Llama 2.98) a settings file with the user's words is `yourPrefs(name)`, listed in `SealedPrefs.YOURS`; a database opens
   through `SealedDb.Factory`;
   (Llama 2.97) **Sealed**: a file encrypted at rest with the tablet's key (avoid: "locked", which is what you

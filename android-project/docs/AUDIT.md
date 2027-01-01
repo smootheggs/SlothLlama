@@ -45,7 +45,7 @@ How a finding is handled:
 | `PdfPage` flashes white while zooming | **Fixed 2.92.0.** |
 | Write focus mode's invisible exit; folder actions behind long-press only | **Fixed 2.95.12.** The exit also took taps meant for the text under it. ⋯ is on the open row only since 2.86, on purpose; a folder could never be that row, so an open folder now counts as one. |
 | Notepad: `setShape` keeps the previous tool's colour; full screen on a phone drops the marker; `ToolPicker` and `PenPalette` don't scroll; removing a preset has no undo | **Fixed 2.95.12.** `setShape` had the shapes' colour and size but not their own custom colour, width or see-through. |
-| `release` without R8; `trial` signed with the production key; `apk_check.py` defaults to report mode | **Open.** R8 is planned for 2.99. The shared trial key is deliberate for now. |
+| `release` without R8; `trial` signed with the production key; `apk_check.py` defaults to report mode | **Open.** R8 comes next, in a release of its own. The shared trial key is deliberate for now. |
 | `ToolsPane` runs heavy maths during composition | **Fixed 2.95.12.** Solve already ran in the background (1.60); the rest does now, through `ToolAnswers`. |
 
 ### P2
@@ -55,7 +55,7 @@ How a finding is handled:
 | `InkSurface` keeps `panBefore` through a pinch | **Fixed 2.92.0.** |
 | `skeleton_of` switch order, dead `benchModel`, `vulkanReplyDone` count, `save_state` fsync | **Fixed 2.95.11.** |
 | Stale `.ink.sync`, unbounded `KEY_DONE` | **Fixed 2.95.12.** |
-| Design ratchet blind spots (multi-argument corners, `Color.White` / `Color.Black` outside the theme), ad-hoc breakpoints, duplicate snackbars | **Open.** With 2.99. |
+| Design ratchet blind spots (multi-argument corners, `Color.White` / `Color.Black` outside the theme), ad-hoc breakpoints, duplicate snackbars | **Open** |
 | The Desk polling while stopped | **Fixed 2.95.12.** Home, the Lobster's page and the Express did too (`WhileShown`). |
 | Repository hygiene: stale root web prototype | **Fixed 2.96.** |
 | Repository hygiene: uncached stroke data, no Gradle verification metadata, unused dependencies | **Open** |
@@ -79,6 +79,10 @@ How a finding is handled:
 | Parts of a backup that couldn't be read were left out silently, and no backup was ever read back | **Fixed 2.97.** Read back and compared; what's missing is named. |
 | Copies made for sharing stayed in the cache | **Fixed 2.97.** Gone after a day. |
 | Files, chats, library and settings plain in the app's private storage (Android's own encryption only) | **Fixed 2.97 (files) and 2.98 (chats, library, settings)**, when turned on. |
+| Sealing alone opens with the app: anyone holding the unlocked tablet could read everything | **Fixed 2.99**, for what you lock. |
+| A note being locked was in the list twice for a moment, which would have closed the app | **Fixed 2.99**, before it shipped. Found by the walk through the real app. |
+| Handwriting saved just as its lock came off could have stayed locked with no lock to open it | **Fixed 2.99**, before it shipped (`Locks.release`). |
+| A message could name any path as its photo (`![photo](…:..)`), and locking a chat locks its photos | **Fixed 2.99**, before it shipped. Only the app's own photo names count. |
 | Android deletes a database it finds damaged: the chats would have gone without a word | **Fixed 2.98.** Set aside. |
 | Words read from a photo, added to the bubble's note, saved as the user's own | **Fixed 2.95.10.** `NoteDraft.outside`. |
 | The screen check's `forkEvery = 15` counts test classes, so every set of pages shared one JVM (over 5 GB) | **Fixed 2.95.10.** `forkEvery = 1`. |

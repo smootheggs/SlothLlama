@@ -1,5 +1,6 @@
 package app.localmind.assistant.ui.settings
 
+import app.localmind.assistant.data.files.Locks
 import app.localmind.assistant.data.files.SealedDb
 import app.localmind.assistant.data.files.Sealed
 import android.app.Application
@@ -147,8 +148,13 @@ class SettingsViewModel @Inject constructor(
         "Backup saved and checked. Your files are being sealed now, and the chats and library at the next start."
     }
 
+    fun hideLockedTitles(on: Boolean) = run("Saving…") { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Locks.setHideTitles(on) }; null }
+
+    fun lockedInBackups(on: Boolean) = run("Saving…") { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Locks.setInBackups(on) }; null }
+
     fun unsealFiles() = run("Undoing…") {
-        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Sealed.turnOff() }
+        // (2.99) Refused while anything is locked: a lock's key is kept under the sealing key.
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Locks.forgetKeys(); Sealed.turnOff() }
         sealer.start()
         "Your files are being opened again."
     }
@@ -294,7 +300,7 @@ class SettingsViewModel @Inject constructor(
     }
 
     private fun BackupSummary.describe(): String =
-        "$chats chats, $flashcards flashcards, $personas custom personas" + (if (memories > 0) ", $memories memories" else "") +
+        "$chats chats, $flashcards flashcards, $personas custom personas" + (if (memories > 0) ", $memories memories" else "") + aboutLocked +
             if (leftOut.isEmpty()) "" else "; without ${leftOut.joinToString(", ")}, which couldn't be read"
 
     /** Runs [work] with a busy label; its result (if any) becomes the snackbar message. */

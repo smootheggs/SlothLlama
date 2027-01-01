@@ -1,5 +1,7 @@
 package app.localmind.assistant.ui.chat.components
 
+import app.localmind.assistant.ui.common.LockedCard
+import app.localmind.assistant.data.files.Locks
 import app.localmind.assistant.ui.theme.SlothShapes
 import app.localmind.assistant.ui.theme.TraderGold
 import java.util.Locale
@@ -85,6 +87,9 @@ fun ConversationDrawerContent(
     onClearAll: () -> Unit,
     /** The persona a chat is with, for its badge and name. */
     personaOf: (String) -> Persona? = { null },
+    /** (2.99) Locked chats, and opening one: not shown among search results. */
+    locks: Locks.Status = Locks.Status(),
+    onOpenLocked: (String) -> Unit = {},
     searchQuery: String = "",
     onSearchQueryChange: (String) -> Unit = {},
     modifier: Modifier = Modifier
@@ -110,7 +115,7 @@ fun ConversationDrawerContent(
 
         // (2.87) A little air between the chats, so each reads as its own.
         LazyColumn(Modifier.weight(1f).padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            if (conversations.isEmpty()) {
+            if (conversations.isEmpty() && (searchQuery.isNotBlank() || locks.of(Locks.Kind.CHAT).isEmpty())) {
                 item {
                     Text(
                         if (searchQuery.isBlank()) "No conversations yet" else "No chats mention “${searchQuery.trim()}”",
@@ -118,6 +123,11 @@ fun ConversationDrawerContent(
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp)
                     )
                 }
+            }
+            val locked = if (searchQuery.isBlank()) locks.of(Locks.Kind.CHAT) else emptyList()
+            if (locked.isNotEmpty()) {
+                item(key = "group-locked") { GroupLabel("Locked") }
+                items(locked, key = { "locked-${it.id}" }) { i -> LockedCard(i, locks, selected = i.id == activeConversationId) { onOpenLocked(i.id) } }
             }
             groups.forEach { (label, list) ->
                 item(key = "group-$label") { GroupLabel(label) }

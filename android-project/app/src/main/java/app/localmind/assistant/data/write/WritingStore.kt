@@ -1,5 +1,6 @@
 package app.localmind.assistant.data.write
 
+import app.localmind.assistant.data.files.Locks
 import app.localmind.assistant.data.files.Sealed
 import android.content.Context
 import android.net.Uri
@@ -18,6 +19,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -84,7 +86,7 @@ class WritingStore @Inject constructor(@ApplicationContext context: Context) {
         lock.withLock {
             if (loaded) return@withLock
             val now = System.currentTimeMillis()
-            val found = root.listFiles()?.filter { it.isDirectory }.orEmpty().mapNotNull { dir ->
+            val found = root.listFiles()?.filter { it.isDirectory && !Locks.isLocked(Locks.Kind.PROJECT, it.name) }.orEmpty().mapNotNull { dir ->
                 val p = readProject(dir) ?: return@mapNotNull null.also { Log.w(TAG, "A writing project's file couldn't be read: kept as it is") }
                 if (p.deletedAt > 0 && now - p.deletedAt > Binder.TRASH_DAYS * DAY_MS) {
                     dir.deleteRecursively()
@@ -113,6 +115,7 @@ class WritingStore @Inject constructor(@ApplicationContext context: Context) {
         val dir = dirOf(p.id) ?: return
         File(dir, DOCS).mkdirs()
         Durable.writeText(File(dir, PROJECT), Binder.encode(p))
+        Locks.item(Locks.Kind.PROJECT, p.id)?.let { if (it.title != p.title || it.at != p.updatedAt) Locks.put(itemOf(p)) }
     }
 
     private fun put(p: Project) {
@@ -122,6 +125,44 @@ class WritingStore @Inject constructor(@ApplicationContext context: Context) {
     fun get(id: String): Project? = _projects.value.firstOrNull { it.id == id }
 
     fun newId(): String = UUID.randomUUID().toString().replace("-", "").take(16)
+
+    private val closing = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    init {
+        // (2.99) As it locks, an opened project leaves the list once what was typed last is in its file.
+        Locks.onClose { closing.launch { settle(); lock.withLock { if (!Locks.isOpen) _projects.value = _projects.value.filterNot { Locks.isLocked(Locks.Kind.PROJECT, it.id) } } } }
+    }
+
+    /** Waits for the saves already asked for ([saveLater], [updateLater]). Never from [scope] itself. */
+    private suspend fun settle() = scope.coroutineContext.job.children.toList().forEach { it.join() }
+
+    /** (2.99) Locks the project [id]: every file of it, where it is. It's out of [projects] until it's opened. */
+    suspend fun lock(id: String) = withContext(Dispatchers.IO) {
+        settle()
+        lock.withLock {
+            val p = get(id) ?: return@withLock
+            Locks.put(itemOf(p))
+            Locks.move("writing/$id", lock = true)
+            _projects.value = _projects.value.filterNot { it.id == id }
+        }
+    }
+
+    /** (2.99) A locked project among [projects], while the lock is open. */
+    suspend fun bringOut(id: String) = withContext(Dispatchers.IO) {
+        lock.withLock {
+            if (get(id) != null) return@withLock
+            val p = dirOf(id)?.let(::readProject) ?: error("The project couldn't be read.")
+            _projects.value = (_projects.value + p).sortedByDescending { it.updatedAt }
+        }
+    }
+
+    /** (2.99) Takes the lock off for good. Needs it open. */
+    suspend fun unlock(id: String) {
+        bringOut(id)
+        withContext(Dispatchers.IO) { lock.withLock { Locks.release(Locks.Kind.PROJECT, id, listOf("writing/$id")) } }
+    }
+
+    private fun itemOf(p: Project) = Locks.Item(Locks.Kind.PROJECT, p.id, p.title, p.updatedAt, paths = listOf("writing/${p.id}"))
 
     suspend fun create(title: String, shape: Shape): Project = withContext(Dispatchers.IO) {
         load()
@@ -347,7 +388,8 @@ class WritingStore @Inject constructor(@ApplicationContext context: Context) {
     /** Every project (deleted ones too, until they're cleared) with its documents' text. */
     suspend fun backupText(): String = withContext(Dispatchers.IO) {
         load()
-        val saved = _projects.value.map { p ->
+        // (2.99) Locked ones go in a backup locked, or not at all ([Locks.backupText]).
+        val saved = _projects.value.filterNot { Locks.isLocked(Locks.Kind.PROJECT, it.id) }.map { p ->
             val all = Binder.allDocuments(p)
             Saved(
                 Binder.encode(p),
@@ -371,7 +413,7 @@ class WritingStore @Inject constructor(@ApplicationContext context: Context) {
         var taken = 0
         lock.withLock {
             for (s in saved) {
-                val theirs = Binder.decode(s.project) ?: continue
+                val theirs = Binder.decode(s.project)?.takeUnless { Locks.isLocked(Locks.Kind.PROJECT, it.id) } ?: continue
                 val docs = s.docs.filterKeys { Binder.validId(it) != null && it in Binder.allDocuments(theirs) }
                     .filterValues { it.toByteArray(Charsets.UTF_8).size <= MAX_DOC_BYTES }
                 val mine = get(theirs.id)
@@ -401,7 +443,7 @@ class WritingStore @Inject constructor(@ApplicationContext context: Context) {
             }
             // Snapshots join what's here: one already here (by its id) is left as it is.
             for (s in saved) {
-                val pid = Binder.decode(s.project)?.id ?: continue
+                val pid = Binder.decode(s.project)?.id?.takeUnless { Locks.isLocked(Locks.Kind.PROJECT, it) } ?: continue
                 val p = get(pid) ?: continue
                 val docs = Binder.allDocuments(p)
                 for ((doc, list) in s.snaps) {

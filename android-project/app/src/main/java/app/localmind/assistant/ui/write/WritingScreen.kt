@@ -1,5 +1,10 @@
 package app.localmind.assistant.ui.write
 
+import app.localmind.assistant.ui.common.rememberUnlocker
+import app.localmind.assistant.ui.common.LockedCard
+import app.localmind.assistant.ui.common.LockStrip
+import app.localmind.assistant.ui.common.LockQuestion
+import app.localmind.assistant.data.files.Locks
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material.icons.outlined.FullscreenExit
@@ -51,7 +56,7 @@ import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.Fullscreen
-import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.AlertDialog
@@ -174,12 +179,15 @@ private fun ago(t: Long): String = if (t <= 0) "" else DateFormat.getDateTimeIns
 @Composable
 private fun ProjectList(projects: List<Project>, deleted: List<Project>, vm: WritingViewModel, onNew: () -> Unit) {
     var showDeleted by rememberSaveable { mutableStateOf(false) }
+    val locks by Locks.status.collectAsStateWithLifecycle()
+    val locked = locks.of(Locks.Kind.PROJECT)
+    val unlocker = rememberUnlocker()
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         Column(
             Modifier.widthIn(max = 900.dp).fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            if (projects.isEmpty()) {
+            if (projects.isEmpty() && locked.isEmpty()) {
                 SlothPanel {
                     Text("Somewhere for long writing", style = SlothType.Heading, color = P.Text)
                     Text(
@@ -190,6 +198,8 @@ private fun ProjectList(projects: List<Project>, deleted: List<Project>, vm: Wri
                 }
             }
             projects.forEach { p -> ProjectCard(p) { vm.openProject(p.id) } }
+            // (2.99) Opened with your fingerprint or PIN.
+            locked.forEach { i -> LockedCard(i, locks) { unlocker.unlock("Open a locked project") { vm.openLocked(i.id) } } }
             if (deleted.isNotEmpty()) {
                 Row(
                     Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(SlothShapes.Row).clickable(role = Role.Button) { showDeleted = !showDeleted },
@@ -228,7 +238,7 @@ private fun ProjectCard(p: Project, onOpen: () -> Unit) {
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(p.title, style = SlothType.Heading, color = P.Text, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (p.private) Icon(Icons.Outlined.Lock, contentDescription = "Private", tint = P.Faint, modifier = Modifier.size(16.dp))
+            if (p.private) Icon(Icons.Outlined.VisibilityOff, contentDescription = "Private", tint = P.Faint, modifier = Modifier.size(16.dp))
         }
         Text("${Binder.draftWords(p).grouped()} words", style = SlothType.Body, color = P.Muted)
         // (2.81) Jots from the bubble or Notes not opened yet.
@@ -344,6 +354,8 @@ private fun ProjectView(vm: WritingViewModel, p: Project, doc: OpenDoc?) {
                     )
                 }
             )
+            val locks by Locks.status.collectAsStateWithLifecycle()
+            if (locks.has(Locks.Kind.PROJECT, p.id)) LockStrip(onLockNow = vm::lockNow)
             if (wide) {
                 Row(Modifier.fillMaxSize()) {
                     // With no document open the binder always shows: it's the only way to one.
@@ -593,6 +605,9 @@ private fun TrashSheet(vm: WritingViewModel, p: Project, onDismiss: () -> Unit) 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 private fun SettingsSheet(vm: WritingViewModel, p: Project, doc: OpenDoc?, onDismiss: () -> Unit) {
+    val locks by Locks.status.collectAsStateWithLifecycle()
+    val locked = locks.has(Locks.Kind.PROJECT, p.id)
+    var locking by remember { mutableStateOf(false) }
     var renaming by rememberSaveable { mutableStateOf(false) }
     var deleting by rememberSaveable { mutableStateOf(false) }
     var whole by rememberSaveable { mutableStateOf(true) }
@@ -674,9 +689,14 @@ private fun SettingsSheet(vm: WritingViewModel, p: Project, doc: OpenDoc?, onDis
             }
             Text("In backups: always (encrypted when your backup has a password), snapshots too.", style = SlothType.Small, color = P.Faint)
 
+            // (2.99) Opens only with your fingerprint or PIN.
             SectionLabel("The project")
-            SlothButton("Rename the project") { renaming = true }
-            if (deleting) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                SlothButton("Rename the project") { renaming = true }
+                SlothButton(if (locked) "Remove the lock" else "Lock the project") { if (locked) { onDismiss(); vm.unlockProject() } else locking = true }
+            }
+            if (locked) Text("To delete it, remove its lock first.", style = SlothType.Small, color = P.Muted)
+            else if (deleting) {
                 Text("It's kept for ${Binder.TRASH_DAYS} days under Recently deleted, then it goes.", style = SlothType.Small, color = P.Warning)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     SlothButton("Delete the project") { deleting = false; onDismiss(); vm.deleteProject(p.id) }
@@ -686,6 +706,7 @@ private fun SettingsSheet(vm: WritingViewModel, p: Project, doc: OpenDoc?, onDis
         }
     }
     if (renaming) RenameDialog(p.title, onDone = { t -> renaming = false; if (t != null) vm.renameProject(t) })
+    if (locking) LockQuestion("project", onDismiss = { locking = false }, onLock = { onDismiss(); vm.lockProject() })
 }
 
 /** (2.80) The page's font (each shown in itself), the text's size, line spacing and column width. */

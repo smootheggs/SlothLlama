@@ -9,6 +9,9 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" tools:node="remove" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" tools:node="remove" />
 
+    <!-- (2.99) Your fingerprint or PIN, asked by Android itself, for the notes, chats and projects you lock. -->
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
+
     <!-- Voice input: recorded and transcribed on the device, asked for the first time you tap the mic. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
 

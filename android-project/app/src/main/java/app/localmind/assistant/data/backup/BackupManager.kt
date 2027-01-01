@@ -1,5 +1,6 @@
 package app.localmind.assistant.data.backup
 
+import app.localmind.assistant.data.files.Locks
 import app.localmind.assistant.data.files.yourPrefs
 import android.content.Context
 import android.net.Uri
@@ -72,7 +73,9 @@ data class BackupContents(
     /** (2.21) Handwritten notes' pages (files/ink), each file's bytes in Base64. */
     val ink: String? = null,
     /** (2.74) Writing's projects (files/writing): each binder and its documents' text. */
-    val writing: String? = null
+    val writing: String? = null,
+    /** (2.99) What you locked, still locked, with its key: only in a backup with a password (`Locks.backupText`). */
+    val locked: String? = null
 )
 
 /** Names of the models and Library files, which are too large to go into a backup. */
@@ -93,8 +96,20 @@ data class BackupSummary(
     /** After a restore: Library files the backup lists that aren't on this device. */
     val missingLibrary: List<String> = emptyList(),
     /** (2.97) After a backup: parts that couldn't be read, so aren't in it. */
-    val leftOut: List<String> = emptyList()
-)
+    val leftOut: List<String> = emptyList(),
+    /** (2.99) Locked items: in this backup (or brought back from it), and left out of it. */
+    val locked: Int = 0,
+    val lockedOut: Int = 0,
+    /** The backup holds locked items, and this device has to be sealed before they can come. */
+    val lockedWait: Boolean = false
+) {
+    val aboutLocked: String get() = when {
+        locked > 0 -> ", $locked locked"
+        lockedWait -> ", but not what's locked: seal this device, then restore it again"
+        lockedOut > 0 -> ", but not the $lockedOut you locked"
+        else -> ""
+    }
+}
 
 class WrongPasswordException : Exception("Wrong password, or the backup file is damaged.")
 class PasswordRequiredException : Exception("This backup is protected with a password.")
@@ -145,8 +160,8 @@ class BackupManager @Inject constructor(
         val contents = BackupContents(
             exportedAt = System.currentTimeMillis(),
             appVersion = BuildConfig.VERSION_NAME,
-            conversations = dao.getAllConversations(),
-            messages = dao.getAllMessages(),
+            conversations = dao.getAllConversations().filterNot { Locks.isLocked(Locks.Kind.CHAT, it.id) },
+            messages = dao.getAllMessages().filterNot { Locks.isLocked(Locks.Kind.CHAT, it.conversationId) },
             personas = dao.getCustomPersonas(),
             flashcards = dao.getAllVocabulary(),
             settings = readSettings(),
@@ -162,7 +177,8 @@ class BackupManager @Inject constructor(
             sports = part("Sports") { sports.backupText() },
             notes = part("notes") { notes.backupText() },
             ink = part("handwriting") { ink.backupText() },
-            writing = part("Writing") { writing.backupText() }
+            writing = part("Writing") { writing.backupText() },
+            locked = if (password.isNullOrEmpty()) null else part("what's locked") { Locks.backupText() }
         )
         check(!whole || left.isEmpty()) { "The backup would be without ${left.joinToString(", ")}, which couldn't be read." }
         val plain = json.encodeToString(BackupContents.serializer(), contents).toByteArray()
@@ -178,7 +194,8 @@ class BackupManager @Inject constructor(
         check(back != null && runCatching { gunzip(payloadOf(back, password)) }.getOrNull().contentEquals(plain)) {
             "The backup didn't read back as it was written. Check the folder's drive or card, then try again."
         }
-        contents.summary().copy(leftOut = left)
+        val locks = Locks.status.value.items.size
+        contents.summary().copy(leftOut = left, locked = if (contents.locked != null) locks else 0, lockedOut = if (contents.locked == null) locks else 0)
     }
 
     /** True if the backup at [uri] needs a password. */
@@ -200,8 +217,10 @@ class BackupManager @Inject constructor(
         require(contents.format <= FORMAT) { "This backup was made by a newer version of SlothLlama. Update the app first." }
 
         database.withTransaction {
-            contents.conversations.forEach { dao.upsertConversation(it) }
-            val conversationIds = contents.conversations.map { it.id }.toSet()
+            // (2.99) One that's locked here isn't brought back beside itself as a plain one.
+            val conversations = contents.conversations.filterNot { Locks.isLocked(Locks.Kind.CHAT, it.id) }
+            conversations.forEach { dao.upsertConversation(it) }
+            val conversationIds = conversations.map { it.id }.toSet()
             contents.messages.filter { it.conversationId in conversationIds }.forEach { dao.insertMessage(it) }
             contents.personas.filter { !it.isBuiltIn }.forEach { dao.upsertPersona(it) }
             contents.flashcards.forEach { dao.upsertVocabularyItem(it) }
@@ -222,8 +241,25 @@ class BackupManager @Inject constructor(
         contents.songs?.let { runCatching { songs.mergeBackup(it) } }
         contents.study?.let { runCatching { study.mergeBackup(it) } }
         contents.sports?.let { runCatching { sports.mergeBackup(it) } }
+        // (2.99) Last, so what's here already, plain, is known.
+        val mayLock = app.localmind.assistant.data.files.Sealed.status.value.everything
+        val lockedBack = contents.locked?.takeIf { mayLock }?.let { text ->
+            val chats = dao.getAllConversations().map { it.id }.toSet()
+            val own = notes.notes.value.map { it.id }.toSet()
+            runCatching {
+                Locks.restore(text) { i ->
+                    when (i.kind) {
+                        Locks.Kind.NOTE -> i.id in own
+                        Locks.Kind.CHAT -> i.id in chats
+                        Locks.Kind.PROJECT -> writing.get(i.id) != null
+                    }
+                }
+            }.onFailure { android.util.Log.e("BackupManager", "Locked items couldn't be brought back", it) }.getOrDefault(0)
+        } ?: 0
         val here = inventory()
         contents.summary().copy(
+            locked = lockedBack,
+            lockedWait = contents.locked != null && !mayLock,
             missingModels = contents.inventory.models - here.models.toSet(),
             missingLibrary = contents.inventory.library - here.library.toSet()
         )

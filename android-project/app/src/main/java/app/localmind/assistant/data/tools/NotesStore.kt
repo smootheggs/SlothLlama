@@ -1,5 +1,7 @@
 package app.localmind.assistant.data.tools
 
+import app.localmind.assistant.domain.notes.NoteLinks
+import app.localmind.assistant.data.files.Locks
 import app.localmind.assistant.data.files.yourPrefs
 import app.localmind.assistant.data.files.Durable
 import app.localmind.assistant.data.files.Sealed
@@ -42,8 +44,8 @@ class NotesStore @Inject constructor(@ApplicationContext context: Context) {
     /** (2.95.9) Whether the last write failed, so the file is behind what's shown. */
     @Volatile private var behind = false
 
-    private val _notes = MutableStateFlow(withLegacy(read()))
-    /** Newest first. */
+    private val _notes = MutableStateFlow(withLegacy(read()).filterNot { Locks.isLocked(Locks.Kind.NOTE, it.id) })
+    /** Newest first. (2.99) Locked notes aren't among them, so nothing that reads notes meets one; they're [Locks]' (see [get]). */
     val notes: StateFlow<List<Note>> = _notes.asStateFlow()
 
     private val _reading = MutableStateFlow(readPref(READING, NoteSource.serializer())?.let(NoteRules::cleanSource))
@@ -117,6 +119,8 @@ class NotesStore @Inject constructor(@ApplicationContext context: Context) {
     /** Saves an edited note (or a new one made elsewhere), marking when it changed. */
     fun save(note: Note) {
         val cleaned = NoteRules.clean(note.copy(updatedAt = System.currentTimeMillis()))
+        // (2.99) Written straight into its locked file, whether the lock is open or has just closed.
+        if (Locks.isLocked(Locks.Kind.NOTE, cleaned.id)) return putLocked(cleaned)
         change { list ->
             if (list.any { it.id == cleaned.id }) list.map { if (it.id == cleaned.id) NoteRules.sticky(cleaned, it) else it }
             else (listOf(cleaned) + list).sortedByDescending { it.createdAt }
@@ -131,17 +135,62 @@ class NotesStore @Inject constructor(@ApplicationContext context: Context) {
         get(id)?.let { save(it.copy(pinned = on)) }
     }
 
+    /** (2.99) A locked note too, while the lock is open. */
     fun get(id: String): Note? = _notes.value.firstOrNull { it.id == id }
+        ?: if (!Locks.isOpen || !Locks.isLocked(Locks.Kind.NOTE, id)) null
+        else runCatching { json.decodeFromString(Note.serializer(), Locks.readBody(Locks.Kind.NOTE, id)) }.getOrNull()
+
+    /**
+     * (2.99) Locks the note [id]: its words go into a locked file, its handwriting is locked where it is,
+     * and it leaves [notes], so it leaves your other devices too at the next sync.
+     */
+    fun lock(id: String) {
+        val n = _notes.value.firstOrNull { it.id == id } ?: return
+        putLocked(n)
+        n.ink.takeIf { it.isNotEmpty() }?.let { Locks.move("ink/$it.ink", lock = true) }
+        change { list -> list.filterNot { it.id == id } }
+        ensureSaved()
+    }
+
+    /** (2.99) Takes the lock off for good. Needs it open. The note is in its ordinary file before the locked one goes. */
+    fun unlock(id: String) {
+        val n = get(id) ?: throw Locks.LockedException()
+        change { list -> (list.filterNot { it.id == id } + n).sortedByDescending { it.createdAt } }
+        ensureSaved()
+        Locks.release(Locks.Kind.NOTE, id, listOfNotNull(n.ink.takeIf { it.isNotEmpty() }?.let { "ink/$it.ink" }))
+        Locks.body(Locks.Kind.NOTE, id).delete()
+    }
+
+    private fun putLocked(n: Note) {
+        Locks.writeBody(Locks.Kind.NOTE, n.id, json.encodeToString(Note.serializer(), n))
+        val title = NoteLinks.title(n).ifBlank { n.source?.label.orEmpty() }.ifBlank { if (n.handwritten) "Handwritten note" else "" }
+        Locks.put(Locks.Item(Locks.Kind.NOTE, n.id, title, n.createdAt, n.pinned,
+            listOfNotNull(Locks.bodyPath(Locks.Kind.NOTE, n.id), n.ink.takeIf { it.isNotEmpty() }?.let { "ink/$it.ink" })))
+    }
+
+    private fun dropLocked(id: String) {
+        Locks.drop(Locks.Kind.NOTE, id)
+        Locks.body(Locks.Kind.NOTE, id).delete()
+    }
+
+    /** Locked notes deleted here and not past Undo: put back, they're locked again. */
+    private val lockedGone = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
 
     /** Removes a note and hands it back, so Undo can put it back with [restore]. */
     fun remove(id: String): Note? {
         val gone = get(id) ?: return null
+        if (Locks.isLocked(Locks.Kind.NOTE, id)) {
+            lockedGone += id
+            dropLocked(id)
+            return gone
+        }
         change { list -> list.filterNot { it.id == id } }
         return gone
     }
 
     /** Puts a removed note back where it was. */
     fun restore(note: Note) {
+        if (lockedGone.remove(note.id)) return putLocked(note)
         change { list -> (list.filterNot { it.id == note.id } + note).sortedByDescending { it.createdAt } }
     }
 
@@ -168,7 +217,7 @@ class NotesStore @Inject constructor(@ApplicationContext context: Context) {
 
     /** Adds a backup's notes; the same note keeps whichever copy was changed last. */
     fun mergeBackup(text: String) {
-        val theirs = json.decodeFromString(LIST, text).map(NoteRules::clean)
+        val theirs = json.decodeFromString(LIST, text).map(NoteRules::clean).filterNot { Locks.isLocked(Locks.Kind.NOTE, it.id) }
         change { NoteRules.merge(it, theirs) }
     }
 
@@ -195,7 +244,8 @@ class NotesStore @Inject constructor(@ApplicationContext context: Context) {
     private fun synced(list: List<Note>, upserts: List<Note>, removals: Set<String>, seen: Map<String, Long?>): List<Note> {
         val byId = list.associateBy { it.id }
         fun untouched(id: String) = byId[id]?.updatedAt == seen[id]
-        val put = upserts.map(NoteRules::clean).filter { untouched(it.id) }.associateBy { it.id }
+        // (2.99) One locked here since isn't brought back as a plain one.
+        val put = upserts.map(NoteRules::clean).filter { untouched(it.id) && !Locks.isLocked(Locks.Kind.NOTE, it.id) }.associateBy { it.id }
         val gone = removals.filter(::untouched).toSet()
         val kept = list.filter { it.id !in gone }.map { old -> put[old.id]?.let { NoteRules.sticky(it, old) } ?: old }
         val added = put.values.filter { it.id !in byId }

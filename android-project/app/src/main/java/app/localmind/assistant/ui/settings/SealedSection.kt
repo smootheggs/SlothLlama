@@ -18,7 +18,9 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.localmind.assistant.data.backup.AutoBackupState
 import app.localmind.assistant.data.files.FileSealer
+import app.localmind.assistant.data.files.Locks
 import app.localmind.assistant.data.files.Sealed
+import app.localmind.assistant.ui.common.rememberUnlocker
 import app.localmind.assistant.ui.theme.SlothType
 import app.localmind.assistant.ui.theme.SlothPalette as P
 
@@ -35,6 +37,32 @@ internal fun SealedSection(vm: SettingsViewModel, auto: AutoBackupState, busy: S
         waiting = waiting.isNotEmpty(), problem = databases.values.firstNotNullOfOrNull { it.problem },
         onRestart = { app.localmind.assistant.SealLostActivity.startAgain(context) }
     )
+    val locks by Locks.status.collectAsStateWithLifecycle()
+    if (status.everything) LocksCard(locks, onHideTitles = vm::hideLockedTitles, onInBackups = vm::lockedInBackups)
+}
+
+/** (2.99) What you've locked, and the two choices about it. */
+@Composable
+internal fun LocksCard(locks: Locks.Status, onHideTitles: (Boolean) -> Unit, onInBackups: (Boolean) -> Unit) {
+    val unlocker = rememberUnlocker()
+    Column(Modifier.fillMaxWidth()) {
+        HorizontalDivider(color = P.Border)
+        Text(
+            when (val n = locks.items.size) { 0 -> "Nothing locked yet"; 1 -> "1 locked item"; else -> "$n locked items" },
+            color = P.Text, style = SlothType.Body, modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 12.dp)
+        )
+        Text(
+            "Lock a note or a chat from its ⋯ menu, a Write project under Export and settings. It opens with your fingerprint or PIN, and locks again a minute after you leave the app or the screen goes off.",
+            color = P.Muted, style = SlothType.Small, modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp)
+        )
+        ToggleRow("Hide locked titles too", "Lists say only that something is locked", locks.hideTitles, onHideTitles)
+        ToggleRow(
+            "Locked items in backups",
+            if (locks.inBackups) "Only in backups with a password. A copy of the lock's key is kept under this tablet's seal, so they also come back if the screen lock is taken off"
+            else "Only this tablet, with your finger or PIN, can open them. Take its screen lock off, reset it or lose it, and they're gone",
+            locks.inBackups
+        ) { on -> if (on && locks.ready) unlocker.unlock("Put locked items in backups") { onInBackups(true) } else onInBackups(on) }
+    }
 }
 
 @Composable

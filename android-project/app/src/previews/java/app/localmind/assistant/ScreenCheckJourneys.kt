@@ -11,10 +11,15 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
+import app.localmind.assistant.data.files.KeyWrapper
+import app.localmind.assistant.data.files.Locks
+import app.localmind.assistant.data.files.Sealed
+import app.localmind.assistant.data.tools.NotesStore
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -51,6 +56,7 @@ abstract class Journeys(private val device: String) {
 
     @After
     fun close() {
+        Locks.close()
         app?.close()
     }
 
@@ -92,6 +98,57 @@ abstract class Journeys(private val device: String) {
         com.github.takahirom.roborazzi.captureScreenRoboImage("build/outputs/roborazzi/screens/journeys/$device-$name.png")
     } catch (e: AssertionError) {
         println("Journeys: no picture of $name ($device)")
+    }
+
+    /** (2.99) A note locked from its menu, opened, put away with Lock now, and its lock taken off. Your finger is stood in for. */
+    @Test
+    fun aNoteIsLockedAndOpened() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        open("NOTES")
+        // The app's own store, as it was made when the app started.
+        val sync = (context as LocalMindApp).deviceSync.get()
+        (sync.javaClass.getDeclaredField("notes").apply { isAccessible = true }.get(sync) as NotesStore).run { add("Milk, eggs"); add("Passport number\nX1234567") }
+        settle()
+        Sealed.install(java.io.File(context.noBackupFilesDir, "walk-seal"), object : KeyWrapper {
+            override fun wrap(key: ByteArray) = key
+            override fun unwrap(wrapped: ByteArray) = wrapped
+            override fun inHardware() = true
+        }) {}
+        Sealed.turnOn(everything = true)
+        Locks.install(context.filesDir, java.io.File(context.noBackupFilesDir, "walk-locks"), FakeFinger(), android.os.SystemClock::elapsedRealtime)
+        fun finger() = Locks.finish(Locks.begin())
+        tap("Passport number\nX1234567")
+        menu()
+        tap("Lock this note")
+        sees("Lock this note?")
+        picture("lock-question")
+        finger()
+        tap("Lock")
+        settle()
+        assertEquals("nothing of it shows", 0, count("Passport number\nX1234567"))
+        sees("Passport number")
+        picture("lock-list")
+        finger(); settle()
+        tap("Passport number")
+        sees("Open. Locks a minute after you leave")
+        sees("Passport number\nX1234567")
+        picture("lock-open")
+        tap("Lock now")
+        settle()
+        assertEquals(0, count("Passport number\nX1234567"))
+        finger(); settle()
+        tap("Passport number")
+        menu()
+        tap("Remove the lock")
+        settle()
+        assertEquals(0, count("Open. Locks a minute after you leave"))
+        sees("Passport number\nX1234567")
+    }
+
+    /** The open note's own ⋯: on a wide page the list has one too, before it. */
+    private fun menu() {
+        compose.onAllNodes(said("More") and tappable).onLast().performSemanticsAction(SemanticsActions.OnClick)
+        settle()
     }
 
     /** The calculator's cards, worked out off the main thread, arrive. */

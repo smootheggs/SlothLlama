@@ -27,7 +27,10 @@ object Durable {
         try {
             FileOutputStream(tmp).use { file ->
                 val out = BufferedOutputStream(file)
-                if (sealing) out.write(Sealed.forDisk(ByteArrayOutputStream().also(write).toByteArray())) else write(out)
+                // (2.99) A locked item's file is locked as it's saved, open or not.
+                if (Locks.holds(target)) out.write(Locks.seal(ByteArrayOutputStream().also(write).toByteArray()))
+                else if (sealing) out.write(Sealed.forDisk(ByteArrayOutputStream().also(write).toByteArray()))
+                else write(out)
                 out.flush()
                 file.fd.sync()
             }

@@ -947,6 +947,15 @@ Each test starts the whole app, so these tests run with 3 GB and a fresh JVM for
   slip). Prices come from the Lobster (a Prices order, once or every day; ETFs need a free Tiingo
   key in the Lobster) or a prices file from Colab. "Ask about this" attaches a report to a chat,
   which explains it; the numbers are always worked out in code. Nothing connects to a broker.
+- (2.99) **Locks** (`data/files/Locks`, `LockBox`, `AuthKey`; `ui/common/LockParts`): a locked item is an entry in
+  `files/locked/index.json` (title, date, paths), and `Durable` locks any file under those paths as it's written. Each file has
+  its own AES-256-GCM key, wrapped for one RSA-3072 public key, so locking never needs a finger: an edit saved as
+  it closes, or an app killed half way, is put away by itself (`Locks.tidy`, `ChatLocks.putAway`). The private key is wrapped
+  by a Keystore key that needs a fingerprint or PIN for each use (`BiometricPrompt` with its cipher), and is in memory only while
+  open: `ProcessLifecycle` calls `left`/`back`, and the clock decides, since Android may freeze the timer. Notes and chats
+  become one file each (`files/locked/note`, `/chat`); a chat's rows come back to the database while it's open. Projects and
+  handwriting are locked where they are. Stores leave locked items out of their lists, so search, sync, look-ups and the
+  model never meet them. Tests: `LocksUnitTests`, `ScreenCheckLocks` (the real stores), and a walk in `ScreenCheckJourneys`.
 - (2.98) **Sealed databases and settings**: Room and `LibraryDb` open through `SealedDb.Factory`, which finds out what
   the file is (or changes it, when `Sealed.everything` says otherwise) at the first open, off the main thread:
   `sqlcipher_export` into `<name>.sealing`, layout and rows compared, reopened and checked, then renamed over the

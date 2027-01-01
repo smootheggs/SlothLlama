@@ -20,7 +20,11 @@ import app.localmind.assistant.data.bench.BenchDevice
 import app.localmind.assistant.data.models.LocalModel
 import app.localmind.assistant.data.models.ModelFormat
 import app.localmind.assistant.data.files.FileSealer
+import app.localmind.assistant.data.files.Locks
 import app.localmind.assistant.data.files.Sealed
+import app.localmind.assistant.ui.common.LockStrip
+import app.localmind.assistant.ui.common.LockedCard
+import app.localmind.assistant.ui.settings.LocksCard
 import app.localmind.assistant.ui.settings.SealedCard
 import app.localmind.assistant.domain.bench.BenchRun
 import app.localmind.assistant.domain.edition.MarketTile
@@ -85,6 +89,21 @@ abstract class DevicePreviews(private val device: String) {
             SealedCard(on, FileSealer.Progress(), true, null, {}, {})
             SealedCard(on.copy(settled = false, everything = true), FileSealer.Progress(true, 312, 940), true, null, {}, {}, waiting = true)
             SealedCard(on.copy(everything = true), FileSealer.Progress(), true, null, {}, {})
+        }
+    }
+
+    /** (2.99) Settings' part about locks, a list with locked items closed and open, and the strip over an open one. */
+    @Test
+    fun locks() = shoot("locks") {
+        val item = Locks.Item(Locks.Kind.NOTE, "a", "Passport and visa numbers", 1_798_000_000_000)
+        val closed = Locks.Status(items = listOf(item), ready = true)
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            LocksCard(closed, {}, {})
+            LocksCard(closed.copy(items = emptyList(), hideTitles = true, inBackups = false), {}, {})
+            LockStrip(onLockNow = {})
+            LockedCard(item, closed) {}
+            LockedCard(item, closed.copy(hideTitles = true)) {}
+            LockedCard(item, closed.copy(open = true), selected = true) {}
         }
     }
 
