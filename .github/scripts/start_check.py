@@ -15,7 +15,7 @@ kind, everything sealed), stops it, and starts it cold, again and again. It has 
 
 Only the standard library and the Android SDK's own tools. It never sees the signing key.
 """
-import os, re, subprocess, sys, tempfile, time, zipfile
+import os, re, shutil, subprocess, sys, tempfile, time, zipfile
 from pathlib import Path
 
 PACKAGE, TRIAL = "app.localmind.assistant", "app.localmind.assistant.trial"
@@ -224,9 +224,23 @@ def check(device, folder):
     return None
 
 
+def why(log_path, since):
+    """What the emulator itself said, for the job's own log: its errors, or else its last lines."""
+    with open(log_path, "rb") as f:
+        f.seek(since)
+        lines = [l.rstrip()[:300] for l in f.read().decode("utf-8", "replace").splitlines() if l.strip()]
+    wrong = [l for l in lines if re.search(r"ERROR|FATAL|PANIC", l)]
+    free = shutil.disk_usage(tempfile.gettempdir()).free // 2**20
+    return "\n".join(["The emulator said:", *(f"  {l}" for l in (wrong or lines)[-15:]), f"  ({free:,} MB of disk free)"])
+
+
 def run(folder, log_path):
-    with open(log_path, "ab") as log:
+    # avdmanager and the emulator look for the device in different places when XDG_CONFIG_HOME is set, as on GitHub's
+    # machines: the emulator stopped at once, not finding it. Both take this one.
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as avds, open(log_path, "ab") as log:
+        os.environ["ANDROID_AVD_HOME"] = avds
         for attempt in (1, 2):
+            since = os.path.getsize(log_path)
             device = Device(log)
             print(f"Starting Android 16 ({'with' if device.fast else 'without'} the machine's help)", flush=True)
             try:
@@ -243,6 +257,7 @@ def run(folder, log_path):
                 return 0
             except NoEmulator as e:
                 print(f"::warning::Try {attempt} of 2: {e}")
+                print(why(log_path, since))
             finally:
                 device.stop()
             time.sleep(5)

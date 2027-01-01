@@ -18,6 +18,8 @@ One memory, part two: the **Today page**, beside Home on the rail. What's waitin
 - Two devices that both wrote in the same day's note now make one note of it, with everything from both lists, rather than a note and a copy.
   Put this version on both tablets: an older one still keeps a copy.
 - A locked note is never read for this: today's says it's locked, and an earlier one keeps its items.
+- The start check couldn't find its own emulator on GitHub's machines, so it stopped before trying the app. It now keeps it in a folder both of
+  Android's tools look in, and when the emulator does stop, the job's log says why.
 - **Fixed: a note left open could undo a change from your other device.** Closing it saved what was on screen even when you hadn't typed anything,
   over the newer words a sync had brought. It's now saved only when you've changed it, and shows the newer words as they arrive.
 
