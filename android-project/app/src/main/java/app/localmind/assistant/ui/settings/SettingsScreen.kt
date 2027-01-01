@@ -253,6 +253,10 @@ fun SettingsScreen(
                         checked = openToHome,
                         onCheckedChange = vm::setOpenToHome
                     )
+                    if (remember { GameMode.onThisDevice() }) {
+                        HorizontalDivider(color = P.Border)
+                        GameModeRow()
+                    }
                 }
 
                 HomeSettingsSection()

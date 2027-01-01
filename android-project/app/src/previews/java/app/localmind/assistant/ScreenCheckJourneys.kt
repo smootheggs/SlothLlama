@@ -239,6 +239,21 @@ abstract class Journeys(private val device: String) {
         sees("Know")
     }
 
+    /** (3.0.3) On a Lenovo, Settings says where the tablet's own games list is; elsewhere there's nothing to say. */
+    @Test
+    fun gameModeIsSaidOnLenovosOnly() {
+        assertEquals("productivity, so nothing takes it for a game", android.content.pm.ApplicationInfo.CATEGORY_PRODUCTIVITY, ApplicationProvider.getApplicationContext<LocalMindApp>().applicationInfo.category)
+        open("SETTINGS")
+        if (count("Look & layout") > 0) tap("Look & layout")
+        assertEquals(0, count("Stop game mode opening"))
+        close()
+        org.robolectric.shadows.ShadowBuild.setManufacturer("LENOVO")
+        open("SETTINGS")
+        if (count("Look & layout") > 0) tap("Look & layout")
+        sees("Stop game mode opening")
+        picture("settings-game-mode")
+    }
+
     /** The open note's own ⋯: on a wide page the list has one too, before it. */
     private fun menu() {
         compose.onAllNodes(said("More") and tappable).onLast().performSemanticsAction(SemanticsActions.OnClick)

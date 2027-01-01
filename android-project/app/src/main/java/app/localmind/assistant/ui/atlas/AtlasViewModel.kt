@@ -169,6 +169,12 @@ class AtlasViewModel @Inject constructor(
     /** Why the map couldn't open, if it couldn't: shown instead of waiting forever. */
     val failed: StateFlow<String?> = _failed.asStateFlow()
 
+    // (3.0.3) Above init, as everything it uses must be: with the map still in memory from before, it runs straight
+    // through before what's declared below it exists, and the app stopped as it was opened again.
+    private val _relief = MutableStateFlow<ImageBitmap?>(null)
+    /** The shaded relief, once it's read (only when it's switched on). */
+    val relief: StateFlow<ImageBitmap?> = _relief.asStateFlow()
+
     init {
         viewModelScope.launch {
             val w = runCatching { repo.world() }
@@ -195,10 +201,6 @@ class AtlasViewModel @Inject constructor(
         repo.setRelief(on)
         if (on) loadRelief()
     }
-
-    private val _relief = MutableStateFlow<ImageBitmap?>(null)
-    /** The shaded relief, once it's read (only when it's switched on). */
-    val relief: StateFlow<ImageBitmap?> = _relief.asStateFlow()
 
     private fun loadRelief() {
         if (_relief.value != null) return

@@ -384,6 +384,8 @@ class NotesViewModel @Inject constructor(
         saved[OPEN] = null
     }
 
+    private val pictures = LruCache<String, ImageBitmap>(24)
+
     init {
         viewModelScope.launch {
             Locks.status.map { it.open }.distinctUntilChanged().collect { open ->
@@ -438,8 +440,6 @@ class NotesViewModel @Inject constructor(
         picture?.let { pictures.put(key, it) }
         return picture
     }
-
-    private val pictures = LruCache<String, ImageBitmap>(24)
 
     // --- (2.73) a handwritten note to another device, as one file ---
 

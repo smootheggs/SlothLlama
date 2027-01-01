@@ -27,8 +27,8 @@ android {
         applicationId = "app.localmind.assistant"
         minSdk = 33 // required by the llama.cpp module
         targetSdk = 36
-        versionCode = 271
-        versionName = "3.0.2"
+        versionCode = 272
+        versionName = "3.0.3"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -41,6 +41,9 @@ android {
             abiFilters += listOf("arm64-v8a")
         }
     }
+
+    // (3.0.3) The start check's own app (src/androidTest) fills the release build itself, not a debug one.
+    if (providers.gradleProperty("onDevice").isPresent) testBuildType = "release"
 
     room {
         schemaDirectory("$projectDir/schemas")

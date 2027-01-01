@@ -4,6 +4,18 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 3.0.3 — 2027-01-01
+
+Nothing ships again without being opened on a real Android first.
+- **Game mode on the Legion tablets**: the app never said what kind of app it is, which leaves a tablet that looks for games
+  to guess. It now says it's for productivity. Lenovo also keeps a games list of its own, which no app can read or change, so on a
+  Lenovo tablet Settings → Look & layout → **Stop game mode opening** says where its switch is and opens the tablet's Settings.
+- **The start check**: every build is installed on an emulated Android 16, filled with notes, chats, a document, projects and
+  locked things, sealed, and started cold three times (the trial twice). A release waits for it. Run on 3.0.0, it finds that
+  version's crash at the second start; no earlier check could.
+- Opening the app again while it was still in memory could, rarely, stop it: the Atlas read its map before the page was fully set up. Fixed, and
+  the same order put right in Notes.
+
 ## SlothLlama 3.0.2 — 2027-01-01
 
 Chats can look in your writing, and don't get to pretend they did.

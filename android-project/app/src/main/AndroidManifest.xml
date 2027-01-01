@@ -48,8 +48,11 @@
         <package android:name="app.slothlobster.debug" />
     </queries>
 
+    <!-- (3.0.3) appCategory: unsaid, a device that looks for games (Lenovo's Legion tablets) has to guess what
+         this is, and may open its game panel and performance mode over the app. -->
     <application
         android:name=".LocalMindApp"
+        android:appCategory="productivity"
         android:allowBackup="false"
         android:fullBackupContent="false"
         android:dataExtractionRules="@xml/data_extraction_rules"

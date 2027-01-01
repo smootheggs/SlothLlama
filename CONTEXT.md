@@ -46,6 +46,8 @@ Details live elsewhere: `android-project/README.md` (what each part does), `docs
   `useConstraints` stays on; a database change needs its Migration in `LocalMindDatabase.MIGRATIONS` and its schema file;
   (Llama 3.0) **Recall**: what Ask my tablet finds. A new kind of thing to ask about is a `Thing` in `RecallIndex.things`, with a stamp, its
   `outside` mark, and a `RecallRef` that opens it; locked and private things never become one;
+  (Llama 3.0.3) **The start check**: the built app, on a real Android, filled and sealed, started cold (avoid: "screen check", which opens every
+  page on a stand-in). A property that an `init` block uses, in a coroutine too, is declared above it: what's already in memory lets it run at once;
   (Llama 3.0.2) **Kept**: what the user has on the tablet, as a chat searches it (`KeptSearch`). A lookup that finds nothing says so to the model
   in a result; an empty hand-back is read as leave to make something up;
   (Llama 2.99.1) **Shrunk**: R8's build (the trial, for now). Anything found by name needs a keep rule; run `shrunk_check.py` after

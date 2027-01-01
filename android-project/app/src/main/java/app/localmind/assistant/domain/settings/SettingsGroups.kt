@@ -17,7 +17,7 @@ object SettingsGroups {
     }
 
     private val SECTIONS: Map<String, Pair<Group, List<String>>> = mapOf(
-        "Appearance" to (Group.LOOK to listOf("theme", "dark", "light", "white", "oled", "black", "full screen", "compact rail", "rail", "touches")),
+        "Appearance" to (Group.LOOK to listOf("theme", "dark", "light", "white", "oled", "black", "full screen", "compact rail", "rail", "touches", "game mode", "game assistant", "legion", "performance mode")),
         "Home" to (Group.LOOK to listOf("home", "favourites", "pinned", "places", "fifth", "bar", "word of the day", "idiom", "almanac")),
         "Chinese" to (Group.LOOK to listOf("chinese", "simplified", "traditional", "pinyin", "jyutping", "character size")),
         "Assistant" to (Group.MODELS to listOf("assistant", "tools", "look things up", "calendar", "suggestions", "starters", "web")),

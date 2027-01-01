@@ -961,6 +961,12 @@ Each test starts the whole app, so these tests run with 3 GB and a fresh JVM for
   answer comes from `Recall.INSTRUCTION` and those passages with no tools, and `CitedLines` checks it. `watch` takes
   out what's locked or deleted as it happens. `PageMatch` finds a passage's page. Tests: `RecallUnitTests`,
   `ScreenCheckRecall` (the real stores), and a walk.
+- (3.0.3) **The start check** (`.github/scripts/start_check.py`, the workflow's `start` job): the release APK on an emulated Android 16, as on a
+  tablet in use. `prepare` remakes the APK for the emulator's processor (libraries from the AARs in Gradle's cache, the public debug key;
+  llama.cpp isn't in it, so no model loads) and `run` fills it with `src/androidTest/SeedDevice` (inside the release build: `-PonDevice` makes that the
+  tested type), then starts it cold three times, looking for its process, a crash, and the words on Home. It works without KVM too, some
+  thirty times slower (`gradle :app:assembleReleaseAndroidTest -PonDevice`, then the two commands). Something new that start-up opens belongs in `SeedDevice`.
+- (3.0.3) **Game mode**: `android:appCategory="productivity"`, and `GameModeRow` on Lenovo devices. Their games list has no API.
 - (3.0.2) **A chat looks in what you keep** through `KeptSearch`, which asks `RecallIndex` and leaves out the model's own replies, your chats
   (unless it's those you ask about) and the open chat. `ToolRouter` knows a question about your own things (`ToolRequest.Kept`; one that only
   points back takes the question before it) and `ToolRunner` looks before the model answers; the in-reply `library` lookup, and `notes` when no

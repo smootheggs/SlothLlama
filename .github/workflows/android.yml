@@ -20,10 +20,10 @@ on:
     inputs:
       # (2.27) The way out if the screen check itself is ever wrong: run the workflow by hand from
       # the Actions tab with this ticked, and a signed build is released even if a page failed.
-      # (2.95.3) Lint too: it blocks a release now, and a lint upgrade could misfire as the screen
+      # (3.0.3) The start check too. (2.95.3) Lint too: it blocks a release now, and a lint upgrade could misfire as the screen
       # check once did. The unit tests have no way round: fix them, or put back what broke them.
       release_without_screen_check:
-        description: "Release even if the screen check or lint fails"
+        description: "Release even if the screen check, the start check or lint fails"
         type: boolean
         default: false
       # (2.38) Also build llama.cpp's Vulkan backend, to try it on a Mali GPU (the Tab S11 Ultra).
@@ -240,6 +240,29 @@ jobs:
           name: slothllama-trial-unsigned-apk
           path: ${{ runner.temp }}/out/SlothLlama-trial.apk
           if-no-files-found: error
+
+      # (3.0.3) Copies of both for the start check's emulator: its processor's libraries in place of the
+      # tablet's, signed with the public debug key, so they install on no tablet. Made here because this
+      # job has the compiled app and the libraries; the APK above is already uploaded.
+      - name: Make the start check's copies
+        working-directory: android-project
+        run: |
+          set +e
+          bash "$GITHUB_WORKSPACE/.github/scripts/gradle-check.sh" "$RUNNER_TEMP/seed.log" -- :app:assembleReleaseAndroidTest -PonDevice --stacktrace
+          code=$?
+          set -e
+          [ "$code" -eq 2 ] && echo "::error::Couldn't download what the start check needs (not a fault in the code)"
+          [ "$code" -eq 0 ] || exit 1
+          python3 -I "$GITHUB_WORKSPACE/.github/scripts/start_check.py" prepare "$RUNNER_TEMP/out/SlothLlama.apk" \
+            "$(find app/build/outputs/apk/androidTest -name '*.apk' | head -1)" "$RUNNER_TEMP/start-check" "$RUNNER_TEMP/out/SlothLlama-trial.apk"
+
+      - name: Upload the start check's copies
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: start-check-not-for-installing
+          path: ${{ runner.temp }}/start-check/*.apk
+          if-no-files-found: error
+          retention-days: 2
 
   # Unit tests for the parts that run without a tablet: the offline tools' pattern matching, the
   # message blocks, library search words and the Lobster mailbox encryption. Runs beside the
@@ -576,6 +599,61 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
+  # (3.0.3) The start check: the finished APK on a real Android 16 (an emulator), filled as on a tablet in
+  # use and sealed, then started cold three times; the trial twice. Every other check runs on a
+  # stand-in for Android and seals its own data first, which is how 2.98.0 to 3.0.0 went out stopping at
+  # every start after the first once all was sealed. A release waits for this one. It holds no secrets.
+  start:
+    needs: [build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Get the checker and the public debug key
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+          sparse-checkout-cone-mode: false
+
+      - name: Get the start check's copies
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: start-check-not-for-installing
+          path: start-check
+
+      - name: Let the emulator use the machine's virtualisation
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules > /dev/null
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm || true
+          for _ in 1 2 3 4 5; do [ -w /dev/kvm ] && break; sleep 1; done
+
+      - name: Start it
+        run: |
+          SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/android-sdk}}"
+          export ANDROID_HOME="$SDK"
+          set +e
+          python3 -I .github/scripts/start_check.py run start-check --log "$RUNNER_TEMP/start-check.log"
+          code=$?
+          set -e
+          case "$code" in
+            0) echo "### ✅ Start check: with everything sealed, it opens every time on a real Android" >> "$GITHUB_STEP_SUMMARY" ;;
+            2)
+              echo "### ⚠️ Start check didn't run: the emulator couldn't be used, twice. Not the app's fault: run the failed jobs again." >> "$GITHUB_STEP_SUMMARY"
+              exit 1 ;;
+            *)
+              echo "### ❌ Start check: the app doesn't open on a real Android (the release waits; see this job's log)" >> "$GITHUB_STEP_SUMMARY"
+              exit 1 ;;
+          esac
+
+      - name: Upload the emulator's log
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: start-check-log
+          path: ${{ runner.temp }}/start-check.log
+          if-no-files-found: ignore
+          retention-days: 14
+
   # (2.43) Signs the build, in the protected "release" environment: the only job that can read the
   # signing key, and one that waits for your approval (Settings → Environments → release →
   # Required reviewers). It runs no build tools and none of the repository's code: it downloads
@@ -585,11 +663,11 @@ jobs:
   # (2.95.3) The tests must pass: listing them in needs wasn't enough, since always() runs this job
   # whatever they did, and only the build and the screen check were looked at.
   sign:
-    needs: [build, screens, tests, lint]
+    needs: [build, screens, tests, lint, start]
     if: >-
       always() && needs.build.result == 'success' && needs.tests.result == 'success' &&
       github.ref == 'refs/heads/sloth-terminal' &&
-      ((needs.screens.result == 'success' && needs.lint.result == 'success') || (github.event_name == 'workflow_dispatch' && inputs.release_without_screen_check))
+      ((needs.screens.result == 'success' && needs.lint.result == 'success' && needs.start.result == 'success') || (github.event_name == 'workflow_dispatch' && inputs.release_without_screen_check))
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment: release
