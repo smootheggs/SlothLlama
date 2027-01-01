@@ -13,6 +13,7 @@ import app.localmind.assistant.data.local.LocalMindDao
 import app.localmind.assistant.data.local.MessageEntity
 import app.localmind.assistant.data.tools.NotesStore
 import app.localmind.assistant.data.write.WritingStore
+import app.localmind.assistant.domain.notes.CheckItem
 import app.localmind.assistant.domain.recall.RecallPlace
 import app.localmind.assistant.domain.write.Binder
 import app.localmind.assistant.domain.write.Shape
@@ -63,6 +64,7 @@ class SeedDevice {
         assertTrue(Sealed.status.value.toString(), Sealed.status.value.settled)
 
         val passport = notes.add("Passport zanzibar\n- [ ] renew #travel"); notes.add("Milk and eggs")
+        notes.changeDay(java.time.LocalDate.now().minusDays(1)) { it.copy(checklist = listOf(CheckItem("Left from yesterday"), CheckItem("Done yesterday", true))) }
         HomePrefs(app).update { it.copy(name = "Sam", pinned = PINS) }
         val now = System.currentTimeMillis()
         repeat(6) { i ->

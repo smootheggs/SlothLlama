@@ -53,6 +53,9 @@ The rules the Home, Personas, Lobster, SlothDesk and SlothBooks pages follow. Ke
 - (2.87) **A page's room** (`room()`) is its width with the *window's* height, so the keyboard never
   turns two panes into one. (3.0.2) On a tablet the rail stays on every page, held either way; only full
   screen puts it away. `RailAside` is for a phone on its side with the keyboard up.
+- (3.0.4) **Today's tiles** each have one shape: the name and where it's from on top, a line or two, and at the foot what a tap does, in the
+  accent colour ("Open at p. 12"). The whole tile is the button; only the note's tile has parts of its own. An empty tile says so in
+  quiet words and still leads somewhere. Sideways the page fills the height, the note beside a two by two; upright the note is across the top; a phone stacks them.
 - (3.0.2) **A reply that says it read your things when nothing was read** has a line under it saying so, in the
   warning colour, with the way to look properly. What was looked up is shown by the app, never on the model's word.
 - (2.87) **A reading page's bar** steps aside as you read on (`QuietBar`); four icons in it at most,

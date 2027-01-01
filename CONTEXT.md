@@ -46,6 +46,9 @@ Details live elsewhere: `android-project/README.md` (what each part does), `docs
   `useConstraints` stays on; a database change needs its Migration in `LocalMindDatabase.MIGRATIONS` and its schema file;
   (Llama 3.0) **Recall**: what Ask my tablet finds. A new kind of thing to ask about is a `Thing` in `RecallIndex.things`, with a stamp, its
   `outside` mark, and a `RecallRef` that opens it; locked and private things never become one;
+  (Llama 3.0.4) **Today**: the page beside Home. **Today's note** (or a day's note): the one note whose id is its day, called by its date (avoid: "daily
+  note", "journal"). Items **move** to it from earlier days: never copied, never ticked for the user, never out of or into a locked note. A store
+  change made behind an open editor must reach it: a page that edits a copy saves only when the user changed something;
   (Llama 3.0.3) **The start check**: the built app, on a real Android, filled and sealed, started cold (avoid: "screen check", which opens every
   page on a stand-in). A property that an `init` block uses, in a coroutine too, is declared above it: what's already in memory lets it run at once;
   (Llama 3.0.2) **Kept**: what the user has on the tablet, as a chat searches it (`KeptSearch`). A lookup that finds nothing says so to the model
@@ -218,7 +221,7 @@ Details live elsewhere: `android-project/README.md` (what each part does), `docs
 
 ## Home
 
-(1.74, written down as it is in 2.82.) **Home** is the first of the four places (Home, Chats,
+(1.74, written down as it is in 2.82; 3.0.4 put Today beside Home on the rail.) **Home** is the first of the four places (Home, Chats,
 Learn, Know). Its parts: the date and almanac, the **hello** with its **status line** (calm
 things such as "backup saved Wed", a red dot when the backup failed), **New chat** ("Ask
 anything", the writing box) beside your last few chats (**Continue**), **Today**, the day's

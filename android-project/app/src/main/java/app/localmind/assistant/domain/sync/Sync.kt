@@ -162,7 +162,8 @@ object SyncRules {
     /**
      * Merges a peer's [remote] set of one kind into the [local] items and deletions. [lastRemote]
      * and [lastResult] are what [PeerMemory] holds for this kind (null the first time). With
-     * [keepCopies], an item changed on both sides keeps the loser as a copy.
+     * [keepCopies], an item changed on both sides keeps the loser as a copy. (3.0.4) Unless [together]
+     * makes one of the two (the later one first): then that's kept, and nothing is left over.
      */
     fun mergeKind(
         local: List<SyncRec>,
@@ -171,7 +172,8 @@ object SyncRules {
         lastRemote: Map<String, String>?,
         lastResult: Map<String, String>?,
         keepCopies: Boolean,
-        now: Long
+        now: Long,
+        together: (SyncRec, SyncRec) -> SyncRec? = { _, _ -> null }
     ): KindMerge {
         val out = LinkedHashMap<String, SyncRec>()
         local.forEach { out[it.id] = it }
@@ -198,8 +200,9 @@ object SyncRules {
                         val remoteWins = r.at > l.at || (r.at == l.at && hr > hl!!)
                         val winner = if (remoteWins) r else l
                         val loser = if (remoteWins) l else r
-                        out[id] = winner
-                        if (keepCopies) {
+                        val one = together(winner, loser)
+                        out[id] = one ?: winner
+                        if (keepCopies && one == null) {
                             val copyId = copyId(id, hash(loser.body))
                             if (copyId !in out && copyId !in tombs) copies += copyId to loser
                         }

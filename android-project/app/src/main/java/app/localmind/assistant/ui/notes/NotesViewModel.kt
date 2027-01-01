@@ -17,6 +17,7 @@ import app.localmind.assistant.data.tools.NotesStore
 import app.localmind.assistant.data.voice.AudioFileDecoder
 import app.localmind.assistant.data.voice.VoiceTranscriber
 import app.localmind.assistant.domain.bubble.BubbleOutcome
+import app.localmind.assistant.domain.notes.DayNotes
 import app.localmind.assistant.domain.notes.Note
 import app.localmind.assistant.domain.notes.NoteFilter
 import app.localmind.assistant.domain.notes.NoteLinks
@@ -51,6 +52,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.text.DateFormat
 import java.text.SimpleDateFormat
+import java.time.LocalDate
 import java.util.Date
 import java.util.Locale
 import java.util.UUID
@@ -379,9 +381,25 @@ class NotesViewModel @Inject constructor(
 
     private fun letGo() {
         pendingSave?.cancel()
+        pendingSave = null
         openedTitle = ""
         _editing.value = null
         saved[OPEN] = null
+    }
+
+    /** (3.0.4) The open note's id once it has been in the store: then, gone from there means removed somewhere else. */
+    private var keptId: String? = null
+
+    /** (3.0.4) The open note as the store has it now, if it changed there while you weren't typing in it. */
+    private fun refreshOpen() {
+        val n = _editing.value ?: return
+        if (pendingSave != null || Locks.isLocked(Locks.Kind.NOTE, n.id)) return
+        val now = store.get(n.id)
+        when {
+            now == null -> if (keptId == n.id) letGo()
+            now.updatedAt != n.updatedAt -> _editing.value = now
+        }
+        if (now != null) keptId = now.id
     }
 
     private val pictures = LruCache<String, ImageBitmap>(24)
@@ -393,14 +411,27 @@ class NotesViewModel @Inject constructor(
                 if (!open && n != null && Locks.isLocked(Locks.Kind.NOTE, n.id)) { flush(); letGo(); pictures.evictAll() }
             }
         }
+        viewModelScope.launch { store.notes.collect { refreshOpen() } }
     }
 
     fun open(id: String) {
         if (_editing.value?.id == id) return
         close()
         _editing.value = store.get(id)
+        keptId = _editing.value?.id
         saved[OPEN] = id
         openedTitle = _editing.value?.let(NoteLinks::title).orEmpty()
+    }
+
+    /** (3.0.4) [day]'s note in the editor, or a blank one for it, kept once it has words. */
+    fun openDay(day: LocalDate) {
+        val id = DayNotes.id(day)
+        if (store.get(id) != null) return open(id)
+        close()
+        // Locked, and the lock is closed: its card in the list opens it, with your finger.
+        if (Locks.isLocked(Locks.Kind.NOTE, id)) return
+        _editing.value = DayNotes.blank(day, System.currentTimeMillis())
+        saved[OPEN] = id
     }
 
     /** A blank note in the editor, in the notebook you're looking at when it's a book's. */
@@ -527,14 +558,29 @@ class NotesViewModel @Inject constructor(
         }
     }
 
-    /** Saves the open note now: an empty one is dropped (and, if it was saved before, removed). */
+    /**
+     * Saves the open note now: an empty one is dropped (and, if it was saved before, removed). (3.0.4) Only when
+     * you've changed it: an open note left alone is never written over what another device, or Today, did to it.
+     */
     fun flush() {
+        if (pendingSave == null) return
         pendingSave?.cancel()
-        pendingSave = null
+        try {
+            save()
+        } finally {
+            // After the save, so what the save itself changes isn't taken for someone else's change.
+            pendingSave = null
+        }
+    }
+
+    private fun save() {
         val n = _editing.value ?: return
         val stored = store.get(n.id)
         when {
-            n.isEmpty -> if (stored != null) store.remove(n.id)
+            n.isEmpty -> if (stored != null) {
+                keptId = null
+                store.remove(n.id)
+            }
             // (2.93) Started from a link and nothing written past its title yet.
             stored == null && stub?.let { it.first == n.id && it.second.trim() == n.text.trim() && n.checklist.isEmpty() && n.quote.isBlank() } == true -> Unit
             // (2.21) A handwritten note nothing has been written on yet isn't kept.
@@ -568,6 +614,7 @@ class NotesViewModel @Inject constructor(
     private fun remove(n: Note) {
         if (_editing.value?.id == n.id) {
             pendingSave?.cancel()
+            pendingSave = null
             _editing.value = null
             saved[OPEN] = null
         }

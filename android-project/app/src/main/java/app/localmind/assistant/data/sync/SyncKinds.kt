@@ -32,6 +32,8 @@ internal interface SyncKind {
     suspend fun apply(upserts: List<SyncRec>, removals: Set<String>)
     /** The losing version of an item changed on two devices, kept under [id] (kinds that keep copies). */
     fun copy(id: String, loser: SyncRec): SyncRec? = null
+    /** (3.0.4) An item changed on two devices made into one, the later change first; null to choose between them. */
+    fun together(winner: SyncRec, loser: SyncRec): SyncRec? = null
 }
 
 private val json = Json { ignoreUnknownKeys = true; encodeDefaults = false }

@@ -117,6 +117,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.localmind.assistant.domain.bubble.BubbleRules
 import app.localmind.assistant.domain.notes.CheckItem
+import app.localmind.assistant.domain.notes.DayNotes
 import app.localmind.assistant.domain.notes.Note
 import app.localmind.assistant.domain.notes.NoteFilter
 import app.localmind.assistant.domain.notes.NoteRules
@@ -146,6 +147,7 @@ import kotlinx.coroutines.launch
 import app.localmind.assistant.ui.ink.MenuRow
 import app.localmind.assistant.ui.ink.NotepadScreen
 import app.localmind.assistant.ui.ink.NotepadViewModel
+import java.time.LocalDate
 
 /**
  * (1.81) Notes: notebooks (one per book, then Web, Chats, Photos and Loose), filters and search
@@ -512,6 +514,7 @@ internal fun NoteCard(
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
+        DayNotes.dayOf(n.id)?.let { Text(DayNotes.title(it), color = P.Text, style = SlothType.Section, maxLines = 1, overflow = TextOverflow.Ellipsis) }
         if (n.handwritten) HandwritingPreview(n, picture, pictureKey)
         if (n.quote.isNotBlank()) QuoteText(n.quote, maxLines = 2)
         if (n.text.isNotBlank()) {
@@ -720,7 +723,8 @@ private fun NoteEditor(note: Note, wide: Boolean, viewModel: NotesViewModel, onR
                 else Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back to notes", tint = P.Text)
             }
             Text(
-                note.source?.label?.takeIf { it.isNotBlank() } ?: "Note",
+                // (3.0.4) A day's note is called by its date.
+                DayNotes.dayOf(note.id)?.let(DayNotes::title) ?: note.source?.label?.takeIf { it.isNotBlank() } ?: "Note",
                 color = P.Muted, style = SlothType.Body, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f).semantics { heading() }
             )
@@ -800,7 +804,7 @@ private fun NoteEditor(note: Note, wide: Boolean, viewModel: NotesViewModel, onR
                     style = SlothType.Body.copy(lineHeight = SlothType.Heading.lineHeight),
                     modifier = Modifier.focusRequester(thoughtFocus)
                 )
-                Checklist(note.checklist) { items -> viewModel.edit { it.copy(checklist = items) } }
+                Checklist(note.checklist, DayNotes.dayOf(note.id) ?: LocalDate.now()) { items -> viewModel.edit { it.copy(checklist = items) } }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (!quoteOpen && note.quote.isEmpty()) SmallAction(Icons.Outlined.FormatQuote, "Add a quote") { quoteOpen = true }
                     if (note.checklist.isEmpty()) {
@@ -917,7 +921,7 @@ internal fun NoteField(
 
 /** Tick, write and remove items; Next on the keyboard starts the next item. */
 @Composable
-private fun Checklist(items: List<CheckItem>, onChange: (List<CheckItem>) -> Unit) {
+private fun Checklist(items: List<CheckItem>, today: LocalDate, onChange: (List<CheckItem>) -> Unit) {
     if (items.isEmpty()) return
     var focusAt by remember { mutableIntStateOf(-1) }
     val requesters = remember { mutableMapOf<Int, FocusRequester>() }
@@ -954,6 +958,8 @@ private fun Checklist(items: List<CheckItem>, onChange: (List<CheckItem>) -> Uni
                         }
                     }
                 )
+                // (3.0.4) Moved here from an earlier day's note.
+                DayNotes.since(item.from, today)?.let { Text("from $it", color = P.Faint, style = SlothType.Small, maxLines = 1, modifier = Modifier.padding(start = 8.dp)) }
                 IconButton(onClick = { onChange(items.toMutableList().also { it.removeAt(i) }) }) {
                     Icon(Icons.Outlined.Close, contentDescription = "Remove item ${i + 1}", tint = P.Faint, modifier = Modifier.size(18.dp))
                 }

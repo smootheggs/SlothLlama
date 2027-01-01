@@ -961,6 +961,11 @@ Each test starts the whole app, so these tests run with 3 GB and a fresh JVM for
   answer comes from `Recall.INSTRUCTION` and those passages with no tools, and `CitedLines` checks it. `watch` takes
   out what's locked or deleted as it happens. `PageMatch` finds a passage's page. Tests: `RecallUnitTests`,
   `ScreenCheckRecall` (the real stores), and a walk.
+- (3.0.4) **The Today page** (`ui/today`, `Place.TODAY`, `Destination.TODAY`): `TodayRoute` gathers from the same models as the pages its tiles open,
+  `TodayPage` draws a `TodayState`. A day's note is a note whose id is its day (`DayNotes`): `carry` moves earlier unticked items to it
+  (`NotesStore.carryTo`, run while the page shows), and `together` makes one of two devices' (`SyncKind.together`; null keeps a copy as
+  before). `NotesViewModel.flush` saves only what you've typed, and `refreshOpen` shows what changed elsewhere. `Place.onBar` is false for Today: a
+  phone's bar has room for four and your fifth. Tests: `DayNotesUnitTests`, two walks, previews.
 - (3.0.3) **The start check** (`.github/scripts/start_check.py`, the workflow's `start` job): the release APK on an emulated Android 16, as on a
   tablet in use. `prepare` remakes the APK for the emulator's processor (libraries from the AARs in Gradle's cache, the public debug key;
   llama.cpp isn't in it, so no model loads) and `run` fills it with `src/androidTest/SeedDevice` (inside the release build: `-PonDevice` makes that the

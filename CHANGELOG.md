@@ -4,6 +4,23 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 3.0.4 — 2027-01-01
+
+One memory, part two: the **Today page**, beside Home on the rail. What's waiting today, on one screen.
+- **Today's note**: a list to tick and add to right there, with what you left unticked on earlier days moved to the top of it and marked
+  "from yesterday" or "from Mon". Items are moved, not copied, and never ticked off for you. It's an ordinary note called by its date, so it's in
+  Notes, in search, in backups and on your other devices, and a day you don't write anything makes no note.
+- **Cards due** (by language, and about how long), **Writing** (today's words against your goal), **Reading** (the paper or saved page you
+  last had open, and how many pages carry your notes) and **From the Lobster** (what it brought, and the paper's unread stories). Each opens its
+  own page where you left it.
+- Sideways the note stands beside the rest; upright it's across the top. On a phone, Today is the first of Home's places, and can be your
+  fifth place on the bar (Settings → Home). Search finds it too.
+- Two devices that both wrote in the same day's note now make one note of it, with everything from both lists, rather than a note and a copy.
+  Put this version on both tablets: an older one still keeps a copy.
+- A locked note is never read for this: today's says it's locked, and an earlier one keeps its items.
+- **Fixed: a note left open could undo a change from your other device.** Closing it saved what was on screen even when you hadn't typed anything,
+  over the newer words a sync had brought. It's now saved only when you've changed it, and shows the newer words as they arrive.
+
 ## SlothLlama 3.0.3 — 2027-01-01
 
 Nothing ships again without being opened on a real Android first.

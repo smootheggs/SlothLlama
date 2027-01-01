@@ -343,10 +343,10 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-/** (2.82) Where a phone's bar shows: the four places (and the fifth you chose, worked out where it's drawn). */
-private val BAR_PLACES = setOf(Destination.HOME, Destination.LEARN, Destination.KNOW, Destination.CHAT)
+/** (2.82) Where a phone's bar shows: the four places, Today (and the fifth you chose, worked out where it's drawn). */
+private val BAR_PLACES = setOf(Destination.HOME, Destination.TODAY, Destination.LEARN, Destination.KNOW, Destination.CHAT)
 
-private enum class Destination { HOME, LEARN, KNOW, CHAT, PERSONAS, MODELS, BENCHMARK, SAFETY, SETTINGS, FLASHCARDS, DICTIONARY, LIBRARY, NOTES, LOBSTER, READER, DESK, CORE, BOOKS, EDITION, ATLAS, MUSIC, SPORTS, CALC, ECON, PHOTO, PINYIN, SEARCH, DEVICES, PRACTICE, WIKI, CODE, WRITE, ASK }
+private enum class Destination { HOME, LEARN, KNOW, CHAT, PERSONAS, MODELS, BENCHMARK, SAFETY, SETTINGS, FLASHCARDS, DICTIONARY, LIBRARY, NOTES, LOBSTER, READER, DESK, CORE, BOOKS, EDITION, ATLAS, MUSIC, SPORTS, CALC, ECON, PHOTO, PINYIN, SEARCH, DEVICES, PRACTICE, WIKI, CODE, WRITE, ASK, TODAY }
 
 /**
  * (1.73) Which place a screen belongs to, for the rail and the bar. Models, Personas, the benchmark
@@ -355,6 +355,7 @@ private enum class Destination { HOME, LEARN, KNOW, CHAT, PERSONAS, MODELS, BENC
  */
 private fun placeOf(d: Destination): Place? = when (d) {
     Destination.HOME, Destination.LOBSTER, Destination.CALC -> Place.HOME
+    Destination.TODAY -> Place.TODAY
     Destination.CHAT -> Place.CHATS
     Destination.LEARN, Destination.FLASHCARDS, Destination.DICTIONARY, Destination.CORE, Destination.MUSIC, Destination.PHOTO,
     Destination.PINYIN, Destination.PRACTICE, Destination.CODE -> Place.LEARN
@@ -561,7 +562,8 @@ private fun SlothRoot(
     val cardsVm: FlashcardsViewModel = hiltViewModel()
     val cardsDue = cardsVm.uiState.collectAsStateWithLifecycle().value.dueCount
     val paperNow by edition.latest.collectAsStateWithLifecycle()
-    val unreadNews = paperNow?.takeIf { System.currentTimeMillis() - it.edition.made < 20L * 60 * 60 * 1000 }
+    val freshPaper = paperNow?.takeIf { System.currentTimeMillis() - it.edition.made < 20L * 60 * 60 * 1000 }
+    val unreadNews = freshPaper
         ?.let { it.stories.size - it.readCount }?.takeIf { it > 0 } ?: 0
     val counts = mapOf(Place.LEARN to cardsDue, Place.KNOW to unreadNews)
     val openPlace: (Place) -> Unit = { p ->
@@ -572,6 +574,7 @@ private fun SlothRoot(
         } else {
             val to = when (p) {
                 Place.HOME -> null
+                Place.TODAY -> Destination.TODAY
                 Place.CHATS -> Destination.CHAT
                 Place.LEARN -> Destination.LEARN
                 Place.KNOW -> Destination.KNOW
@@ -693,6 +696,7 @@ private fun SlothRoot(
             BarSlot.NOTES -> destination == Destination.NOTES
             BarSlot.MARKETS -> destination == Destination.DESK
             BarSlot.LOBSTER -> destination == Destination.LOBSTER
+            BarSlot.TODAY -> destination == Destination.TODAY
         },
         onClick = when (chosen) {
             BarSlot.SETTINGS -> openSettings
@@ -701,10 +705,16 @@ private fun SlothRoot(
             BarSlot.NOTES -> ({ openFromSlot(Destination.NOTES) })
             BarSlot.MARKETS -> ({ openFromSlot(Destination.DESK) })
             BarSlot.LOBSTER -> ({ openFromSlot(Destination.LOBSTER) })
+            BarSlot.TODAY -> ({ openFromSlot(Destination.TODAY) })
         }
     )
     // While your fifth place is open, it's the one marked, not the place it belongs to.
-    val current = if (slot.selected && chosen != BarSlot.SETTINGS) null else placeOf(destination)
+    // (3.0.4) Today is on the rail itself; a phone's bar has no Today of its own, so there it's Home's.
+    val current = when {
+        railed && destination == Destination.TODAY -> Place.TODAY
+        slot.selected && chosen != BarSlot.SETTINGS -> null
+        else -> placeOf(destination).let { if (it == Place.TODAY) Place.HOME else it }
+    }
     // The camera's preview has the screen to itself; (2.77) so does a page that asks for it.
     val immersive = app.localmind.assistant.ui.common.LocalImmersive.current?.on == true
     val navShown = destination != Destination.PHOTO && !immersive
@@ -734,7 +744,7 @@ private fun SlothRoot(
                 SlothRail(
                     current = current, settingsOpen = underSettings(destination), counts = counts,
                     compact = room == Room.PHONE_SIDEWAYS,
-                    slot = slot.takeIf { chosen != BarSlot.SETTINGS && chosen != BarSlot.SEARCH },
+                    slot = slot.takeIf { chosen != BarSlot.SETTINGS && chosen != BarSlot.SEARCH && chosen != BarSlot.TODAY },
                     onPlace = openPlace, onSearch = openSearch, onSettings = openSettings,
                     modifier = Modifier.statusBarsPadding(),
                     searchOpen = destination == Destination.SEARCH || searchSheet,
@@ -814,6 +824,7 @@ private fun SlothRoot(
                                 onSports = { navigate(Destination.SPORTS) },
                                 onNotes = { navigate(Destination.NOTES) },
                                 onAskTablet = { navigate(Destination.ASK) },
+                                onToday = { navigate(Destination.TODAY) },
                                 onCalc = { calcTools = false; navigate(Destination.CALC) },
                                 onDesk = { navigate(Destination.DESK) },
                                 onLater = {
@@ -968,6 +979,18 @@ private fun SlothRoot(
                             )
                             Destination.MUSIC -> app.localmind.assistant.ui.music.MusicScreen(viewModel = hiltViewModel(), onBack = goHome)
                             Destination.CODE -> app.localmind.assistant.ui.code.CodeScreen(viewModel = hiltViewModel(), onBack = goHome)
+                            Destination.TODAY -> app.localmind.assistant.ui.today.TodayRoute(
+                                notes = notesViewModel, flashcards = cardsVm, writing = writingVm, books = books,
+                                lobster = lobsterState.takeIf { it.enabled }, paper = freshPaper,
+                                onAsk = { navigate(Destination.ASK) },
+                                onNotes = { navigate(Destination.NOTES) },
+                                onFlashcards = { navigate(Destination.FLASHCARDS) },
+                                onWrite = { navigate(Destination.WRITE) },
+                                onBooks = { navigate(Destination.BOOKS) },
+                                onLater = { id -> read(ReaderSource.LATER, id) },
+                                onLobster = { navigate(Destination.LOBSTER) },
+                                onPaper = { navigate(Destination.EDITION) }
+                            )
                             Destination.ASK -> app.localmind.assistant.ui.recall.AskTabletScreen(viewModel = askTabletVm, onBack = goBack, onOpen = { openRecalled(it.ref, it.text) })
                             Destination.WRITE -> app.localmind.assistant.ui.write.WritingScreen(viewModel = hiltViewModel(), onBack = goHome)
                             Destination.SPORTS -> app.localmind.assistant.ui.sports.SportsScreen(viewModel = hiltViewModel(), onBack = goHome)

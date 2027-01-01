@@ -12,7 +12,9 @@ import app.localmind.assistant.data.lobster.KeyVault
 import app.localmind.assistant.data.lobster.LobsterMailbox
 import app.localmind.assistant.data.tools.NotesStore
 import app.localmind.assistant.domain.edition.OneExpress
+import app.localmind.assistant.domain.notes.DayNotes
 import app.localmind.assistant.domain.notes.Note
+import app.localmind.assistant.domain.notes.NoteRules
 import app.localmind.assistant.domain.sync.PeerMemory
 import app.localmind.assistant.domain.sync.SyncRec
 import app.localmind.assistant.domain.sync.SyncRules
@@ -221,6 +223,13 @@ class DeviceSync @Inject constructor(
         }
 
         override fun copy(id: String, loser: SyncRec): SyncRec? = noteOf(loser)?.copy(id = id)?.let(::recOf)
+
+        /** (3.0.4) Two devices' notes for the same day become one. */
+        override fun together(winner: SyncRec, loser: SyncRec): SyncRec? {
+            val a = noteOf(winner) ?: return null
+            val one = DayNotes.together(a, noteOf(loser) ?: return null) ?: return null
+            return if (one == a) winner else recOf(NoteRules.clean(one))
+        }
     }
 
     private val kinds: List<SyncKind> by lazy {
@@ -268,7 +277,7 @@ class DeviceSync @Inject constructor(
             var mem = (known ?: PeerMemory()).copy(seq = snap.seq, seen = snap.at, name = snap.name.take(40), app = snap.app.take(20))
             for (k in on) {
                 val theirs = snap.kinds[k.name] ?: continue
-                val m = SyncRules.mergeKind(items.getValue(k.name), tombs.getValue(k.name), theirs, known?.remote?.get(k.name), known?.result?.get(k.name), k.keepCopies, now)
+                val m = SyncRules.mergeKind(items.getValue(k.name), tombs.getValue(k.name), theirs, known?.remote?.get(k.name), known?.result?.get(k.name), k.keepCopies, now, k::together)
                 val merged = m.items + m.copies.mapNotNull { (id, loser) -> k.copy(id, loser) }
                 items[k.name] = merged
                 tombs[k.name] = m.tombs

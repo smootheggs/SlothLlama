@@ -22,8 +22,11 @@ import app.localmind.assistant.data.files.Sealed
 import app.localmind.assistant.data.local.ConversationEntity
 import app.localmind.assistant.data.local.LocalMindDao
 import app.localmind.assistant.data.local.MessageEntity
+import app.localmind.assistant.data.local.VocabularyItemEntity
 import app.localmind.assistant.data.tools.NotesStore
 import app.localmind.assistant.data.write.WritingStore
+import app.localmind.assistant.domain.notes.CheckItem
+import app.localmind.assistant.domain.notes.DayNotes
 import app.localmind.assistant.domain.write.Binder
 import app.localmind.assistant.domain.write.Shape
 import org.junit.After
@@ -45,6 +48,8 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @OptIn(com.github.takahirom.roborazzi.ExperimentalRoborazziApi::class)
 abstract class Journeys(private val device: String) {
+    private val phone get() = device == "phone"
+
 
     @get:Rule
     val compose = createEmptyComposeRule()
@@ -237,6 +242,68 @@ abstract class Journeys(private val device: String) {
         assertEquals("full screen puts it away", 0, count("Know"))
         tap("Leave full screen")
         sees("Know")
+    }
+
+    /** (3.0.4) Today: yesterday's unticked items are on today's list, one is ticked and one added there, and the note says the same. */
+    @Test
+    fun todayTakesOnYesterday() {
+        open("HOME")
+        val recall = ApplicationProvider.getApplicationContext<LocalMindApp>().recall.get()
+        fun <T> held(name: String): T { @Suppress("UNCHECKED_CAST") return recall.javaClass.getDeclaredField(name).apply { isAccessible = true }.get(recall) as T }
+        val notes = held<NotesStore>("notes"); val writing = held<WritingStore>("writing"); val dao = held<LocalMindDao>("dao")
+        val today = java.time.LocalDate.now()
+        notes.changeDay(today.minusDays(1)) { it.copy(text = "New Year's Eve dinner, 8 people", checklist = listOf(CheckItem("Reply to the landlord"), CheckItem("Buy lentils", true), CheckItem("Read Gibbs, section 2"))) }
+        kotlinx.coroutines.runBlocking {
+            val p = writing.create("Energy", Shape.entries.first())
+            val doc = p.roots.flatMap(Binder::documents).first()
+            writing.update(p.id) { it.copy(targets = it.targets.copy(session = 1000, usePace = false)) }
+            writing.saveText(p.id, doc, "word ".repeat(640))
+            listOf("zh" to "水", "zh" to "火", "ja" to "木").forEach { (lang, term) ->
+                dao.upsertVocabularyItem(VocabularyItemEntity(id = term, targetLanguage = lang, term = term, transliteration = null, translation = "a word", exampleSentence = "", easeFactor = 2.5f, intervalDays = 0, nextReviewAt = 0, cefrLevel = ""))
+            }
+        }
+        settle()
+        if (phone) sees("Today")
+        tap("Today")
+        settle()
+        sees("from yesterday")
+        sees("2 to do")
+        sees("640 of 1,000 words today")
+        picture("today")
+        tap("Reply to the landlord")
+        sees("1 to do")
+        type("Add to today's list", "Easy 6 km")
+        tap("Add")
+        sees("2 to do")
+        sees("Easy 6 km")
+        fun list(day: java.time.LocalDate) = notes.get(DayNotes.id(day))!!.checklist.map { it.text to it.done }
+        assertEquals(listOf("Reply to the landlord" to true, "Read Gibbs, section 2" to false, "Easy 6 km" to false), list(today))
+        assertEquals("moved, not copied; what was ticked stays", listOf("Buy lentils" to true), list(today.minusDays(1)))
+        picture("today-ticked")
+        tap("Open today's note")
+        sees(DayNotes.title(today))
+        picture("today-note")
+        // Changed from elsewhere while it's open and you aren't typing: the editor shows it, and closing keeps it.
+        notes.changeDay(today) { it.copy(checklist = it.checklist + CheckItem("From the other tablet")) }
+        settle()
+        assertEquals(4, list(today).size)
+        compose.onAllNodes((hasContentDescription("Close the note") or hasContentDescription("Back to notes")) and tappable).onFirst().performSemanticsAction(SemanticsActions.OnClick)
+        settle()
+        assertEquals("closing it writes nothing old over it", 4, list(today).size)
+    }
+
+    /** Today with nothing on it yet: every tile says so and leads somewhere, and no note is made by looking. */
+    @Test
+    fun todayWithNothingYet() {
+        open("TODAY")
+        sees("Nothing started"); sees("Nothing part-read"); sees("No cards yet")
+        picture("today-empty")
+        val recall = ApplicationProvider.getApplicationContext<LocalMindApp>().recall.get()
+        val notes = recall.javaClass.getDeclaredField("notes").apply { isAccessible = true }.get(recall) as NotesStore
+        assertEquals(null, notes.get(DayNotes.id(java.time.LocalDate.now())))
+        tap("Open today's note")
+        sees(DayNotes.title(java.time.LocalDate.now()))
+        sees("Kept once you write something")
     }
 
     /** (3.0.3) On a Lenovo, Settings says where the tablet's own games list is; elsewhere there's nothing to say. */

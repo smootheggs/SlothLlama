@@ -45,6 +45,7 @@ import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.School
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Today
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -68,12 +69,19 @@ import app.localmind.assistant.ui.theme.SlothType
 
 /**
  * (1.73) The app's places, the same on every screen: Home, your chats, Learn and Know. (1.74) Four,
- * as SlothLobster has: Weigh's Markets, Sports and World are Know's "The world". Everything else
+ * as SlothLobster has: Weigh's Markets, Sports and World are Know's "The world". (3.0.4) Today sits beside Home. Everything else
  * lives inside one of them (Flashcards in Learn, the Atlas in Know), on Home (pinned) or behind
  * Settings (Models, Personas).
  */
-enum class Place(val label: String, val icon: ImageVector) {
+enum class Place(
+    val label: String,
+    val icon: ImageVector,
+    /** (3.0.4) On a phone's bar, which has room for four and your fifth. Today can be that fifth. */
+    val onBar: Boolean = true
+) {
     HOME("Home", Icons.Outlined.Home),
+    /** (3.0.4) What's waiting today, beside Home. */
+    TODAY("Today", Icons.Outlined.Today, onBar = false),
     CHATS("Chats", Icons.Outlined.ChatBubbleOutline),
     LEARN("Learn", Icons.Outlined.School),
     KNOW("Know", Icons.Outlined.AutoStories)
@@ -90,6 +98,7 @@ fun slotIcon(slot: BarSlot): ImageVector = when (slot) {
     BarSlot.NOTES -> Icons.Outlined.StickyNote2
     BarSlot.MARKETS -> Icons.Outlined.ShowChart
     BarSlot.LOBSTER -> Icons.Outlined.Sailing
+    BarSlot.TODAY -> Icons.Outlined.Today
 }
 
 /**
@@ -293,7 +302,7 @@ private fun PlacePill(icon: ImageVector, on: Boolean, count: Int?) {
 fun SlothBar(current: Place?, counts: Map<Place, Int>, slot: NavSlot, onPlace: (Place) -> Unit, modifier: Modifier = Modifier) {
     Row(modifier.fillMaxWidth().background(P.Canvas).padding(start = 4.dp, end = 4.dp, top = 6.dp, bottom = 6.dp)) {
         // The four places, then your fifth.
-        val items = Place.entries.map { p -> NavSlot(p.label, p.icon, p == current) { onPlace(p) } to counts[p] } + (slot to null)
+        val items = Place.entries.filter { it.onBar }.map { p -> NavSlot(p.label, p.icon, p == current) { onPlace(p) } to counts[p] } + (slot to null)
         items.forEach { (item, count) ->
             val on = item.selected
             Column(

@@ -47,6 +47,7 @@ How a finding is handled:
 | Notepad: `setShape` keeps the previous tool's colour; full screen on a phone drops the marker; `ToolPicker` and `PenPalette` don't scroll; removing a preset has no undo | **Fixed 2.95.12.** `setShape` had the shapes' colour and size but not their own custom colour, width or see-through. |
 | `release` without R8; `trial` signed with the production key; `apk_check.py` defaults to report mode | **Open.** R8 is checked on every build since 2.99.1 (`r8_check.py`, `shrunk_check.py`); the release takes it once the trial has held up on the tablet. The shared trial key is deliberate for now. |
 | No check starts the built app on a real Android system with data, sealing and locks as a tablet in use has them | **Fixed 3.0.3.** The `start` job (`start_check.py`). It let 2.98.0 to 3.0.0 stop at every start after the first once all was sealed (fixed 3.0.1); run on 3.0.0, it finds it. Still open: updating from the last release over its data, and the trial sealed. |
+| A note left open in Notes is saved on closing even when nothing was typed, over a newer version a sync had put in the store | **Fixed 3.0.4.** `flush` only saves what's been typed, and the editor takes in what changed elsewhere. Found while building Today, which moves items between notes. |
 | `ToolsPane` runs heavy maths during composition | **Fixed 2.95.12.** Solve already ran in the background (1.60); the rest does now, through `ToolAnswers`. |
 
 ### P2

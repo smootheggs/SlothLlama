@@ -162,7 +162,7 @@ internal fun HomeSettingsSection() {
         Group("Getting around")
         ChoiceRow(
             "Your fifth place",
-            "The last place on a phone's bar, after Home, Chats, Learn and Know. On the rail it sits under Know; Search and Settings are always at the rail's foot.",
+            "The last place on a phone's bar, after Home, Chats, Learn and Know. On the rail it sits under Know; Today, Search and Settings are always on the rail.",
             BarSlot.entries, s.barSlot, { it.label }
         ) { v -> vm.update { it.copy(barSlot = v) } }
 

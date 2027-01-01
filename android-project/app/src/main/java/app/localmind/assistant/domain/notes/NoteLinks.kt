@@ -19,8 +19,8 @@ object NoteLinks {
     const val MIN_MENTION = 4
     private const val CONTEXT = 70
 
-    /** A note's title: its first line with words, without a heading's #s. "" for none. */
-    fun title(n: Note): String = titleOf(n.text)
+    /** A note's title: its first line with words, without a heading's #s. "" for none. (3.0.4) A day's note is called by its date. */
+    fun title(n: Note): String = DayNotes.dayOf(n.id)?.let(DayNotes::title) ?: titleOf(n.text)
 
     fun titleOf(text: String): String {
         val line = text.lineSequence().map { it.trim() }.firstOrNull { it.isNotEmpty() } ?: return ""

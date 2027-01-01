@@ -41,7 +41,7 @@ data class HomeSettings(
     val doOrder: List<String> = emptyList(),
     /** (1.74) Home's pinned places, by tile key, in order. */
     val pinned: List<String> = DEFAULT_PINNED,
-    /** (1.74) The fifth place on a phone's bar (and on the rail, unless it's Search or Settings). */
+    /** (1.74) The fifth place on a phone's bar (and on the rail, unless it's there already). */
     val barSlot: BarSlot = BarSlot.SETTINGS
 ) {
     /** True when [month]/[day] is your birthday (29 February is kept on the 28th in other years). */
@@ -104,7 +104,8 @@ enum class BarSlot(val label: String) {
     CALCULATOR("Calculator"),
     NOTES("Notes"),
     MARKETS("Markets"),
-    LOBSTER("Lobster")
+    LOBSTER("Lobster"),
+    TODAY("Today")
 }
 
 /**

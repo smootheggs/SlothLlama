@@ -12,6 +12,7 @@ class CommandsUnitTests {
     @Test fun `found by a word it does`() = assertEquals("go:WRITE", Commands.match("compile").first().id)
     @Test fun `safety finds the check`() = assertEquals("go:SAFETY", Commands.match("canary").first().id)
     @Test fun `accents and case aside`() = assertEquals("go:EDITION", Commands.match("Éxpress").first().id)
+    @Test fun `today is the Today page`() = assertEquals("go:TODAY", Commands.match("today").first().id)
     @Test fun `every word must match`() = assertTrue(Commands.match("atlas zebra").isEmpty())
     @Test fun `drill finds personas and practice`() {
         val ids = Commands.match("drill").map { it.id }
@@ -21,7 +22,7 @@ class CommandsUnitTests {
     @Test fun `no command sends anything`() = assertTrue(Commands.ALL.none { it.id.contains("send") })
     @Test fun `every page id is a real place`() {
         val pages = setOf("HOME", "CHAT", "PERSONAS", "FLASHCARDS", "DICTIONARY", "CORE", "PINYIN", "PRACTICE", "CODE", "MUSIC", "BOOKS",
-            "WIKI", "EDITION", "ATLAS", "READER", "DESK", "SPORTS", "ECON", "NOTES", "WRITE", "CALC", "LOBSTER", "MODELS", "SAFETY", "DEVICES", "SETTINGS", "ASK")
+            "WIKI", "EDITION", "ATLAS", "READER", "DESK", "SPORTS", "ECON", "NOTES", "WRITE", "CALC", "LOBSTER", "MODELS", "SAFETY", "DEVICES", "SETTINGS", "ASK", "TODAY")
         Commands.ALL.filter { it.id.startsWith("go:") }.forEach { assertTrue(it.id, it.id.removePrefix("go:") in pages) }
     }
 }

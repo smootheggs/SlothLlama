@@ -33,7 +33,12 @@ data class NoteSource(
 }
 
 @Serializable
-data class CheckItem(val text: String, val done: Boolean = false)
+data class CheckItem(
+    val text: String,
+    val done: Boolean = false,
+    /** (3.0.4) The day it was first written ("2026-12-31"), once it has moved to a later day's note; "" until then. */
+    val from: String = ""
+)
 
 /**
  * A note: your words ([text]), and optionally words from somewhere else ([quote]) with where they
@@ -114,7 +119,7 @@ object NoteRules {
         text = n.text.trim().take(MAX_TEXT),
         quote = n.quote.trim().removeSurrounding("“", "”").removeSurrounding("\"").trim().take(MAX_QUOTE),
         source = n.source?.let(::cleanSource),
-        checklist = n.checklist.map { it.copy(text = it.text.replace('\n', ' ').trim().take(MAX_ITEM)) }
+        checklist = n.checklist.map { it.copy(text = it.text.replace('\n', ' ').trim().take(MAX_ITEM), from = DayNotes.day(it.from)?.toString().orEmpty()) }
             .filter { it.text.isNotEmpty() }.take(MAX_ITEMS),
         // (2.21) The id names a file, so anything that isn't a plain id (a path, from a backup or
         // another device) is dropped rather than followed.
@@ -286,6 +291,7 @@ object NoteRules {
 
     /** The title and text the reader shows for a note. */
     fun forReader(n: Note): Pair<String, String> {
+        DayNotes.dayOf(n.id)?.let { return DayNotes.title(it) to plain(n) }
         if (n.quote.isBlank() && n.source == null && n.checklist.isEmpty()) {
             val t = n.text.trim()
             val first = t.substringBefore('\n').trim()

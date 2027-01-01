@@ -16,7 +16,8 @@ object Commands {
 
     /** Every command, by id. The ids starting "go:" name a page; the rest are actions. */
     val ALL: List<Command> = listOf(
-        Command("go:HOME", "Home", "The first place", listOf("home", "start", "today")),
+        Command("go:HOME", "Home", "The first place", listOf("home", "start")),
+        Command("go:TODAY", "Today", "Beside Home", listOf("today", "daily note", "to do", "tasks", "list", "day", "due")),
         Command("go:CHAT", "Chats", "A place", listOf("chats", "conversations", "talk")),
         Command("do:new-chat", "New chat", "The + on the rail, or Home", listOf("new chat", "ask", "start a chat"), Command.Kind.DO),
         Command("go:PERSONAS", "Personas", "The gear's menu", listOf("personas", "tutors", "trader", "scribe", "grill", "drill", "assistant")),

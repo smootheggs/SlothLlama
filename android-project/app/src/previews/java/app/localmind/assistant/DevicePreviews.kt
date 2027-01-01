@@ -1,6 +1,10 @@
 package app.localmind.assistant
 
 import androidx.compose.foundation.background
+import app.localmind.assistant.domain.notes.CheckItem
+import app.localmind.assistant.ui.today.TodayActions
+import app.localmind.assistant.ui.today.TodayPage
+import app.localmind.assistant.ui.today.TodayState
 import app.localmind.assistant.ui.common.Underlines
 import app.localmind.assistant.ui.common.SlothTabs
 import androidx.compose.foundation.layout.Arrangement
@@ -125,6 +129,30 @@ abstract class DevicePreviews(private val device: String) {
         )
         val answer = "The function is a minimum when the body is in equilibrium at constant temperature and pressure [1]. You noted that the system runs downhill in G until nothing changes [2]."
         AskedTurn("Why is Gibbs free energy a minimum?", null, AskedTurn.Step.DONE, sources, answer, CitedLines.check(answer, sources.map { it.text }))
+    }
+
+    /** (3.0.4) Today with every tile in use, at large text too, and with its note locked. */
+    @Test
+    fun today() = shoot("today") { TodayPage(today, TodayActions()) }
+
+    @Test
+    fun todayLargeText() = shoot("today-large-text", 1.5f) { TodayPage(today, TodayActions()) }
+
+    @Test
+    fun todayLocked() = shoot("today-locked") { TodayPage(today.copy(note = null, noteLocked = true, cards = TodayState.Cards(any = true), lobster = TodayState.Lobster(0, emptyList(), 0, "Open the Lobster")), TodayActions()) }
+
+    private val today = java.time.LocalDate.of(2027, 1, 1).let { day ->
+        TodayState(
+            day,
+            app.localmind.assistant.domain.notes.DayNotes.blank(day, 1).copy(
+                text = "#plans New Year's dinner, 8 people. Ask who eats fish, and whether the long table still has both its leaves.",
+                checklist = listOf(CheckItem("Reply to the landlord about the radiator in the back room before the weekend", from = "2026-12-28"), CheckItem("Read Gibbs, section 2", from = "2026-12-31"), CheckItem("Buy lentils", true), CheckItem("Half-marathon: easy 6 km"))
+            ),
+            cards = TodayState.Cards(33, 9, listOf("Mandarin" to 21, "Japanese" to 8, "Cantonese" to 4), any = true),
+            writing = TodayState.Writing("Chapter 4: Why it stops", "Energy", 640, 1000),
+            reading = TodayState.Reading("On the Equilibrium of Heterogeneous Substances", "p. 12 of 40", "3 pages with your notes", "Open at p. 12", "Library"),
+            lobster = TodayState.Lobster(5, listOf("Euro Corner, this week", "A paper you asked for has come, with a rather long title", "Gold lease rates"), 12, "Read")
+        )
     }
 
     /** (2.99) Settings' part about locks, a list with locked items closed and open, and the strip over an open one. */

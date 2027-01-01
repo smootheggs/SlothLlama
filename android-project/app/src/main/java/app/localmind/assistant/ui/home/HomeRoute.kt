@@ -27,6 +27,7 @@ import app.localmind.assistant.ui.common.AppMessages
 import app.localmind.assistant.ui.trading.TradingViewModel
 import androidx.compose.material.icons.outlined.TrackChanges
 import androidx.compose.material.icons.outlined.Translate
+import androidx.compose.material.icons.outlined.Today
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -39,6 +40,7 @@ import app.localmind.assistant.data.backup.AutoBackupState
 import app.localmind.assistant.data.lobster.MailboxState
 import app.localmind.assistant.domain.desk.DeskMath
 import app.localmind.assistant.domain.home.DailyWord
+import app.localmind.assistant.domain.notes.DayNotes
 import app.localmind.assistant.domain.home.Idiom
 import app.localmind.assistant.domain.persona.ChineseScript
 import app.localmind.assistant.domain.persona.Persona
@@ -94,6 +96,8 @@ fun HomeRoute(
     onNotes: () -> Unit,
     /** (3.0) Ask my tablet. */
     onAskTablet: () -> Unit = {},
+    /** (3.0.4) The Today page: on the rail itself, so a phone is where Home and Know lead to it. */
+    onToday: () -> Unit = {},
     onDesk: () -> Unit = {},
     /** The Later shelf (in the Reader). */
     onLater: () -> Unit = {},
@@ -272,6 +276,8 @@ fun HomeRoute(
     val notesTile = HomeTile(Icons.Outlined.StickyNote2, "Notes", "", onNotes, key = "notes")
     // (2.80) Write sits with Notes, under Know › Your own: what you make yourself.
     val askTile = HomeTile(Icons.Outlined.AutoAwesome, "Ask my tablet", "", onAskTablet, key = "ask")
+    val toDo = notes.firstOrNull { it.id == DayNotes.id(todayDate) }?.checklist?.count { !it.done } ?: 0
+    val todayTile = HomeTile(Icons.Outlined.Today, "Today", if (toDo > 0) "$toDo to do" else "", onToday, key = "today")
     val writeTile = HomeTile(Icons.Outlined.EditNote, "Write", "", onWriting, key = "write")
     val tools = listOf(calcTile, notesTile) + buildList {
         // The Lobster is a place you go, not a thing to weigh: it joined this row in 1.37.
@@ -351,7 +357,7 @@ fun HomeRoute(
                 listOf(
                     PlaceSection("Reading", tiles = knowArranged),
                     PlaceSection("The world", tiles = actArranged),
-                    PlaceSection("Your own", tiles = listOf(askTile, notesTile, writeTile))
+                    PlaceSection("Your own", tiles = (if (railed) emptyList() else listOf(todayTile)) + listOf(askTile, notesTile, writeTile))
                 )
             )
             return
@@ -363,6 +369,8 @@ fun HomeRoute(
     // lit tile is one that needs you (cards due, unread news, a catch, ideas to review); Later
     // counts when something's saved to read.
     val today = buildList {
+        // (3.0.4) The day itself comes first on a phone, which has no Today beside Home.
+        if (!railed) add(TodayItem("Home", todayTile))
         learn.filter { it.tone.needsYou }.forEach { add(TodayItem("Learn", it)) }
         knowArranged.filter { it.tone.needsYou || (it.key == "later" && it.detail.isNotBlank()) }.forEach { add(TodayItem("Know", it)) }
         actArranged.filter { it.tone.needsYou }.forEach { add(TodayItem("The world", it)) }
@@ -370,7 +378,7 @@ fun HomeRoute(
     }
     // Pinned: any place, by its key, in your order. What isn't pinned can be.
     // (2.87.1) Write too: it left this list when it moved to Your own (2.80), and Home lost its pin.
-    val pinnable = (tools + askTile + writeTile + knowArranged + actArranged + learn).distinctBy { it.key }
+    val pinnable = (tools + todayTile + askTile + writeTile + knowArranged + actArranged + learn).distinctBy { it.key }
     val pinned = settings.pinned.mapNotNull { key -> pinnable.firstOrNull { it.key == key } }
 
     HomeScreen(

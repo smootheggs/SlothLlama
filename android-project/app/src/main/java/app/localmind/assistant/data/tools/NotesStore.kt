@@ -8,6 +8,7 @@ import app.localmind.assistant.data.files.Sealed
 import android.content.Context
 import android.util.AtomicFile
 import android.util.Log
+import app.localmind.assistant.domain.notes.DayNotes
 import app.localmind.assistant.domain.notes.Note
 import app.localmind.assistant.domain.notes.NoteDraft
 import app.localmind.assistant.domain.notes.NoteRules
@@ -21,6 +22,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 import java.io.File
+import java.time.LocalDate
 import java.util.UUID
 import java.util.concurrent.Executors
 import javax.inject.Inject
@@ -125,6 +127,25 @@ class NotesStore @Inject constructor(@ApplicationContext context: Context) {
             if (list.any { it.id == cleaned.id }) list.map { if (it.id == cleaned.id) NoteRules.sticky(cleaned, it) else it }
             else (listOf(cleaned) + list).sortedByDescending { it.createdAt }
         }
+    }
+
+    /**
+     * (3.0.4) What earlier days left unticked, moved to [day]'s note ([DayNotes.carry]). Nothing moves into a
+     * locked note, and a locked note's items stay in it.
+     */
+    fun carryTo(day: LocalDate) = synchronized(lock) {
+        if (Locks.isLocked(Locks.Kind.NOTE, DayNotes.id(day))) return
+        val next = DayNotes.carry(_notes.value, day, System.currentTimeMillis()) ?: return
+        change { next }
+    }
+
+    /** (3.0.4) [edit] made to [day]'s note, started if there isn't one. Not to a locked one: that's for its own page. */
+    fun changeDay(day: LocalDate, edit: (Note) -> Note) = synchronized(lock) {
+        val id = DayNotes.id(day)
+        if (Locks.isLocked(Locks.Kind.NOTE, id)) return
+        val was = _notes.value.firstOrNull { it.id == id } ?: DayNotes.blank(day, System.currentTimeMillis())
+        val now = NoteRules.clean(edit(was))
+        if (now != was && !now.isEmpty) save(now)
     }
 
     fun update(id: String, text: String) {
