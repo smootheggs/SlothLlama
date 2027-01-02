@@ -4,6 +4,20 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 3.0.8 — 2027-01-01
+
+Notes: found by what they mean, and answering for themselves. All on the tablet.
+- **Search finds the same idea in other words.** Under the notes that have your words come the ones **close in meaning**, each with a short bar for how
+  close. Search words (tag:, has:, before:) and the page's filters still hold for them.
+- **Related by meaning**, under an open note: up to five notes nearest to it, apart from the ones it's already linked with. **Link** adds a [[link]].
+  When two or more of them share a tag this note hasn't got, it's offered; nothing is added until you tap it.
+- **Ask your notes**: from the sidebar, ⋮, or a search. It opens Ask my tablet with Notes picked, and every answer names the notes it came from, says how
+  many it looked in and how many locked ones it didn't read, and when some of it came from outside.
+- Searching by meaning needs the meaning model (Library → Search by meaning). Without it, search and Ask go by words, as before. Locked and deleted notes are never
+  read, and switching Notes off under Ask's "Where it looks" switches all of this off.
+- Ask my tablet, opened from Home, Today or search, starts with Everywhere again rather than the place you last picked.
+- A new search in Notes starts at the top of its list.
+
 ## SlothLlama 3.0.7 — 2027-01-01
 
 Notes: nothing you write is easily lost.

@@ -138,7 +138,7 @@ def main():
     with zipfile.ZipFile(at("tests.jar"), "w") as o:
         for d, _, files in os.walk(tests):
             for n in files:
-                if n.endswith(".class") and " " not in n and re.search("ScreenCheck|DevicePreviews|Journeys|FakeFinger|WordsSample|LenovoY700|GalaxyS25|TabS11", n) \
+                if n.endswith(".class") and " " not in n and re.search("ScreenCheck|DevicePreviews|Journeys|FakeFinger|WordsSample|MeaningSample|LenovoY700|GalaxyS25|TabS11", n) \
                         and not set(re.split(r"[.$]", n)) & set(STORES):
                     o.write(os.path.join(d, n), os.path.relpath(os.path.join(d, n), tests))
     # A java.library.path in the environment's options would be the tests' too: none is passed on.

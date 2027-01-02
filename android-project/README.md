@@ -961,6 +961,10 @@ Each test starts the whole app, so these tests run with 3 GB and a fresh JVM for
   answer comes from `Recall.INSTRUCTION` and those passages with no tools, and `CitedLines` checks it. `watch` takes
   out what's locked or deleted as it happens. `PageMatch` finds a passage's page. Tests: `RecallUnitTests`,
   `ScreenCheckRecall` (the real stores), and a walk.
+- (3.0.8) **Notes by meaning**: `RecallIndex.notesAbout` (a search) and `notesLike` (a note, by the middle of its passages) over `SourceVectors`, the notes'
+  own vectors kept by note; `refresh(notesOnly = true)` brings only the notes up to date, as the Notes page opens and eight seconds after you stop
+  writing. `NoteNear.standOut` decides what's related: 1.5 spreads above what's usual among your notes, and never under 0.5. In `NotesViewModel`: `related` and
+  `about`. Ask your notes is `AskTabletScreen` with `RecallPlace.NOTES` picked.
 - (3.0.7) **History and Recently deleted in Notes**: `NoteKeep` (inside `NotesStore`) keeps `files/notes/history/<id>.json` and
   `files/notes/deleted.json`. Every change to the list of notes goes through `NotesStore.change`, which hands what was replaced to
   `NoteHistory.keeps` (settled five minutes, writing for ten, or 120 characters gone), and `thin` caps them at 50. `TextDiff` sets two texts side by side

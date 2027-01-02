@@ -3,7 +3,12 @@ package app.localmind.assistant.ui.notes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -26,6 +31,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -33,7 +39,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.localmind.assistant.domain.notes.Note
 import app.localmind.assistant.domain.notes.NoteLinks
+import app.localmind.assistant.domain.notes.NoteNear
 import app.localmind.assistant.domain.notes.NoteRules
 import app.localmind.assistant.domain.notes.SmartFolder
 import app.localmind.assistant.ui.common.EditDialog
@@ -63,7 +71,7 @@ private const val TAG_CHIPS = 12
 
 /** Notebooks, smart folders and tags, down the side of a wide page. */
 @Composable
-internal fun NotesSidebar(viewModel: NotesViewModel, onDeleted: () -> Unit) {
+internal fun NotesSidebar(viewModel: NotesViewModel, onAsk: (String) -> Unit, onDeleted: () -> Unit) {
     val gone by viewModel.gone.collectAsStateWithLifecycle()
     val locks by app.localmind.assistant.data.files.Locks.status.collectAsStateWithLifecycle()
     val notebooks by viewModel.notebooks.collectAsStateWithLifecycle()
@@ -76,6 +84,7 @@ internal fun NotesSidebar(viewModel: NotesViewModel, onDeleted: () -> Unit) {
         Modifier.width(SIDEBAR_WIDTH).fillMaxHeight().background(P.Card),
         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 12.dp)
     ) {
+        item { SideRow("✦ Ask your notes", "", on = false) { onAsk("") } }
         item { SideHeading("Notebooks") }
         items(notebooks, key = { "b:" + it.key }) { b ->
             SideRow(b.label, b.count.toString(), on = b.key == notebook) { viewModel.pickNotebook(b.key) }
@@ -157,7 +166,7 @@ internal fun TagChips(viewModel: NotesViewModel) {
 
 /** Under the search: keep it as a smart folder, or remove the one it is. */
 @Composable
-internal fun SearchActions(viewModel: NotesViewModel) {
+internal fun SearchActions(viewModel: NotesViewModel, onAsk: (String) -> Unit) {
     val query by viewModel.query.collectAsStateWithLifecycle()
     val folders by viewModel.smartFolders.collectAsStateWithLifecycle()
     val q = query.trim()
@@ -166,6 +175,8 @@ internal fun SearchActions(viewModel: NotesViewModel) {
     var naming by remember { mutableStateOf(false) }
     var removing by remember { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.End) {
+        // (3.0.8) The same words as a question, answered from the notes.
+        NoteNear.about(q).takeIf { it.isNotEmpty() }?.let { words -> SlothLink("Ask your notes") { onAsk(if (':' in q || '#' in q) words else q) }; Spacer(Modifier.weight(1f)) }
         if (current == null) SlothLink("Save as smart folder") { naming = true }
         else SlothLink("Remove “${current.name}”") { removing = true }
     }
@@ -240,10 +251,49 @@ internal fun LinkedSection(viewModel: NotesViewModel) {
     }
 }
 
+/**
+ * (3.0.8) Under a note's links: the notes nearest it in meaning, each with how near, a link to it a tap away; and a tag
+ * they share. Found on the tablet, when there's a meaning model.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun RelatedSection(note: Note, viewModel: NotesViewModel) {
+    val related by viewModel.related.collectAsStateWithLifecycle()
+    val r = related?.takeIf { it.of == note.id } ?: return
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        HorizontalDivider(color = P.Border)
+        if (r.near.isNotEmpty()) {
+            Text("Related by meaning", color = P.Muted, style = SlothType.Section, modifier = Modifier.padding(top = 8.dp).semantics { heading() })
+            r.near.forEach { n ->
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Closeness(n.close)
+                    Column(Modifier.weight(1f)) { LinkRow(nameOf(n.note), firstWords(n.note)) { viewModel.open(n.note.id) } }
+                    if (viewModel.canLinkTo(n.note)) SlothLink("Link") { viewModel.linkTo(n.note) }
+                }
+            }
+        }
+        if (r.tags.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+            Text("They share", color = P.Faint, style = SlothType.Small)
+            r.tags.forEach { t -> SlothChip("+ #$t", spoken = "Add the tag $t") { viewModel.addTag(t) } }
+        }
+    }
+}
+
+/** What comes after its first line, which is already its name. */
+private fun firstWords(n: Note): String = n.text.trim().substringAfter('\n', "").ifBlank { n.quote }.trim().take(160).replace(Regex("\\s+"), " ")
+
+/** How near in meaning: a short bar, fuller the nearer. */
+@Composable
+internal fun Closeness(close: Float) {
+    Box(Modifier.width(28.dp).height(4.dp).clip(SlothShapes.Round).background(P.Control).semantics { contentDescription = NoteNear.said(close) }) {
+        Box(Modifier.fillMaxHeight().fillMaxWidth(close.coerceIn(0.12f, 1f)).background(P.Accent))
+    }
+}
+
 @Composable
 private fun LinkRow(title: String, context: String, onClick: () -> Unit) {
     Column(
-        Modifier.fillMaxWidth().heightIn(min = 44.dp).clip(SlothShapes.Round).clickable(role = Role.Button, onClick = onClick).padding(vertical = 4.dp),
+        Modifier.fillMaxWidth().heightIn(min = 44.dp).clip(SlothShapes.Tag).clickable(role = Role.Button, onClick = onClick).padding(vertical = 4.dp),
         verticalArrangement = Arrangement.Center
     ) {
         Text(title, color = P.Accent, style = SlothType.Body, maxLines = 1, overflow = TextOverflow.Ellipsis)

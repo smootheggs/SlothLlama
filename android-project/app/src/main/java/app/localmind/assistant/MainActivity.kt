@@ -625,7 +625,13 @@ private fun SlothRoot(
     }
     // (3.0) Ask my tablet: one for the whole app, so Back from a source returns to its answer.
     val askTabletVm: app.localmind.assistant.ui.recall.AskTabletViewModel = hiltViewModel()
-    val askTablet: (String) -> Unit = { q -> askTabletVm.ask(q); navigate(Destination.ASK) }
+    // Everywhere, unless it's asked from a place: what was picked last time isn't meant now.
+    val askTablet: (String) -> Unit = { q -> askTabletVm.look(null); if (q.isNotBlank()) askTabletVm.ask(q); navigate(Destination.ASK) }
+    val askNotes: (String) -> Unit = { q ->
+        askTabletVm.look(app.localmind.assistant.domain.recall.RecallPlace.NOTES)
+        if (q.isNotBlank()) askTabletVm.ask(q)
+        navigate(Destination.ASK)
+    }
     val writingVm: app.localmind.assistant.ui.write.WritingViewModel = hiltViewModel()
     val openRecalled: (RecallRef, String) -> Unit = { ref, passage ->
         when (ref) {
@@ -823,7 +829,7 @@ private fun SlothRoot(
                                 onWriting = { navigate(Destination.WRITE) },
                                 onSports = { navigate(Destination.SPORTS) },
                                 onNotes = { navigate(Destination.NOTES) },
-                                onAskTablet = { navigate(Destination.ASK) },
+                                onAskTablet = { askTablet("") },
                                 onToday = { navigate(Destination.TODAY) },
                                 onCalc = { calcTools = false; navigate(Destination.CALC) },
                                 onDesk = { navigate(Destination.DESK) },
@@ -943,7 +949,8 @@ private fun SlothRoot(
                             Destination.NOTES -> NotesScreen(
                                 viewModel = notesViewModel,
                                 onBack = goHome,
-                                onRead = { id -> read(ReaderSource.NOTE, id) }
+                                onRead = { id -> read(ReaderSource.NOTE, id) },
+                                onAsk = askNotes
                             )
                             Destination.DEVICES -> app.localmind.assistant.ui.sync.DevicesScreen(
                                 viewModel = hiltViewModel<app.localmind.assistant.ui.sync.DevicesViewModel>(),
@@ -982,7 +989,7 @@ private fun SlothRoot(
                             Destination.TODAY -> app.localmind.assistant.ui.today.TodayRoute(
                                 notes = notesViewModel, flashcards = cardsVm, writing = writingVm, books = books,
                                 lobster = lobsterState.takeIf { it.enabled }, paper = freshPaper,
-                                onAsk = { navigate(Destination.ASK) },
+                                onAsk = { askTablet("") },
                                 onNotes = { navigate(Destination.NOTES) },
                                 onFlashcards = { navigate(Destination.FLASHCARDS) },
                                 onWrite = { navigate(Destination.WRITE) },

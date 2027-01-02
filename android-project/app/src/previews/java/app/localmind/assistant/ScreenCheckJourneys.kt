@@ -259,6 +259,50 @@ abstract class Journeys(private val device: String) {
         sees("Know")
     }
 
+    /** (3.0.8) A search that finds what says it in other words, a note's nearest, one of them linked, and the notes asked. */
+    @Test
+    fun notesByMeaning() {
+        open("NOTES")
+        val recall = ApplicationProvider.getApplicationContext<LocalMindApp>().recall.get()
+        val was = recall.meaning
+        recall.meaning = MeaningSample()
+        try {
+            val notes = recall.javaClass.getDeclaredField("notes").apply { isAccessible = true }.get(recall) as NotesStore
+            notes.add("Shopping\n\nMilk, eggs, lentils"); notes.add("The cat\n\nVet on Tuesday at four")
+            notes.add("Start with the smallest\n\nThe minimum worth doing today. #habits"); notes.add("Least action\n\nThe lowest path is the one it takes. #habits")
+            val mine = notes.add("Where it settles\n\nEnergy is least at the lowest point.")
+            settle()
+            type("Search notes and quotes", "minimum")
+            pause(); pause()
+            sees("Close in meaning")
+            picture("notes-about")
+            tap("Clear the search")
+            settle()
+            compose.onAllNodes(hasText("Energy is least", substring = true) and tappable).onFirst().performSemanticsAction(SemanticsActions.OnClick)
+            pause(); pause()
+            sees("Related by meaning"); sees("Least action"); sees("Start with the smallest")
+            assertEquals("nothing to do with it", 0, count("The cat"))
+            sees("Add the tag habits")
+            picture("note-related")
+            tap("Link")
+            pause()
+            assertTrue(notes.get(mine.id)!!.text.contains("[["))
+            tap("Add the tag habits")
+            pause()
+            assertTrue(notes.get(mine.id)!!.text.endsWith("#habits"))
+            if (count("Back to notes") > 0) tap("Back to notes")
+            type("Search notes and quotes", "where does the energy settle")
+            pause()
+            tap("Ask your notes")
+            pause(); pause()
+            sees("Ask your notes")
+            sees("Sources · ${if (count("Sources · 1") > 0) 1 else if (count("Sources · 2") > 0) 2 else 3}")
+            picture("ask-notes")
+        } finally {
+            recall.meaning = was
+        }
+    }
+
     /** (3.0.7) A note's earlier copy looked at and restored; then the note deleted, and put back from Recently deleted. */
     @Test
     fun aNoteComesBack() {

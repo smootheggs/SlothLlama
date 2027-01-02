@@ -13,6 +13,7 @@ import app.localmind.assistant.data.attachments.AttachmentStore
 import app.localmind.assistant.data.bubble.BadgeColors
 import app.localmind.assistant.data.bubble.ChatBubbles
 import app.localmind.assistant.data.ink.InkStore
+import app.localmind.assistant.data.recall.RecallIndex
 import app.localmind.assistant.data.tools.NotesStore
 import app.localmind.assistant.data.voice.AudioFileDecoder
 import app.localmind.assistant.data.voice.VoiceTranscriber
@@ -25,6 +26,7 @@ import app.localmind.assistant.domain.notes.NoteTemplates
 import app.localmind.assistant.domain.notes.NoteTyping
 import app.localmind.assistant.domain.notes.NoteFilter
 import app.localmind.assistant.domain.notes.NoteLinks
+import app.localmind.assistant.domain.notes.NoteNear
 import app.localmind.assistant.domain.notes.NoteRules
 import app.localmind.assistant.domain.notes.SmartFolder
 import app.localmind.assistant.domain.notes.Notebook
@@ -48,9 +50,16 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -68,6 +77,7 @@ import javax.inject.Inject
  * editor. The editor's changes show at once and are saved a moment after you stop typing, and
  * at once when you close the note or leave the page. A new note isn't kept until it has words.
  */
+@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class, kotlinx.coroutines.FlowPreview::class)
 @HiltViewModel
 class NotesViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
@@ -83,7 +93,9 @@ class NotesViewModel @Inject constructor(
     private val longRecorder: app.localmind.assistant.data.voice.LongRecorder,
     // (2.81) Sending a note to a Write project.
     private val writeStore: app.localmind.assistant.data.write.WritingStore,
-    private val writePrefs: app.localmind.assistant.data.write.WritingPrefs
+    private val writePrefs: app.localmind.assistant.data.write.WritingPrefs,
+    // (3.0.8) Ask my tablet's index, for what notes mean. Not made until it's wanted.
+    private val recall: dagger.Lazy<RecallIndex>
 ) : ViewModel() {
     /** (2.81) Write's projects a note can go to, the last changed first. */
     val writeProjects: StateFlow<List<app.localmind.assistant.domain.write.Project>> =
@@ -220,6 +232,64 @@ class NotesViewModel @Inject constructor(
         val n = id?.let(store::get) ?: return@combine null
         Linked(NoteLinks.links(n).map { it to ix.resolve(it.target) }, ix.backlinks(n), ix.mentions(n))
     }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    // --- (3.0.8) by meaning ---
+
+    /** The open note's nearest in meaning, without the ones it's already linked with; and tags they share that it hasn't. */
+    data class Related(val of: String, val near: List<NoteNear.Near>, val tags: List<String>)
+
+    /** Read for meaning as the page opens, and a while after you stop writing: reading takes the processor. */
+    private val keptRead = flow {
+        emitAll(store.notes.drop(1).debounce(READ_AFTER_MS).map { }.onStart { emit(Unit) }.onEach {
+            runCatching { recall.get().refresh(notesOnly = true) }.onFailure { if (it is CancellationException) throw it }
+        })
+    }
+
+    val related: StateFlow<Related?> = combine(
+        keptRead.onStart { emit(Unit) }, flow { emitAll(recall.get().state.map { it.read }.distinctUntilChanged()) }, linked
+    ) { _, _, l -> _editing.value?.id to l }.mapLatest { (id, l) ->
+        val n = id?.let(store::get) ?: return@mapLatest null
+        val here = store.notes.value.associateBy { it.id }
+        val linkedTo = l?.let { (it.out.mapNotNull { o -> o.second?.id } + it.back.map { b -> b.from.id }).toSet() }.orEmpty()
+        // Measured against all of them, linked or not; only then are the linked ones left to their own list.
+        val close = NoteNear.standOut(recall.get().notesLike(n.id).filter { it.first in here }, NoteNear.MAX_RELATED + linkedTo.size)
+        val near = close.map { (other, s) -> NoteNear.Near(here.getValue(other), NoteNear.gauge(s)) }
+        Related(n.id, near.filter { it.note.id !in linkedTo }.take(NoteNear.MAX_RELATED), NoteNear.tags(n, near.map { it.note })).takeIf { it.near.isNotEmpty() || it.tags.isNotEmpty() }
+    }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /** Under what a search's words found: the notes near it in meaning. */
+    val about: StateFlow<List<NoteNear.Near>> = combine(
+        // Looked for again once more has been read: the first time, nothing has been yet. By how much, not by whether
+        // it's reading, which looking itself sets going.
+        _query, flow { emitAll(recall.get().state.map { it.read }.distinctUntilChanged()) }
+    ) { q, _ -> q }.mapLatest { q ->
+        val words = NoteNear.about(q)
+        if (words.isEmpty() || !recall.get().notesByMeaning) return@mapLatest q to emptyList()
+        // Not at each letter.
+        delay(SEARCH_AFTER_MS)
+        val found = runCatching { recall.get().notesAbout(words) }.onFailure { if (it is CancellationException) throw it }.getOrDefault(emptyList())
+        val here = store.notes.value.associateBy { it.id }
+        q to found.mapNotNull { (id, s) -> here[id]?.let { NoteNear.Near(it, NoteNear.gauge(s)) } }
+    }.let { found ->
+        combine(found, shown, _notebook, _filter, _query) { (q, near), shown, book, f, now ->
+            if (q != now) emptyList() else NoteNear.others(q, near, book, f, shown.mapTo(HashSet()) { it.id })
+        }
+    }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** [other] linked from the open note, at its end. */
+    fun linkTo(other: Note) {
+        val title = NoteLinks.title(other).ifBlank { return }
+        edit { it.copy(text = (it.text.trimEnd() + "\n\n[[$title]]").trim().take(NoteRules.MAX_TEXT)) }
+        flush()
+    }
+
+    /** Whether a link by [other]'s title would go to it: it has one, and no other note is called the same. */
+    fun canLinkTo(other: Note): Boolean = NoteLinks.title(other).isNotBlank() && index.value.resolve(NoteLinks.title(other))?.id == other.id
+
+    fun addTag(tag: String) {
+        edit { it.copy(text = (it.text.trimEnd() + (if (it.text.trimEnd().lines().last().startsWith("#") && !it.text.trimEnd().lines().last().startsWith("# ")) " " else "\n\n") + "#$tag").trim().take(NoteRules.MAX_TEXT)) }
+        flush()
+    }
 
     /** Shows the notes with [tag] (or under it), or all of them again when it's already shown. */
     fun pickTag(tag: String) = search(if (_query.value.trim() == "tag:$tag") "" else "tag:$tag")
@@ -820,6 +890,8 @@ class NotesViewModel @Inject constructor(
 
     companion object {
         const val SAVE_AFTER_MS = 600L
+        const val READ_AFTER_MS = 8_000L
+        const val SEARCH_AFTER_MS = 450L
         /** (2.73) cache/shared: a note file waits here while it's being sent (res/xml/shared_files.xml). */
         private const val SHARED_DIR = "shared"
         private const val LIST_PICTURE_WIDTH = 480

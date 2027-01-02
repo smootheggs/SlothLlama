@@ -53,6 +53,8 @@ The rules the Home, Personas, Lobster, SlothDesk and SlothBooks pages follow. Ke
 - (2.87) **A page's room** (`room()`) is its width with the *window's* height, so the keyboard never
   turns two panes into one. (3.0.2) On a tablet the rail stays on every page, held either way; only full
   screen puts it away. `RailAside` is for a phone on its side with the keyboard up.
+- (3.0.8) **How close** (`Closeness`): a short bar, 28 by 4 dp, fuller the nearer, never a number: it's a likeness, not a measurement. Read out as "very
+  close", "close" or "somewhat close". What was found by words comes first and unmarked; what was found by meaning is under its own heading.
 - (3.0.7) **Two versions of a text**: what's only in the one you're looking at is underlined on AccentSoft; what's only in the other is struck through in
   Danger on DangerSoft. Never by colour alone, and a line under it says which is which. Something deleted that can come back says how long it
   waits ("deleted today · 30 days left"); only deleting it for good asks first.

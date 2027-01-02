@@ -17,6 +17,7 @@ import app.localmind.assistant.data.local.LocalMindDao
 import app.localmind.assistant.data.meaning.ChatBusy
 import app.localmind.assistant.data.meaning.MeaningModel
 import app.localmind.assistant.data.meaning.Meanings
+import app.localmind.assistant.data.meaning.SourceVectors
 import app.localmind.assistant.data.meaning.VectorTable
 import app.localmind.assistant.data.meaning.Vectors
 import app.localmind.assistant.data.reading.HighlightStore
@@ -100,6 +101,8 @@ class RecallIndex @Inject constructor(
     val state: StateFlow<RecallState> = _state.asStateFlow()
 
     @Volatile private var vectors: VectorTable? = null
+    /** (3.0.8) The notes' own, by note. */
+    @Volatile private var ofNotes: SourceVectors? = null
     private var reader: Job? = null
     private var watching: Job? = null
 
@@ -177,13 +180,16 @@ class RecallIndex @Inject constructor(
     private fun off(): Set<RecallPlace> =
         prefs.getString(OFF, "").orEmpty().split(',').mapNotNullTo(HashSet()) { n -> RecallPlace.entries.firstOrNull { it.name == n } }
 
-    /** Brings the index up to date (only what changed is read), then reads for meaning in the background. */
-    suspend fun refresh() = withContext(Dispatchers.IO) {
+    /**
+     * Brings the index up to date (only what changed is read), then reads for meaning in the background. (3.0.8) Only
+     * the notes with [notesOnly]: the Notes page asks often, and the rest needn't be gone through each time.
+     */
+    suspend fun refresh(notesOnly: Boolean = false) = withContext(Dispatchers.IO) {
         lock.withLock {
             val off = off()
-            val now = things().filter { it.place !in off }
+            val now = things(notesOnly).filter { it.place !in off }
             val w = db.writable
-            val had = w.rawQuery("SELECT id, place, ref, stamp FROM sources", null).use { c ->
+            val had = w.rawQuery("SELECT id, place, ref, stamp FROM sources" + if (notesOnly) " WHERE place = '${RecallPlace.NOTES.name}'" else "", null).use { c ->
                 buildMap { while (c.moveToNext()) put(c.getString(1) + "|" + c.getString(2), c.getLong(0) to c.getString(3)) }
             }
             val keys = now.mapTo(HashSet()) { it.place.name + "|" + it.ref }
@@ -260,13 +266,14 @@ class RecallIndex @Inject constructor(
 
     // --- what there is ---
 
-    private suspend fun things(): List<Thing> = buildList {
+    private suspend fun things(notesOnly: Boolean): List<Thing> = buildList {
         for (n in notes.notes.value) {
             val outside = NoteRules.isOutside(n.quote, n.source, n.outside)
             // The note's own first line is its title; one with none goes by what it's from.
             val title = NoteLinks.title(n).ifBlank { n.source?.label.orEmpty() }.ifBlank { "Your note" }
             add(Thing(RecallPlace.NOTES, n.id, "${n.updatedAt}:$outside", title, n.createdAt) { cut(n.source?.label.orEmpty(), n.plain, outside) })
         }
+        if (notesOnly) return@buildList
         writing.load()
         for (p in writing.projects.value) {
             if (p.private || p.deletedAt != 0L || Locks.isLocked(Locks.Kind.PROJECT, p.id)) continue
@@ -330,6 +337,7 @@ class RecallIndex @Inject constructor(
             w.endTransaction()
         }
         vectors = null
+        ofNotes = null
     }
 
     private fun drop(w: SupportSQLiteDatabase, source: Long) {
@@ -461,6 +469,34 @@ class RecallIndex @Inject constructor(
         Recall.choose(found.filterNot(skip), max, tokens)
     }
 
+    /** (3.0.8) Whether notes can be found by meaning: there's a model, and Ask hasn't been told to leave notes alone. */
+    val notesByMeaning: Boolean get() = meaning.readyId != null && RecallPlace.NOTES !in off()
+
+    /** (3.0.8) The notes near [text] in meaning, the closest first, with their likeness. Empty without a meaning model. */
+    suspend fun notesAbout(text: String): List<Pair<String, Float>> = withContext(Dispatchers.IO) {
+        if (!notesByMeaning || text.isBlank()) return@withContext emptyList()
+        refresh(notesOnly = true)
+        val q = meaning.embedQuery(text) ?: return@withContext emptyList()
+        lock.withLock { noteVectors()?.likeness(q) }.orEmpty().filter { it.second >= FLOOR }.sortedByDescending { it.second }.take(NOTES_FOUND)
+    }
+
+    /** (3.0.8) Every other note's likeness to the note [id] as it was last read for meaning; empty until it has been. */
+    suspend fun notesLike(id: String): List<Pair<String, Float>> = withContext(Dispatchers.IO) {
+        if (!notesByMeaning) return@withContext emptyList()
+        lock.withLock { noteVectors()?.let { v -> v.middle(id)?.let { v.likeness(it, except = id) } } }.orEmpty()
+    }
+
+    private fun noteVectors(): SourceVectors? {
+        val model = meaning.readyId ?: return null
+        return ofNotes?.takeIf { it.model == model } ?: SourceVectors.read(
+            model,
+            db.readable.rawQuery(
+                "SELECT s.ref, v.vec FROM vectors v JOIN pieces p ON p.id = v.piece_id JOIN sources s ON s.id = p.source_id WHERE v.model = ? AND s.place = ?",
+                arrayOf(model, RecallPlace.NOTES.name)
+            )
+        ).also { ofNotes = it }
+    }
+
     private suspend fun byWords(question: String, places: Set<RecallPlace>): List<Long> {
         val terms = SearchTokens.forQuery(dictionary.toSimplified(question)).take(MAX_TERMS)
         if (terms.isEmpty() || places.isEmpty()) return emptyList()
@@ -531,6 +567,7 @@ class RecallIndex @Inject constructor(
         const val SHORTEST_SAID = 25
         const val BATCH = 16
         const val CANDIDATES = 60
+        const val NOTES_FOUND = 12
         const val MOST_ROWS = 4_000
         const val MAX_TERMS = 24
         // As the library's: see LibraryStore.

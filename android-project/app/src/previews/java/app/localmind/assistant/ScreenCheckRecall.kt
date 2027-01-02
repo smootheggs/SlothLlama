@@ -10,7 +10,6 @@ import app.localmind.assistant.data.later.ReadingList
 import app.localmind.assistant.data.local.ConversationEntity
 import app.localmind.assistant.data.local.LocalMindDao
 import app.localmind.assistant.data.local.MessageEntity
-import app.localmind.assistant.data.meaning.Meanings
 import app.localmind.assistant.data.recall.KeptSearch
 import app.localmind.assistant.data.recall.RecallIndex
 import app.localmind.assistant.data.tools.NotesStore
@@ -31,7 +30,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.SQLiteMode
 import java.io.File
-import kotlin.math.sqrt
 
 /** (3.0) Ask my tablet's index, in the app's own stores and databases. */
 @RunWith(RobolectricTestRunner::class)
@@ -237,22 +235,39 @@ class ScreenCheckRecall {
         assertEquals(2, app.attachmentStore.pageHolding(uri, "Words that were read from a picture of the page", 0.5f))
     }
 
-    /** Words stood in for by what they're about, so "least" and "minimum" are near. */
-    private class About(override val readyId: String = "about-1") : Meanings {
-        private val topics = listOf(setOf("minimum", "least", "lowest", "smallest"), setOf("cat", "kitten", "feline"), setOf("money", "salary", "pay"))
-        private fun of(text: String): FloatArray {
-            val w = text.lowercase().split(Regex("\\W+"))
-            val v = FloatArray(topics.size + 1) { i -> if (i < topics.size) w.count { it in topics[i] }.toFloat() else 0.2f }
-            val n = sqrt(v.sumOf { (it * it).toDouble() }).toFloat()
-            return FloatArray(v.size) { v[it] / n }
-        }
-        override suspend fun embedQuery(text: String) = of(text)
-        override suspend fun embedDocument(title: String, text: String) = of("$title $text")
+    /** (3.0.8) For the Notes page: what a search means, and which notes are like one another. */
+    @Test
+    fun `notes near one another`() = runBlocking {
+        assertFalse(recall.notesByMeaning)
+        val least = notes.add("The lowest point\nWhere the energy is least, nothing moves."); val small = notes.add("Smallest first\nThe minimum is where to start.")
+        val cat = notes.add("The cat sat on the mat")
+        assertTrue("no model, nothing said", recall.notesAbout("smallest").isEmpty() && recall.notesLike(least.id).isEmpty())
+        recall.meaning = MeaningSample()
+        recall.refresh(notesOnly = true)
+        later("its notes read for meaning") { recall.state.value.run { toRead == 3 && read == 3 } }
+        assertEquals(setOf(least.id, small.id), recall.notesAbout("minimum").map { it.first }.toSet())
+        val like = recall.notesLike(least.id).toMap()
+        assertFalse("not itself", least.id in like)
+        assertTrue(like.getValue(small.id) > 0.9f && like.getValue(cat.id) < 0.3f)
+        // Changed, it's read again; locked or deleted, it's gone from both.
+        notes.save(notes.get(small.id)!!.copy(text = "My salary and the pay")); recall.refresh(notesOnly = true)
+        later("the changed one read again") { recall.state.value.run { read == 3 && !reading } }
+        assertEquals(listOf(least.id), recall.notesAbout("minimum").map { it.first })
+        Sealed.turnOn(everything = true); Locks.finish(Locks.begin()); notes.lock(least.id)
+        assertTrue(recall.notesAbout("minimum").isEmpty())
+        // Going through the notes alone leaves the rest of the index be.
+        later.keepText("A page", "https://example.com/c", "A kitten is a young feline, says this page.")
+        recall.refresh(); recall.refresh(notesOnly = true)
+        assertEquals(1, recall.state.value.counts[RecallPlace.SAVED]); assertEquals(1, find("kitten", RecallPlace.SAVED).size)
+        // Switched off for Ask, it's off here.
+        recall.setOn(RecallPlace.NOTES, false)
+        assertFalse(recall.notesByMeaning); assertTrue(recall.notesAbout("cat").isEmpty())
+        recall.setOn(RecallPlace.NOTES, true)
     }
 
     @Test
     fun `found by what it means, with no word in common`() = runBlocking {
-        recall.meaning = About()
+        recall.meaning = MeaningSample()
         val n = notes.add("Energy is least when it settles")
         notes.add("The kitten sleeps all day")
         recall.refresh()
@@ -260,7 +275,7 @@ class ScreenCheckRecall {
         assertEquals(RecallRef.OfNote(n.id), find("minimum").single().ref)
         assertTrue(find("minimum", RecallPlace.CHATS).isEmpty())
         // Another model: the old numbers go, and everything is read again.
-        recall.meaning = About("about-2")
+        recall.meaning = MeaningSample("about-2")
         recall.refresh()
         later("read again") { recall.state.value.let { it.read == it.toRead && !it.reading } }
         assertEquals(RecallRef.OfNote(n.id), find("minimum").single().ref)

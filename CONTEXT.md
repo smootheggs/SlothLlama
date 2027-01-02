@@ -267,6 +267,9 @@ favourites, the day's Chinese), Today and your pins on the right.
 
 - **Core words**: frequency word lists per language (Mandarin with HSK 3.0 levels).
 - **Flashcards**: spaced repetition (FSRS). "Due" means ready to review today: reviews due plus new cards up to 20 a day. Review and Browse are separate tabs so nothing gives an answer away; the meaning→word side has its own schedule in study/study.json (in backups).
+- **Close in meaning / related** (Llama 3.0.8): *close in meaning* is to a search, *related* is to a note. Both come only from `RecallIndex`, so what Ask
+  may not read (locked, deleted, switched off) is never in either. The index's `read` count says when there's more to look in; `reading` is set by looking
+  itself, so nothing that looks may wait on it.
 - **Notes' history and bin** (Llama 3.0.7): a *copy* is a note's words at one time (`NoteCopy`); a deleted note is *gone* (`GoneNote`) and waits 30
   days in *Recently deleted*. Neither is ever in `NotesStore.notes`, so nothing that reads notes meets them. Anything new that's kept about a note must
   be locked with it (`Locks.Item.paths`) and go when it goes for good (`forget`). What no note names may only be cleared away when `inkNamed()` knows.

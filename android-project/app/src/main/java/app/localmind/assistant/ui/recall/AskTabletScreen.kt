@@ -57,6 +57,7 @@ import app.localmind.assistant.data.recall.RecallState
 import app.localmind.assistant.domain.library.CitedLines
 import app.localmind.assistant.domain.recall.Recall
 import app.localmind.assistant.domain.recall.RecallPlace
+import app.localmind.assistant.data.files.Locks
 import app.localmind.assistant.domain.recall.RecallRef
 import app.localmind.assistant.domain.recall.Recalled
 import app.localmind.assistant.ui.chat.components.CitedNote
@@ -116,7 +117,9 @@ fun AskTabletPage(
 ) {
     var choosing by rememberSaveable { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().background(P.Canvas)) {
-        SlothTopBar(title = "Ask my tablet", subtitle = "Answers from what you keep, on this tablet", onBack = onBack) {
+        // (3.0.8) From Notes, or with Notes picked, it's your notes you're asking.
+        val ofNotes = place == RecallPlace.NOTES
+        SlothTopBar(title = if (ofNotes) "Ask your notes" else "Ask my tablet", subtitle = if (ofNotes) "Answers from your notes, on this tablet" else "Answers from what you keep, on this tablet", onBack = onBack) {
             if (turns.isNotEmpty()) SlothLink("Start over", onClick = actions.clear)
             var menu by remember { mutableStateOf(false) }
             Box {
@@ -134,8 +137,8 @@ fun AskTabletPage(
                 Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.TopCenter) {
                     when {
                         choosing -> Choosing(held, byMeaning, actions, onDone = { choosing = false })
-                        turns.isEmpty() -> Beginning(held, recent, byMeaning, actions)
-                        else -> Turns(turns, sourcesBeside = beside, actions)
+                        turns.isEmpty() -> Beginning(held, recent, byMeaning, place, actions)
+                        else -> Turns(turns, held, sourcesBeside = beside, actions)
                     }
                 }
                 if (beside) {
@@ -168,12 +171,15 @@ private fun Places(held: RecallState, place: RecallPlace?, onLook: (RecallPlace?
 }
 
 @Composable
-private fun Beginning(held: RecallState, recent: List<String>, byMeaning: Boolean, actions: AskTabletActions) {
+private fun Beginning(held: RecallState, recent: List<String>, byMeaning: Boolean, place: RecallPlace?, actions: AskTabletActions) {
     LazyColumn(Modifier.widthIn(max = PAGE).fillMaxWidth(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
             SlothPanel {
-                Text("Ask about anything you've kept: what a paper said, what you decided, where you read something.", color = P.Text, style = SlothType.Body)
-                Text(holdings(held), color = P.Muted, style = SlothType.Small)
+                Text(
+                    if (place == RecallPlace.NOTES) "Ask about anything you've written down: what you decided, what someone told you, when it was."
+                    else "Ask about anything you've kept: what a paper said, what you decided, where you read something.", color = P.Text, style = SlothType.Body
+                )
+                Text(if (place == RecallPlace.NOTES) lookedIn(held) else holdings(held), color = P.Muted, style = SlothType.Small)
                 Text("Each answer names its sources; a tap opens one where it lives. Nothing leaves the tablet.", color = P.Muted, style = SlothType.Small)
                 Reading(held, byMeaning)
             }
@@ -195,6 +201,20 @@ private fun Beginning(held: RecallState, recent: List<String>, byMeaning: Boolea
                 }
             }
         }
+    }
+}
+
+/** "It looks in 214 notes. 2 locked notes aren't read.", or that it may not look in them. */
+@Composable
+internal fun lookedIn(held: RecallState, past: Boolean = false): String {
+    if (RecallPlace.NOTES in held.off) return "Notes are switched off for it. To change that: ⋯, Where it looks."
+    val locks by Locks.status.collectAsStateWithLifecycle()
+    val n = held.counts[RecallPlace.NOTES] ?: 0; val locked = locks.of(Locks.Kind.NOTE).size
+    val notes = "%,d %s".format(n, if (n == 1) "note" else "notes")
+    return (if (past) "Looked in $notes." else "It looks in $notes.") + when (locked) {
+        0 -> ""
+        1 -> if (past) " One locked note wasn't read." else " One locked note isn't read."
+        else -> if (past) " $locked locked notes weren't read." else " $locked locked notes aren't read."
     }
 }
 
@@ -256,17 +276,17 @@ private fun Choosing(held: RecallState, byMeaning: Boolean, actions: AskTabletAc
 }
 
 @Composable
-private fun Turns(turns: List<AskedTurn>, sourcesBeside: Boolean, actions: AskTabletActions) {
+private fun Turns(turns: List<AskedTurn>, held: RecallState, sourcesBeside: Boolean, actions: AskTabletActions) {
     val list = rememberLazyListState()
     LaunchedEffect(turns.size) { list.animateScrollToItem(turns.lastIndex.coerceAtLeast(0)) }
     LazyColumn(Modifier.widthIn(max = PAGE).fillMaxWidth(), state = list, contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(24.dp)) {
-        itemsIndexed(turns) { i, t -> Turn(t, showSources = !(sourcesBeside && i == turns.lastIndex), actions) }
+        itemsIndexed(turns) { i, t -> Turn(t, held, showSources = !(sourcesBeside && i == turns.lastIndex), actions) }
     }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Turn(t: AskedTurn, showSources: Boolean, actions: AskTabletActions) {
+private fun Turn(t: AskedTurn, held: RecallState, showSources: Boolean, actions: AskTabletActions) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(
             t.question, color = P.Text, style = SlothType.Body,
@@ -277,7 +297,7 @@ private fun Turn(t: AskedTurn, showSources: Boolean, actions: AskTabletActions) 
             AskedTurn.Step.NOTHING -> Text(
                 t.error ?: ("Nothing ${if (t.place == null) "on the tablet" else "in ${t.place.label.lowercase()}"} seems to be about that, so the model wasn't asked: it would only have guessed. Try other words" + (if (t.place == null) "." else ", or look everywhere.")),
                 color = P.Muted, style = SlothType.Body
-            )
+            ).also { if (t.place == RecallPlace.NOTES) Text(lookedIn(held, past = true), color = P.Faint, style = SlothType.Small) }
             else -> {
                 if (t.answer.isNotBlank()) {
                     val marked = remember(t.checked) { t.checked.filter { it.holds == false }.map(CitedLines.Checked::text) }
@@ -293,6 +313,9 @@ private fun Turn(t: AskedTurn, showSources: Boolean, actions: AskTabletActions) 
                         else SlothButton("Open the note") { actions.openNote(t.savedAs) }
                         SlothButton("Carry on in a chat") { actions.carryOn(t) }
                     }
+                    // (3.0.8) Said of the whole answer, not only on the card it came from.
+                    if (t.sources.withIndex().any { (i, s) -> s.outside && cited(t, i + 1) != false }) Text("Some of this is from outside (a page, a quote), so it stays marked so if you save it.", color = P.Warning, style = SlothType.Small)
+                    if (t.place == RecallPlace.NOTES) Text(lookedIn(held, past = true), color = P.Faint, style = SlothType.Small)
                 }
                 if (showSources && t.sources.isNotEmpty()) {
                     SectionLabel("Sources · ${t.sources.size}", modifier = Modifier.padding(top = 4.dp))

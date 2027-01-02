@@ -41,6 +41,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -51,6 +52,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.AutoStories
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.Checklist
@@ -127,6 +129,7 @@ import app.localmind.assistant.domain.notes.SourceKind
 import app.localmind.assistant.ui.chat.components.rememberFloatAsBubble
 import app.localmind.assistant.ui.common.EditDialog
 import app.localmind.assistant.ui.common.FormField
+import app.localmind.assistant.ui.common.SectionLabel
 import app.localmind.assistant.ui.common.Segments
 import app.localmind.assistant.ui.common.SlothButton
 import app.localmind.assistant.ui.common.SlothChip
@@ -179,7 +182,11 @@ import kotlinx.coroutines.withContext
  * as you type.
  */
 @Composable
-fun NotesScreen(viewModel: NotesViewModel, onBack: () -> Unit, onRead: (String) -> Unit = {}) {
+fun NotesScreen(
+    viewModel: NotesViewModel, onBack: () -> Unit, onRead: (String) -> Unit = {},
+    /** (3.0.8) Ask your notes: the question, or "" to go and write one. */
+    onAsk: (String) -> Unit = {}
+) {
     val editing by viewModel.editing.collectAsStateWithLifecycle()
     val deleted by viewModel.deleted.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
@@ -259,6 +266,7 @@ fun NotesScreen(viewModel: NotesViewModel, onBack: () -> Unit, onRead: (String) 
         val phone = room().phone && !wide
         val leave: () -> Unit = { viewModel.close(); onBack() }
         val read: (String) -> Unit = { id -> viewModel.flush(); onRead(id) }
+        val ask: (String) -> Unit = { q -> viewModel.flush(); onAsk(q) }
         when {
             bin -> RecentlyDeletedPage(viewModel) { bin = false }
             history && open != null -> NoteHistoryPage(open, wide, viewModel) { history = false }
@@ -267,14 +275,14 @@ fun NotesScreen(viewModel: NotesViewModel, onBack: () -> Unit, onRead: (String) 
             }
             wide -> Row(Modifier.fillMaxSize()) {
                 if (sidebar) {
-                    NotesSidebar(viewModel, onDeleted = { bin = true })
+                    NotesSidebar(viewModel, onAsk = ask, onDeleted = { bin = true })
                     VerticalDivider(color = P.Border)
                 }
                 Column(Modifier.width(LIST_PANE).fillMaxHeight()) {
-                    NotesBar(viewModel, onBack = leave, onFloat = floatNotes, onExport = export, onWriteDown = writeDown, onRecord = { recordingOpen = true }, onImport = importNote, onDeleted = { bin = true }, narrow = true)
+                    NotesBar(viewModel, onBack = leave, onFloat = floatNotes, onExport = export, onWriteDown = writeDown, onRecord = { recordingOpen = true }, onImport = importNote, onDeleted = { bin = true }, onAsk = ask, narrow = true)
                     WritingBar(viewModel)
                     RecordingBar(viewModel, onOpen = { recordingOpen = true })
-                    NoteList(viewModel, selectedId = open?.id, chips = !sidebar)
+                    NoteList(viewModel, selectedId = open?.id, onAsk = ask, chips = !sidebar)
                 }
                 VerticalDivider(color = P.Border)
                 Box(Modifier.weight(1f).fillMaxHeight()) {
@@ -297,10 +305,10 @@ fun NotesScreen(viewModel: NotesViewModel, onBack: () -> Unit, onRead: (String) 
             }
             else -> {
                 Column(Modifier.fillMaxSize()) {
-                    NotesBar(viewModel, onBack = leave, onFloat = floatNotes, onExport = export, onWriteDown = writeDown, onRecord = { recordingOpen = true }, onImport = importNote, onDeleted = { bin = true }, newNote = !phone)
+                    NotesBar(viewModel, onBack = leave, onFloat = floatNotes, onExport = export, onWriteDown = writeDown, onRecord = { recordingOpen = true }, onImport = importNote, onDeleted = { bin = true }, onAsk = ask, newNote = !phone)
                     WritingBar(viewModel)
                     RecordingBar(viewModel, onOpen = { recordingOpen = true })
-                    NoteList(viewModel, selectedId = null)
+                    NoteList(viewModel, selectedId = null, onAsk = ask)
                 }
                 if (phone) NewNoteButton(Modifier.align(Alignment.BottomEnd).padding(16.dp)) { viewModel.new() }
             }
@@ -336,6 +344,7 @@ private fun NotesBar(
     onRecord: () -> Unit,
     onImport: () -> Unit,
     onDeleted: () -> Unit,
+    onAsk: (String) -> Unit,
     /** Off on a phone, where it's the button at the bottom right. */
     newNote: Boolean = true,
     /** (2.95.10) Beside an open note: the bubble goes in the menu, so the count isn't cut short. */
@@ -364,6 +373,11 @@ private fun NotesBar(
             Box {
                 IconButton(onClick = { menu = true }) { Icon(Icons.Outlined.MoreVert, contentDescription = "More", tint = P.Muted) }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, modifier = Modifier.background(P.Elevated)) {
+                    DropdownMenuItem(
+                        text = { Text("Ask your notes", color = P.Text) },
+                        leadingIcon = { Icon(Icons.Outlined.AutoAwesome, contentDescription = null, tint = P.Muted) },
+                        onClick = { menu = false; onAsk("") }
+                    )
                     if (narrow) DropdownMenuItem(
                         text = { Text("Notes in a bubble", color = P.Text) },
                         leadingIcon = { Icon(Icons.Outlined.PictureInPictureAlt, contentDescription = null, tint = P.Muted) },
@@ -412,7 +426,8 @@ private fun WritingBar(viewModel: NotesViewModel) {
 }
 
 @Composable
-private fun NoteList(viewModel: NotesViewModel, selectedId: String?, chips: Boolean = true) {
+private fun NoteList(viewModel: NotesViewModel, selectedId: String?, onAsk: (String) -> Unit, chips: Boolean = true) {
+    val about by viewModel.about.collectAsStateWithLifecycle()
     val all by viewModel.notes.collectAsStateWithLifecycle()
     val shown by viewModel.shown.collectAsStateWithLifecycle()
     val notebooks by viewModel.notebooks.collectAsStateWithLifecycle()
@@ -428,7 +443,7 @@ private fun NoteList(viewModel: NotesViewModel, selectedId: String?, chips: Bool
     Column(Modifier.fillMaxSize()) {
         SearchField(query, viewModel::search, Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp))
         // (2.93) Keep the search as a smart folder (or remove the one it is).
-        SearchActions(viewModel)
+        SearchActions(viewModel, onAsk)
         // (2.85) The kinds of note are the list's tabs, so they come first; the notebooks below them
         // are a narrower filter, as chips.
         Underlines(
@@ -460,11 +475,13 @@ private fun NoteList(viewModel: NotesViewModel, selectedId: String?, chips: Bool
                 color = P.Muted, style = SlothType.Body, modifier = Modifier.padding(16.dp)
             )
             shown.isEmpty() -> Text(
-                if (query.isNotBlank()) "No notes match \"${query.trim()}\" here." else "No notes here yet.",
+                if (query.isNotBlank()) (if (about.isEmpty()) "No notes match \"${query.trim()}\" here." else "No notes have those words here.") else "No notes here yet.",
                 color = P.Muted, style = SlothType.Body, modifier = Modifier.padding(16.dp)
             )
         }
         LazyColumn(
+            // (3.0.8) Another search or notebook starts at its top: the list held on to the note it was at, wherever that had gone.
+            state = key(query, notebook, filter) { rememberLazyListState() },
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
             modifier = Modifier.fillMaxSize()
@@ -477,6 +494,16 @@ private fun NoteList(viewModel: NotesViewModel, selectedId: String?, chips: Bool
                     picture = viewModel::inkPicture,
                     pictureKey = inkChanged
                 ) { viewModel.open(n.id) }
+            }
+            // (3.0.8) Then the ones that say it in other words.
+            if (about.isNotEmpty()) {
+                item(key = "about") { SectionLabel("Close in meaning", Modifier.padding(top = 8.dp)) }
+                items(about, key = { "about:" + it.note.id }) { a ->
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        NoteCard(a.note, isSelected = a.note.id == selectedId, picture = viewModel::inkPicture, pictureKey = inkChanged) { viewModel.open(a.note.id) }
+                        Row(Modifier.padding(start = 14.dp)) { Closeness(a.close) }
+                    }
+                }
             }
         }
     }
@@ -896,6 +923,7 @@ private fun NoteEditor(note: Note, wide: Boolean, viewModel: NotesViewModel, onR
                 )
                 // (2.93) What links here, where it's mentioned, and its own links.
                 LinkedSection(viewModel)
+                if (!locked) RelatedSection(note, viewModel)
             }
         }
         HorizontalDivider(color = P.Border)
