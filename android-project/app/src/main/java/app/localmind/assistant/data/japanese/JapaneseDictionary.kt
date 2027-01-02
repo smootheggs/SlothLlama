@@ -119,6 +119,26 @@ class JapaneseDictionary @Inject constructor(@ApplicationContext private val con
         return withContext(Dispatchers.IO) { find(db, word) }
     }
 
+    /** (3.0.6) Entries written or read with something that starts with [start], the common and the short first. */
+    suspend fun startingWith(start: String, limit: Int = 40): List<JaEntry> {
+        if (start.isEmpty() || !Deinflect.isJapanese(start[0])) return emptyList()
+        val db = database() ?: return emptyList()
+        return withContext(Dispatchers.IO) {
+            val ids = db.rawQuery(
+                "SELECT id, MIN(rank * 4 + length(term)) AS o FROM terms WHERE term >= ? AND term < ? GROUP BY id ORDER BY o LIMIT $limit",
+                arrayOf(start, start + "\uffff")
+            ).use { r -> buildList { while (r.moveToNext()) add(r.getLong(0)) } }
+            ids.mapNotNull { id ->
+                db.rawQuery("SELECT id, kanji, kana, common, senses FROM entries WHERE id = ?", arrayOf(id.toString())).use { r -> if (r.moveToFirst()) entry(r) else null }
+            }
+        }
+    }
+
+    private fun entry(r: android.database.Cursor): JaEntry {
+        val s = runCatching { json.decodeFromString(senses, r.getString(4)) }.getOrDefault(emptyList())
+        return JaEntry(r.getLong(0), r.getString(1).split('｜').filter { it.isNotBlank() }, r.getString(2).split('｜').filter { it.isNotBlank() }, r.getInt(3) == 1, s)
+    }
+
     /** (2.65) Kanjium's pitch accent for [term] read [reading] ("2", "0,2"…), or null. */
     suspend fun pitchOf(term: String, reading: String): String? {
         val db = database() ?: return null
@@ -169,10 +189,7 @@ class JapaneseDictionary @Inject constructor(@ApplicationContext private val con
             arrayOf(term)
         ).use { r ->
             buildList {
-                while (r.moveToNext()) {
-                    val s = runCatching { json.decodeFromString(senses, r.getString(4)) }.getOrDefault(emptyList())
-                    add(r.getInt(5) to JaEntry(r.getLong(0), r.getString(1).split('｜').filter { it.isNotBlank() }, r.getString(2).split('｜').filter { it.isNotBlank() }, r.getInt(3) == 1, s))
-                }
+                while (r.moveToNext()) add(r.getInt(5) to entry(r))
             }
         }
 

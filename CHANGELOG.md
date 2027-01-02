@@ -4,6 +4,24 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 3.0.6 — 2027-01-01
+
+The **Dictionary in all eight languages**, a **thesaurus**, and both beside the page in Write. All of it offline.
+- **English, Spanish, German, French and Italian** join Chinese and Japanese: how a word sounds, what it is, its gender and plural, and its
+  meanings, in English. Search by the word, **any form of it** ("ging" finds gehen, "parlarne" finds parlare) or the English for it, in one
+  language or all at once. Japanese can now be searched by romaji (taberu) and by English. A long German word that isn't in the dictionary is taken apart.
+- **Synonyms in every language**, by meaning where the source gives one, and opposites for English. In English, fainter words are close in meaning
+  rather than the same (happy: blissful, cheerful, joyful). Tap any to open it; Back returns.
+- **An English word in your other languages**, by meaning: bright is hell, glänzend, intelligent, 聪明, 明るい.
+- **Words in Write**: a key on the bar over the keyboard opens a panel with the word at the cursor: **Synonyms, Meaning, Translate**. Tap a word to
+  put it in the text, with the capital the old one had; Undo takes it back, and the list stays so you can try another. Hold one to look it up. It tells
+  the language from the text, or you choose it, and you can type any other word. Beside the page sideways, under it upright and on a phone.
+- Save a word of any language you study to your flashcards; German nouns keep their article and plural.
+- On a wide screen the results stay beside the open word.
+- The app is about 61 MB bigger. Nothing is unpacked: words are read where they lie in the app.
+- From Open English WordNet, Wiktionary, OpenThesaurus, and the Open Multilingual, Japanese, Chinese and Cantonese
+  WordNets; the whole list, with each licence, is in Settings → About → Word and synonym sources. Each file is checked against its pinned checksum when the app is built.
+
 ## SlothLlama 3.0.5 — 2027-01-01
 
 Notes: formatting and templates.

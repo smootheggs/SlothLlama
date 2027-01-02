@@ -24,6 +24,7 @@ import app.localmind.assistant.data.local.LocalMindDao
 import app.localmind.assistant.data.local.MessageEntity
 import app.localmind.assistant.data.local.VocabularyItemEntity
 import app.localmind.assistant.data.tools.NotesStore
+import app.localmind.assistant.data.words.WordBooks
 import app.localmind.assistant.data.write.WritingStore
 import app.localmind.assistant.domain.notes.CheckItem
 import app.localmind.assistant.domain.notes.DayNotes
@@ -68,6 +69,7 @@ abstract class Journeys(private val device: String) {
     @After
     fun close() {
         Locks.close()
+        WordBooks.sample = null
         app?.close()
     }
 
@@ -82,7 +84,11 @@ abstract class Journeys(private val device: String) {
 
     protected fun count(words: String): Int = compose.onAllNodes(said(words)).fetchSemanticsNodes().size
 
-    protected fun sees(words: String) = assertTrue("\"$words\" isn't on the page ($device)", count(words) > 0)
+    /** On the page now, or once the app's own background work is done. */
+    protected fun sees(words: String) {
+        for (i in 1..8) if (count(words) == 0) settle()
+        assertTrue("\"$words\" isn't on the page ($device)", count(words) > 0)
+    }
 
     private val tappable = SemanticsMatcher("can be tapped") {
         it.config.getOrNull(SemanticsActions.OnClick) != null && it.config.getOrNull(SemanticsProperties.Disabled) == null
@@ -248,6 +254,105 @@ abstract class Journeys(private val device: String) {
         assertEquals("full screen puts it away", 0, count("Know"))
         tap("Leave full screen")
         sees("Know")
+    }
+
+    /** (3.0.6) The Dictionary: a word by its form, its synonym opened from it, and Back to where you were. */
+    @Test
+    fun theDictionaryHasEveryLanguage() {
+        WordBooks.sample = WordsSample::open
+        open("DICTIONARY")
+        sees("Cantonese")
+        type("Search the dictionary", "ging")
+        pause()
+        sees("gehen")
+        type("Search the dictionary", "happy")
+        pause()
+        sees("glücklich"); sees("feliz")
+        picture("dictionary")
+        tap("German")
+        pause()
+        assertEquals("only German now", 0, count("feliz"))
+        tap("glücklich")
+        pause()
+        sees("/ˈɡlʏklɪç/"); sees("Synonyms"); sees("Listen")
+        picture("dictionary-word")
+        // The synonym, not the result beside it.
+        compose.onAllNodes(hasContentDescription("froh") and tappable).onLast().performSemanticsAction(SemanticsActions.OnClick)
+        pause()
+        sees("German adjective · very common")
+        tap("Back")
+        pause()
+        sees("/ˈɡlʏklɪç/")
+        tap("Save to flashcards")
+        pause()
+        sees("Added to flashcards")
+        if (count("All") == 0) tap("Back")
+        tap("All")
+        type("Search the dictionary", "bright")
+        pause()
+        // The result, not the field it was typed in.
+        compose.onAllNodes(hasText("bright") and tappable and SemanticsMatcher.keyNotDefined(SemanticsActions.SetText)).onFirst().performSemanticsAction(SemanticsActions.OnClick)
+        pause()
+        sees("In your other languages"); sees("Opposites")
+        picture("dictionary-english")
+    }
+
+    /** (3.0.6) Words in Write: the word at the cursor's synonyms, one put in its place, and undone. */
+    @Test
+    fun wordsBesideThePage() {
+        WordBooks.sample = WordsSample::open
+        open("HOME")
+        val recall = ApplicationProvider.getApplicationContext<LocalMindApp>().recall.get()
+        @Suppress("UNCHECKED_CAST") val writing = recall.javaClass.getDeclaredField("writing").apply { isAccessible = true }.get(recall) as WritingStore
+        val text = "Am Ende war sie nicht mehr so Glücklich"
+        kotlinx.coroutines.runBlocking {
+            val p = writing.create("Briefe", Shape.entries.first())
+            writing.saveText(p.id, p.roots.flatMap(Binder::documents).first(), text)
+        }
+        app?.close()
+        open("WRITE")
+        tap("Briefe")
+        pause()
+        tap("Untitled")
+        pause()
+        val page = SemanticsMatcher("the page") { it.config.getOrNull(SemanticsActions.SetText) != null && it.config.getOrNull(SemanticsProperties.EditableText)?.text.orEmpty().startsWith("Am Ende") }
+        fun written() = compose.onAllNodes(page).onFirst().fetchSemanticsNode().config[SemanticsProperties.EditableText].text
+        compose.onAllNodes(page).onFirst().performSemanticsAction(SemanticsActions.SetSelection) { it(text.length - 3, text.length - 3, false) }
+        tap("Words: synonyms, meanings and translations")
+        pause()
+        sees("German"); sees("froh"); sees("glücklich")
+        picture("write-words")
+        tap("froh")
+        pause()
+        assertEquals("with its capital", "Am Ende war sie nicht mehr so Froh", written())
+        // The list stays on the word you began with, so another can be tried.
+        sees("glücklich")
+        tap("frei von Sorgen")
+        pause()
+        assertEquals("Am Ende war sie nicht mehr so Frei von Sorgen", written())
+        tap("Undo"); tap("Undo")
+        pause()
+        assertEquals(text, written())
+        tap("Translate")
+        pause()
+        sees("happy")
+        picture("write-words-translate")
+        tap("Meaning")
+        pause()
+        sees("lucky; fortunate")
+        picture("write-words-meaning")
+        // Find takes its place, and its key brings it back.
+        tap("Find and replace")
+        assertEquals(0, count("Look up any word"))
+        tap("Words: synonyms, meanings and translations")
+        pause()
+        sees("glücklich")
+        assertEquals("one at a time", 0, count("Replace with"))
+        type("Look up any word", "casa")
+        pause()
+        sees("Spanish")
+        tap("Close Words")
+        assertEquals(0, count("Look up any word"))
     }
 
     /** (3.0.4) Today: yesterday's unticked items are on today's list, one is ticked and one added there, and the note says the same. */

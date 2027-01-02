@@ -268,6 +268,10 @@ favourites, the day's Chinese), Today and your pins on the right.
 - **Core words**: frequency word lists per language (Mandarin with HSK 3.0 levels).
 - **Flashcards**: spaced repetition (FSRS). "Due" means ready to review today: reviews due plus new cards up to 20 a day. Review and Browse are separate tabs so nothing gives an answer away; the meaning→word side has its own schedule in study/study.json (in backups).
 - **Dictionary**: offline CC-CEDICT with Jyutping for Cantonese; tap a word to look it up.
+  (Llama 3.0.6) **Words**: the .words files (`WordsFile`, `WordFinder`, `WordBooks`) for English, Spanish, German, French and Italian, and the
+  synonyms of all eight languages (`WordLanguage`). Read in place, never copied out or changed at run time. What's in them only changes through
+  `fetch-words.sh`: add a source with its SHA-256 and its licence, or not at all. *Synonyms* are the same in meaning; *close* ones (English only,
+  `WordSense.z`) aren't, and are shown fainter and said so. **Words in Write** never changes the text but by a tap, and always so Undo takes it back.
 - **Practice week**: the seven dots on Home, filled for a day with any practice.
 - **Music**: the **tuner** (a **tuning**, or chromatic; a **horn** setting shows saxophones'
   written notes), the **metronome** (beats, subdivision, **speed trainer**), **chords** (a

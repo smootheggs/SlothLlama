@@ -18,6 +18,8 @@ SCRIPT="$PROJECT/scripts/build_dictionary.py"
 "$PROJECT/scripts/fetch-strokes.sh"
 # (2.63) And the Japanese dictionary and stroke data, pinned and checked the same way.
 "$PROJECT/scripts/fetch-japanese.sh"
+# (3.0.6) And the other languages' dictionaries and every language's synonyms.
+"$PROJECT/scripts/fetch-words.sh"
 OUT="$PROJECT/app/src/main/assets/dictionary"
 STAMP="$OUT/PINNED"
 WANT="$CEDICT_SHA256 $JYUTPING_SHA256 $(sha256sum "$SCRIPT" | cut -d' ' -f1)"

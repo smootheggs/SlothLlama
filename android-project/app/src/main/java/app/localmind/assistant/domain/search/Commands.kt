@@ -22,7 +22,7 @@ object Commands {
         Command("do:new-chat", "New chat", "The + on the rail, or Home", listOf("new chat", "ask", "start a chat"), Command.Kind.DO),
         Command("go:PERSONAS", "Personas", "The gear's menu", listOf("personas", "tutors", "trader", "scribe", "grill", "drill", "assistant")),
         Command("go:FLASHCARDS", "Flashcards", "Learn", listOf("flashcards", "cards", "review", "due", "spaced repetition", "fsrs")),
-        Command("go:DICTIONARY", "Dictionary", "Learn", listOf("dictionary", "look up", "word", "cedict", "jmdict", "kanji", "stroke order")),
+        Command("go:DICTIONARY", "Dictionary", "Learn", listOf("dictionary", "look up", "word", "cedict", "jmdict", "kanji", "stroke order", "thesaurus", "synonyms", "antonyms", "translate", "meaning", "german", "french", "spanish", "italian", "english")),
         Command("go:CORE", "Core words", "Learn", listOf("core words", "frequency", "hsk", "vocabulary", "conjugation")),
         Command("go:PINYIN", "The Pinyin table", "Learn", listOf("pinyin", "tones", "syllables")),
         Command("go:PRACTICE", "Practice", "Learn", listOf("practice", "corrections", "repeat after me", "drill")),

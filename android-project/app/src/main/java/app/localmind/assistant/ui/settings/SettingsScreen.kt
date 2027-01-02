@@ -151,6 +151,7 @@ fun SettingsScreen(
     var dictionarySources by remember { mutableStateOf<String?>(null) }
     val dictionaryLicense = remember { ChineseDictionary.licenseText(context) }
     val japaneseLicense = remember { JapaneseDictionary.licenseText(context) }
+    val wordsLicense = remember { app.localmind.assistant.data.words.WordBooks.licenseText(context) }
     val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         vm.setReviewReminder(granted)
     }
@@ -576,6 +577,9 @@ fun SettingsScreen(
                     }
                     japaneseLicense?.let { text ->
                         LinkRow("Japanese sources", "JMdict, KANJIDIC2 (EDRDG, CC BY-SA 4.0), KanjiVG, Kanjium and TinySegmenter") { dictionarySources = text }
+                    }
+                    wordsLicense?.let { text ->
+                        LinkRow("Word and synonym sources", "Open English WordNet, Wiktionary, OpenThesaurus, Open Multilingual Wordnet and others") { dictionarySources = text }
                     }
                     LinkRow("Encryption", "SQLCipher, by Zetetic (BSD licence)") {
                         dictionarySources = runCatching { context.assets.open("licenses/sqlcipher.txt").bufferedReader().use { it.readText() } }.getOrNull()

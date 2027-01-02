@@ -14,7 +14,9 @@ import app.localmind.assistant.data.local.MessageEntity
 import app.localmind.assistant.data.tools.NotesStore
 import app.localmind.assistant.data.write.WritingStore
 import app.localmind.assistant.domain.notes.CheckItem
+import app.localmind.assistant.data.words.WordBooks
 import app.localmind.assistant.domain.recall.RecallPlace
+import app.localmind.assistant.domain.words.WordLanguage
 import app.localmind.assistant.domain.write.Binder
 import app.localmind.assistant.domain.write.Shape
 import kotlinx.coroutines.runBlocking
@@ -77,6 +79,14 @@ class SeedDevice {
         val tins = writing.create("Tins", Shape.entries.first())
         writing.saveText(tins.id, tins.roots.flatMap(Binder::documents).first(), "Napoleon is responsible for the invention of the tin can.")
         writing.update(tins.id) { it.copy(private = false, updatedAt = it.updatedAt + 1) }
+        // (3.0.6) The dictionaries are read where they lie in the APK, which only a real Android does as a real Android does.
+        // A build without them (they're made by scripts/fetch-words.sh) has none to look in.
+        val words = WordBooks(app).finder
+        if (app.assets.list("words").orEmpty().contains("de.words")) {
+            assertEquals("gehen", words.find(WordLanguage.GERMAN, "ging")?.head)
+            WordLanguage.entries.filter { it.own }.forEach { l -> assertTrue("no words in ${l.label}", words.search(l, "house", 5).isNotEmpty()) }
+            assertTrue(words.synonyms(WordLanguage.MANDARIN, "高兴").isNotEmpty() && words.synonyms(WordLanguage.JAPANESE, "食べる").isNotEmpty())
+        }
         assertEquals(listOf(RecallPlace.WRITE), recall.find("what is napoleon responsible for").map { it.place })
 
         Locks.install(app.filesDir, File(app.noBackupFilesDir, "locks"), Finger(), android.os.SystemClock::elapsedRealtime)

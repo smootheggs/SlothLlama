@@ -20,6 +20,9 @@ ksp {
 }
 
 android {
+    // (3.0.6) The dictionaries are read where they lie in the APK (WordBooks), so they're kept as they are in it:
+    // they're compressed inside already.
+    androidResources { noCompress += "words" }
     namespace = "app.localmind.assistant"
     compileSdk = 36
 
@@ -27,8 +30,8 @@ android {
         applicationId = "app.localmind.assistant"
         minSdk = 33 // required by the llama.cpp module
         targetSdk = 36
-        versionCode = 274
-        versionName = "3.0.5"
+        versionCode = 275
+        versionName = "3.0.6"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {

@@ -1,20 +1,5 @@
 package app.localmind.assistant.ui.write
 
-import app.localmind.assistant.ui.common.rememberUnlocker
-import app.localmind.assistant.ui.common.LockedCard
-import app.localmind.assistant.ui.common.LockStrip
-import app.localmind.assistant.ui.common.LockQuestion
-import app.localmind.assistant.data.files.Locks
-import androidx.compose.foundation.layout.displayCutout
-import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.material.icons.outlined.FullscreenExit
-import app.localmind.assistant.ui.common.room
-import androidx.compose.material.icons.automirrored.outlined.MenuBook
-import app.localmind.assistant.ui.common.Room
-import app.localmind.assistant.ui.common.RailAside
-import androidx.compose.foundation.layout.isImeVisible
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.Spacer
 import android.content.ClipData
 import android.content.ClipDescription
 import android.content.ClipboardManager
@@ -35,29 +20,36 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.Fullscreen
-import androidx.compose.material.icons.outlined.VisibilityOff
+import androidx.compose.material.icons.outlined.FullscreenExit
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -77,6 +69,7 @@ import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -86,6 +79,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -98,13 +92,14 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.localmind.assistant.data.files.Locks
 import app.localmind.assistant.domain.write.Binder
-import app.localmind.assistant.domain.write.Jots
 import app.localmind.assistant.domain.write.BinderNode
 import app.localmind.assistant.domain.write.Books
 import app.localmind.assistant.domain.write.Compile
 import app.localmind.assistant.domain.write.CompileSettings
 import app.localmind.assistant.domain.write.Find
+import app.localmind.assistant.domain.write.Jots
 import app.localmind.assistant.domain.write.Pace
 import app.localmind.assistant.domain.write.Project
 import app.localmind.assistant.domain.write.Shape
@@ -114,9 +109,13 @@ import app.localmind.assistant.domain.write.WriteSize
 import app.localmind.assistant.domain.write.WriteSpacing
 import app.localmind.assistant.domain.write.WriteWidth
 import app.localmind.assistant.domain.write.WritingPage
-import app.localmind.assistant.ui.common.Immersive
-import app.localmind.assistant.ui.theme.SlothTheme
 import app.localmind.assistant.ui.common.DateField
+import app.localmind.assistant.ui.common.Immersive
+import app.localmind.assistant.ui.common.LockQuestion
+import app.localmind.assistant.ui.common.LockStrip
+import app.localmind.assistant.ui.common.LockedCard
+import app.localmind.assistant.ui.common.RailAside
+import app.localmind.assistant.ui.common.Room
 import app.localmind.assistant.ui.common.SectionLabel
 import app.localmind.assistant.ui.common.SlothButton
 import app.localmind.assistant.ui.common.SlothChip
@@ -124,15 +123,18 @@ import app.localmind.assistant.ui.common.SlothField
 import app.localmind.assistant.ui.common.SlothPanel
 import app.localmind.assistant.ui.common.SlothTopBar
 import app.localmind.assistant.ui.common.Toggle
+import app.localmind.assistant.ui.common.rememberUnlocker
+import app.localmind.assistant.ui.common.room
 import app.localmind.assistant.ui.theme.SlothFonts
+import app.localmind.assistant.ui.theme.SlothPalette as P
 import app.localmind.assistant.ui.theme.SlothShapes
+import app.localmind.assistant.ui.theme.SlothTheme
 import app.localmind.assistant.ui.theme.SlothType
 import java.text.DateFormat
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Date
 import java.util.Locale
-import app.localmind.assistant.ui.theme.SlothPalette as P
 
 /**
  * (2.74) Writing, under Know: projects of long writing (manifestos, essays, books), each a binder
@@ -298,6 +300,10 @@ private fun ProjectView(vm: WritingViewModel, p: Project, doc: OpenDoc?) {
     var binderShown by rememberSaveable { mutableStateOf(true) }
     var binderSheet by rememberSaveable { mutableStateOf(false) }
     val typing = WindowInsets.isImeVisible
+    // (3.0.6) Synonyms, meanings and translations of the word at the cursor.
+    val words = rememberWordsBeside()
+    val keyboard = LocalSoftwareKeyboardController.current
+    LaunchedEffect(words.wanted) { if (words.wanted > 0) { keyboard?.hide(); vm.closeFind() } }
     val find by vm.find.collectAsStateWithLifecycle()
     val day = LocalDate.now().toEpochDay()
     val today = Binder.today(p, day)
@@ -309,8 +315,11 @@ private fun ProjectView(vm: WritingViewModel, p: Project, doc: OpenDoc?) {
         RailAside(typing && doc != null && here == Room.PHONE_SIDEWAYS)
         // Read here: inside a Row or the top bar's actions, the layout scopes hide maxWidth.
         val roomForInspector = maxWidth >= 1100.dp
+        val tall = maxHeight >= 600.dp
+        val half = maxHeight * 0.45f
         BackHandler(enabled = !wide && doc != null) { vm.closeDoc() }
         BackHandler(enabled = wide || doc == null) { vm.closeProject() }
+        BackHandler(enabled = words.open && doc != null) { words.toggle() }
         BackHandler(enabled = find != null) { vm.closeFind() }
         // Declared last, so it's the one Back reaches first.
         BackHandler(enabled = focus && doc != null) { focus = false }
@@ -355,6 +364,7 @@ private fun ProjectView(vm: WritingViewModel, p: Project, doc: OpenDoc?) {
             val locks by Locks.status.collectAsStateWithLifecycle()
             if (locks.has(Locks.Kind.PROJECT, p.id)) LockStrip(onLockNow = vm::lockNow)
             if (wide) {
+                SideEffect { words.covered = find != null }
                 Row(Modifier.fillMaxSize()) {
                     // With no document open the binder always shows: it's the only way to one.
                     if (binderShown || doc == null) {
@@ -362,7 +372,7 @@ private fun ProjectView(vm: WritingViewModel, p: Project, doc: OpenDoc?) {
                         VerticalDivider(color = P.Border)
                     }
                     Box(Modifier.weight(1f).fillMaxHeight()) {
-                        if (doc != null) DocumentPane(vm, p, doc, node, today, find, Modifier.fillMaxSize())
+                        if (doc != null) DocumentPane(vm, p, doc, node, today, find, Modifier.fillMaxSize(), words)
                         else NoDocument(Modifier.fillMaxSize())
                     }
                     // Find, or the inspector when there's room for it beside a page of text.
@@ -370,6 +380,9 @@ private fun ProjectView(vm: WritingViewModel, p: Project, doc: OpenDoc?) {
                     if (f != null) {
                         VerticalDivider(color = P.Border)
                         FindPanel(vm, f, doc, Modifier.width(300.dp).fillMaxHeight())
+                    } else if (doc != null && words.open) {
+                        VerticalDivider(color = P.Border)
+                        WordsPanel(words, Modifier.width(if (roomForInspector) 320.dp else 300.dp).fillMaxHeight())
                     } else if (doc != null && node != null && roomForInspector) {
                         VerticalDivider(color = P.Border)
                         Inspector(vm, doc, node, Modifier.width(240.dp).fillMaxHeight(), onSnapshots = { vm.loadSnaps(); snapshots = true }, onMove = { movingFor = node.id })
@@ -377,8 +390,16 @@ private fun ProjectView(vm: WritingViewModel, p: Project, doc: OpenDoc?) {
                 }
             } else {
                 find?.let { f -> FindPanel(vm, f, doc, Modifier.fillMaxWidth().heightIn(max = 320.dp), compact = true) }
-                if (doc != null) DocumentPane(vm, p, doc, node, today, find, Modifier.fillMaxSize())
-                else BinderPane(vm, p, null, Modifier.fillMaxSize(), onActions = { actionsFor = it }, onTrash = { trashOpen = true })
+                if (doc != null) {
+                    DocumentPane(vm, p, doc, node, today, find, Modifier.fillMaxWidth().weight(1f), words)
+                    // With the keyboard up on a phone there's no room for both, unless it's the panel's own field being typed in.
+                    val covered = typing && !words.typing && !tall
+                    SideEffect { words.covered = covered || find != null }
+                    if (words.open && find == null && !covered) {
+                        HorizontalDivider(color = P.Border)
+                        WordsPanel(words, Modifier.fillMaxWidth().height(if (words.typing && !tall) half * 1.5f else half))
+                    }
+                } else BinderPane(vm, p, null, Modifier.fillMaxSize(), onActions = { actionsFor = it }, onTrash = { trashOpen = true })
             }
         }
         // (2.87) The binder over the document, to go from one to another without leaving the page.
@@ -798,7 +819,7 @@ private fun RenameDialog(current: String, onDone: (String?) -> Unit) {
 // --- a document ------------------------------------------------------------------------------------
 
 @Composable
-private fun DocumentPane(vm: WritingViewModel, p: Project, doc: OpenDoc, node: BinderNode?, today: Binder.Today, find: FindUi?, modifier: Modifier, onLeaveFocus: (() -> Unit)? = null) {
+private fun DocumentPane(vm: WritingViewModel, p: Project, doc: OpenDoc, node: BinderNode?, today: Binder.Today, find: FindUi?, modifier: Modifier, beside: WordsBeside? = null, onLeaveFocus: (() -> Unit)? = null) {
     val focus = onLeaveFocus != null
     val query = find?.query.orEmpty()
     val options = find?.options
@@ -821,7 +842,7 @@ private fun DocumentPane(vm: WritingViewModel, p: Project, doc: OpenDoc, node: B
         androidx.compose.runtime.key(doc.id) {
             WriterEditor(
                 doc.text, vm::edit, Modifier.weight(1f).fillMaxWidth(), focus = focus, title = node?.title ?: "Document",
-                found = found, current = current, look = look
+                found = found, current = current, look = look, words = beside
             )
         }
         if (focus) {

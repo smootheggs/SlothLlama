@@ -103,7 +103,9 @@ fun WordLookupContent(
     onSave: (DictionaryEntry) -> Unit,
     onSyllable: (String, Int) -> Unit,
     modifier: Modifier = Modifier,
-    onAddToNote: ((String) -> Unit)? = null
+    onAddToNote: ((String) -> Unit)? = null,
+    /** (3.0.6) Under the meanings, before the source: the Dictionary's synonyms. */
+    extra: @Composable () -> Unit = {}
 ) {
     var writing by androidx.compose.runtime.saveable.rememberSaveable(lookup.word) { androidx.compose.runtime.mutableStateOf(false) }
     Column(modifier) {
@@ -139,6 +141,7 @@ fun WordLookupContent(
                 EntryBlock(entry, script, language, compact = i > 0, onSave = onSave, onSyllable = onSyllable)
             }
         }
+        extra()
         Spacer(Modifier.height(16.dp))
         Text("CC-CEDICT · CC BY-SA 4.0", color = P.Faint, fontSize = 10.sp)
     }

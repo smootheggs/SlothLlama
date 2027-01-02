@@ -28,6 +28,8 @@ object JaWords {
     /** A sense's parts of speech as one line: "ichidan verb · transitive". */
     fun posLine(codes: List<String>): String = codes.mapNotNull(::pos).distinct().joinToString(" · ").replaceFirstChar { it.uppercase() }
 
+    private const val SMALL_OR_OLD = "ぁぃぅぇぉゐゑを"
+
     private val KANA: Map<String, String> = buildMap {
         val rows = listOf(
             "あいうえお" to listOf("a", "i", "u", "e", "o"), "かきくけこ" to listOf("ka", "ki", "ku", "ke", "ko"),
@@ -66,6 +68,30 @@ object JaWords {
             if (out.endsWith("n") && i > 0 && h[i - 1] == 'ん' && (r[0] in "aeiouy")) out.append('\'')
             out.append(r)
             i += if (two != null) 2 else 1
+        }
+        return out.toString()
+    }
+
+    private val FROM_ROMAJI: Map<String, String> = buildMap {
+        // The everyday kana for each sound: "ji" is じ, "o" is お.
+        for ((kana, sound) in KANA) if (kana !in SMALL_OR_OLD) putIfAbsent(sound, kana)
+        put("si", "し"); put("ti", "ち"); put("tu", "つ"); put("hu", "ふ"); put("zi", "じ"); put("n'", "ん")
+    }
+
+    /** (3.0.6) Hiragana for [romaji] as it's typed ("taberu", "gakkou", "Tōkyō"); null when it isn't romaji. */
+    fun kana(romaji: String): String? {
+        val r = romaji.trim().lowercase().replace("ā", "aa").replace("ī", "ii").replace("ū", "uu").replace("ē", "ei").replace("ō", "ou").replace("-", "ー").replace(" ", "")
+        if (r.isEmpty() || r.length > 60) return null
+        val out = StringBuilder()
+        var i = 0
+        while (i < r.length) {
+            val c = r[i]
+            if (c == 'ー') { out.append(c); i++; continue }
+            // kk, tt, and tch for っち.
+            if (i + 1 < r.length && c !in "aeioun" && (r[i + 1] == c || c == 't' && r.startsWith("ch", i + 1))) { out.append('っ'); i++; continue }
+            val size = (3 downTo 1).firstOrNull { n -> i + n <= r.length && r.substring(i, i + n) in FROM_ROMAJI } ?: return null
+            out.append(FROM_ROMAJI.getValue(r.substring(i, i + size)))
+            i += size
         }
         return out.toString()
     }

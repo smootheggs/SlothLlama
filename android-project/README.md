@@ -236,7 +236,7 @@ Each test starts the whole app, so these tests run with 3 GB and a fresh JVM for
 - **Ask SlothLlama.** Select text in any app → **Ask SlothLlama** opens a new chat with the
   question waiting in the box.
 - **A model per persona.** Personas → Model, e.g. a Cantonese model for the Cantonese tutors.
-- **Dictionary (offline).** Tap any Chinese character in a reply to look up the word that starts
+- **Dictionary (offline)**, in all eight languages since 3.0.6 (see the end of this list). Tap any Chinese character in a reply to look up the word that starts
   there: characters in your script, Pinyin and Jyutping, meanings, Listen, Practise, and ☆ to
   save it as a flashcard. Drawer → Dictionary searches by characters, pinyin (`nihao`,
   `ni3 hao3`) or English. Built from CC-CEDICT (CC BY-SA 4.0) with Jyutping from ToJyutping;
@@ -961,6 +961,12 @@ Each test starts the whole app, so these tests run with 3 GB and a fresh JVM for
   answer comes from `Recall.INSTRUCTION` and those passages with no tools, and `CitedLines` checks it. `watch` takes
   out what's locked or deleted as it happens. `PageMatch` finds a passage's page. Tests: `RecallUnitTests`,
   `ScreenCheckRecall` (the real stores), and a walk.
+- (3.0.6) **The Dictionary in eight languages, and Words in Write**: `assets/words/<code>.words`, built by `scripts/fetch-words.sh` (33 sources
+  pinned by SHA-256; licences collected into `LICENCES.txt`) and `scripts/build_words.py` (its header describes the format: sorted, zlib-compressed
+  blocks with an index). `WordsFile` reads them in the APK where they lie (`noCompress`), checking every size it's given; `WordFinder` finds a
+  word by itself, its forms, clitics, compounds and English; `WordBooks` opens them once. `WordPages` makes a `WordPage` (Own, Chinese,
+  Japanese) for the Dictionary (`WordsViewModel`, `ui/words/`) and for Write's panel (`ui/write/WordsPanel.kt`; `WordsBeside` is what it and the
+  editor share, `WordAt` finds the word and the language at the cursor and keeps capitals). A build without the files still has Chinese and Japanese.
 - (3.0.5) **Formatting and templates in Notes**: `ui/common/MarkdownEditing.kt` is the field Write and Notes share (`MarkdownState`: the text,
   cursor, undo and the marks; `came` tells an outside change from the echo of what was just typed; `MarkdownStyling`). `NoteTemplates` has the
   three built in and reads yours from notes tagged #template ("Daily" through `NotesStore.startOf`); `NoteTyping` finds the link or tag being

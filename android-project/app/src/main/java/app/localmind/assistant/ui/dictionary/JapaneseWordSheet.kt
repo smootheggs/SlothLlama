@@ -62,36 +62,43 @@ fun JapaneseWordSheet(
     onDismiss: () -> Unit
 ) {
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = P.Card, sheetMaxWidth = 960.dp) {
-        BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val wide = maxWidth >= 720.dp
-            var chosen by rememberSaveable(word.lookup.met) { mutableIntStateOf(0) }
-            var writing by rememberSaveable(word.lookup.met) { mutableStateOf(false) }
-            val hit = word.lookup.hits.getOrElse(chosen) { word.lookup.hits.first() }
-            val kanji = word.kanji.filter { it.literal in hit.entry.headword }
-            val pad = Modifier.padding(horizontal = 24.dp).padding(bottom = 24.dp).navigationBarsPadding()
-            if (wide) {
-                Row(pad, horizontalArrangement = Arrangement.spacedBy(28.dp)) {
-                    Column(Modifier.weight(1.1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Entry(word.lookup.met, hit, word.pitch[hit.entry.id])
-                        Others(word.lookup.hits, chosen) { chosen = it }
-                    }
-                    Column(Modifier.weight(0.9f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        KanjiCards(kanji)
-                        SectionLabel("How to write it · Japanese form")
-                        StrokeOrder(hit.entry.headword, size = 180.dp, japanese = true)
-                        Actions(hit.entry, writing = null, onWriting = {}, onSpeak = onSpeak, onSave = onSave)
-                        Credit()
-                    }
-                }
-            } else {
-                Column(pad.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        JapaneseWordContent(word, onSpeak, onSave, Modifier.padding(horizontal = 24.dp).padding(bottom = 24.dp).navigationBarsPadding())
+    }
+}
+
+/** (3.0.6) What the sheet shows, for the Dictionary's own page; [extra] goes under the meanings. */
+@Composable
+fun JapaneseWordContent(word: JaWord, onSpeak: (String) -> Unit, onSave: (JaEntry) -> Unit, pad: Modifier, extra: @Composable () -> Unit = {}) {
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val wide = maxWidth >= 720.dp
+        var chosen by rememberSaveable(word.lookup.met) { mutableIntStateOf(0) }
+        var writing by rememberSaveable(word.lookup.met) { mutableStateOf(false) }
+        val hit = word.lookup.hits.getOrElse(chosen) { word.lookup.hits.first() }
+        val kanji = word.kanji.filter { it.literal in hit.entry.headword }
+        if (wide) {
+            Row(pad, horizontalArrangement = Arrangement.spacedBy(28.dp)) {
+                Column(Modifier.weight(1.1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Entry(word.lookup.met, hit, word.pitch[hit.entry.id])
-                    KanjiCards(kanji)
-                    Actions(hit.entry, writing = writing, onWriting = { writing = !writing }, onSpeak = onSpeak, onSave = onSave)
-                    if (writing) StrokeOrder(hit.entry.headword, japanese = true)
+                    extra()
                     Others(word.lookup.hits, chosen) { chosen = it }
+                }
+                Column(Modifier.weight(0.9f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    KanjiCards(kanji)
+                    SectionLabel("How to write it · Japanese form")
+                    StrokeOrder(hit.entry.headword, size = 180.dp, japanese = true)
+                    Actions(hit.entry, writing = null, onWriting = {}, onSpeak = onSpeak, onSave = onSave)
                     Credit()
                 }
+            }
+        } else {
+            Column(pad.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Entry(word.lookup.met, hit, word.pitch[hit.entry.id])
+                extra()
+                KanjiCards(kanji)
+                Actions(hit.entry, writing = writing, onWriting = { writing = !writing }, onSpeak = onSpeak, onSave = onSave)
+                if (writing) StrokeOrder(hit.entry.headword, japanese = true)
+                Others(word.lookup.hits, chosen) { chosen = it }
+                Credit()
             }
         }
     }

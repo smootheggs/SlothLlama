@@ -95,7 +95,6 @@ import app.localmind.assistant.ui.reader.ReaderSource
 import app.localmind.assistant.ui.reader.ReaderViewModel
 import app.localmind.assistant.ui.notes.NotesViewModel
 import app.localmind.assistant.ui.home.HomeRoute
-import app.localmind.assistant.ui.dictionary.DictionaryViewModel
 import app.localmind.assistant.ui.study.FlashcardsScreen
 import app.localmind.assistant.ui.study.FlashcardsViewModel
 import app.localmind.assistant.data.settings.AssistantSettingsStore
@@ -596,7 +595,7 @@ private fun SlothRoot(
         }
     }
     val searchVm: app.localmind.assistant.ui.search.SearchViewModel = hiltViewModel()
-    val dictionaryVm: DictionaryViewModel = hiltViewModel()
+    val wordsVm: app.localmind.assistant.ui.words.WordsViewModel = hiltViewModel()
     // A result opens where it lives, over Search, so Back returns to the results.
     val openHit: (app.localmind.assistant.domain.search.SearchHit) -> Unit = { hit ->
         when (hit.kind) {
@@ -614,7 +613,7 @@ private fun SlothRoot(
             }
             app.localmind.assistant.domain.search.SearchKind.DOCUMENT -> read(ReaderSource.LIBRARY, hit.id)
             app.localmind.assistant.domain.search.SearchKind.WORD -> {
-                dictionaryVm.lookUpAt(hit.id, 0)
+                wordsVm.open(app.localmind.assistant.domain.words.WordLanguage.MANDARIN, hit.id)
                 navigate(Destination.DICTIONARY)
             }
             app.localmind.assistant.domain.search.SearchKind.CARD -> navigate(Destination.FLASHCARDS)
@@ -655,7 +654,8 @@ private fun SlothRoot(
                 navigate(Destination.NOTES)
             }
             app.localmind.assistant.domain.search.SearchKind.WORD -> {
-                dictionaryVm.onQueryChange(q)
+                wordsVm.closeAll()
+                wordsVm.onQuery(q)
                 navigate(Destination.DICTIONARY)
             }
             app.localmind.assistant.domain.search.SearchKind.PLACE -> {
@@ -892,7 +892,7 @@ private fun SlothRoot(
                             )
                             Destination.FLASHCARDS -> FlashcardsScreen(viewModel = hiltViewModel<FlashcardsViewModel>(), onBack = goHome)
                             Destination.DICTIONARY -> DictionaryScreen(
-                                viewModel = dictionaryVm, onBack = goHome,
+                                viewModel = wordsVm, onBack = goHome,
                                 onReadPhoto = { navigate(Destination.PHOTO) },
                                 onPinyinTable = { navigate(Destination.PINYIN) }
                             )

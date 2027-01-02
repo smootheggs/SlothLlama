@@ -53,6 +53,10 @@ The rules the Home, Personas, Lobster, SlothDesk and SlothBooks pages follow. Ke
 - (2.87) **A page's room** (`room()`) is its width with the *window's* height, so the keyboard never
   turns two panes into one. (3.0.2) On a tablet the rail stays on every page, held either way; only full
   screen puts it away. `RailAside` is for a phone on its side with the keyboard up.
+- (3.0.6) **A word as a chip** (`WordChip`): outlined in Control with Text; one that's only close in meaning is outlined in Border with Muted, and a
+  line under the group says so (never by shade alone: TalkBack hears "close in meaning"). What a source says about a word, "(ugs.)", is Faint after it.
+  A panel beside Write's page (find, then Words, then the inspector: one at a time) is 300 to 320 dp; on a narrow page it's under the editor at a
+  fixed 45% of the height, so it doesn't jump, and gives way to the keyboard on a phone. A bar key that holds something open is moss while it does.
 - (3.0.5) **The bar of marks** (`MarkBar`, `BarKey`) is the same in Write and Notes, over the keyboard; in Notes it takes the place of the note's
   actions while you're in its words. What finishes a word being typed is a row of chips just above it, never a menu over the text. The key that puts the
   keyboard away stays at the end, in sight, however narrow the page.

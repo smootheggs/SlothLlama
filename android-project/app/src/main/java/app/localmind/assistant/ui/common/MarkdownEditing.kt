@@ -213,12 +213,13 @@ fun MarkBar(content: @Composable RowScope.() -> Unit) {
 }
 
 @Composable
-fun BarKey(text: String, spoken: String, enabled: Boolean = true, onClick: () -> Unit) {
+fun BarKey(text: String, spoken: String, enabled: Boolean = true, on: Boolean = false, onClick: () -> Unit) {
     Box(
-        Modifier.heightIn(min = 44.dp).widthIn(min = 44.dp).clip(SlothShapes.Tag)
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick).semantics { contentDescription = spoken },
+        Modifier.heightIn(min = 44.dp).widthIn(min = 44.dp).clip(SlothShapes.Tag).background(if (on) P.AccentSoft else P.Elevated)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick).semantics { contentDescription = spoken }
+            .padding(horizontal = if (text.length > 3) 8.dp else 0.dp),
         contentAlignment = Alignment.Center
     ) {
-        Text(text, style = SlothType.Body, color = if (enabled) P.Text else P.Faint)
+        Text(text, style = SlothType.Body, color = if (on) P.Accent else if (enabled) P.Text else P.Faint)
     }
 }

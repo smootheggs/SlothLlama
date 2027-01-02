@@ -14,6 +14,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -24,9 +25,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -38,8 +39,8 @@ import app.localmind.assistant.ui.common.MarkBar
 import app.localmind.assistant.ui.common.MarkStyles
 import app.localmind.assistant.ui.common.MarkdownStyling
 import app.localmind.assistant.ui.common.rememberMarkdownState
-import app.localmind.assistant.ui.theme.SlothType
 import app.localmind.assistant.ui.theme.SlothPalette as P
+import app.localmind.assistant.ui.theme.SlothType
 
 /**
  * (2.74) Writing's editor: plain Markdown, shown styled (headings, quotes, lists, bold, italics),
@@ -61,17 +62,26 @@ fun WriterEditor(
     found: List<IntRange> = emptyList(),
     current: IntRange? = null,
     /** (2.80) The font, size, line spacing and column width chosen for Write. */
-    look: WriteLook = WriteLook()
+    look: WriteLook = WriteLook(),
+    /** (3.0.6) For the Words panel beside it. */
+    words: WordsBeside? = null
 ) {
     val state = rememberMarkdownState(text, onChange = onChange)
     val value = state.value
+    DisposableEffect(state, words) {
+        words?.editor = state
+        onDispose { if (words?.editor === state) words.editor = null }
+    }
+    // The word the panel is about, unless find has its matches to show.
+    val about = words?.word?.takeIf { words.open && found.isEmpty() && it.last < value.text.length }
+    val marked = remember(found, about) { if (about != null) listOf(about) else found }
     LaunchedEffect(current) {
         val r = current ?: return@LaunchedEffect
         if (r.last < state.value.text.length) state.value = state.value.copy(selection = TextRange(r.first, r.last + 1))
     }
 
     val styles = MarkStyles(P.Faint, P.Muted, P.CodeText, P.AccentSoft, P.Accent.copy(alpha = 0.4f), look.size.scale)
-    val styling = remember(styles, found, current) { MarkdownStyling(styles, found, current) }
+    val styling = remember(styles, marked, current) { MarkdownStyling(styles, marked, current) }
     val scroll = rememberScrollState()
     var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
     val density = LocalDensity.current
@@ -127,6 +137,7 @@ fun WriterEditor(
             BarKey("B", "Bold") { state.wrap("**") }
             BarKey("I", "Italic") { state.wrap("*") }
             BarKey("❝", "Quote") { state.prefix("> ") }
+            if (words != null) BarKey("Words", if (words.open && !words.covered) "Close Words" else "Words: synonyms, meanings and translations", on = words.open && !words.covered) { words.press() }
             BarKey("•", "List") { state.prefix("- ") }
             BarKey("1.", "Numbered list") { state.prefix("1. ") }
             BarKey("—", "Dash") { state.put("—") }

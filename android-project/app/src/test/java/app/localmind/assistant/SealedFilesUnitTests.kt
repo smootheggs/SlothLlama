@@ -252,7 +252,7 @@ class SealedFilesUnitTests {
         val direct = Regex("""\.writeText\(|\.writeBytes\(|\.readText\(\)|\.readBytes\(\)|FileOutputStream\(|FileInputStream\(|decodeFile\(|startWrite\(|\.outputStream\(\)|\.inputStream\(\)|RandomAccessFile\(|FileReader\(|FileWriter\(""")
         // Public data, crash notes, copies for other apps, and streams that aren't the app's files.
         val fine = setOf(
-            "data/models/ModelLibrary.kt", "data/voice/VoiceTranscriber.kt", "data/dictionary/ChineseDictionary.kt", "data/japanese/JapaneseDictionary.kt",
+            "data/models/ModelLibrary.kt", "data/voice/VoiceTranscriber.kt", "data/dictionary/ChineseDictionary.kt", "data/japanese/JapaneseDictionary.kt", "data/words/WordBooks.kt",
             "data/meaning/MeaningModel.kt", "data/inference/GpuSettings.kt", "data/library/KiwixShelf.kt", "data/diagnostics/Diagnostics.kt",
             "data/retired/RetiredData.kt", "ui/lobster/LobsterViewModel.kt", "ui/books/PaperCopy.kt"
         )

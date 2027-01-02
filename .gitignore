@@ -27,3 +27,5 @@ android-project/app/src/main/assets/strokes-ja/
 # Core words build sources (see android-project/scripts/core_words/SOURCES.md)
 android-project/scripts/core_words/sources/
 __pycache__/
+# (3.0.6) Built in CI from pinned, checksum-verified data (scripts/fetch-words.sh).
+android-project/app/src/main/assets/words/
