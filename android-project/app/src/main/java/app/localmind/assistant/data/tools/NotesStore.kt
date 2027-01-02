@@ -12,6 +12,7 @@ import app.localmind.assistant.domain.notes.DayNotes
 import app.localmind.assistant.domain.notes.Note
 import app.localmind.assistant.domain.notes.NoteDraft
 import app.localmind.assistant.domain.notes.NoteRules
+import app.localmind.assistant.domain.notes.NoteTemplates
 import app.localmind.assistant.domain.notes.NoteQuery
 import app.localmind.assistant.domain.notes.NoteSource
 import app.localmind.assistant.domain.notes.SmartFolder
@@ -23,6 +24,7 @@ import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 import java.io.File
 import java.time.LocalDate
+import java.time.LocalTime
 import java.util.UUID
 import java.util.concurrent.Executors
 import javax.inject.Inject
@@ -129,13 +131,20 @@ class NotesStore @Inject constructor(@ApplicationContext context: Context) {
         }
     }
 
+    /** (3.0.5) What [day]'s note is before you've written in it: blank, or your Daily template's. */
+    fun startOf(day: LocalDate): Note {
+        val blank = DayNotes.blank(day, System.currentTimeMillis())
+        val daily = NoteTemplates.daily(_notes.value) ?: return blank
+        return NoteTemplates.start(daily, blank, day.atTime(LocalTime.now()))
+    }
+
     /**
      * (3.0.4) What earlier days left unticked, moved to [day]'s note ([DayNotes.carry]). Nothing moves into a
      * locked note, and a locked note's items stay in it.
      */
     fun carryTo(day: LocalDate) = synchronized(lock) {
         if (Locks.isLocked(Locks.Kind.NOTE, DayNotes.id(day))) return
-        val next = DayNotes.carry(_notes.value, day, System.currentTimeMillis()) ?: return
+        val next = DayNotes.carry(_notes.value, day, System.currentTimeMillis(), startOf(day)) ?: return
         change { next }
     }
 
@@ -143,7 +152,7 @@ class NotesStore @Inject constructor(@ApplicationContext context: Context) {
     fun changeDay(day: LocalDate, edit: (Note) -> Note) = synchronized(lock) {
         val id = DayNotes.id(day)
         if (Locks.isLocked(Locks.Kind.NOTE, id)) return
-        val was = _notes.value.firstOrNull { it.id == id } ?: DayNotes.blank(day, System.currentTimeMillis())
+        val was = _notes.value.firstOrNull { it.id == id } ?: startOf(day)
         val now = NoteRules.clean(edit(was))
         if (now != was && !now.isEmpty) save(now)
     }

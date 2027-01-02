@@ -57,6 +57,7 @@ import app.localmind.assistant.domain.notes.CheckItem
 import app.localmind.assistant.domain.notes.DayNotes
 import app.localmind.assistant.domain.notes.Note
 import app.localmind.assistant.domain.notes.NoteRules
+import app.localmind.assistant.domain.write.Markup
 import app.localmind.assistant.ui.common.Place
 import app.localmind.assistant.ui.common.SlothLink
 import app.localmind.assistant.ui.common.room
@@ -262,7 +263,7 @@ private fun NoteTile(s: TodayState, a: TodayActions, modifier: Modifier) {
         if (items.size > SHOWN) Text("and ${items.size - SHOWN} more in the note", color = P.Muted, style = SlothType.Small, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
         AddBox(a.add)
         s.note?.text?.takeIf { it.isNotBlank() }?.let {
-            Text(it.trim(), color = P.Muted, style = SlothType.Body, maxLines = 4, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
+            Text(Markup.plain(it.trim()), color = P.Muted, style = SlothType.Body, maxLines = 4, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
         }
         Spacer(Modifier.weight(1f))
         SlothLink("Open today's note", Modifier.padding(start = 10.dp), a.openNote)

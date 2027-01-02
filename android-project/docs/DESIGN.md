@@ -53,6 +53,9 @@ The rules the Home, Personas, Lobster, SlothDesk and SlothBooks pages follow. Ke
 - (2.87) **A page's room** (`room()`) is its width with the *window's* height, so the keyboard never
   turns two panes into one. (3.0.2) On a tablet the rail stays on every page, held either way; only full
   screen puts it away. `RailAside` is for a phone on its side with the keyboard up.
+- (3.0.5) **The bar of marks** (`MarkBar`, `BarKey`) is the same in Write and Notes, over the keyboard; in Notes it takes the place of the note's
+  actions while you're in its words. What finishes a word being typed is a row of chips just above it, never a menu over the text. The key that puts the
+  keyboard away stays at the end, in sight, however narrow the page.
 - (3.0.4) **Today's tiles** each have one shape: the name and where it's from on top, a line or two, and at the foot what a tap does, in the
   accent colour ("Open at p. 12"). The whole tile is the button; only the note's tile has parts of its own. An empty tile says so in
   quiet words and still leads somewhere. Sideways the page fills the height, the note beside a two by two; upright the note is across the top; a phone stacks them.

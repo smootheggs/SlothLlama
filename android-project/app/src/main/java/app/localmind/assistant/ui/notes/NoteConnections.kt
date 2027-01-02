@@ -40,7 +40,6 @@ import app.localmind.assistant.ui.common.EditDialog
 import app.localmind.assistant.ui.common.FormField
 import app.localmind.assistant.ui.common.SlothChip
 import app.localmind.assistant.ui.common.SlothLink
-import app.localmind.assistant.ui.common.slidingRow
 import app.localmind.assistant.ui.theme.SlothShapes
 import app.localmind.assistant.ui.theme.SlothType
 import app.localmind.assistant.ui.theme.SlothPalette as P
@@ -140,7 +139,7 @@ internal fun TagChips(viewModel: NotesViewModel) {
     LazyRow(
         contentPadding = PaddingValues(horizontal = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
-        modifier = Modifier.fillMaxWidth().slidingRow().padding(top = 8.dp)
+        modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
     ) {
         items(folders, key = { "s:" + it.name }) { f ->
             SlothChip("◎ " + f.name, on = q == f.query, spoken = "Smart folder ${f.name}") { viewModel.pickSmartFolder(f) }

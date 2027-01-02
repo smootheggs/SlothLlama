@@ -38,7 +38,9 @@ class TodayViewModel @Inject constructor(private val notes: NotesStore, private 
     val locked: StateFlow<Boolean> = combine(Locks.status, _day) { s, day -> s.has(Locks.Kind.NOTE, DayNotes.id(day)) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, Locks.isLocked(Locks.Kind.NOTE, DayNotes.id(_day.value)))
 
-    private fun find(all: List<Note>, day: LocalDate): Note? = DayNotes.id(day).let { id -> all.firstOrNull { it.id == id } }
+    /** (3.0.5) Before today's note is started, what your Daily template will start it with. */
+    private fun find(all: List<Note>, day: LocalDate): Note? =
+        DayNotes.id(day).let { id -> all.firstOrNull { it.id == id } } ?: notes.startOf(day).takeUnless { it.isEmpty }
 
     /**
      * While the page shows: keeps the day right (past midnight, or the clock changed), and moves over what

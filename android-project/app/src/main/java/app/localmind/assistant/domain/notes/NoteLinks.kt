@@ -51,7 +51,7 @@ object NoteLinks {
         return out.toList()
     }
 
-    private fun isTagChar(c: Char) = c.isLetterOrDigit() || c == '_' || c == '-'
+    internal fun isTagChar(c: Char) = c.isLetterOrDigit() || c == '_' || c == '-'
 
     /** True when [tag] is [wanted] or nested under it ("reading/econ" is under "reading"). */
     fun under(tag: String, wanted: String): Boolean {
@@ -92,6 +92,31 @@ object NoteLinks {
                 if (target.isNotEmpty()) out += Link(target, shown)
                 i = text.indexOf("[[", end + 2)
             } else i = text.indexOf("[[", i + 2)
+        }
+        return out
+    }
+
+    /** (3.0.5) Where the #tags and [[links]] are in [text], to show them in the editor. */
+    fun marked(text: String): List<IntRange> {
+        val out = ArrayList<IntRange>()
+        var i = 0
+        while (i < text.length) {
+            if (text.startsWith("[[", i)) {
+                val end = text.indexOf("]]", i + 2)
+                val inner = if (end < 0) "" else text.substring(i + 2, end)
+                if (end > 0 && inner.isNotBlank() && '\n' !in inner && "[[" !in inner && inner.length <= MAX_LINK) {
+                    out += i..end + 1
+                    i = end + 2
+                    continue
+                }
+            } else if (text[i] == '#' && (i == 0 || text[i - 1].isWhitespace() || text[i - 1] == '(')) {
+                var j = i + 1
+                while (j < text.length && (isTagChar(text[j]) || text[j] == '/')) j++
+                if (tagsIn(text.substring(i, j)).isNotEmpty()) out += i until j
+                i = j
+                continue
+            }
+            i++
         }
         return out
     }

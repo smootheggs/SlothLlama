@@ -55,14 +55,14 @@ object DayNotes {
 
     /**
      * [notes] with what earlier days left unticked moved to the top of [today]'s note, the oldest first; null
-     * when there's nothing to move. Today's note is started if there isn't one. What today's list already says
+     * when there's nothing to move. Today's note is started (from [start]) if there isn't one. What today's list already says
      * isn't put there twice, even if it's ticked. An earlier note left with nothing in it goes; one with ticked
      * items or words stays as that day's record. What doesn't fit on today's list stays where it is.
      */
-    fun carry(notes: List<Note>, today: LocalDate, now: Long): List<Note>? {
+    fun carry(notes: List<Note>, today: LocalDate, now: Long, start: Note = blank(today, now)): List<Note>? {
         val earlier = notes.mapNotNull { n -> dayOf(n.id)?.takeIf { it < today && n.checklist.any { i -> !i.done } }?.let { it to n } }.sortedBy { it.first }
         if (earlier.isEmpty()) return null
-        val mine = notes.firstOrNull { it.id == id(today) } ?: blank(today, now)
+        val mine = notes.firstOrNull { it.id == id(today) } ?: start
         val there = mine.checklist.mapTo(HashSet(), ::key)
         var room = NoteRules.MAX_ITEMS - mine.checklist.size
         val moved = ArrayList<CheckItem>()

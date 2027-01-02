@@ -19,6 +19,8 @@ import app.localmind.assistant.data.voice.VoiceTranscriber
 import app.localmind.assistant.domain.bubble.BubbleOutcome
 import app.localmind.assistant.domain.notes.DayNotes
 import app.localmind.assistant.domain.notes.Note
+import app.localmind.assistant.domain.notes.NoteTemplates
+import app.localmind.assistant.domain.notes.NoteTyping
 import app.localmind.assistant.domain.notes.NoteFilter
 import app.localmind.assistant.domain.notes.NoteLinks
 import app.localmind.assistant.domain.notes.NoteRules
@@ -53,6 +55,7 @@ import kotlinx.coroutines.withContext
 import java.text.DateFormat
 import java.text.SimpleDateFormat
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.util.Date
 import java.util.Locale
 import java.util.UUID
@@ -423,6 +426,32 @@ class NotesViewModel @Inject constructor(
         openedTitle = _editing.value?.let(NoteLinks::title).orEmpty()
     }
 
+    // --- (3.0.5) templates, and what's offered as you type ---
+
+    /** What a new note can start from. */
+    val templates: StateFlow<List<NoteTemplates.Template>> = store.notes.map(NoteTemplates::all)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    fun startFrom(t: NoteTemplates.Template) = edit { if (it.isEmpty) NoteTemplates.start(t, it, LocalDateTime.now()) else it }
+
+    /** The open note becomes a template: tagged #template, which is all one is. */
+    fun makeTemplate() {
+        val n = _editing.value ?: return
+        if (NoteTemplates.isTemplate(n)) return
+        edit { it.copy(text = (it.text.trimEnd() + "\n\n#" + NoteTemplates.TAG).trim().take(NoteRules.MAX_TEXT)) }
+        _message.value = "New notes can start from it now. One titled “${NoteTemplates.DAILY}” starts each day's note."
+    }
+
+    /** What could finish the link or tag being typed. */
+    fun offers(t: NoteTyping.Typing): List<String> =
+        if (t.isTag) NoteTyping.tags(notes.value, t.query) else NoteTyping.titles(notes.value, t.query, _editing.value?.id.orEmpty())
+
+    /** The day's note before or after [day] that there is one of; today counts, written in or not. */
+    fun dayBeside(day: LocalDate, later: Boolean, today: LocalDate = LocalDate.now()): LocalDate? {
+        val days = notes.value.mapNotNull { DayNotes.dayOf(it.id) } + today
+        return if (later) days.filter { it > day }.minOrNull() else days.filter { it < day }.maxOrNull()
+    }
+
     /** (3.0.4) [day]'s note in the editor, or a blank one for it, kept once it has words. */
     fun openDay(day: LocalDate) {
         val id = DayNotes.id(day)
@@ -430,7 +459,7 @@ class NotesViewModel @Inject constructor(
         close()
         // Locked, and the lock is closed: its card in the list opens it, with your finger.
         if (Locks.isLocked(Locks.Kind.NOTE, id)) return
-        _editing.value = DayNotes.blank(day, System.currentTimeMillis())
+        _editing.value = store.startOf(day)
         saved[OPEN] = id
     }
 

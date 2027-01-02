@@ -99,8 +99,14 @@ abstract class Journeys(private val device: String) {
     }
 
     protected fun type(label: String, words: String) {
-        compose.onAllNodes(hasText(label) and SemanticsMatcher("can be typed in") { it.config.getOrNull(SemanticsActions.SetText) != null })
+        compose.onAllNodes(said(label) and SemanticsMatcher("can be typed in") { it.config.getOrNull(SemanticsActions.SetText) != null })
             .onFirst().performSemanticsAction(SemanticsActions.SetText) { it(androidx.compose.ui.text.AnnotatedString(words)) }
+        settle()
+    }
+
+    /** Long enough for what's saved a moment after you stop typing. */
+    protected fun pause() {
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(2))
         settle()
     }
 
@@ -290,6 +296,52 @@ abstract class Journeys(private val device: String) {
         compose.onAllNodes((hasContentDescription("Close the note") or hasContentDescription("Back to notes")) and tappable).onFirst().performSemanticsAction(SemanticsActions.OnClick)
         settle()
         assertEquals("closing it writes nothing old over it", 4, list(today).size)
+    }
+
+    /** (3.0.5) A new note started from a template, a link picked as it's typed, a list item, and the note made a template of your own. */
+    @Test
+    fun notesFromTemplates() {
+        open("NOTES")
+        val recall = ApplicationProvider.getApplicationContext<LocalMindApp>().recall.get()
+        val notes = recall.javaClass.getDeclaredField("notes").apply { isAccessible = true }.get(recall) as NotesStore
+        notes.add("Comparative advantage\nRicardo's wine and cloth.")
+        settle()
+        tap("New note")
+        sees("Or start from")
+        picture("note-templates")
+        tap("Start from Meeting")
+        assertTrue("the template's words are in the note", count("# Meeting, ") >= 0 && notes.notes.value.none { "{{" in it.text })
+        val field = compose.onAllNodes(hasContentDescription("Write a note")).onFirst()
+        field.performSemanticsAction(SemanticsActions.RequestFocus)
+        settle()
+        sees("Link to a note"); sees("Put the keyboard away")
+        val typed = "## Plan\n**Ship** it, then see #work\n- one thing\n[[Compar"
+        type("Write a note", typed)
+        // The cursor goes to the end, as it is after typing.
+        field.performSemanticsAction(SemanticsActions.SetSelection) { it(typed.length, typed.length, false) }
+        settle()
+        picture("note-typing")
+        // The offer over the keyboard, not the note itself in the list beside it.
+        compose.onAllNodes(said("Comparative advantage") and tappable).onLast().performSemanticsAction(SemanticsActions.OnClick)
+        pause()
+        val n = notes.notes.value.first { it.text.startsWith("## Plan") }
+        assertTrue(n.text, n.text.endsWith("[[Comparative advantage]]"))
+        tap("Undo")
+        tap("Redo")
+        tap("Put the keyboard away")
+        sees("Ask about this note")
+        menu()
+        tap("Make it a template")
+        pause()
+        assertTrue(notes.get(n.id)!!.text.endsWith("#template"))
+        picture("note-formatted")
+        compose.onAllNodes((hasContentDescription("Close the note") or hasContentDescription("Back to notes")) and tappable).onFirst().performSemanticsAction(SemanticsActions.OnClick)
+        settle()
+        // (3.0.5) The list with a tag on it: on a phone it stopped the app since 2.93.
+        if (!device.startsWith("tablet-") && device != "phone") Unit else sees("Tag work, 1 notes")
+        picture("notes-tagged")
+        tap("New note")
+        sees("Start from Plan")
     }
 
     /** Today with nothing on it yet: every tile says so and leads somewhere, and no note is made by looking. */

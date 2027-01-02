@@ -4,6 +4,21 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 3.0.5 — 2027-01-01
+
+Notes: formatting and templates.
+- **Fixed: Notes stopped the app on a phone, or a tablet held upright, once any note had a #tag** or you'd kept a smart folder (since 2.93). The row
+  of tags over the list was made to slide twice over, which Android refuses. Sideways on a tablet the tags are in the sidebar, so it wasn't seen there.
+- **Formatting, as in Write**: headings, **bold**, *italics*, lists and quotes show as you type, with their marks greyed, and #tags and
+  [[links]] in green. It's still plain text, for export and your other devices. A bar over the keyboard has the marks, an item to tick, undo and
+  redo, and a key that puts the keyboard away. Ctrl+B, I, Z and Y work on a keyboard.
+- **Links and tags finish themselves**: type [[ and pick a note (or start a new one), or # and pick a tag you use.
+- **Templates**: an empty new note offers Reading, Meeting and Trade, and any note of yours tagged #template (⋮ → Make it a template). One with the
+  same name as ours takes its place. {{date}}, {{day}} and {{time}} fill themselves in.
+- **Your day's note can have one too**: a template titled "Daily" starts each day, its list shown on Today before you've written anything.
+- Arrows on a day's note go to the day before or after that has one. Cards in the list show words without the marks.
+- Write and Notes: typing fast, a letter could be lost if the app was slow to catch up with the one before it. It can't be now.
+
 ## SlothLlama 3.0.4 — 2027-01-01
 
 One memory, part two: the **Today page**, beside Home on the rail. What's waiting today, on one screen.

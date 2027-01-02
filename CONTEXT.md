@@ -46,6 +46,8 @@ Details live elsewhere: `android-project/README.md` (what each part does), `docs
   `useConstraints` stays on; a database change needs its Migration in `LocalMindDatabase.MIGRATIONS` and its schema file;
   (Llama 3.0) **Recall**: what Ask my tablet finds. A new kind of thing to ask about is a `Thing` in `RecallIndex.things`, with a stamp, its
   `outside` mark, and a `RecallRef` that opens it; locked and private things never become one;
+  (Llama 3.0.5) **Template**: a note tagged #template, or one of the three built in; nothing else marks it. **Daily** is the one each day's note
+  starts from. Never put a lazy row or list inside a sliding one (`slidingRow`, `horizontalScroll`): Compose stops the app;
   (Llama 3.0.4) **Today**: the page beside Home. **Today's note** (or a day's note): the one note whose id is its day, called by its date (avoid: "daily
   note", "journal"). Items **move** to it from earlier days: never copied, never ticked for the user, never out of or into a locked note. A store
   change made behind an open editor must reach it: a page that edits a copy saves only when the user changed something;

@@ -961,6 +961,10 @@ Each test starts the whole app, so these tests run with 3 GB and a fresh JVM for
   answer comes from `Recall.INSTRUCTION` and those passages with no tools, and `CitedLines` checks it. `watch` takes
   out what's locked or deleted as it happens. `PageMatch` finds a passage's page. Tests: `RecallUnitTests`,
   `ScreenCheckRecall` (the real stores), and a walk.
+- (3.0.5) **Formatting and templates in Notes**: `ui/common/MarkdownEditing.kt` is the field Write and Notes share (`MarkdownState`: the text,
+  cursor, undo and the marks; `came` tells an outside change from the echo of what was just typed; `MarkdownStyling`). `NoteTemplates` has the
+  three built in and reads yours from notes tagged #template ("Daily" through `NotesStore.startOf`); `NoteTyping` finds the link or tag being
+  typed and what to offer. Tests: `NoteTemplatesUnitTests`, the walk `notesFromTemplates`.
 - (3.0.4) **The Today page** (`ui/today`, `Place.TODAY`, `Destination.TODAY`): `TodayRoute` gathers from the same models as the pages its tiles open,
   `TodayPage` draws a `TodayState`. A day's note is a note whose id is its day (`DayNotes`): `carry` moves earlier unticked items to it
   (`NotesStore.carryTo`, run while the page shows), and `together` makes one of two devices' (`SyncKind.together`; null keeps a copy as

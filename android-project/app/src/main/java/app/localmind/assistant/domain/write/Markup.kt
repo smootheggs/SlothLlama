@@ -101,6 +101,19 @@ object Markup {
         return null
     }
 
+    /** (3.0.5) [text] without the marks that style it, for a preview: "## Plan" is "Plan". Lists keep their dashes. */
+    fun plain(text: String): String {
+        val marks = spans(text).filter { it.kind == Kind.MARK }.sortedBy { it.start }
+        if (marks.isEmpty()) return text
+        val out = StringBuilder(text.length)
+        var at = 0
+        for (m in marks) {
+            if (m.start > at) out.append(text, at, m.start)
+            at = maxOf(at, m.end)
+        }
+        return out.append(text, at, text.length).toString()
+    }
+
     // --- edits the format bar makes ---------------------------------------------------------------
 
     /** Text and the selection (start until end). */

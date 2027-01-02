@@ -148,6 +148,28 @@ import app.localmind.assistant.ui.ink.MenuRow
 import app.localmind.assistant.ui.ink.NotepadScreen
 import app.localmind.assistant.ui.ink.NotepadViewModel
 import java.time.LocalDate
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.KeyboardHide
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.platform.LocalFocusManager
+import app.localmind.assistant.domain.notes.NoteLinks
+import app.localmind.assistant.domain.notes.NoteTemplates
+import app.localmind.assistant.domain.notes.NoteTyping
+import app.localmind.assistant.domain.write.Markup
+import app.localmind.assistant.ui.common.AppMessages
+import app.localmind.assistant.ui.common.BarKey
+import app.localmind.assistant.ui.common.MarkBar
+import app.localmind.assistant.ui.common.MarkStyles
+import app.localmind.assistant.ui.common.MarkdownState
+import app.localmind.assistant.ui.common.MarkdownStyling
+import app.localmind.assistant.ui.common.rememberMarkdownState
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * (1.81) Notes: notebooks (one per book, then Web, Chats, Photos and Loose), filters and search
@@ -518,7 +540,8 @@ internal fun NoteCard(
         if (n.handwritten) HandwritingPreview(n, picture, pictureKey)
         if (n.quote.isNotBlank()) QuoteText(n.quote, maxLines = 2)
         if (n.text.isNotBlank()) {
-            Text(n.text, color = P.Text, style = SlothType.Body, maxLines = 3, overflow = TextOverflow.Ellipsis)
+            // (3.0.5) Without the marks that style it: a card is for reading.
+            Text(remember(n.text) { Markup.plain(n.text.take(CARD_TEXT)) }, color = P.Text, style = SlothType.Body, maxLines = 3, overflow = TextOverflow.Ellipsis)
         }
         if (n.checklist.isNotEmpty()) {
             val done = n.checklist.count { it.done }
@@ -548,6 +571,9 @@ internal fun QuoteText(quote: String, maxLines: Int = Int.MAX_VALUE) {
         )
     }
 }
+
+/** More than three lines of a card ever need. */
+private const val CARD_TEXT = 600
 
 /** (2.21) The top of a handwritten note's first page, in a card. */
 @Composable
@@ -709,6 +735,24 @@ private fun NoteEditor(note: Note, wide: Boolean, viewModel: NotesViewModel, onR
     var sendToWrite by remember { mutableStateOf(false) }
     var quoteOpen by remember { mutableStateOf(note.quote.isNotEmpty()) }
     val thoughtFocus = remember { FocusRequester() }
+    val day = DayNotes.dayOf(note.id)
+    val focusManager = LocalFocusManager.current
+    // (3.0.5) The note's own words, styled as Write styles them; the bar of marks shows while you're in them.
+    var writing by remember { mutableStateOf(false) }
+    var itemsAdded by rememberSaveable { mutableIntStateOf(0) }
+    val words = rememberMarkdownState(
+        note.text,
+        // Started from a template: at the end of its first line, where the first words go.
+        cursor = { t, was -> if (was == 0) NoteTemplates.cursor(t) else minOf(was, t.length) }
+    ) { t ->
+        if (t.length > NoteRules.MAX_TEXT) {
+            AppMessages.show("A note holds up to %,d characters. Write has room for more.".format(NoteRules.MAX_TEXT))
+            false
+        } else {
+            viewModel.edit { it.copy(text = t) }
+            true
+        }
+    }
 
     // A brand-new note opens ready to type.
     LaunchedEffect(Unit) { if (note.isEmpty && !saved) runCatching { thoughtFocus.requestFocus() } }
@@ -724,10 +768,21 @@ private fun NoteEditor(note: Note, wide: Boolean, viewModel: NotesViewModel, onR
             }
             Text(
                 // (3.0.4) A day's note is called by its date.
-                DayNotes.dayOf(note.id)?.let(DayNotes::title) ?: note.source?.label?.takeIf { it.isNotBlank() } ?: "Note",
+                day?.let { if (wide) DayNotes.title(it) else DayNotes.short(it) } ?: note.source?.label?.takeIf { it.isNotBlank() } ?: "Note",
                 color = P.Muted, style = SlothType.Body, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f).semantics { heading() }
+                modifier = Modifier.weight(1f).semantics { heading(); if (day != null) contentDescription = DayNotes.title(day) }
             )
+            // (3.0.5) From day to day, over the days with no note.
+            if (day != null) {
+                val before = remember(day, stored) { viewModel.dayBeside(day, later = false) }
+                val after = remember(day, stored) { viewModel.dayBeside(day, later = true) }
+                IconButton(onClick = { before?.let(viewModel::openDay) }, enabled = before != null) {
+                    Icon(Icons.AutoMirrored.Outlined.KeyboardArrowLeft, contentDescription = before?.let { "Back to ${DayNotes.title(it)}" } ?: "No earlier day", tint = if (before != null) P.Muted else P.Control)
+                }
+                IconButton(onClick = { after?.let(viewModel::openDay) }, enabled = after != null) {
+                    Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = after?.let { "On to ${DayNotes.title(it)}" } ?: "No later day", tint = if (after != null) P.Muted else P.Control)
+                }
+            }
             IconButton(onClick = viewModel::togglePin) {
                 Icon(
                     if (note.pinned) Icons.Filled.PushPin else Icons.Outlined.PushPin,
@@ -750,6 +805,11 @@ private fun NoteEditor(note: Note, wide: Boolean, viewModel: NotesViewModel, onR
                         text = { Text(if (locked) "Remove the lock" else "Lock this note", color = P.Text) },
                         leadingIcon = { Icon(if (locked) Icons.Outlined.LockOpen else Icons.Outlined.Lock, contentDescription = null, tint = P.Muted) },
                         onClick = { menu = false; if (locked) viewModel.unlockOpen() else locking = true }
+                    )
+                    if (day == null && !locked && !note.isEmpty && !NoteTemplates.isTemplate(note)) DropdownMenuItem(
+                        text = { Text("Make it a template", color = P.Text) },
+                        leadingIcon = { Icon(Icons.Outlined.ContentCopy, contentDescription = null, tint = P.Muted) },
+                        onClick = { menu = false; viewModel.makeTemplate() }
                     )
                     // (2.81) Into one of Write's projects, as a jot in its Notes folder.
                     DropdownMenuItem(
@@ -797,14 +857,12 @@ private fun NoteEditor(note: Note, wide: Boolean, viewModel: NotesViewModel, onR
                         quoteOpen = false
                     }
                 }
-                NoteField(
-                    value = note.text,
-                    onChange = { t -> viewModel.edit { it.copy(text = t.take(NoteRules.MAX_TEXT)) } },
-                    placeholder = if (note.quote.isNotBlank()) "Your thoughts on it" else "Write a note",
-                    style = SlothType.Body.copy(lineHeight = SlothType.Heading.lineHeight),
-                    modifier = Modifier.focusRequester(thoughtFocus)
+                WordsField(
+                    words, placeholder = if (note.quote.isNotBlank()) "Your thoughts on it" else "Write a note",
+                    modifier = Modifier.focusRequester(thoughtFocus).onFocusChanged { writing = it.isFocused }
                 )
-                Checklist(note.checklist, DayNotes.dayOf(note.id) ?: LocalDate.now()) { items -> viewModel.edit { it.copy(checklist = items) } }
+                if (note.isEmpty && !saved && day == null) TemplateChips(viewModel) { runCatching { thoughtFocus.requestFocus() } }
+                Checklist(note.checklist, day ?: LocalDate.now(), itemsAdded) { items -> viewModel.edit { it.copy(checklist = items) } }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (!quoteOpen && note.quote.isEmpty()) SmallAction(Icons.Outlined.FormatQuote, "Add a quote") { quoteOpen = true }
                     if (note.checklist.isEmpty()) {
@@ -824,8 +882,21 @@ private fun NoteEditor(note: Note, wide: Boolean, viewModel: NotesViewModel, onR
             }
         }
         HorizontalDivider(color = P.Border)
+        if (writing) {
+            NoteBar(
+                words, viewModel,
+                onItem = {
+                    if (note.checklist.size < NoteRules.MAX_ITEMS) {
+                        // An empty one waiting at the end is the one to write in.
+                        if (note.checklist.lastOrNull()?.text?.isBlank() != true) viewModel.edit { it.copy(checklist = it.checklist + CheckItem("")) }
+                        itemsAdded++
+                    }
+                },
+                onDone = { focusManager.clearFocus() }
+            )
+        }
         // (2.99) Not for a locked note: each would write its words into an ordinary chat.
-        if (!locked) Row(
+        else if (!locked) Row(
             Modifier.fillMaxWidth().slidingRow().padding(horizontal = 12.dp, vertical = 10.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
@@ -850,6 +921,78 @@ private fun NoteEditor(note: Note, wide: Boolean, viewModel: NotesViewModel, onR
             onDismiss = { editSource = false },
             onSave = { s -> viewModel.edit { it.copy(source = s) }; editSource = false }
         )
+    }
+}
+
+/** (3.0.5) The note's words: Markdown, shown styled, its marks greyed, its links and tags in the accent colour. */
+@Composable
+private fun WordsField(state: MarkdownState, placeholder: String, modifier: Modifier) {
+    val styles = MarkStyles(P.Faint, P.Muted, P.CodeText, P.AccentSoft, P.Accent, link = P.Accent)
+    val style = SlothType.Body.copy(lineHeight = SlothType.Heading.lineHeight)
+    BasicTextField(
+        value = state.value,
+        onValueChange = state::typed,
+        textStyle = style.copy(color = P.Text),
+        cursorBrush = SolidColor(P.Accent),
+        visualTransformation = remember(styles) { MarkdownStyling(styles) },
+        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+        modifier = modifier.fillMaxWidth().heightIn(min = 44.dp).semantics { contentDescription = placeholder }.onPreviewKeyEvent(state::key),
+        decorationBox = { inner ->
+            Box {
+                if (state.value.text.isEmpty()) Text(placeholder, color = P.Faint, style = style)
+                inner()
+            }
+        }
+    )
+}
+
+/** (3.0.5) What an empty new note can start from. Typing anything puts them away. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun TemplateChips(viewModel: NotesViewModel, onPicked: () -> Unit) {
+    val templates by viewModel.templates.collectAsStateWithLifecycle()
+    Column {
+        Text("Or start from", color = P.Faint, style = SlothType.Small)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            templates.forEach { t -> SlothChip(t.name, spoken = "Start from ${t.name}") { viewModel.startFrom(t); onPicked() } }
+        }
+    }
+}
+
+/** (3.0.5) Over the keyboard: what finishes the link or tag you're typing, then the marks. */
+@Composable
+private fun NoteBar(words: MarkdownState, viewModel: NotesViewModel, onItem: () -> Unit, onDone: () -> Unit) {
+    val v = words.value
+    val typing = remember(v) { if (v.selection.collapsed) NoteTyping.at(v.text, v.selection.start) else null }
+    val offers by produceState(emptyList<String>(), typing) { value = typing?.let { withContext(Dispatchers.Default) { viewModel.offers(it) } }.orEmpty() }
+    Column {
+        if (typing != null && (offers.isNotEmpty() || (!typing.isTag && typing.query.isNotBlank()))) Row(
+            Modifier.fillMaxWidth().background(P.Elevated).horizontalScroll(rememberScrollState()).padding(horizontal = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            offers.forEach { o -> SlothChip(if (typing.isTag) "#$o" else o) { words.put(NoteTyping.picked(typing, o), typing.start, v.selection.start) } }
+            // A link to a note there isn't yet: tapping the link later starts it.
+            val q = typing.query.trim()
+            if (!typing.isTag && q.isNotEmpty() && offers.none { NoteLinks.key(it) == NoteLinks.key(q) }) {
+                SlothChip("+ New note “$q”", spoken = "Link to a new note, $q") { words.put(NoteTyping.picked(typing, q), typing.start, v.selection.start) }
+            }
+        }
+        // What puts the keyboard away is always in sight, however narrow the page.
+        Row(Modifier.background(P.Elevated), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.weight(1f)) { MarkBar {
+            BarKey("H", "Heading") { words.prefix("## ") }
+            BarKey("B", "Bold") { words.wrap("**") }
+            BarKey("I", "Italic") { words.wrap("*") }
+            BarKey("•", "List") { words.prefix("- ") }
+            BarKey("☐", "Add an item to tick", onClick = onItem)
+            BarKey("[[ ]]", "Link to a note") { words.put("[[") }
+            BarKey("#", "Tag") { words.put("#") }
+            BarKey("❝", "Quote") { words.prefix("> ") }
+            BarKey("↶", "Undo", enabled = words.canUndo, onClick = words::undo)
+            BarKey("↷", "Redo", enabled = words.canRedo, onClick = words::redo)
+        } }
+        IconButton(onClick = onDone) { Icon(Icons.Outlined.KeyboardHide, contentDescription = "Put the keyboard away", tint = P.Text, modifier = Modifier.size(20.dp)) }
+        }
     }
 }
 
@@ -921,9 +1064,17 @@ internal fun NoteField(
 
 /** Tick, write and remove items; Next on the keyboard starts the next item. */
 @Composable
-private fun Checklist(items: List<CheckItem>, today: LocalDate, onChange: (List<CheckItem>) -> Unit) {
+private fun Checklist(
+    items: List<CheckItem>,
+    today: LocalDate,
+    /** (3.0.5) Goes up by one when an item was added from outside the list: the cursor goes to the last one. */
+    added: Int = 0,
+    onChange: (List<CheckItem>) -> Unit
+) {
     if (items.isEmpty()) return
     var focusAt by remember { mutableIntStateOf(-1) }
+    var seen by rememberSaveable { mutableIntStateOf(0) }
+    LaunchedEffect(added, items.size) { if (added > seen) { seen = added; focusAt = items.lastIndex } }
     val requesters = remember { mutableMapOf<Int, FocusRequester>() }
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         items.forEachIndexed { i, item ->
