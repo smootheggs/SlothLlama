@@ -75,7 +75,9 @@ data class BackupContents(
     /** (2.74) Writing's projects (files/writing): each binder and its documents' text. */
     val writing: String? = null,
     /** (2.99) What you locked, still locked, with its key: only in a backup with a password (`Locks.backupText`). */
-    val locked: String? = null
+    val locked: String? = null,
+    /** (3.0.7) Earlier copies of notes, and the deleted ones still waiting. */
+    val notesKept: String? = null
 )
 
 /** Names of the models and Library files, which are too large to go into a backup. */
@@ -176,6 +178,7 @@ class BackupManager @Inject constructor(
             study = part("the review schedule") { study.backupText() },
             sports = part("Sports") { sports.backupText() },
             notes = part("notes") { notes.backupText() },
+            notesKept = part("notes' earlier copies") { notes.keptText() },
             ink = part("handwriting") { ink.backupText() },
             writing = part("Writing") { writing.backupText() },
             locked = if (password.isNullOrEmpty()) null else part("what's locked") { Locks.backupText() }
@@ -229,6 +232,7 @@ class BackupManager @Inject constructor(
         writeSettings(contents.settings)
         notes.reload()
         contents.notes?.let { runCatching { notes.mergeBackup(it) } }
+        contents.notesKept?.let { runCatching { notes.mergeKept(it) } }
         contents.ink?.let { runCatching { ink.mergeBackup(it) } }
         contents.writing?.let { runCatching { writing.mergeBackup(it) } }
         home.reload()

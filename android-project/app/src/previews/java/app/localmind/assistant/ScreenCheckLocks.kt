@@ -96,7 +96,9 @@ class ScreenCheckLocks {
         // Deleted, and Undo: locked again.
         val gone = notes.remove(n.id)!!
         assertNull(Locks.item(Kind.NOTE, n.id)); assertFalse(File(context.filesDir, "locked/note/${n.id}.json").exists())
-        notes.restore(gone)
+        assertEquals("waiting, and still locked", listOf(gone), Locks.status.value.gone(Kind.NOTE).map { it.id })
+        assertTrue(Locks.status.value.of(Kind.NOTE).isEmpty() && lockedFile("locked/note/$gone.json"))
+        assertEquals(n.id, notes.putBack(gone))
         assertEquals(1, notes.notes.value.size)
         assertEquals("New passport\nZ1", notes.get(n.id)!!.text)
         // The lock off: an ordinary note, after a restart too.
@@ -106,6 +108,44 @@ class ScreenCheckLocks {
         assertEquals("New passport\nZ1", notes.get(n.id)!!.text)
         assertEquals(2, notes.notes.value.size)
         assertFalse(File(context.filesDir, "locked/note/${n.id}.json").exists())
+    }
+
+    /** (3.0.7) Nothing of a locked note is left readable by its earlier copies, nor by its being deleted. */
+    @Test
+    fun `a locked note's copies, and one deleted`() {
+        val notes = NotesStore(context)
+        val long = "Zanzibar account " + "9".repeat(200)
+        val n = notes.add(long)
+        notes.save(n.copy(text = "short"))
+        assertEquals(listOf(long), notes.copies(n.id).map { it.text })
+        val file = "notes/history/${n.id}.json"
+        unlock()
+        notes.lock(n.id)
+        assertTrue("its copies are locked with it", lockedFile(file))
+        assertEquals(listOf(long), notes.copies(n.id).map { it.text })
+        // A copy kept while it's locked is locked as it's written.
+        notes.save(notes.get(n.id)!!.copy(text = "other words " + "8".repeat(200))); notes.save(notes.get(n.id)!!.copy(text = "few"))
+        assertEquals(2, notes.copies(n.id).size); assertTrue(lockedFile(file))
+        assertFalse("and never in an ordinary part of a backup", notes.keptText().contains("anzibar"))
+        val key = notes.remove(n.id)!!
+        assertFalse(notes.keptText().contains("few"))
+        Locks.close()
+        assertFalse(anywhere("anzibar"))
+        // Closed, nothing of it can be read, and nothing is lost by trying.
+        assertTrue(runCatching { notes.copies(n.id) }.exceptionOrNull() is Locks.LockedException)
+        assertTrue(runCatching { notes.putBack(key) }.exceptionOrNull() is Locks.LockedException)
+        assertEquals(1, Locks.status.value.gone(Kind.NOTE).size)
+        unlock()
+        assertEquals(n.id, notes.putBack(key))
+        assertEquals("few", notes.get(n.id)!!.text); assertEquals(2, notes.copies(n.id).size)
+        // For good: no file of it stays.
+        notes.forget(notes.remove(n.id)!!)
+        assertTrue(Locks.status.value.items.isEmpty())
+        assertFalse(File(context.filesDir, file).exists()); assertEquals(0, File(context.filesDir, "locked/note").listFiles()!!.size)
+        // The lock off: its copies are ordinary again.
+        val m = notes.add(long); notes.save(m.copy(text = "short")); notes.ensureSaved(); notes.lock(m.id); notes.unlock(m.id)
+        Locks.close()
+        assertEquals(listOf(long), notes.copies(m.id).map { it.text })
     }
 
     @Test

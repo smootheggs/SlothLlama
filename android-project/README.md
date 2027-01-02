@@ -961,6 +961,12 @@ Each test starts the whole app, so these tests run with 3 GB and a fresh JVM for
   answer comes from `Recall.INSTRUCTION` and those passages with no tools, and `CitedLines` checks it. `watch` takes
   out what's locked or deleted as it happens. `PageMatch` finds a passage's page. Tests: `RecallUnitTests`,
   `ScreenCheckRecall` (the real stores), and a walk.
+- (3.0.7) **History and Recently deleted in Notes**: `NoteKeep` (inside `NotesStore`) keeps `files/notes/history/<id>.json` and
+  `files/notes/deleted.json`. Every change to the list of notes goes through `NotesStore.change`, which hands what was replaced to
+  `NoteHistory.keeps` (settled five minutes, writing for ten, or 120 characters gone), and `thin` caps them at 50. `TextDiff` sets two texts side by side
+  (lines, then words). A locked note's history is one of its `Locks.Item.paths`; a deleted locked note is an `Item` with `goneAt`, under an id of its
+  own, so a day's note can be written anew. `remove` returns a key for `putBack` and `forget`. Synced deletions don't go in the bin: a note locked
+  elsewhere leaves the same way. Pages: `ui/notes/NoteHistoryPage.kt`.
 - (3.0.6) **The Dictionary in eight languages, and Words in Write**: `assets/words/<code>.words`, built by `scripts/fetch-words.sh` (33 sources
   pinned by SHA-256; licences collected into `LICENCES.txt`) and `scripts/build_words.py` (its header describes the format: sorted, zlib-compressed
   blocks with an index). `WordsFile` reads them in the APK where they lie (`noCompress`), checking every size it's given; `WordFinder` finds a

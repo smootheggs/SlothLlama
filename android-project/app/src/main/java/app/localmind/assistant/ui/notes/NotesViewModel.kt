@@ -18,6 +18,8 @@ import app.localmind.assistant.data.voice.AudioFileDecoder
 import app.localmind.assistant.data.voice.VoiceTranscriber
 import app.localmind.assistant.domain.bubble.BubbleOutcome
 import app.localmind.assistant.domain.notes.DayNotes
+import app.localmind.assistant.domain.notes.GoneNote
+import app.localmind.assistant.domain.notes.NoteCopy
 import app.localmind.assistant.domain.notes.Note
 import app.localmind.assistant.domain.notes.NoteTemplates
 import app.localmind.assistant.domain.notes.NoteTyping
@@ -312,9 +314,9 @@ class NotesViewModel @Inject constructor(
         _renamed.value = null
     }
 
-    /** The note just deleted, for Undo. */
-    private val _deleted = MutableStateFlow<Note?>(null)
-    val deleted: StateFlow<Note?> = _deleted.asStateFlow()
+    /** The note just deleted, as [NotesStore.putBack] knows it, for Undo. */
+    private val _deleted = MutableStateFlow<String?>(null)
+    val deleted: StateFlow<String?> = _deleted.asStateFlow()
 
     /** (2.81) The note last moved to a Write project, for the page's message and its Undo. */
     data class Moved(val project: String, val doc: String, val title: String)
@@ -652,22 +654,54 @@ class NotesViewModel @Inject constructor(
     }
 
     fun undoDelete() {
-        _deleted.value?.let(store::restore)
+        _deleted.value?.let(::putBackNow)
         _deleted.value = null
         _moved.value?.let { m -> viewModelScope.launch { runCatching { writeStore.unjot(m.project, m.doc) } } }
         _moved.value = null
     }
 
     fun clearDeleted() {
-        // (2.21) Past Undo, a deleted handwritten note's pages go too.
-        _deleted.value?.takeIf { it.handwritten }?.let { gone -> if (store.notes.value.none { it.ink == gone.ink }) ink.delete(gone.ink) }
         _deleted.value = null
         _moved.value = null
     }
 
     init {
-        // (2.21) Pages no note names any more (a note deleted as the app closed) go after a day.
-        viewModelScope.launch { ink.sweep(store.notes.value.mapNotNullTo(HashSet()) { it.ink.ifBlank { null } }) }
+        // (2.21) Pages no note names any more go after a day. (3.0.7) One in Recently deleted still names its own.
+        viewModelScope.launch { store.inkNamed()?.let { ink.sweep(it) } }
+    }
+
+    // --- (3.0.7) earlier copies, and Recently deleted ---
+
+    /** The open note's earlier copies, the newest first; what's typed is saved first. Null when they can't be read now. */
+    suspend fun copies(id: String): List<NoteCopy>? {
+        flush()
+        return withContext(Dispatchers.IO) { runCatching { store.copies(id) }.getOrNull() }
+    }
+
+    /** The open note with [copy]'s words again. */
+    fun bringBack(copy: NoteCopy) {
+        flush()
+        val n = _editing.value ?: return
+        store.bringBack(n.id, copy)
+        store.get(n.id)?.let { _editing.value = it }
+        _message.value = "Restored. What it was until now is in its history too."
+    }
+
+    val gone: StateFlow<List<GoneNote>> = store.deleted
+
+    fun putBack(key: String) { if (putBackNow(key)) _message.value = "Put back" }
+
+    private fun putBackNow(key: String): Boolean = runCatching { store.putBack(key) != null }.getOrElse {
+        _message.value = if (it is Locks.LockedException) "It's locked: put it back from Recently deleted." else "It couldn't be put back: ${it.message ?: it.javaClass.simpleName}"
+        false
+    }
+
+    /** For good: the note, its handwriting and its earlier copies. */
+    fun forget(key: String) { store.forget(key)?.let(ink::delete) }
+
+    fun forgetAll() {
+        store.deleted.value.forEach { forget(it.note.id) }
+        Locks.status.value.gone(Locks.Kind.NOTE).forEach { forget(it.id) }
     }
 
     /** A new chat with the note attached (as a document, so it's reference, not your message). */

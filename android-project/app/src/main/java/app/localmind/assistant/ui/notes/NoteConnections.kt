@@ -63,7 +63,9 @@ private const val TAG_CHIPS = 12
 
 /** Notebooks, smart folders and tags, down the side of a wide page. */
 @Composable
-internal fun NotesSidebar(viewModel: NotesViewModel) {
+internal fun NotesSidebar(viewModel: NotesViewModel, onDeleted: () -> Unit) {
+    val gone by viewModel.gone.collectAsStateWithLifecycle()
+    val locks by app.localmind.assistant.data.files.Locks.status.collectAsStateWithLifecycle()
     val notebooks by viewModel.notebooks.collectAsStateWithLifecycle()
     val notebook by viewModel.notebook.collectAsStateWithLifecycle()
     val folders by viewModel.smartFolders.collectAsStateWithLifecycle()
@@ -100,6 +102,9 @@ internal fun NotesSidebar(viewModel: NotesViewModel) {
             val depth = tag.count { it == '/' }
             SideRow("#" + tag.substringAfterLast('/'), count.toString(), on = q == "tag:$tag", indent = (depth * 14).dp) { viewModel.pickTag(tag) }
         }
+        // (3.0.7) Last, as a bin is.
+        item { SideHeading("Deleted") }
+        item { SideRow("Recently deleted", (gone.size + locks.gone(app.localmind.assistant.data.files.Locks.Kind.NOTE).size).toString(), on = false, onClick = onDeleted) }
     }
 }
 

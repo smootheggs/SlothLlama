@@ -9,8 +9,11 @@ import android.content.Context
 import android.util.AtomicFile
 import android.util.Log
 import app.localmind.assistant.domain.notes.DayNotes
+import app.localmind.assistant.domain.notes.GoneNote
 import app.localmind.assistant.domain.notes.Note
+import app.localmind.assistant.domain.notes.NoteCopy
 import app.localmind.assistant.domain.notes.NoteDraft
+import app.localmind.assistant.domain.notes.NoteHistory
 import app.localmind.assistant.domain.notes.NoteRules
 import app.localmind.assistant.domain.notes.NoteTemplates
 import app.localmind.assistant.domain.notes.NoteQuery
@@ -41,16 +44,37 @@ import javax.inject.Singleton
 @Singleton
 class NotesStore @Inject constructor(@ApplicationContext context: Context) {
     private val prefs = context.yourPrefs(PREFS)
+    private val filesDir = context.filesDir
     private val file = AtomicFile(File(File(context.filesDir, "notes").apply { mkdirs() }, "notes.json"))
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = false }
     private val lock = Any()
     private val writer = Executors.newSingleThreadExecutor { r -> Thread(r, "notes-writer").apply { isDaemon = true } }
     /** (2.95.9) Whether the last write failed, so the file is behind what's shown. */
     @Volatile private var behind = false
+    /** (3.0.7) The notes' file couldn't be read this time. */
+    @Volatile private var unread = false
 
     private val _notes = MutableStateFlow(withLegacy(read()).filterNot { Locks.isLocked(Locks.Kind.NOTE, it.id) })
     /** Newest first. (2.99) Locked notes aren't among them, so nothing that reads notes meets one; they're [Locks]' (see [get]). */
     val notes: StateFlow<List<Note>> = _notes.asStateFlow()
+
+    /** (3.0.7) Earlier copies of each note, and the deleted ones. */
+    private val keep = NoteKeep(file.baseFile.parentFile!!)
+    val deleted: StateFlow<List<GoneNote>> = keep.deleted
+
+    init {
+        val now = System.currentTimeMillis()
+        // Deleted as the app was stopped, before the notes' own file was written without it: it's still here.
+        val here = _notes.value.associateBy { it.id }
+        if (keep.deleted.value.any { NoteHistory.isOver(it.at, now) || here[it.note.id] == it.note } || Locks.status.value.gone(Locks.Kind.NOTE).any { NoteHistory.isOver(it.goneAt, now) }) writer.execute {
+            synchronized(lock) {
+                keep.deleted.value.filter { NoteHistory.isOver(it.at, now) }.forEach { forget(it) }
+                keep.show(keep.deleted.value.filterNot { here[it.note.id] == it.note })
+            }
+            keep.saveDeleted()
+            Locks.status.value.gone(Locks.Kind.NOTE).filter { NoteHistory.isOver(it.goneAt, now) }.forEach { runCatching { forgetLocked(it) } }
+        }
+    }
 
     private val _reading = MutableStateFlow(readPref(READING, NoteSource.serializer())?.let(NoteRules::cleanSource))
     /** (1.82) What you're reading: new notes in the bubble take it as their source until you change it. */
@@ -124,7 +148,12 @@ class NotesStore @Inject constructor(@ApplicationContext context: Context) {
     fun save(note: Note) {
         val cleaned = NoteRules.clean(note.copy(updatedAt = System.currentTimeMillis()))
         // (2.99) Written straight into its locked file, whether the lock is open or has just closed.
-        if (Locks.isLocked(Locks.Kind.NOTE, cleaned.id)) return putLocked(cleaned)
+        if (Locks.isLocked(Locks.Kind.NOTE, cleaned.id)) {
+            val old = get(cleaned.id)
+            putLocked(cleaned)
+            if (old != null) writer.execute { keep.replaced(old, cleaned, cleaned.updatedAt) }
+            return
+        }
         change { list ->
             if (list.any { it.id == cleaned.id }) list.map { if (it.id == cleaned.id) NoteRules.sticky(cleaned, it) else it }
             else (listOf(cleaned) + list).sortedByDescending { it.createdAt }
@@ -180,6 +209,8 @@ class NotesStore @Inject constructor(@ApplicationContext context: Context) {
         n.ink.takeIf { it.isNotEmpty() }?.let { Locks.move("ink/$it.ink", lock = true) }
         change { list -> list.filterNot { it.id == id } }
         ensureSaved()
+        // (3.0.7) After what was still to be written of it.
+        Locks.move(NoteKeep.path(id), lock = true)
     }
 
     /** (2.99) Takes the lock off for good. Needs it open. The note is in its ordinary file before the locked one goes. */
@@ -187,15 +218,16 @@ class NotesStore @Inject constructor(@ApplicationContext context: Context) {
         val n = get(id) ?: throw Locks.LockedException()
         change { list -> (list.filterNot { it.id == id } + n).sortedByDescending { it.createdAt } }
         ensureSaved()
-        Locks.release(Locks.Kind.NOTE, id, listOfNotNull(n.ink.takeIf { it.isNotEmpty() }?.let { "ink/$it.ink" }))
+        Locks.release(Locks.Kind.NOTE, id, listOfNotNull(n.ink.takeIf { it.isNotEmpty() }?.let { "ink/$it.ink" }, NoteKeep.path(id)))
         Locks.body(Locks.Kind.NOTE, id).delete()
     }
 
-    private fun putLocked(n: Note) {
-        Locks.writeBody(Locks.Kind.NOTE, n.id, json.encodeToString(Note.serializer(), n))
+    /** Under the id [as]: a deleted one's is its own, so the note's id is free meanwhile (a day has only one). */
+    private fun putLocked(n: Note, `as`: String = n.id, goneAt: Long = 0) {
+        Locks.writeBody(Locks.Kind.NOTE, `as`, json.encodeToString(Note.serializer(), n))
         val title = NoteLinks.title(n).ifBlank { n.source?.label.orEmpty() }.ifBlank { if (n.handwritten) "Handwritten note" else "" }
-        Locks.put(Locks.Item(Locks.Kind.NOTE, n.id, title, n.createdAt, n.pinned,
-            listOfNotNull(Locks.bodyPath(Locks.Kind.NOTE, n.id), n.ink.takeIf { it.isNotEmpty() }?.let { "ink/$it.ink" })))
+        Locks.put(Locks.Item(Locks.Kind.NOTE, `as`, title, n.createdAt, n.pinned,
+            listOfNotNull(Locks.bodyPath(Locks.Kind.NOTE, `as`), n.ink.takeIf { it.isNotEmpty() }?.let { "ink/$it.ink" }, NoteKeep.path(n.id)), goneAt))
     }
 
     private fun dropLocked(id: String) {
@@ -203,25 +235,98 @@ class NotesStore @Inject constructor(@ApplicationContext context: Context) {
         Locks.body(Locks.Kind.NOTE, id).delete()
     }
 
-    /** Locked notes deleted here and not past Undo: put back, they're locked again. */
-    private val lockedGone = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
-
-    /** Removes a note and hands it back, so Undo can put it back with [restore]. */
-    fun remove(id: String): Note? {
+    /**
+     * (3.0.7) Deletes a note: it goes to Recently deleted, for [NoteHistory.DAYS] days. Hands back what [putBack] knows
+     * it by, or null when there was none. With [keep] off it's gone at once: for one taken back as soon as it was made.
+     */
+    fun remove(id: String, keep: Boolean = true): String? = synchronized(lock) {
         val gone = get(id) ?: return null
+        val now = System.currentTimeMillis()
         if (Locks.isLocked(Locks.Kind.NOTE, id)) {
-            lockedGone += id
+            val own = UUID.randomUUID().toString()
+            putLocked(gone, own, now)
             dropLocked(id)
-            return gone
+            return own
         }
+        if (keep) {
+            // Cleared, written in again, and now deleted: one entry, and what it was the first time is in its history.
+            val earlier = this.keep.deleted.value.firstOrNull { it.note.id == id }
+            if (earlier != null) writer.execute { this.keep.replaced(earlier.note, gone, now, certain = true) }
+            this.keep.show(listOf(GoneNote(gone, now)) + this.keep.deleted.value.filterNot { it.note.id == id })
+            // Before the notes' own file: stopped between the two, it's in both rather than in neither.
+            writer.execute { this.keep.saveDeleted() }
+        } else writer.execute { this.keep.dropHistory(id) }
         change { list -> list.filterNot { it.id == id } }
-        return gone
+        id
     }
 
-    /** Puts a removed note back where it was. */
-    fun restore(note: Note) {
-        if (lockedGone.remove(note.id)) return putLocked(note)
-        change { list -> (list.filterNot { it.id == note.id } + note).sortedByDescending { it.createdAt } }
+    /**
+     * (3.0.7) Puts a deleted note back where it was, as changed now, so your other devices take it back too. A locked
+     * one needs the lock open, and is locked again. When its id is in use (a day's note, written anew since), it comes
+     * back beside that one. Returns its id, or null when it isn't there any more.
+     */
+    fun putBack(key: String): String? = synchronized(lock) {
+        val now = System.currentTimeMillis()
+        fun free(id: String) = if (_notes.value.none { it.id == id } && !Locks.isLocked(Locks.Kind.NOTE, id)) id else UUID.randomUUID().toString()
+        val item = Locks.status.value.gone(Locks.Kind.NOTE).firstOrNull { it.id == key }
+        if (item != null) {
+            val n = json.decodeFromString(Note.serializer(), Locks.readBody(Locks.Kind.NOTE, key))
+            val id = free(n.id)
+            if (id != n.id) keep.moveHistory(n.id, id)
+            putLocked(n.copy(id = id, updatedAt = now))
+            dropLocked(key)
+            return id
+        }
+        val gone = keep.deleted.value.firstOrNull { it.note.id == key } ?: return null
+        val id = free(gone.note.id)
+        change { list -> (list + gone.note.copy(id = id, updatedAt = now)).sortedByDescending { it.createdAt } }
+        keep.show(keep.deleted.value - gone)
+        writer.execute { keep.saveDeleted() }
+        id
+    }
+
+    /** (3.0.7) A deleted note for good, its history with it. Returns its handwriting's id, for the pages to go too. */
+    fun forget(key: String): String? {
+        Locks.status.value.gone(Locks.Kind.NOTE).firstOrNull { it.id == key }?.let { forgetLocked(it); return null }
+        val gone = keep.deleted.value.firstOrNull { it.note.id == key } ?: return null
+        synchronized(lock) { forget(gone) }
+        writer.execute { keep.saveDeleted() }
+        return gone.note.ink.takeIf { ink -> ink.isNotEmpty() && _notes.value.none { it.ink == ink } }
+    }
+
+    private fun forget(gone: GoneNote) {
+        keep.show(keep.deleted.value - gone)
+        val id = gone.note.id
+        // Cleared and then written in again, a note has the same id as its deleted self: the history is its.
+        if (_notes.value.none { it.id == id } && !Locks.isLocked(Locks.Kind.NOTE, id)) writer.execute { keep.dropHistory(id) }
+    }
+
+    private fun forgetLocked(item: Locks.Item) {
+        Locks.drop(Locks.Kind.NOTE, item.id)
+        // Not a file another locked note has: its day, written anew and locked too.
+        val others = Locks.status.value.items.flatMapTo(HashSet()) { it.paths }
+        val live = _notes.value.mapTo(HashSet()) { NoteKeep.path(it.id) }
+        item.paths.filterNot { it in others || it in live }.forEach { File(filesDir, it).delete() }
+    }
+
+    /**
+     * (3.0.7) The handwriting a note names, a deleted one too: other pages are left over. Null when that isn't known,
+     * since a file couldn't be read: then none may be taken for left over.
+     */
+    fun inkNamed(): Set<String>? = if (unread || keep.unread) null
+        else (_notes.value + keep.deleted.value.map { it.note }).mapNotNullTo(HashSet()) { it.ink.ifBlank { null } }
+
+    /** (3.0.7) [id]'s earlier copies, the newest first. Reads its file, so not on the main thread. */
+    fun copies(id: String): List<NoteCopy> = writer.submit(java.util.concurrent.Callable { keep.copies(id) }).let { f ->
+        try { f.get() } catch (e: java.util.concurrent.ExecutionException) { throw e.cause ?: e }
+    }
+
+    /** (3.0.7) [id] with [copy]'s words again. What it was until now is kept too, so this can be undone the same way. */
+    fun bringBack(id: String, copy: NoteCopy) {
+        val n = get(id) ?: return
+        val next = NoteRules.clean(copy.into(n)).copy(updatedAt = System.currentTimeMillis())
+        writer.execute { keep.replaced(n, next, next.updatedAt, "before an earlier copy was restored", certain = true) }
+        save(next)
     }
 
     /** Notes with every word of [query] in them (case and accents ignored), newest first; failing that, any word. */
@@ -248,7 +353,7 @@ class NotesStore @Inject constructor(@ApplicationContext context: Context) {
     /** Adds a backup's notes; the same note keeps whichever copy was changed last. */
     fun mergeBackup(text: String) {
         val theirs = json.decodeFromString(LIST, text).map(NoteRules::clean).filterNot { Locks.isLocked(Locks.Kind.NOTE, it.id) }
-        change { NoteRules.merge(it, theirs) }
+        change("before a backup was restored", certain = true) { NoteRules.merge(it, theirs) }
     }
 
     /**
@@ -257,7 +362,12 @@ class NotesStore @Inject constructor(@ApplicationContext context: Context) {
      * if it wasn't here); a note changed here since is left alone, to be merged next time.
      */
     fun applySync(upserts: List<Note>, removals: Set<String>, seen: Map<String, Long?>) {
-        change { list -> synced(list, upserts, removals, seen) }
+        // (3.0.7) One deleted on another device waits there, not here: a note you locked leaves the others the same way,
+        // and mustn't stay readable on them. Nor do its copies.
+        val was = _notes.value.mapTo(HashSet()) { it.id }
+        change("before a change from another device") { list -> synced(list, upserts, removals, seen) }
+        val gone = _notes.value.mapTo(HashSet()) { it.id }.let { now -> was.filter { it in removals && it !in now } }
+        if (gone.isNotEmpty()) writer.execute { gone.forEach(keep::dropHistory) }
         ensureSaved()
     }
 
@@ -283,10 +393,26 @@ class NotesStore @Inject constructor(@ApplicationContext context: Context) {
     }
 
     /** Writes are queued in the order the changes were made, so the file always ends with the latest. */
-    private fun change(edit: (List<Note>) -> List<Note>) = synchronized(lock) {
-        val snapshot = edit(_notes.value)
+    private fun change(why: String = "", certain: Boolean = false, edit: (List<Note>) -> List<Note>) = synchronized(lock) {
+        val before = _notes.value
+        val snapshot = edit(before)
         _notes.value = snapshot
-        writer.execute { write(snapshot) }
+        val now = System.currentTimeMillis()
+        // (3.0.7) What was there, whoever changed it, when it's worth keeping.
+        val old = before.associateBy { it.id }
+        val changed = snapshot.mapNotNull { n -> old[n.id]?.takeIf { it !== n && it != n }?.let { it to n } }
+        writer.execute {
+            changed.forEach { (a, b) -> keep.replaced(a, b, now, why, certain) }
+            write(snapshot)
+        }
+    }
+
+    /** (3.0.7) Earlier copies and deleted notes, for a backup; never a locked note's. */
+    fun keptText(): String { ensureSaved(); return keep.backupText(_notes.value.map { it.id }) }
+
+    fun mergeKept(text: String) {
+        val known = _notes.value.mapTo(HashSet()) { it.id }
+        writer.submit { keep.mergeBackup(text, known, System.currentTimeMillis()) }.get()
     }
 
     /** [stored] with any list still in preferences moved in; the old list is cleared once the file has it. */
@@ -305,6 +431,7 @@ class NotesStore @Inject constructor(@ApplicationContext context: Context) {
     private fun read(): List<Note> = runCatching {
         if (!file.baseFile.exists()) emptyList() else json.decodeFromString(LIST, String(Sealed.open(file.readFully()), Charsets.UTF_8))
     }.getOrElse {
+        unread = true
         // Kept aside rather than overwritten by the next save, so nothing is lost for good.
         Log.e(TAG, "Couldn't read notes; keeping the file as notes.unreadable.json", it)
         runCatching { file.baseFile.copyTo(File(file.baseFile.parentFile, "notes.unreadable.json"), overwrite = true) }

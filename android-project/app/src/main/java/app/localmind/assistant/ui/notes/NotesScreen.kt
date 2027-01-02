@@ -59,6 +59,7 @@ import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.FormatQuote
 import androidx.compose.material.icons.outlined.GraphicEq
+import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.PhotoCamera
@@ -187,7 +188,7 @@ fun NotesScreen(viewModel: NotesViewModel, onBack: () -> Unit, onRead: (String) 
         if (deleted == null) return@LaunchedEffect
         // (2.81) A note sent to a Write project (without a copy) leaves here the same way.
         val moved = viewModel.moved.value
-        val said = moved?.let { "Moved to “${it.title}”" } ?: "Note deleted"
+        val said = moved?.let { "Moved to “${it.title}”" } ?: "Note deleted. It waits in Recently deleted"
         val result = snackbar.showSnackbar(said, actionLabel = "Undo", duration = SnackbarDuration.Short)
         if (result == SnackbarResult.ActionPerformed) viewModel.undoDelete() else viewModel.clearDeleted()
     }
@@ -239,6 +240,9 @@ fun NotesScreen(viewModel: NotesViewModel, onBack: () -> Unit, onRead: (String) 
     // (2.88) A handwritten note's full screen, for as long as that note is open: another note,
     // or none, starts without it. Kept through a turn of the device.
     var inkFull by rememberSaveable(editing?.id) { mutableStateOf(false) }
+    // (3.0.7) The open note's earlier copies, and the deleted notes, each over the whole page.
+    var history by rememberSaveable(editing?.id) { mutableStateOf(false) }
+    var bin by rememberSaveable { mutableStateOf(false) }
     // (2.44) The long-recording screen.
     var recordingOpen by rememberSaveable { mutableStateOf(false) }
     if (recordingOpen) RecordingDialog(viewModel, onDismiss = { recordingOpen = false })
@@ -256,16 +260,18 @@ fun NotesScreen(viewModel: NotesViewModel, onBack: () -> Unit, onRead: (String) 
         val leave: () -> Unit = { viewModel.close(); onBack() }
         val read: (String) -> Unit = { id -> viewModel.flush(); onRead(id) }
         when {
+            bin -> RecentlyDeletedPage(viewModel) { bin = false }
+            history && open != null -> NoteHistoryPage(open, wide, viewModel) { history = false }
             wide && open != null && open.handwritten && inkFull -> key(open.id) {
                 HandwrittenNote(open, wide = true, viewModel = viewModel, full = true, onFull = { inkFull = it })
             }
             wide -> Row(Modifier.fillMaxSize()) {
                 if (sidebar) {
-                    NotesSidebar(viewModel)
+                    NotesSidebar(viewModel, onDeleted = { bin = true })
                     VerticalDivider(color = P.Border)
                 }
                 Column(Modifier.width(LIST_PANE).fillMaxHeight()) {
-                    NotesBar(viewModel, onBack = leave, onFloat = floatNotes, onExport = export, onWriteDown = writeDown, onRecord = { recordingOpen = true }, onImport = importNote, narrow = true)
+                    NotesBar(viewModel, onBack = leave, onFloat = floatNotes, onExport = export, onWriteDown = writeDown, onRecord = { recordingOpen = true }, onImport = importNote, onDeleted = { bin = true }, narrow = true)
                     WritingBar(viewModel)
                     RecordingBar(viewModel, onOpen = { recordingOpen = true })
                     NoteList(viewModel, selectedId = open?.id, chips = !sidebar)
@@ -275,7 +281,7 @@ fun NotesScreen(viewModel: NotesViewModel, onBack: () -> Unit, onRead: (String) 
                     if (open != null) {
                         key(open.id) {
                             if (open.handwritten) HandwrittenNote(open, wide = true, viewModel = viewModel, full = false, onFull = { inkFull = it })
-                            else NoteEditor(open, wide = true, viewModel = viewModel, onRead = read)
+                            else NoteEditor(open, wide = true, viewModel = viewModel, onRead = read, onHistory = { history = true })
                         }
                     } else {
                         NothingOpen(Modifier.align(Alignment.Center))
@@ -286,12 +292,12 @@ fun NotesScreen(viewModel: NotesViewModel, onBack: () -> Unit, onRead: (String) 
                 BackHandler { viewModel.close() }
                 key(open.id) {
                     if (open.handwritten) HandwrittenNote(open, wide = false, viewModel = viewModel, full = inkFull, onFull = { inkFull = it })
-                    else NoteEditor(open, wide = false, viewModel = viewModel, onRead = read)
+                    else NoteEditor(open, wide = false, viewModel = viewModel, onRead = read, onHistory = { history = true })
                 }
             }
             else -> {
                 Column(Modifier.fillMaxSize()) {
-                    NotesBar(viewModel, onBack = leave, onFloat = floatNotes, onExport = export, onWriteDown = writeDown, onRecord = { recordingOpen = true }, onImport = importNote, newNote = !phone)
+                    NotesBar(viewModel, onBack = leave, onFloat = floatNotes, onExport = export, onWriteDown = writeDown, onRecord = { recordingOpen = true }, onImport = importNote, onDeleted = { bin = true }, newNote = !phone)
                     WritingBar(viewModel)
                     RecordingBar(viewModel, onOpen = { recordingOpen = true })
                     NoteList(viewModel, selectedId = null)
@@ -329,6 +335,7 @@ private fun NotesBar(
     onWriteDown: () -> Unit,
     onRecord: () -> Unit,
     onImport: () -> Unit,
+    onDeleted: () -> Unit,
     /** Off on a phone, where it's the button at the bottom right. */
     newNote: Boolean = true,
     /** (2.95.10) Beside an open note: the bubble goes in the menu, so the count isn't cut short. */
@@ -378,6 +385,11 @@ private fun NotesBar(
                         text = { Text("Import a handwritten note", color = P.Text) },
                         leadingIcon = { Icon(InkIcons.Pen, contentDescription = null, tint = P.Muted) },
                         onClick = { menu = false; onImport() }
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Recently deleted", color = P.Text) },
+                        leadingIcon = { Icon(Icons.Outlined.DeleteOutline, contentDescription = null, tint = P.Muted) },
+                        onClick = { menu = false; onDeleted() }
                     )
                 }
             }
@@ -577,7 +589,7 @@ private const val CARD_TEXT = 600
 
 /** (2.21) The top of a handwritten note's first page, in a card. */
 @Composable
-private fun HandwritingPreview(n: Note, picture: (suspend (String) -> ImageBitmap?)?, pictureKey: Long) {
+internal fun HandwritingPreview(n: Note, picture: (suspend (String) -> ImageBitmap?)?, pictureKey: Long) {
     val drawn by produceState<ImageBitmap?>(null, n.ink, pictureKey) { value = picture?.invoke(n.ink) }
     val shown = drawn
     if (shown != null) {
@@ -722,7 +734,7 @@ private fun SendToWriteSheet(viewModel: NotesViewModel, onDismiss: () -> Unit) {
 
 /** The open note: where it's from, the quote, your words, a checklist, and what to do with it. */
 @Composable
-private fun NoteEditor(note: Note, wide: Boolean, viewModel: NotesViewModel, onRead: (String) -> Unit) {
+private fun NoteEditor(note: Note, wide: Boolean, viewModel: NotesViewModel, onRead: (String) -> Unit, onHistory: () -> Unit) {
     val context = LocalContext.current
     val stored by viewModel.notes.collectAsStateWithLifecycle()
     val locks by Locks.status.collectAsStateWithLifecycle()
@@ -800,6 +812,11 @@ private fun NoteEditor(note: Note, wide: Boolean, viewModel: NotesViewModel, onR
                             onClick = { menu = false; onRead(note.id) }
                         )
                     }
+                    if (saved) DropdownMenuItem(
+                        text = { Text("History", color = P.Text) },
+                        leadingIcon = { Icon(Icons.Outlined.History, contentDescription = null, tint = P.Muted) },
+                        onClick = { menu = false; viewModel.flush(); onHistory() }
+                    )
                     // (2.99) Opens only with your fingerprint or PIN.
                     if (saved && !note.isEmpty) DropdownMenuItem(
                         text = { Text(if (locked) "Remove the lock" else "Lock this note", color = P.Text) },

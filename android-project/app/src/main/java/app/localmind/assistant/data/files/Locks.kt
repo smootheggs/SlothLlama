@@ -38,9 +38,12 @@ import javax.crypto.Cipher
 object Locks {
     enum class Kind(val folder: String, val word: String) { NOTE("note", "note"), CHAT("chat", "chat"), PROJECT("project", "project") }
 
-    /** [paths]: what's locked with it, under files/; a folder takes all that's in it. */
+    /**
+     * [paths]: what's locked with it, under files/; a folder takes all that's in it. (3.0.7) [goneAt]: when it was
+     * deleted, 0 if it wasn't: it waits in Recently deleted, still locked.
+     */
     @Serializable
-    data class Item(val kind: Kind, val id: String, val title: String, val at: Long, val pinned: Boolean = false, val paths: List<String> = emptyList())
+    data class Item(val kind: Kind, val id: String, val title: String, val at: Long, val pinned: Boolean = false, val paths: List<String> = emptyList(), val goneAt: Long = 0)
 
     @Serializable
     private data class Index(val items: List<Item> = emptyList(), val hideTitles: Boolean = false, val inBackups: Boolean = true)
@@ -50,7 +53,9 @@ object Locks {
         /** The keys are made: the first lock has been through your finger. */
         val ready: Boolean = false
     ) {
-        fun of(kind: Kind) = items.filter { it.kind == kind }.sortedByDescending { it.at }
+        fun of(kind: Kind) = items.filter { it.kind == kind && it.goneAt == 0L }.sortedByDescending { it.at }
+        /** (3.0.7) The deleted ones, the last first. */
+        fun gone(kind: Kind) = items.filter { it.kind == kind && it.goneAt > 0 }.sortedByDescending { it.goneAt }
         fun has(kind: Kind, id: String) = items.any { it.kind == kind && it.id == id }
         fun titleOf(item: Item) = if (hideTitles && !open) "Locked ${item.kind.word}" else item.title
     }
@@ -371,7 +376,7 @@ object Locks {
     }
 
     private fun allowed(i: Item, p: String): Boolean = when (i.kind) {
-        Kind.NOTE -> p == bodyPath(i.kind, i.id) || INK.matches(p)
+        Kind.NOTE -> p == bodyPath(i.kind, i.id) || INK.matches(p) || HISTORY.matches(p)
         Kind.CHAT -> p == bodyPath(i.kind, i.id)
         Kind.PROJECT -> p == "writing/${i.id}"
     }
@@ -383,5 +388,6 @@ object Locks {
     private const val IV = 12
     private const val TAG = "Locks"
     private val ID = Regex("[A-Za-z0-9_-]{1,64}")
+    private val HISTORY = Regex("notes/history/[A-Za-z0-9_-]{1,65}\\.json")
     private val INK = Regex("ink/[A-Za-z0-9_-]{1,64}\\.ink")
 }

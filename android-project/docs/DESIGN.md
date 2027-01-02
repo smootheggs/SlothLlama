@@ -53,6 +53,9 @@ The rules the Home, Personas, Lobster, SlothDesk and SlothBooks pages follow. Ke
 - (2.87) **A page's room** (`room()`) is its width with the *window's* height, so the keyboard never
   turns two panes into one. (3.0.2) On a tablet the rail stays on every page, held either way; only full
   screen puts it away. `RailAside` is for a phone on its side with the keyboard up.
+- (3.0.7) **Two versions of a text**: what's only in the one you're looking at is underlined on AccentSoft; what's only in the other is struck through in
+  Danger on DangerSoft. Never by colour alone, and a line under it says which is which. Something deleted that can come back says how long it
+  waits ("deleted today · 30 days left"); only deleting it for good asks first.
 - (3.0.6) **A word as a chip** (`WordChip`): outlined in Control with Text; one that's only close in meaning is outlined in Border with Muted, and a
   line under the group says so (never by shade alone: TalkBack hears "close in meaning"). What a source says about a word, "(ugs.)", is Faint after it.
   A panel beside Write's page (find, then Words, then the inspector: one at a time) is 300 to 320 dp; on a narrow page it's under the editor at a

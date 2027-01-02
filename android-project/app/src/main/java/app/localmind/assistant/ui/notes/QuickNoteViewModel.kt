@@ -221,7 +221,7 @@ class QuickNoteViewModel @Inject constructor(
         val j = _jotted.value ?: return
         _jotted.value = null
         viewModelScope.launch { runCatching { writing.unjot(j.project, j.doc) } }
-        j.copy?.let { store.remove(it.id) }
+        j.copy?.let { store.remove(it.id, keep = false) }
         _draft.value = j.draft
         store.saveDraft(j.draft)
     }
@@ -234,7 +234,7 @@ class QuickNoteViewModel @Inject constructor(
     fun undoSave() {
         val n = _saved.value ?: return
         _saved.value = null
-        store.remove(n.id)
+        store.remove(n.id, keep = false)
         val back = NoteDraft(n.text, n.quote, n.outside)
         _draft.value = back
         store.saveDraft(back)

@@ -4,6 +4,19 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 3.0.7 — 2027-01-01
+
+Notes: nothing you write is easily lost.
+- **History** (⋮ on a note): its earlier copies, up to 50. One is kept when you change a note you'd left alone, about every ten minutes while you
+  write, before a lot of it goes at once, and before another device or a backup changes it. Pick one to see it against the note as it is now, and
+  **Restore this copy**; what the note was until then is kept too, so restoring can be undone. When there are too many, the ones closest together in time go first.
+- **Recently deleted** (⋮ on Notes, and at the foot of the sidebar): a note you delete, clear, or move to Write waits there for 30 days, with its
+  handwriting and history. Put it back, and your other devices take it back too, or delete it for good. It's on the device you deleted it on. Nothing there is searched or read by a chat.
+- **A locked note stays locked in both**: its copies are locked with it, and deleted it needs your finger to be put back.
+- Both go in backups; a locked note's only in one with a password, as the note itself does.
+- Handwritten notes wait in Recently deleted like any other, but have no history yet.
+- **Fixed: handwriting could be cleared away as left over if the notes' file couldn't be read at a start.** It's now left alone until the notes can be read again.
+
 ## SlothLlama 3.0.6 — 2027-01-01
 
 The **Dictionary in all eight languages**, a **thesaurus**, and both beside the page in Write. All of it offline.

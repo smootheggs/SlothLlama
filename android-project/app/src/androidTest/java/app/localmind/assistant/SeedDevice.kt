@@ -66,6 +66,9 @@ class SeedDevice {
         assertTrue(Sealed.status.value.toString(), Sealed.status.value.settled)
 
         val passport = notes.add("Passport zanzibar\n- [ ] renew #travel"); notes.add("Milk and eggs")
+        // (3.0.7) Read at every start: a deleted note, and a locked one below.
+        notes.remove(notes.add("An old list").id)
+        val diary = notes.add("Diary, thrown away")
         notes.changeDay(java.time.LocalDate.now().minusDays(1)) { it.copy(checklist = listOf(CheckItem("Left from yesterday"), CheckItem("Done yesterday", true))) }
         HomePrefs(app).update { it.copy(name = "Sam", pinned = PINS) }
         val now = System.currentTimeMillis()
@@ -92,6 +95,7 @@ class SeedDevice {
         Locks.install(app.filesDir, File(app.noBackupFilesDir, "locks"), Finger(), android.os.SystemClock::elapsedRealtime)
         Locks.finish(Locks.begin())
         notes.lock(passport.id); app.chatLocks.get().lock("c1"); writing.lock(novel.id)
+        notes.lock(diary.id); notes.remove(diary.id)
         Locks.close()
         assertEquals(setOf(Locks.Kind.NOTE, Locks.Kind.CHAT, Locks.Kind.PROJECT), Locks.status.value.items.map { it.kind }.toSet())
         // What's written a moment after is written before the app is stopped.

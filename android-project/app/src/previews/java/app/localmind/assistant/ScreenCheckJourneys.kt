@@ -28,8 +28,11 @@ import app.localmind.assistant.data.words.WordBooks
 import app.localmind.assistant.data.write.WritingStore
 import app.localmind.assistant.domain.notes.CheckItem
 import app.localmind.assistant.domain.notes.DayNotes
+import app.localmind.assistant.domain.notes.Note
 import app.localmind.assistant.domain.write.Binder
 import app.localmind.assistant.domain.write.Shape
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.json.Json
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -254,6 +257,48 @@ abstract class Journeys(private val device: String) {
         assertEquals("full screen puts it away", 0, count("Know"))
         tap("Leave full screen")
         sees("Know")
+    }
+
+    /** (3.0.7) A note's earlier copy looked at and restored; then the note deleted, and put back from Recently deleted. */
+    @Test
+    fun aNoteComesBack() {
+        open("NOTES")
+        val recall = ApplicationProvider.getApplicationContext<LocalMindApp>().recall.get()
+        val notes = recall.javaClass.getDeclaredField("notes").apply { isAccessible = true }.get(recall) as NotesStore
+        val now = System.currentTimeMillis(); val day = 86_400_000L
+        val first = Note("pins", "Division of labour\n\nThe pin factory: ten men making 48,000 pins a day, where one alone might not make twenty.\n\nCompare [[Comparative advantage]].", now - 3 * day, now - 2 * day)
+        notes.mergeBackup(Json.encodeToString(ListSerializer(Note.serializer()), listOf(first)))
+        notes.save(notes.get("pins")!!.copy(text = "Division of labour\n\nThe pin factory: ten men making a lot of pins, where one alone might not make twenty."))
+        notes.add("Old packing list\nAdapter, towels")
+        settle()
+        compose.onAllNodes(hasText("48,000", substring = true).not() and hasText("Division of labour", substring = true) and tappable).onFirst().performSemanticsAction(SemanticsActions.OnClick)
+        settle()
+        compose.onAllNodes(hasContentDescription("More") and tappable).onLast().performSemanticsAction(SemanticsActions.OnClick)
+        settle()
+        tap("History")
+        pause()
+        sees("the earliest kept")
+        if (count("Restore this copy") == 0) { tap("the earliest kept"); pause() }
+        picture("note-history")
+        tap("Restore this copy")
+        pause()
+        assertTrue(notes.get("pins")!!.text.contains("48,000"))
+        assertEquals(2, notes.copies("pins").size)
+        compose.onAllNodes(hasContentDescription("More") and tappable).onLast().performSemanticsAction(SemanticsActions.OnClick)
+        settle()
+        tap("Delete")
+        assertEquals(1, notes.notes.value.size)
+        if (count("Recently deleted") == 0) menu()
+        tap("Recently deleted")
+        pause()
+        picture("notes-bin")
+        sees("deleted today · 30 days left")
+        tap("Division of labour")
+        picture("notes-deleted")
+        tap("Put back")
+        pause()
+        assertEquals(2, notes.notes.value.size)
+        sees("Nothing here. A note you delete waits here for 30 days.")
     }
 
     /** (3.0.6) The Dictionary: a word by its form, its synonym opened from it, and Back to where you were. */
