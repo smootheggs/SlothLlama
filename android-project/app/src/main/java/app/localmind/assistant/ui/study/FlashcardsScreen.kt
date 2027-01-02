@@ -1,6 +1,7 @@
 package app.localmind.assistant.ui.study
 
 import app.localmind.assistant.ui.theme.SlothShapes
+import app.localmind.assistant.ui.theme.SlothType
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -134,7 +135,8 @@ fun FlashcardsScreen(viewModel: FlashcardsViewModel, onBack: () -> Unit) {
         val wide = maxWidth >= 840.dp && maxWidth > maxHeight
         val review = state.review
         if (review != null) {
-            ReviewPane(review, state.settings.showReading, state.settings.typed, wide, viewModel, speaker)
+            // (3.1.1) An idea's answer is a sentence: recalled and compared, never typed to the letter.
+            ReviewPane(review, state.settings.showReading, state.settings.typed && review.card.language.isLanguage, wide, viewModel, speaker)
         } else {
             Column(Modifier.fillMaxSize()) {
                 SlothTopBar(
@@ -333,8 +335,8 @@ private fun ReviewPane(r: ReviewView, showReading: Boolean, typed: Boolean, wide
             else -> false
         }
     }
-    val speak = { speaker.speak(r.card.term, r.card.language.speech) }
-    val label = "${r.card.language.label.uppercase()} · ${if (r.item.ask == Ask.WORD) "WORD → MEANING" else "MEANING → WORD"}" +
+    val speak = r.card.language.speech?.let { s -> { speaker.speak(r.card.term, s) } }
+    val label = "${r.card.language.label.uppercase()} · ${if (!r.card.language.isLanguage) "QUESTION → ANSWER" else if (r.item.ask == Ask.WORD) "WORD → MEANING" else "MEANING → WORD"}" +
         if (r.practice) " · PRACTICE" else ""
     // The review has no top bar, so it keeps clear of the status bar, the navigation bar, a camera
     // cut-out and the keyboard itself (a top bar does that for the other screens).
@@ -414,7 +416,7 @@ private fun UndoLine(canUndo: Boolean, vm: FlashcardsViewModel) {
 
 /** The card: tap it to flip; in typed mode, the answer box is on its front. */
 @Composable
-private fun CardFace(r: ReviewView, showReading: Boolean, typed: Boolean, big: Boolean, modifier: Modifier, vm: FlashcardsViewModel, speak: () -> Unit) {
+private fun CardFace(r: ReviewView, showReading: Boolean, typed: Boolean, big: Boolean, modifier: Modifier, vm: FlashcardsViewModel, speak: (() -> Unit)?) {
     val c = r.card
     val askWord = r.item.ask == Ask.WORD
     val termSize = if (big) 88.sp else 64.sp
@@ -433,8 +435,9 @@ private fun CardFace(r: ReviewView, showReading: Boolean, typed: Boolean, big: B
     ) {
         // The front: the word, or its meaning. The word is spoken only once it's no secret.
         if (askWord || r.revealed) {
-            Text(c.term, color = P.Text, fontSize = termSize, lineHeight = termSize * 1.15f, textAlign = TextAlign.Center)
-            IconButton(onClick = speak) { Icon(Icons.AutoMirrored.Filled.VolumeUp, contentDescription = "Say it", tint = P.Muted) }
+            if (c.language.isLanguage) Text(c.term, color = P.Text, fontSize = termSize, lineHeight = termSize * 1.15f, textAlign = TextAlign.Center)
+            else Text(c.term, color = P.Text, style = SlothType.Display.copy(fontFamily = SlothFonts.Serif), textAlign = TextAlign.Center)
+            if (speak != null) IconButton(onClick = speak) { Icon(Icons.AutoMirrored.Filled.VolumeUp, contentDescription = "Say it", tint = P.Muted) }
         }
         if (!askWord && !r.revealed) {
             Text(c.meaning, color = P.Text, fontSize = 28.sp, lineHeight = 36.sp, fontFamily = SlothFonts.Serif, textAlign = TextAlign.Center)
@@ -612,9 +615,12 @@ private fun SummaryPane(s: ReviewSummary, canUndo: Boolean, vm: FlashcardsViewMo
                     Section(if (s.missed.size == 1) "THE ONE YOU MISSED" else "THE ${s.missed.size} YOU MISSED") {
                         s.missed.forEach { (c, _) ->
                             Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Text(c.term, color = P.Text, lineHeight = 24.sp, fontSize = 22.sp, modifier = Modifier.widthIn(min = 72.dp))
-                                Spacer(Modifier.width(12.dp))
+                                if (c.language.isLanguage) {
+                                    Text(c.term, color = P.Text, lineHeight = 24.sp, fontSize = 22.sp, modifier = Modifier.widthIn(min = 72.dp))
+                                    Spacer(Modifier.width(12.dp))
+                                }
                                 Column(Modifier.weight(1f)) {
+                                    if (!c.language.isLanguage) Text(c.term, color = P.Text, style = SlothType.Body)
                                     if (c.pronunciation.isNotBlank()) Text(c.pronunciation, color = P.Accent, fontSize = 14.sp)
                                     Text(c.meaning, color = P.Muted, fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                                     if (Study.isLeech(c)) Text("Keeps slipping: worth rewriting", color = P.Warning, fontSize = 13.sp)
@@ -693,18 +699,22 @@ private fun BrowseRow(c: Flashcard, now: Long, expanded: Boolean, onToggle: () -
     Column(Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth().heightIn(min = 64.dp), verticalAlignment = Alignment.CenterVertically) {
             Row(
-                Modifier.weight(1f).clickable(role = Role.Button, onClickLabel = if (expanded) "Hide the meaning" else "Show the meaning", onClick = onToggle).padding(vertical = 10.dp),
+                Modifier.weight(1f).clickable(role = Role.Button, onClickLabel = (if (expanded) "Hide the " else "Show the ") + if (c.language.isLanguage) "meaning" else "answer", onClick = onToggle).padding(vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(c.term, color = P.Text, lineHeight = 24.sp, fontSize = 22.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(min = 72.dp, max = 220.dp))
-                Spacer(Modifier.width(16.dp))
+                if (c.language.isLanguage) {
+                    Text(c.term, color = P.Text, lineHeight = 24.sp, fontSize = 22.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(min = 72.dp, max = 220.dp))
+                    Spacer(Modifier.width(16.dp))
+                }
                 Column(Modifier.weight(1f)) {
+                    // A question needs the row's width.
+                    if (!c.language.isLanguage) Text(c.term, color = P.Text, style = SlothType.Body)
                     if (expanded) {
                         if (c.pronunciation.isNotBlank()) Text(c.pronunciation, color = P.Accent, fontSize = 14.sp)
                         Text(c.meaning, color = P.Text, fontSize = 14.sp)
                         if (c.example.isNotBlank()) Text(c.example, color = P.Muted, fontSize = 13.sp, lineHeight = 18.sp)
                     } else {
-                        Text("Tap to show the meaning", color = P.Faint, fontSize = 13.sp)
+                        Text(if (c.language.isLanguage) "Tap to show the meaning" else "Tap to show the answer", color = P.Faint, fontSize = 13.sp)
                     }
                     Text(
                         "${c.language.label} · ${if (c.isDue(now)) "due now" else "due " + dueText(c.dueAt, now)}" +

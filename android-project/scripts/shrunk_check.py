@@ -27,7 +27,7 @@ PAGES = ["ScreenCheckTabletJourneys", "ScreenCheckUprightTabletJourneys", "Scree
          "TabS11UltraUpright", "TabS11UltraSideways", "ScreenCheckUprightPages", "ScreenCheckSidewaysPages", "ScreenCheckTabletUprightPages"]
 # These use the app's stores directly and their tests' names hold spaces, which R8's tracer won't read: the
 # app's own data classes are kept whole for them, and the libraries under them (Room, SQLCipher, JSON) are shrunk.
-STORES = ["ScreenCheckSealed", "ScreenCheckSealedDb", "ScreenCheckLocks", "ScreenCheckRecall", "ScreenCheckKept", "ScreenCheckPaper"]
+STORES = ["ScreenCheckSealed", "ScreenCheckSealedDb", "ScreenCheckLocks", "ScreenCheckRecall", "ScreenCheckKept", "ScreenCheckPaper", "ScreenCheckSuggest"]
 KEPT_FOR_STORES = """
 -keep class app.localmind.assistant.* { *; }
 -keep class app.localmind.assistant.data.** { *; }

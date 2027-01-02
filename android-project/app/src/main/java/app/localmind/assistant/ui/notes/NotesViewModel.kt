@@ -287,7 +287,7 @@ class NotesViewModel @Inject constructor(
     fun canLinkTo(other: Note): Boolean = NoteLinks.title(other).isNotBlank() && index.value.resolve(NoteLinks.title(other))?.id == other.id
 
     fun addTag(tag: String) {
-        edit { it.copy(text = (it.text.trimEnd() + (if (it.text.trimEnd().lines().last().startsWith("#") && !it.text.trimEnd().lines().last().startsWith("# ")) " " else "\n\n") + "#$tag").trim().take(NoteRules.MAX_TEXT)) }
+        edit { it.copy(text = app.localmind.assistant.domain.suggest.Suggest.withTag(it.text, tag).take(NoteRules.MAX_TEXT)) }
         flush()
     }
 

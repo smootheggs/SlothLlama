@@ -107,7 +107,7 @@ object Study {
     fun isLeech(c: Flashcard): Boolean = lapses(c) >= LEECH
 
     /** The meaning→word side opens once the word has been recalled across a day: recognise first, then produce. */
-    fun canReverse(c: Flashcard): Boolean = c.meaning.isNotBlank() && !isNew(c) && c.intervalDays >= 1
+    fun canReverse(c: Flashcard): Boolean = c.language.isLanguage && c.meaning.isNotBlank() && !isNew(c) && c.intervalDays >= 1
 
     /** The card as its meaning→word side, for the scheduler: that side's memory, due date and interval. */
     fun reverseCard(c: Flashcard, side: ReverseSide?): Flashcard =
@@ -123,11 +123,14 @@ object Study {
         val pool = cards.filter { s.languages.isEmpty() || it.language.code in s.languages }
         val reviews = ArrayList<Pair<Item, Long>>()
         val fresh = ArrayList<Pair<Item, Long>>()
-        if (s.ask != AskWith.MEANING) for (c in pool) {
+        // (3.1.1) An idea has one side, its question, whichever way words are asked.
+        for (c in pool) {
+            if (s.ask == AskWith.MEANING && c.language.isLanguage) continue
             if (isNew(c)) fresh += Item(c.id, Ask.WORD, true) to c.dueAt
             else if (c.dueAt <= now) reviews += Item(c.id, Ask.WORD, false) to c.dueAt
         }
         if (s.ask != AskWith.WORD) for (c in pool) {
+            if (!c.language.isLanguage) continue
             val r = state.reverse[c.id]
             if (r == null) { if (canReverse(c)) fresh += Item(c.id, Ask.MEANING, true) to c.dueAt }
             else if (r.dueAt <= now) reviews += Item(c.id, Ask.MEANING, false) to r.dueAt

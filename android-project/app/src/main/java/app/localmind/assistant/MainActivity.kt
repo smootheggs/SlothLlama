@@ -345,7 +345,7 @@ class MainActivity : ComponentActivity() {
 /** (2.82) Where a phone's bar shows: the four places, Today (and the fifth you chose, worked out where it's drawn). */
 private val BAR_PLACES = setOf(Destination.HOME, Destination.TODAY, Destination.LEARN, Destination.KNOW, Destination.CHAT)
 
-private enum class Destination { HOME, LEARN, KNOW, CHAT, PERSONAS, MODELS, BENCHMARK, SAFETY, SETTINGS, FLASHCARDS, DICTIONARY, LIBRARY, NOTES, LOBSTER, READER, DESK, CORE, BOOKS, EDITION, ATLAS, MUSIC, SPORTS, CALC, ECON, PHOTO, PINYIN, SEARCH, DEVICES, PRACTICE, WIKI, CODE, WRITE, ASK, TODAY }
+private enum class Destination { HOME, LEARN, KNOW, CHAT, PERSONAS, MODELS, BENCHMARK, SAFETY, SETTINGS, FLASHCARDS, DICTIONARY, LIBRARY, NOTES, LOBSTER, READER, DESK, CORE, BOOKS, EDITION, ATLAS, MUSIC, SPORTS, CALC, ECON, PHOTO, PINYIN, SEARCH, DEVICES, PRACTICE, WIKI, CODE, WRITE, ASK, TODAY, SUGGEST }
 
 /**
  * (1.73) Which place a screen belongs to, for the rail and the bar. Models, Personas, the benchmark
@@ -354,7 +354,7 @@ private enum class Destination { HOME, LEARN, KNOW, CHAT, PERSONAS, MODELS, BENC
  */
 private fun placeOf(d: Destination): Place? = when (d) {
     Destination.HOME, Destination.LOBSTER, Destination.CALC -> Place.HOME
-    Destination.TODAY -> Place.TODAY
+    Destination.TODAY, Destination.SUGGEST -> Place.TODAY
     Destination.CHAT -> Place.CHATS
     Destination.LEARN, Destination.FLASHCARDS, Destination.DICTIONARY, Destination.CORE, Destination.MUSIC, Destination.PHOTO,
     Destination.PINYIN, Destination.PRACTICE, Destination.CODE -> Place.LEARN
@@ -717,7 +717,7 @@ private fun SlothRoot(
     // While your fifth place is open, it's the one marked, not the place it belongs to.
     // (3.0.4) Today is on the rail itself; a phone's bar has no Today of its own, so there it's Home's.
     val current = when {
-        railed && destination == Destination.TODAY -> Place.TODAY
+        railed && placeOf(destination) == Place.TODAY -> Place.TODAY
         slot.selected && chosen != BarSlot.SETTINGS -> null
         else -> placeOf(destination).let { if (it == Place.TODAY) Place.HOME else it }
     }
@@ -1001,8 +1001,10 @@ private fun SlothRoot(
                                 onBooks = { navigate(Destination.BOOKS) },
                                 onLater = { id -> read(ReaderSource.LATER, id) },
                                 onLobster = { navigate(Destination.LOBSTER) },
-                                onPaper = { navigate(Destination.EDITION) }
+                                onPaper = { navigate(Destination.EDITION) },
+                                onSuggestions = { navigate(Destination.SUGGEST) }
                             )
+                            Destination.SUGGEST -> app.localmind.assistant.ui.suggest.SuggestScreen(viewModel = hiltViewModel(), onBack = goBack)
                             Destination.ASK -> app.localmind.assistant.ui.recall.AskTabletScreen(viewModel = askTabletVm, onBack = goBack, onOpen = { openRecalled(it.ref, it.text) })
                             Destination.WRITE -> app.localmind.assistant.ui.write.WritingScreen(viewModel = hiltViewModel(), onBack = goHome)
                             Destination.SPORTS -> app.localmind.assistant.ui.sports.SportsScreen(viewModel = hiltViewModel(), onBack = goHome)

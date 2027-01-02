@@ -619,7 +619,7 @@ class NotepadViewModel @Inject constructor(
 
     /** Characters from your flashcards, the ones due soonest first. */
     suspend fun cardCharacters(): String = withContext(Dispatchers.IO) {
-        val cards = runCatching { dao.getAllVocabulary() }.getOrDefault(emptyList()).sortedBy { it.nextReviewAt }
+        val cards = runCatching { dao.getAllVocabulary() }.getOrDefault(emptyList()).filter { it.targetLanguage != app.localmind.assistant.data.study.StudyLanguage.IDEAS.code }.sortedBy { it.nextReviewAt }
         TraceRules.chars(cards.joinToString("") { it.term }).take(CARD_CHARS).joinToString("")
     }
 

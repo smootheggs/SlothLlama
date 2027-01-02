@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.localmind.assistant.data.files.Locks
 import app.localmind.assistant.data.ink.InkStore
+import app.localmind.assistant.data.suggest.Suggestions
 import app.localmind.assistant.data.tools.NotesStore
 import app.localmind.assistant.domain.ink.PaperInk
 import app.localmind.assistant.domain.notes.CheckItem
@@ -27,7 +28,7 @@ import javax.inject.Inject
 
 /** (3.0.4) The Today page's own part: the day, and its note. What the other tiles show comes from their own pages' models. */
 @HiltViewModel
-class TodayViewModel @Inject constructor(private val notes: NotesStore, private val ink: InkStore) : ViewModel() {
+class TodayViewModel @Inject constructor(private val notes: NotesStore, private val ink: InkStore, private val suggestions: Suggestions) : ViewModel() {
     private val _day = MutableStateFlow(LocalDate.now())
     val day: StateFlow<LocalDate> = _day.asStateFlow()
 
@@ -42,11 +43,18 @@ class TodayViewModel @Inject constructor(private val notes: NotesStore, private 
     private fun find(all: List<Note>, day: LocalDate): Note? =
         DayNotes.id(day).let { id -> all.firstOrNull { it.id == id } } ?: notes.startOf(day).takeUnless { it.isEmpty }
 
+    /** (3.1.1) What the assistant could do for you, when it's time to mention it; empty otherwise. */
+    val suggested: StateFlow<List<String>> = combine(suggestions.found, suggestions.state, _day) { found, _, _ ->
+        if (suggestions.mentions()) found.orEmpty().map { it.title } else emptyList()
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
     /**
      * While the page shows: keeps the day right (past midnight, or the clock changed), and moves over what
      * earlier days left unticked, now and when a sync brings more.
      */
     suspend fun watch() = coroutineScope {
+        // Looked for once the page is up: it's rules over what's here, and no model.
+        launch { delay(LOOK_AFTER_MS); runCatching { suggestions.look() }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it } }
         launch {
             while (true) {
                 _day.value = LocalDate.now()
@@ -76,5 +84,6 @@ class TodayViewModel @Inject constructor(private val notes: NotesStore, private 
 
     private companion object {
         const val DAY_CHECK_MS = 30_000L
+        const val LOOK_AFTER_MS = 800L
     }
 }

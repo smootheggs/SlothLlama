@@ -15,19 +15,25 @@ import kotlin.math.min
 import kotlin.math.pow
 import kotlin.math.roundToInt
 
-/** [romanization]: the label for the pronunciation field ("" = the language needs none). */
-enum class StudyLanguage(val code: String, val label: String, val speech: SpeechLanguage, val romanization: String) {
+/**
+ * What a card is in. [romanization]: the label for the pronunciation field ("" = the language needs none).
+ * (3.1.1) [IDEAS] is no language: a question and its answer, from what you've read. Nothing speaks it or asks it backwards.
+ */
+enum class StudyLanguage(val code: String, val label: String, val speech: SpeechLanguage?, val romanization: String) {
     MANDARIN("zh", "Mandarin", SpeechLanguage.MANDARIN, "Pinyin"),
     CANTONESE("yue", "Cantonese", SpeechLanguage.CANTONESE, "Jyutping"),
     JAPANESE("ja", "Japanese", SpeechLanguage.JAPANESE, "Romaji"),
     FRENCH("fr", "French", SpeechLanguage.FRENCH, ""),
     GERMAN("de", "German", SpeechLanguage.GERMAN, ""),
     SPANISH("es", "Spanish", SpeechLanguage.SPANISH, ""),
-    ITALIAN("it", "Italian", SpeechLanguage.ITALIAN, "");
+    ITALIAN("it", "Italian", SpeechLanguage.ITALIAN, ""),
+    IDEAS("idea", "Ideas", null, "");
+
+    val isLanguage: Boolean get() = speech != null
 
     companion object {
         fun fromCode(code: String) = entries.firstOrNull { it.code == code } ?: MANDARIN
-        fun from(speech: SpeechLanguage?) = entries.firstOrNull { it.speech == speech } ?: MANDARIN
+        fun from(speech: SpeechLanguage?) = entries.firstOrNull { it.isLanguage && it.speech == speech } ?: MANDARIN
     }
 }
 
@@ -181,13 +187,18 @@ class FlashcardRepository @Inject constructor(private val dao: LocalMindDao) {
     val cards: Flow<List<Flashcard>> = dao.observeVocabularyQueue().map { items -> items.map { it.toCard() } }
 
     /** Returns false if the same word (same language) is already a card. */
-    suspend fun add(language: StudyLanguage, term: String, pronunciation: String, meaning: String, example: String): Boolean {
+    suspend fun add(language: StudyLanguage, term: String, pronunciation: String, meaning: String, example: String): Boolean =
+        addNew(language, term, pronunciation, meaning, example) != null
+
+    /** The new card's id, or null if the same word (same language) is already a card. */
+    suspend fun addNew(language: StudyLanguage, term: String, pronunciation: String, meaning: String, example: String): String? {
         val cleanTerm = term.trim()
-        if (cleanTerm.isEmpty()) return false
-        if (dao.findVocabularyItem(cleanTerm, language.code) != null) return false
+        if (cleanTerm.isEmpty()) return null
+        if (dao.findVocabularyItem(cleanTerm, language.code) != null) return null
+        val id = UUID.randomUUID().toString()
         dao.upsertVocabularyItem(
             VocabularyItemEntity(
-                id = UUID.randomUUID().toString(),
+                id = id,
                 targetLanguage = language.code,
                 term = cleanTerm,
                 transliteration = pronunciation.trim().ifEmpty { null },
@@ -199,7 +210,7 @@ class FlashcardRepository @Inject constructor(private val dao: LocalMindDao) {
                 nextReviewAt = System.currentTimeMillis()
             )
         )
-        return true
+        return id
     }
 
     suspend fun review(card: Flashcard, grade: Grade) {
@@ -213,6 +224,8 @@ class FlashcardRepository @Inject constructor(private val dao: LocalMindDao) {
     }
 
     suspend fun delete(card: Flashcard) = dao.deleteVocabularyItem(card.id)
+
+    suspend fun delete(id: String) = dao.deleteVocabularyItem(id)
 
     /** Puts [card] back exactly as it was: an undone review, or an undone delete (1.51). */
     suspend fun restore(card: Flashcard) = dao.upsertVocabularyItem(

@@ -233,6 +233,8 @@ Each test starts the whole app, so these tests run with 3 GB and a fresh JVM for
   New cards come 20 a day, a missed card returns a few cards later, Undo takes back the last
   answer, and cards missed 8 times are flagged as "keeps slipping". With a keyboard: Space flips,
   1 to 4 grade, Ctrl+Z undoes.
+  (3.1.1) **Ideas** are cards of a question and its answer, for what isn't a language. **Suggestions** (from Today) offers to
+  make them from your highlights and quotes, and words from your language chats: you see each card before it's made.
 - **Ask SlothLlama.** Select text in any app → **Ask SlothLlama** opens a new chat with the
   question waiting in the box.
 - **A model per persona.** Personas → Model, e.g. a Cantonese model for the Cantonese tutors.
@@ -961,6 +963,13 @@ Each test starts the whole app, so these tests run with 3 GB and a fresh JVM for
   answer comes from `Recall.INSTRUCTION` and those passages with no tools, and `CitedLines` checks it. `watch` takes
   out what's locked or deleted as it happens. `PageMatch` finds a passage's page. Tests: `RecallUnitTests`,
   `ScreenCheckRecall` (the real stores), and a walk.
+- (3.1.1) **Suggestions** (`domain/suggest/Suggest`, `CardWriting`, `data/suggest/Suggestions`, `CardWriter`, `ui/suggest`): rules over your own stores, run when
+  Today or the page opens and never in the background. A paper's shelf is the one whose papers share its less common words, twice as clearly as the next; a note's tag
+  is one that two of its nearest notes share (`NoteNear.tags`), or two on the same book. Only what you tap is done, each kept in `suggest/suggest.json` (sealed, this
+  device's own, not in backups) with what undoes it. The model is used once, for cards from passages, which go in as an attached document with no tools; only lines
+  shaped as cards are read, the page is worked out from your passages, and an answer whose words or numbers aren't in them is flagged. `StudyLanguage.IDEAS` is the
+  card that's no language: one side, never spoken or typed, and outside text to a chat that looks it up (`cardsStep`). Tests: `SuggestUnitTests`, `ScreenCheckSuggest`
+  and two walks on three screens; the model is stood in for.
 - (3.1) **A paper's words** (`domain/books/PageWords`, `PaperMarks`, `data/books/PaperText`, `PaperMarkStore`, `ui/books/PaperPicks`, `PaperPicking`,
   `PaperWordsViewModel`): `PaperText` places a page's words from the PDF's own text with PDFBox (the same on every Android; Android's own way starts at 15), or
   from its picture with the on-device reader when it has next to none, which waits for a press. Boxes are shares of the page, so they're right at any zoom.

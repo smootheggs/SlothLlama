@@ -266,7 +266,8 @@ favourites, the day's Chinese), Today and your pins on the right.
 ## Learn
 
 - **Core words**: frequency word lists per language (Mandarin with HSK 3.0 levels).
-- **Flashcards**: spaced repetition (FSRS). "Due" means ready to review today: reviews due plus new cards up to 20 a day. Review and Browse are separate tabs so nothing gives an answer away; the meaning→word side has its own schedule in study/study.json (in backups).
+- **Flashcards**: spaced repetition (FSRS). "Due" means ready to review today: reviews due plus new cards up to 20 a day. Review and Browse are separate tabs so nothing gives an answer away; the meaning→word side has its own schedule in study/study.json (in backups). (Llama 3.1.1) **Ideas** are flashcards too: a question and its answer, in no language.
+- **Suggestions** (Llama 3.1.1): what the assistant **could** do, by **room** (Papers, Study, Notes), each waiting for a tap. **Not now** puts one aside for a week, the second time for good. **Done for you** is what you said yes to, with **Undo**. It may suggest filing papers, tagging notes and making cards; never tidying a note, starting a draft or moving a task.
 - **Close in meaning / related** (Llama 3.0.8): *close in meaning* is to a search, *related* is to a note. Both come only from `RecallIndex`, so what Ask
   may not read (locked, deleted, switched off) is never in either. The index's `read` count says when there's more to look in; `reading` is set by looking
   itself, so nothing that looks may wait on it.

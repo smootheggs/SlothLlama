@@ -53,6 +53,9 @@ The rules the Home, Personas, Lobster, SlothDesk and SlothBooks pages follow. Ke
 - (2.87) **A page's room** (`room()`) is its width with the *window's* height, so the keyboard never
   turns two panes into one. (3.0.2) On a tablet the rail stays on every page, held either way; only full
   screen puts it away. `RailAside` is for a phone on its side with the keyboard up.
+- (3.1.1) **A suggestion** is a card: what, its room in faint at the right, why in one sentence, then one moss button that does it (or shows you the cards), **Change**
+  where there's something to choose, and **Not now**. What was done is a plain list with Undo: 320 dp at the right when wide, under the suggestions when narrow. On
+  Today it's one line with the count in moss. An idea's question is set in serif at Display size, as words are large.
 - (3.1) **Words picked on a page** are tinted blue, under your writing, with two blue handles below the line's ends. Their menu floats above them (below when
   there's no room), elevated and outlined, and waits until the finger lifts. Highlights use the pens' yellow, green, blue and red, multiplied over the page so the
   words stay black. In the list beside the page a highlight's bar is its colour and a quote's is grey. Wide, the list is 300 dp at the right; narrow, a sheet.

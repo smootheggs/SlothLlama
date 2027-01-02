@@ -52,7 +52,7 @@ fun AddFlashcardDialog(
     onSave: (language: StudyLanguage, term: String, pronunciation: String, meaning: String, example: String) -> Unit,
     onDismiss: () -> Unit
 ) {
-    val candidates = remember(replyText) { WordCandidates.from(replyText, chinese = defaultLanguage.speech.isChinese) }
+    val candidates = remember(replyText) { WordCandidates.from(replyText, chinese = defaultLanguage.speech?.isChinese == true) }
     val saved = remember { mutableStateListOf<String>() }
     var language by remember { mutableStateOf(defaultLanguage) }
     // Start with the first word the tutor introduced.
@@ -95,17 +95,23 @@ fun AddFlashcardDialog(
                     }
                 }
                 Spacer(Modifier.height(8.dp))
-                Field("Word", term) { term = it }
-                Field(language.romanization.ifEmpty { "Pronunciation (optional)" }, pronunciation) { pronunciation = it }
-                Field("Meaning", meaning) { meaning = it }
-                Field("Example (optional)", example, singleLine = false) { example = it }
+                if (language.isLanguage) {
+                    Field("Word", term) { term = it }
+                    Field(language.romanization.ifEmpty { "Pronunciation (optional)" }, pronunciation) { pronunciation = it }
+                    Field("Meaning", meaning) { meaning = it }
+                    Field("Example (optional)", example, singleLine = false) { example = it }
+                } else {
+                    Field("Question", term, singleLine = false) { term = it.take(MAX_QUESTION) }
+                    Field("Answer", meaning, singleLine = false) { meaning = it }
+                    Field("Where it's from (optional)", example) { example = it }
+                }
             }
         },
         confirmButton = {
             TextButton(
                 enabled = term.isNotBlank(),
                 onClick = {
-                    onSave(language, term, pronunciation, meaning, example)
+                    onSave(language, term, if (language.isLanguage) pronunciation else "", meaning, example)
                     saved += term.trim()
                     // Move on to the next unsaved word, or close when there are none left.
                     val next = candidates.firstOrNull { it.term !in saved }
@@ -118,6 +124,9 @@ fun AddFlashcardDialog(
         }
     )
 }
+
+/** What a card's front can hold on every device it goes to. */
+private const val MAX_QUESTION = app.localmind.assistant.domain.suggest.CardWriting.MAX_QUESTION
 
 @Composable
 private fun Chip(label: String, selected: Boolean, onClick: () -> Unit) {

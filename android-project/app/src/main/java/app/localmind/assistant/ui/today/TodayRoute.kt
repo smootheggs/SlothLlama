@@ -39,6 +39,7 @@ fun TodayRoute(
     onLater: (String) -> Unit,
     onLobster: () -> Unit,
     onPaper: () -> Unit,
+    onSuggestions: () -> Unit,
     viewModel: TodayViewModel = hiltViewModel(),
     home: HomeViewModel = hiltViewModel()
 ) {
@@ -54,6 +55,7 @@ fun TodayRoute(
     val projects by writing.projects.collectAsStateWithLifecycle()
     val papers by books.continueReading.collectAsStateWithLifecycle()
     val later by home.laterItems.collectAsStateWithLifecycle()
+    val suggested by viewModel.suggested.collectAsStateWithLifecycle()
 
     val last = lastWritten(projects)
     // Finished (on its last page) isn't part-read.
@@ -68,7 +70,7 @@ fun TodayRoute(
 
     TodayPage(
         TodayState(
-            day = day, note = note, noteLocked = locked,
+            day = day, note = note, noteLocked = locked, suggested = suggested,
             cards = TodayState.Cards(
                 cards.dueCount, cards.plan.minutes,
                 cards.plan.items.mapNotNull { languages[it.id]?.label }.groupingBy { it }.eachCount().toList().sortedByDescending { it.second },
@@ -91,7 +93,7 @@ fun TodayRoute(
             )
         ),
         TodayActions(
-            ask = onAsk,
+            ask = onAsk, suggestions = onSuggestions,
             openNote = { if (!locked) notes.openDay(day); onNotes() },
             tick = viewModel::tick,
             add = { viewModel.add(it).also { ok -> if (!ok) AppMessages.show("Today's list is full, at ${NoteRules.MAX_ITEMS}.") } },

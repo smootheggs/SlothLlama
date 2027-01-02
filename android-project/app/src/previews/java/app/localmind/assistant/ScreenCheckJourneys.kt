@@ -12,6 +12,7 @@ import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.core.app.ActivityScenario
@@ -25,13 +26,21 @@ import app.localmind.assistant.data.local.ConversationEntity
 import app.localmind.assistant.data.local.LocalMindDao
 import app.localmind.assistant.data.local.MessageEntity
 import app.localmind.assistant.data.local.VocabularyItemEntity
+import app.localmind.assistant.data.study.FlashcardRepository
+import app.localmind.assistant.data.study.StudyLanguage
+import app.localmind.assistant.data.suggest.CardWriter
 import app.localmind.assistant.data.tools.NotesStore
 import app.localmind.assistant.data.words.WordBooks
 import app.localmind.assistant.data.write.WritingStore
 import app.localmind.assistant.domain.books.Book
+import app.localmind.assistant.domain.books.MarkColour
+import app.localmind.assistant.domain.books.PageBox
+import app.localmind.assistant.domain.books.PaperMark
 import app.localmind.assistant.domain.notes.CheckItem
 import app.localmind.assistant.domain.notes.DayNotes
 import app.localmind.assistant.domain.notes.Note
+import app.localmind.assistant.domain.notes.NoteSource
+import app.localmind.assistant.domain.notes.SourceKind
 import app.localmind.assistant.domain.write.Binder
 import app.localmind.assistant.domain.write.Shape
 import app.localmind.assistant.ui.books.PaperPages
@@ -78,6 +87,7 @@ abstract class Journeys(private val device: String) {
         Locks.close()
         WordBooks.sample = null
         PaperPages.sample = null
+        CardWriter.sample = null
         app?.close()
     }
 
@@ -570,6 +580,86 @@ abstract class Journeys(private val device: String) {
         if (count("Look & layout") > 0) tap("Look & layout")
         sees("Stop game mode opening")
         picture("settings-game-mode")
+    }
+
+    /** (3.1.1) From Today to the Suggestions page: papers filed with one left out, cards looked at, put right and added, and undone. */
+    @Test
+    fun suggestionsAreAnswered() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        open("TODAY")
+        val recall = ApplicationProvider.getApplicationContext<LocalMindApp>().recall.get()
+        fun <T> held(name: String): T { @Suppress("UNCHECKED_CAST") return recall.javaClass.getDeclaredField(name).apply { isAccessible = true }.get(recall) as T }
+        val shelf = held<BookShelf>("shelf"); val notes = held<NotesStore>("notes")
+        val id = "0f8b1c2e-1111-4222-8333-444455556666"
+        fun paper(id: String, title: String, about: String, on: List<String> = emptyList()) = Book(id = id, kind = "paper", title = title, about = about, shelves = on, file = "file:///$id.pdf", fileName = "$id.pdf")
+        val now = System.currentTimeMillis(); val long = "The gold price follows real yields more closely than it follows inflation."
+        val gold = NoteSource(SourceKind.BOOK, "Gold and yields")
+        kotlinx.coroutines.runBlocking {
+            val thermo = shelf.createShelf("Thermo"); val markets = shelf.createShelf("Markets")
+            shelf.addAll(listOf(
+                paper("1", "Thermodynamics", "Equilibrium, entropy and free energy", listOf(thermo.id)), paper("2", "Gold prices", "Commodity markets and inflation", listOf(markets.id)),
+                paper(id, "On the equilibrium of heterogeneous substances", "Free energy and entropy"), paper("c", "Inflation and the commodity cycle", "Markets")
+            ))
+            PaperMarkStore(context).change(id) { listOf("The free energy is the least it can be at equilibrium.", "A drop is round because a sphere has the least surface.", "Two phases in contact share the same potential.")
+                .mapIndexed { i, t -> PaperMark("m$i", i, MarkColour.GREEN, t, listOf(PageBox(0.1f, 0.1f, 0.2f, 0.12f)), i.toLong()) } }
+        }
+        notes.mergeBackup(Json.encodeToString(ListSerializer(Note.serializer()), listOf("a" to long, "b" to "Rates\n\nReal ones matter. #econ", "c" to "Mines\n\nSupply is slow. #econ").map { (i, t) -> Note(i, t, now - 200_000_000, now - 100_000_000, source = gold) }))
+        // Today looks when it's opened.
+        if (count("3 suggestions") == 0) { close(); open("TODAY"); pause() }
+        for (i in 1..6) if (count("3 suggestions") == 0) pause()
+        CardWriter.sample = { "Q: What is least at equilibrium?\nA: The free energy.\n\nQ: Why is a drop round?\nA: A sphere has the least surface.\n\nQ: When did Gibbs publish it?\nA: In 1876." }
+        sees("3 suggestions")
+        picture("today-suggestions")
+        tap("3 suggestions")
+        pause()
+        sees("Put 2 papers on your shelves"); sees("Tag 1 note #econ"); sees("By their subjects: 1 to Thermo, 1 to Markets.")
+        picture("suggestions")
+        compose.onAllNodes(hasText("Change") and tappable).onFirst().performSemanticsAction(SemanticsActions.OnClick); settle()
+        tap("Inflation and the commodity cycle")
+        picture("suggestions-change")
+        compose.onAllNodes(hasText("Do it") and tappable).onFirst().performSemanticsAction(SemanticsActions.OnClick); pause()
+        assertEquals(listOf(true, false), listOf(id, "c").map { i -> shelf.books.value.first { it.id == i }.shelves.isNotEmpty() })
+        sees("Put 1 paper on a shelf"); assertEquals("closed again", 0, count("Inflation and the commodity cycle"))
+        tap("What may be suggested"); sees("Mention new ones on Today"); picture("suggestions-settings"); tap("Done")
+
+        bring("Show me the cards"); tap("Show me the cards"); pause()
+        sees("Add 2 cards"); sees("This answer goes beyond what you marked, so it isn't ticked. Check it first.")
+        picture("suggestion-cards")
+        compose.onAllNodes(hasText("Edit") and tappable).onFirst().performSemanticsAction(SemanticsActions.OnClick); settle()
+        type("Answer", "The free energy, at a constant temperature and pressure.")
+        picture("suggestion-card-edited")
+        tap("Add 2 cards"); pause()
+        bring("Made 2 cards from On the equilibrium of heterogeneous substances")
+        picture("suggestions-done")
+        tap("Undo"); pause()
+        assertEquals(0, count("Made 2 cards from On the equilibrium of heterogeneous substances"))
+    }
+
+    /** (3.1.1) An idea in review: its question large and unspoken, never typed, and its answer with where it's from. */
+    @Test
+    fun anIdeaIsReviewed() {
+        open("FLASHCARDS")
+        val recall = ApplicationProvider.getApplicationContext<LocalMindApp>().recall.get()
+        val dao = recall.javaClass.getDeclaredField("dao").apply { isAccessible = true }.get(recall) as LocalMindDao
+        kotlinx.coroutines.runBlocking {
+            FlashcardRepository(dao).add(StudyLanguage.IDEAS, "Why is a drop of water round?", "", "A sphere has the least surface for what it holds.", "Gibbs on equilibrium, p. 2")
+        }
+        pause()
+        tap("Type the answer first")
+        tap("Start review")
+        sees("Why is a drop of water round?"); sees("Show answer")
+        assertEquals("nothing says it", 0, count("Say it")); assertEquals("nor asks for it typed", 0, count("Check"))
+        picture("idea-asked")
+        tap("Show answer")
+        sees("A sphere has the least surface for what it holds."); sees("Gibbs on equilibrium, p. 2")
+        picture("idea-answered")
+    }
+
+    /** Scrolls until [words] is there: what's further down a lazy list isn't made yet. */
+    private fun bring(words: String) {
+        if (count(words) > 0) return
+        compose.onAllNodes(androidx.compose.ui.test.hasScrollToNodeAction()).onFirst().performScrollToNode(said(words)); settle()
+        sees(words)
     }
 
     /** (3.1) Words on a PDF's page picked with a finger, highlighted, quoted to Notes, and found again from there. */

@@ -4,6 +4,19 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 3.1.1 — 2027-01-02
+
+**Suggestions**: what SlothLlama could do for you, each waiting for your tap. Today shows how many there are; the page is there, or found with Search.
+- **Flashcards from your reading.** Three passages highlighted or quoted in one paper, book or page are enough. **Show me the cards** has your model write them from
+  what you marked; you leave out, correct and add. Each says its page, and one whose answer goes beyond what you marked is flagged and starts unticked.
+- **Flashcards from your language chats**: new words your tutors taught in the last two weeks that aren't cards yet. No model is needed for these.
+- **Papers on your shelves**: a paper on no shelf, with the one whose papers are about the same things. **Change** picks another or leaves some out.
+- **Tags**: a note without one, when other notes like it share one of yours.
+- **Not now** is a week; the second time it's for good. **Done for you** lists what you said yes to, each with **Undo**.
+- The gear turns each room off, and sets how often Today mentions new ones. Nothing runs in the background, and locked notes and chats are never looked at.
+- **Flashcards have a new kind, Ideas**: a question and its answer, for anything that isn't a language. You can write your own too.
+- Safer: a chat that looks up such a card now counts as holding text from outside, as it does with a quote in a note.
+
 ## SlothLlama 3.1.0 — 2027-01-02
 
 Papers: pick the words on a PDF's page. All on the tablet.

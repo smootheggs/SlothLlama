@@ -78,7 +78,9 @@ data class TodayState(
     /** What you last had open to read; null with nothing part-read. */
     val reading: Reading? = null,
     /** Null when there's no Lobster and no paper. */
-    val lobster: Lobster? = null
+    val lobster: Lobster? = null,
+    /** (3.1.1) What the assistant could do for you, by name. */
+    val suggested: List<String> = emptyList()
 ) {
     data class Cards(val due: Int = 0, val minutes: Int = 0, val byLanguage: List<Pair<String, Int>> = emptyList(), val any: Boolean = false)
     data class Writing(val title: String, val project: String, val written: Int, val goal: Int)
@@ -90,6 +92,7 @@ data class TodayState(
 /** What can be done on the Today page. */
 class TodayActions(
     val ask: () -> Unit = {},
+    val suggestions: () -> Unit = {},
     val openNote: () -> Unit = {},
     val tick: (Int, CheckItem, Boolean) -> Unit = { _, _, _ -> },
     /** False when the list is full, so what was typed stays in the box. */
@@ -127,6 +130,7 @@ fun TodayPage(s: TodayState, a: TodayActions) {
                 }
                 SlothLink("Ask my tablet", onClick = a.ask)
             }
+            if (s.suggested.isNotEmpty()) SuggestedStrip(s.suggested, a.suggestions)
             val tiles: List<@Composable (Modifier) -> Unit> = listOfNotNull(
                 { m -> CardsTile(s.cards, m, a.cards) },
                 { m -> WritingTile(s.writing, m, a.write) },
@@ -153,7 +157,22 @@ fun TodayPage(s: TodayState, a: TodayActions) {
                     tiles.chunked(2).forEach { PairOf(it, Modifier.height(IntrinsicSize.Min).heightIn(min = TILE_MIN)) }
                 }
             }
+            // Nothing new to mention: the page is still here to go to.
+            if (s.suggested.isEmpty()) SlothLink("Suggestions", onClick = a.suggestions)
         }
+    }
+}
+
+/** (3.1.1) One line: how many suggestions wait, and the first of them. */
+@Composable
+private fun SuggestedStrip(titles: List<String>, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(SlothShapes.Card).background(P.Card).border(1.dp, P.Border, SlothShapes.Card)
+            .clickable(role = Role.Button, onClickLabel = "See them", onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Text(if (titles.size == 1) "1 suggestion" else "${titles.size} suggestions", color = P.Accent, style = SlothType.Section, maxLines = 1)
+        Text(titles.joinToString(" · "), color = P.Muted, style = SlothType.Small, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
     }
 }
 

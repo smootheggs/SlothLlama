@@ -218,7 +218,7 @@ class FlashcardsViewModel @Inject constructor(
         val l = live.value
         if (l.session?.current == null || l.revealed) return
         val review = uiState.value.review
-        val checked = if (uiState.value.settings.typed && review != null) Answers.check(review.card, review.item.ask, l.typed) else null
+        val checked = if (uiState.value.settings.typed && review != null && review.card.language.isLanguage) Answers.check(review.card, review.item.ask, l.typed) else null
         live.value = l.copy(revealed = true, checked = checked)
     }
 
