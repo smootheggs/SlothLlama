@@ -44,7 +44,7 @@ internal object PaperCopy {
      * Writes the copy of the PDF at [pdf], with [ink]'s pages drawn on, to [out] (closed after).
      * [onPage] hears each page as it's done. Cancelling stops between pages.
      */
-    suspend fun write(context: Context, pdf: Uri, ink: InkDoc?, title: String, out: OutputStream, onPage: (done: Int, of: Int) -> Unit) =
+    suspend fun write(context: Context, pdf: Uri, ink: InkDoc?, marks: List<app.localmind.assistant.domain.books.PaperMark>, title: String, out: OutputStream, onPage: (done: Int, of: Int) -> Unit) =
         withContext(Dispatchers.IO) {
             // [out] is closed whatever happens, even if the paper won't open.
             out.use { raw ->
@@ -66,6 +66,12 @@ internal object PaperCopy {
                                 try {
                                     bitmap.eraseColor(AndroidColor.WHITE)
                                     page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_PRINT)
+                                    // (3.1) Your highlights under it, the words showing through as they do on the screen.
+                                    val marker = Paint().apply { xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.MULTIPLY) }
+                                    marks.filter { it.page == i }.forEach { m ->
+                                        marker.color = m.colour.argb
+                                        m.boxes.forEach { b -> Canvas(bitmap).drawRect(b.l * pxW, b.t * pxH, b.r * pxW, b.b * pxH, marker) }
+                                    }
                                     // Your writing, in the shape it was written in, over the whole page.
                                     if (ink != null && ink.pages.getOrNull(i)?.let(PaperInk::hasInk) == true) {
                                         InkPainter.picture(ink, i, pxW, clear = true, height = PaperInk.heightOf(wPt / hPt))?.let { drawn ->
@@ -89,10 +95,10 @@ internal object PaperCopy {
         }
 
     /** The copy to where you picked; a copy left half-made (cancelled, or it failed) is removed. */
-    suspend fun saveTo(context: Context, pdf: Uri, ink: InkDoc?, title: String, to: Uri, onPage: (Int, Int) -> Unit) {
+    suspend fun saveTo(context: Context, pdf: Uri, ink: InkDoc?, marks: List<app.localmind.assistant.domain.books.PaperMark>, title: String, to: Uri, onPage: (Int, Int) -> Unit) {
         try {
             val out = withContext(Dispatchers.IO) { context.contentResolver.openOutputStream(to, "wt") } ?: error("couldn't write there")
-            write(context, pdf, ink, title, out, onPage)
+            write(context, pdf, ink, marks, title, out, onPage)
         } catch (e: Throwable) {
             withContext(Dispatchers.IO + kotlinx.coroutines.NonCancellable) { runCatching { DocumentsContract.deleteDocument(context.contentResolver, to) } }
             throw e
@@ -103,7 +109,7 @@ internal object PaperCopy {
      * The copy as a share sheet (Quick Share, email, a printer app…). It waits in the app's cache
      * only while it's sent: copies an hour old are cleared first.
      */
-    suspend fun shareIntent(context: Context, pdf: Uri, ink: InkDoc?, title: String, onPage: (Int, Int) -> Unit): Intent {
+    suspend fun shareIntent(context: Context, pdf: Uri, ink: InkDoc?, marks: List<app.localmind.assistant.domain.books.PaperMark>, title: String, onPage: (Int, Int) -> Unit): Intent {
         val file = withContext(Dispatchers.IO) {
             val dir = File(context.cacheDir, SHARED_DIR).apply { mkdirs() }
             val hourAgo = System.currentTimeMillis() - 60 * 60 * 1000L
@@ -112,7 +118,7 @@ internal object PaperCopy {
         }
         try {
             // A cache file for one send: written plainly, and removed if it isn't finished.
-            write(context, pdf, ink, title, withContext(Dispatchers.IO) { file.outputStream() }, onPage)
+            write(context, pdf, ink, marks, title, withContext(Dispatchers.IO) { file.outputStream() }, onPage)
         } catch (e: Throwable) {
             withContext(Dispatchers.IO + kotlinx.coroutines.NonCancellable) { file.delete() }
             throw e

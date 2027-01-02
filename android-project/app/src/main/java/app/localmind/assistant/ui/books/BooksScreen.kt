@@ -145,6 +145,8 @@ fun BooksScreen(
     onBack: () -> Unit,
     /** The tab to open on; null (2.1): the one you were on last time. */
     start: BooksTab? = null,
+    /** (3.1) A note to open, from the paper it quotes. */
+    onNote: (app.localmind.assistant.domain.notes.Note) -> Unit = {},
     reads: (@Composable () -> Unit)? = null
 ) {
     val books by viewModel.books.collectAsStateWithLifecycle()
@@ -228,10 +230,10 @@ fun BooksScreen(
     }
 
     reading?.let { book ->
-        PdfViewer(
+        androidx.compose.runtime.key(book.id, viewModel.openings) { PdfViewer(
             book, onClose = viewModel::closeViewer, onAsk = { askPaper(book) },
-            startPage = viewModel.pageOf(book), onPage = { page, pages -> viewModel.readingAt(book, page, pages) }
-        )
+            startPage = viewModel.pageOf(book), onPage = { page, pages -> viewModel.readingAt(book, page, pages) }, onNote = onNote
+        ) }
         return
     }
 

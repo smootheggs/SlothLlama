@@ -344,7 +344,8 @@ favourites, the day's Chinese), Today and your pins on the right.
   (which is never changed), shown on its pages as you read. Say "write on the page", "your
   notes on this paper"; avoid "annotations" and "markup" in the app. (Llama 2.95) A **copy with
   my notes** is a new PDF of the paper's pages with your writing drawn on; the paper stays as it
-  was.
+  was. (Llama 3.1) **Picking words** on a page is press, hold and drag; a **highlight** is words you've coloured, kept beside the
+  paper; a **quote** is a note that holds the words and knows its paper and page. Say "pick", not "select", and never "annotate".
 - **Notes**: plain notes. (Llama 2.93) A **tag** is `#word` in a note's words (`#trade/fx` is a
   **nested tag** under `#trade`); a **link** is `[[Title]]` to the note whose first line is that
   **title**; **Linked here** lists the notes that link to it (say "linked here", avoid

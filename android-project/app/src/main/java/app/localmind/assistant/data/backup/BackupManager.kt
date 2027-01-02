@@ -77,7 +77,9 @@ data class BackupContents(
     /** (2.99) What you locked, still locked, with its key: only in a backup with a password (`Locks.backupText`). */
     val locked: String? = null,
     /** (3.0.7) Earlier copies of notes, and the deleted ones still waiting. */
-    val notesKept: String? = null
+    val notesKept: String? = null,
+    /** (3.1) Highlights on papers; the papers' files stay in Documents/SlothBooks. */
+    val paperMarks: String? = null
 )
 
 /** Names of the models and Library files, which are too large to go into a backup. */
@@ -143,7 +145,8 @@ class BackupManager @Inject constructor(
     private val sports: app.localmind.assistant.data.sports.SportsStore,
     private val highlights: app.localmind.assistant.data.reading.HighlightStore,
     private val ink: app.localmind.assistant.data.ink.InkStore,
-    private val writing: app.localmind.assistant.data.write.WritingStore
+    private val writing: app.localmind.assistant.data.write.WritingStore,
+    private val paperMarks: app.localmind.assistant.data.books.PaperMarkStore
 ) {
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
@@ -179,6 +182,7 @@ class BackupManager @Inject constructor(
             sports = part("Sports") { sports.backupText() },
             notes = part("notes") { notes.backupText() },
             notesKept = part("notes' earlier copies") { notes.keptText() },
+            paperMarks = part("highlights on papers") { paperMarks.backupText() },
             ink = part("handwriting") { ink.backupText() },
             writing = part("Writing") { writing.backupText() },
             locked = if (password.isNullOrEmpty()) null else part("what's locked") { Locks.backupText() }
@@ -232,6 +236,7 @@ class BackupManager @Inject constructor(
         writeSettings(contents.settings)
         notes.reload()
         contents.notes?.let { runCatching { notes.mergeBackup(it) } }
+        contents.paperMarks?.let { runCatching { paperMarks.mergeBackup(it) } }
         contents.notesKept?.let { runCatching { notes.mergeKept(it) } }
         contents.ink?.let { runCatching { ink.mergeBackup(it) } }
         contents.writing?.let { runCatching { writing.mergeBackup(it) } }

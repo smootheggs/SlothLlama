@@ -4,6 +4,19 @@ Every release of SlothLlama and the SlothLobster, newest first, in the words of 
 Each GitHub release carries its entry from here; this file keeps them all (GitHub keeps only the
 newest five releases of each app).
 
+## SlothLlama 3.1.0 — 2027-01-02
+
+Papers: pick the words on a PDF's page. All on the tablet.
+- **Press and hold a word, and drag** over the ones you want; two handles move its ends. **Highlight** them in one of four colours, **Quote to Notes**, **Ask**
+  about them, or **Copy** them. A word broken over two lines is copied whole. It picks within one page at a time.
+- **Tap a highlight** to change its colour, quote or copy it, ask about it, or remove it. Highlights come back in the morning paper and are found by Ask my
+  tablet, as the Reader's are.
+- **A quote keeps its page.** The note has **Open the paper at p. 12**, which goes back to where it stands.
+- **Highlights and quotes** (⋮ on a paper): everything of yours on it, by page, with the pages you've written on. On a wide screen it stays beside the page.
+- **Scans too**: a page that's only a picture is read when you press it, which takes a moment the first time.
+- The PDF itself is never changed. Highlights are kept beside it, sealed like the rest and in backups; **Save** and **Send a copy with my notes** draw them in.
+  They stay on the device you made them on; the quotes, being notes, go to your other devices.
+
 ## SlothLlama 3.0.8 — 2027-01-01
 
 Notes: found by what they mean, and answering for themselves. All on the tablet.

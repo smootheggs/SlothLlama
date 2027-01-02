@@ -929,6 +929,7 @@ private fun SlothRoot(
                                 val reads = hiltViewModel<LibraryViewModel>()
                                 app.localmind.assistant.ui.books.BooksScreen(
                                     viewModel = books, onBack = goHome,
+                                    onNote = { n -> notesViewModel.open(n.id); navigate(Destination.NOTES) },
                                     // (2.1) From Home it opens on the tab you were on last.
                                     start = if (screen == Destination.LIBRARY) app.localmind.assistant.ui.books.BooksTab.READS else null,
                                     reads = {
@@ -950,7 +951,11 @@ private fun SlothRoot(
                                 viewModel = notesViewModel,
                                 onBack = goHome,
                                 onRead = { id -> read(ReaderSource.NOTE, id) },
-                                onAsk = askNotes
+                                onAsk = askNotes,
+                                onPaper = { s ->
+                                    if (books.openAt(s.book, app.localmind.assistant.domain.books.PaperMarks.pageOf(s.page))) navigate(Destination.BOOKS)
+                                    else app.localmind.assistant.ui.common.AppMessages.show("“${s.title}” isn't on your shelf any more.")
+                                }
                             )
                             Destination.DEVICES -> app.localmind.assistant.ui.sync.DevicesScreen(
                                 viewModel = hiltViewModel<app.localmind.assistant.ui.sync.DevicesViewModel>(),

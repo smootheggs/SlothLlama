@@ -26,7 +26,9 @@ data class NoteSource(
     /** As you wrote it: "p. 27", "ch. 3", "12:40". */
     val page: String = "",
     /** A web page's address (https only). */
-    val url: String = ""
+    val url: String = "",
+    /** (3.1) The paper's id on the shelf, when it was quoted from there: it opens at [page]. */
+    val book: String = ""
 ) {
     /** "The Wealth of Nations · p. 27". */
     val label: String get() = listOf(title, page).filter { it.isNotBlank() }.joinToString(" · ")
@@ -103,6 +105,7 @@ object NoteRules {
     /** (2.21) What a handwritten note with no typed words reads as, in search, chats and exports. */
     const val HANDWRITTEN_LINE = "(Handwritten note)"
 
+    private val BOOK_ID = Regex("[A-Za-z0-9_.:-]{1,80}")
     const val ALL = "all"
     private const val WEB = "web"
     private const val CHATS = "chat"
@@ -128,7 +131,7 @@ object NoteRules {
 
     fun cleanSource(s: NoteSource): NoteSource? {
         val url = s.url.trim().takeIf { safeUrl(it) }?.take(MAX_URL).orEmpty()
-        val c = s.copy(title = s.title.replace('\n', ' ').trim().take(MAX_TITLE), page = s.page.replace('\n', ' ').trim().take(MAX_PAGE), url = url)
+        val c = s.copy(title = s.title.replace('\n', ' ').trim().take(MAX_TITLE), page = s.page.replace('\n', ' ').trim().take(MAX_PAGE), url = url, book = s.book.takeIf { s.kind == SourceKind.BOOK && BOOK_ID.matches(it) }.orEmpty())
         return c.takeIf { it.title.isNotEmpty() || it.url.isNotEmpty() }
     }
 

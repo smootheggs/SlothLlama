@@ -185,7 +185,9 @@ import kotlinx.coroutines.withContext
 fun NotesScreen(
     viewModel: NotesViewModel, onBack: () -> Unit, onRead: (String) -> Unit = {},
     /** (3.0.8) Ask your notes: the question, or "" to go and write one. */
-    onAsk: (String) -> Unit = {}
+    onAsk: (String) -> Unit = {},
+    /** (3.1) The paper a note quotes, at its page. */
+    onPaper: (NoteSource) -> Unit = {}
 ) {
     val editing by viewModel.editing.collectAsStateWithLifecycle()
     val deleted by viewModel.deleted.collectAsStateWithLifecycle()
@@ -289,7 +291,7 @@ fun NotesScreen(
                     if (open != null) {
                         key(open.id) {
                             if (open.handwritten) HandwrittenNote(open, wide = true, viewModel = viewModel, full = false, onFull = { inkFull = it })
-                            else NoteEditor(open, wide = true, viewModel = viewModel, onRead = read, onHistory = { history = true })
+                            else NoteEditor(open, wide = true, viewModel = viewModel, onRead = read, onHistory = { history = true }, onPaper = onPaper)
                         }
                     } else {
                         NothingOpen(Modifier.align(Alignment.Center))
@@ -300,7 +302,7 @@ fun NotesScreen(
                 BackHandler { viewModel.close() }
                 key(open.id) {
                     if (open.handwritten) HandwrittenNote(open, wide = false, viewModel = viewModel, full = inkFull, onFull = { inkFull = it })
-                    else NoteEditor(open, wide = false, viewModel = viewModel, onRead = read, onHistory = { history = true })
+                    else NoteEditor(open, wide = false, viewModel = viewModel, onRead = read, onHistory = { history = true }, onPaper = onPaper)
                 }
             }
             else -> {
@@ -761,7 +763,7 @@ private fun SendToWriteSheet(viewModel: NotesViewModel, onDismiss: () -> Unit) {
 
 /** The open note: where it's from, the quote, your words, a checklist, and what to do with it. */
 @Composable
-private fun NoteEditor(note: Note, wide: Boolean, viewModel: NotesViewModel, onRead: (String) -> Unit, onHistory: () -> Unit) {
+private fun NoteEditor(note: Note, wide: Boolean, viewModel: NotesViewModel, onRead: (String) -> Unit, onHistory: () -> Unit, onPaper: (NoteSource) -> Unit) {
     val context = LocalContext.current
     val stored by viewModel.notes.collectAsStateWithLifecycle()
     val locks by Locks.status.collectAsStateWithLifecycle()
@@ -894,7 +896,13 @@ private fun NoteEditor(note: Note, wide: Boolean, viewModel: NotesViewModel, onR
                     .padding(horizontal = 20.dp, vertical = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(18.dp)
             ) {
-                SourceChip(note.source) { editSource = true }
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Box(Modifier.weight(1f, fill = false)) { SourceChip(note.source) { editSource = true } }
+                    // (3.1) Quoted from a paper on the shelf: back to where it stands there.
+                    note.source?.takeIf { it.book.isNotEmpty() }?.let { s ->
+                        SlothLink("Open the paper" + s.page.let { if (it.isBlank()) "" else " at $it" }) { viewModel.flush(); onPaper(s) }
+                    }
+                }
                 if (quoteOpen || note.quote.isNotEmpty()) {
                     QuoteField(note.quote, onChange = { q -> viewModel.edit { it.copy(quote = q.take(NoteRules.MAX_QUOTE)) } }) {
                         viewModel.edit { it.copy(quote = "") }
@@ -1204,7 +1212,11 @@ internal fun SourceDialog(initial: NoteSource?, onDismiss: () -> Unit, onSave: (
     EditDialog(
         title = "Where it's from",
         onDismiss = onDismiss,
-        onSave = { onSave(NoteRules.cleanSource(NoteSource(kind, title, if (kind == SourceKind.BOOK) page else "", if (kind == SourceKind.WEB) url else ""))) },
+        onSave = {
+            // Still the same paper, whatever page you say: its link stays.
+            val same = initial?.book.orEmpty().takeIf { kind == SourceKind.BOOK && title.trim() == initial?.title }.orEmpty()
+            onSave(NoteRules.cleanSource(NoteSource(kind, title, if (kind == SourceKind.BOOK) page else "", if (kind == SourceKind.WEB) url else "", same)))
+        },
         canSave = linkOk && filled,
         onDelete = if (initial != null) ({ onSave(null) }) else null
     ) {

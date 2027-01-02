@@ -16,6 +16,8 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
+import app.localmind.assistant.data.books.BookShelf
+import app.localmind.assistant.data.books.PaperMarkStore
 import app.localmind.assistant.data.files.KeyWrapper
 import app.localmind.assistant.data.files.Locks
 import app.localmind.assistant.data.files.Sealed
@@ -26,11 +28,13 @@ import app.localmind.assistant.data.local.VocabularyItemEntity
 import app.localmind.assistant.data.tools.NotesStore
 import app.localmind.assistant.data.words.WordBooks
 import app.localmind.assistant.data.write.WritingStore
+import app.localmind.assistant.domain.books.Book
 import app.localmind.assistant.domain.notes.CheckItem
 import app.localmind.assistant.domain.notes.DayNotes
 import app.localmind.assistant.domain.notes.Note
 import app.localmind.assistant.domain.write.Binder
 import app.localmind.assistant.domain.write.Shape
+import app.localmind.assistant.ui.books.PaperPages
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 import org.junit.After
@@ -73,6 +77,7 @@ abstract class Journeys(private val device: String) {
     fun close() {
         Locks.close()
         WordBooks.sample = null
+        PaperPages.sample = null
         app?.close()
     }
 
@@ -565,6 +570,88 @@ abstract class Journeys(private val device: String) {
         if (count("Look & layout") > 0) tap("Look & layout")
         sees("Stop game mode opening")
         picture("settings-game-mode")
+    }
+
+    /** (3.1) Words on a PDF's page picked with a finger, highlighted, quoted to Notes, and found again from there. */
+    @Test
+    fun aPapersWordsArePicked() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        PaperPages.sample = { c, u -> PaperSample(c, u) }
+        open("BOOKS")
+        val sync = (context as LocalMindApp).deviceSync.get()
+        fun <T> of(name: String): T { @Suppress("UNCHECKED_CAST") return sync.javaClass.getDeclaredField(name).apply { isAccessible = true }.get(sync) as T }
+        val shelf = of<BookShelf>("shelf"); val notes = of<NotesStore>("notes")
+        val pdf = PaperSample.make(context, java.io.File(context.cacheDir, "gibbs.pdf"))
+        val id = "0f8b1c2e-1111-4222-8333-444455556666"
+        kotlinx.coroutines.runBlocking { shelf.put(Book(id = id, kind = "paper", title = "Gibbs on equilibrium", file = android.net.Uri.fromFile(pdf).toString(), fileName = "gibbs.pdf")) }
+        tap("Papers")
+        sees("Gibbs on equilibrium")
+        tap("Gibbs on equilibrium")
+        if (count("Page 1") == 0) { sees("Read"); tap("Read") }
+        sees("Page 1"); pause()
+
+        // From "free" to "least", a line further down.
+        picture("paper-open")
+        pick(0.53f, 0.204f, 0.14f, 0.232f)
+        picture("paper-picked")
+        sees("Start of the selection"); sees("Quote to Notes")
+        picture("paper-picked")
+        tap("Highlight in green")
+        assertEquals(0, count("Quote to Notes"))
+        // One word, and then more by its handle.
+        pick(0.22f, 0.26f, 0.22f, 0.26f)
+        val across = compose.onAllNodes(hasContentDescription("Page 1")).onFirst().fetchSemanticsNode().size.width
+        compose.onAllNodes(hasContentDescription("End of the selection")).onFirst().performTouchInput { down(center); repeat(6) { moveBy(androidx.compose.ui.geometry.Offset(across * 0.13f / 6, 0f), 30) }; up() }
+        settle()
+        tap("Quote to Notes")
+        sees("Quoted to Notes, with its page")
+        picture("paper-marked")
+        assertEquals(listOf("p. 1"), notes.notes.value.mapNotNull { it.source?.page })
+        val quoted = notes.notes.value.first()
+        assertEquals(id, quoted.source?.book); assertEquals("and stops where", quoted.quote)
+        assertEquals("free energy is the least", kotlinx.coroutines.runBlocking { PaperMarkStore(context).of(id).single().text })
+
+        // A tap on the highlight, and its colour changed.
+        press(0.53f, 0.204f)
+        sees("Remove"); sees("Green, its colour now")
+        picture("paper-highlight-menu")
+        tap("Make it red")
+        // The list of what's on the paper, and the note from there.
+        if (count("On this paper") == 0) { tap("More"); tap("Highlights and quotes · 2") }
+        sees("On this paper"); sees("Highlights · 1"); sees("Quoted to Notes · 1")
+        picture("paper-list")
+        tap(quoted.quote)
+        sees("Open the paper at p. 1")
+        picture("paper-note")
+        tap("Open the paper at p. 1")
+        sees("Page 1")
+        press(0.53f, 0.204f)
+        tap("Remove"); pause()
+        press(0.53f, 0.204f)
+        assertEquals(0, count("Remove"))
+        // Copied, and asked about.
+        pick(0.53f, 0.204f, 0.14f, 0.232f)
+        tap("Copy"); sees("Copied")
+        pick(0.53f, 0.204f, 0.14f, 0.232f)
+        compose.onAllNodes(said("Ask") and tappable).onLast().performSemanticsAction(SemanticsActions.OnClick); settle()
+        sees("Ask about the passage…")
+        picture("paper-ask")
+    }
+
+    /** A finger held at one place on page 1, as shares of it (all of it, in view or not), and dragged to another. */
+    private fun pick(x: Float, y: Float, toX: Float, toY: Float) {
+        compose.onAllNodes(hasContentDescription("Page 1")).onFirst().performTouchInput {
+            val tall = width * 792f / 612
+            down(androidx.compose.ui.geometry.Offset(width * x, tall * y)); advanceEventTime(900)
+            for (i in 1..6) moveTo(androidx.compose.ui.geometry.Offset(width * (x + (toX - x) * i / 6), tall * (y + (toY - y) * i / 6)), 30)
+            up()
+        }
+        for (i in 1..8) if (count("Quote to Notes") == 0) settle()
+    }
+
+    private fun press(x: Float, y: Float) {
+        compose.onAllNodes(hasContentDescription("Page 1")).onFirst().performTouchInput { val tall = width * 792f / 612; down(androidx.compose.ui.geometry.Offset(width * x, tall * y)); up() }
+        settle()
     }
 
     /** The open note's own ⋯: on a wide page the list has one too, before it. */

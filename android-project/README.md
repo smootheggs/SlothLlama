@@ -961,6 +961,12 @@ Each test starts the whole app, so these tests run with 3 GB and a fresh JVM for
   answer comes from `Recall.INSTRUCTION` and those passages with no tools, and `CitedLines` checks it. `watch` takes
   out what's locked or deleted as it happens. `PageMatch` finds a passage's page. Tests: `RecallUnitTests`,
   `ScreenCheckRecall` (the real stores), and a walk.
+- (3.1) **A paper's words** (`domain/books/PageWords`, `PaperMarks`, `data/books/PaperText`, `PaperMarkStore`, `ui/books/PaperPicks`, `PaperPicking`,
+  `PaperWordsViewModel`): `PaperText` places a page's words from the PDF's own text with PDFBox (the same on every Android; Android's own way starts at 15), or
+  from its picture with the on-device reader when it has next to none, which waits for a press. Boxes are shares of the page, so they're right at any zoom.
+  `PageWords.nearest` keeps a drag to the line it's level with and to its column. Highlights are in `files/books/marks`, a sealed file for each paper. A note's
+  `NoteSource.book` is the paper it quotes, and `PaperMarks.pageOf` reads its page back. Tests: `PaperWordsUnitTests`, `ScreenCheckPaper` (real PDFs, upright,
+  cut down and on their side, each word checked against the page as drawn), a walk on three screens, and the start check, where Android draws the page itself.
 - (3.0.8) **Notes by meaning**: `RecallIndex.notesAbout` (a search) and `notesLike` (a note, by the middle of its passages) over `SourceVectors`, the notes'
   own vectors kept by note; `refresh(notesOnly = true)` brings only the notes up to date, as the Notes page opens and eight seconds after you stop
   writing. `NoteNear.standOut` decides what's related: 1.5 spreads above what's usual among your notes, and never under 0.5. In `NotesViewModel`: `related` and
@@ -1274,6 +1280,9 @@ Each test starts the whole app, so these tests run with 3 GB and a fresh JVM for
   never changed: the writing is kept beside it, in backups, not synced. (2.95) ⋯ › **Save a copy
   with my notes** or **Send with my notes**: a new PDF of the pages (as pictures, 150 dpi) with
   your writing drawn on.
+  (3.1) **Picking words on a PDF**: press and hold a word and drag. Highlight (four colours), **Quote to Notes** (the note opens
+  the paper at that page), **Ask**, or **Copy**. A tap on a highlight changes or removes it. ⋮ › **Highlights and quotes** lists
+  it all by page. Highlights are kept beside the PDF, in backups, not synced, and are drawn into a copy with your notes.
   (2.93) **Tags, links and smart folders.** `#tag` anywhere in a note or its list tags it
   (`#trade/fx` nests under `#trade`; quotes aren't read for tags). `[[Title]]` or
   `[[Title|shown]]` links to the note whose first line is that title (accents and case ignored;

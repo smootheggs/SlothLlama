@@ -27,7 +27,7 @@ PAGES = ["ScreenCheckTabletJourneys", "ScreenCheckUprightTabletJourneys", "Scree
          "TabS11UltraUpright", "TabS11UltraSideways", "ScreenCheckUprightPages", "ScreenCheckSidewaysPages", "ScreenCheckTabletUprightPages"]
 # These use the app's stores directly and their tests' names hold spaces, which R8's tracer won't read: the
 # app's own data classes are kept whole for them, and the libraries under them (Room, SQLCipher, JSON) are shrunk.
-STORES = ["ScreenCheckSealed", "ScreenCheckSealedDb", "ScreenCheckLocks", "ScreenCheckRecall", "ScreenCheckKept"]
+STORES = ["ScreenCheckSealed", "ScreenCheckSealedDb", "ScreenCheckLocks", "ScreenCheckRecall", "ScreenCheckKept", "ScreenCheckPaper"]
 KEPT_FOR_STORES = """
 -keep class app.localmind.assistant.* { *; }
 -keep class app.localmind.assistant.data.** { *; }
@@ -138,7 +138,7 @@ def main():
     with zipfile.ZipFile(at("tests.jar"), "w") as o:
         for d, _, files in os.walk(tests):
             for n in files:
-                if n.endswith(".class") and " " not in n and re.search("ScreenCheck|DevicePreviews|Journeys|FakeFinger|WordsSample|MeaningSample|LenovoY700|GalaxyS25|TabS11", n) \
+                if n.endswith(".class") and " " not in n and re.search("ScreenCheck|DevicePreviews|Journeys|FakeFinger|WordsSample|MeaningSample|PaperSample|LenovoY700|GalaxyS25|TabS11", n) \
                         and not set(re.split(r"[.$]", n)) & set(STORES):
                     o.write(os.path.join(d, n), os.path.relpath(os.path.join(d, n), tests))
     # A java.library.path in the environment's options would be the tests' too: none is passed on.

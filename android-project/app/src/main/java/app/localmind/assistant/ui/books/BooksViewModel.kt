@@ -62,7 +62,8 @@ class BooksViewModel @Inject constructor(
     private val attachments: AttachmentStore,
     private val mailbox: app.localmind.assistant.data.lobster.LobsterMailbox,
     private val notesStore: NotesStore,
-    private val places: app.localmind.assistant.data.books.ReadingPlaces
+    private val places: app.localmind.assistant.data.books.ReadingPlaces,
+    private val paperMarks: app.localmind.assistant.data.books.PaperMarkStore
 ) : ViewModel() {
 
     /** (2.1) The Library's tab, remembered: it opens where you were. */
@@ -400,6 +401,7 @@ class BooksViewModel @Inject constructor(
     fun delete(book: Book) = act {
         shelf.delete(book.id)
         places.forget(book.id)
+        paperMarks.change(book.id) { emptyList() }
         if (book.cover.isNotBlank()) withContext(Dispatchers.IO) { covers.delete(book.cover) }
         "${book.title} is off the shelf" + if (book.hasFile) " (the file stays in Documents/${PaperFiles.ROOT})" else ""
     }
@@ -503,8 +505,13 @@ class BooksViewModel @Inject constructor(
             _message.value = "${book.fileName.ifBlank { book.title }} isn't in Documents/${PaperFiles.ROOT} any more."
             return
         }
+        openings++
         _reading.value = book
     }
+
+    /** (3.1) Goes up each time a paper is opened: one that's open already starts again, at the page it's opened at. */
+    var openings = 0
+        private set
 
     /** (3.0) The page a passage was found on, for the viewer to open at; your own place otherwise. */
     private var found: Pair<String, Int>? = null
@@ -519,6 +526,15 @@ class BooksViewModel @Inject constructor(
             }.onFailure { if (it is CancellationException) throw it }.getOrNull()
             open(book)
         }
+        return true
+    }
+
+    /** (3.1) Opens the paper [id] at [page] (from 0), where a note quoted it. False when it isn't a PDF on your shelf any more. */
+    fun openAt(id: String, page: Int?): Boolean {
+        val book = shelf.books.value.firstOrNull { it.id == id } ?: return false
+        if (!book.hasFile || book.fileName.endsWith(".epub", ignoreCase = true) || !files.exists(book.file)) return false
+        found = page?.let { id to it }
+        open(book)
         return true
     }
 

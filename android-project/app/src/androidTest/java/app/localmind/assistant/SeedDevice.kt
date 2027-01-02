@@ -2,6 +2,7 @@ package app.localmind.assistant
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import app.localmind.assistant.data.books.PaperText
 import app.localmind.assistant.data.files.AuthKey
 import app.localmind.assistant.data.files.Locks
 import app.localmind.assistant.data.files.Sealed
@@ -13,12 +14,15 @@ import app.localmind.assistant.data.local.LocalMindDao
 import app.localmind.assistant.data.local.MessageEntity
 import app.localmind.assistant.data.tools.NotesStore
 import app.localmind.assistant.data.write.WritingStore
+import app.localmind.assistant.domain.books.MarkColour
+import app.localmind.assistant.domain.books.PaperMark
 import app.localmind.assistant.domain.notes.CheckItem
 import app.localmind.assistant.data.words.WordBooks
 import app.localmind.assistant.domain.recall.RecallPlace
 import app.localmind.assistant.domain.words.WordLanguage
 import app.localmind.assistant.domain.write.Binder
 import app.localmind.assistant.domain.write.Shape
+import app.localmind.assistant.ui.books.PaperCopy
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -90,6 +94,7 @@ class SeedDevice {
             WordLanguage.entries.filter { it.own }.forEach { l -> assertTrue("no words in ${l.label}", words.search(l, "house", 5).isNotEmpty()) }
             assertTrue(words.synonyms(WordLanguage.MANDARIN, "高兴").isNotEmpty() && words.synonyms(WordLanguage.JAPANESE, "食べる").isNotEmpty())
         }
+        paperWords(app)
         assertEquals(listOf(RecallPlace.WRITE), recall.find("what is napoleon responsible for").map { it.place })
 
         Locks.install(app.filesDir, File(app.noBackupFilesDir, "locks"), Finger(), android.os.SystemClock::elapsedRealtime)
@@ -102,6 +107,46 @@ class SeedDevice {
         Thread.sleep(3_000)
         SealedPrefs.settle()
         assertEquals("nothing went wrong with a database", emptyMap<String, Any>(), SealedDb.kept.value.filterValues { it.problem != null })
+    }
+
+    /** (3.1) A PDF made and drawn by Android itself: its words are where they're drawn, and a highlight is in the copy. */
+    private suspend fun paperWords(tablet: LocalMindApp) {
+        val f = File(tablet.cacheDir, "words.pdf")
+        val doc = android.graphics.pdf.PdfDocument()
+        val page = doc.startPage(android.graphics.pdf.PdfDocument.PageInfo.Builder(612, 792, 1).create())
+        val pen = android.graphics.Paint().apply { textSize = 16f; color = android.graphics.Color.BLACK }
+        page.canvas.drawText("The free energy is the least", 72f, 100f, pen); page.canvas.drawText("it can be at rest", 72f, 124f, pen)
+        doc.finishPage(page); f.outputStream().use { doc.writeTo(it) }; doc.close()
+        val uri = android.net.Uri.fromFile(f)
+        fun drawn(file: File): android.graphics.Bitmap = android.os.ParcelFileDescriptor.open(file, android.os.ParcelFileDescriptor.MODE_READ_ONLY).use { fd ->
+            android.graphics.pdf.PdfRenderer(fd).use { r -> r.openPage(0).use { p ->
+                android.graphics.Bitmap.createBitmap(1224, 1584, android.graphics.Bitmap.Config.ARGB_8888).also { b ->
+                    b.eraseColor(android.graphics.Color.WHITE); p.render(b, null, null, android.graphics.pdf.PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                }
+            } }
+        }
+        val text = PaperText(tablet, uri) { _, _ -> error("it has words of its own") }
+        val words = text.own(0)
+        assertEquals("The free energy is the least it can be at rest", words.pick(0, words.words.lastIndex).text)
+        val plain = drawn(f)
+        var ink = 0; var inside = 0
+        for (y in 0 until plain.height step 2) for (x in 0 until plain.width step 2) if ((plain.getPixel(x, y) and 0xff) < 128) {
+            ink++
+            if (words.words.any { (x + 0.5f) / plain.width in it.box.l - 0.002f..it.box.r + 0.002f && (y + 0.5f) / plain.height in it.box.t..it.box.b }) inside++
+        }
+        assertTrue("$inside of $ink where the words are", ink > 200 && inside > ink * 0.97)
+        text.close()
+
+        val at = words.pick(1, 2)
+        val copy = File(tablet.cacheDir, "words-copy.pdf")
+        PaperCopy.write(
+            tablet, uri, null, listOf(PaperMark("a", 0, MarkColour.YELLOW, at.text, at.boxes)), "Words", copy.outputStream()
+        ) { _, _ -> }
+        val marked = drawn(copy); val b = at.boxes.single()
+        fun blueAt(x: Float, y: Float) = marked.getPixel((x * marked.width).toInt(), (y * marked.height).toInt()) and 0xff
+        assertTrue("yellow over the words", blueAt((b.l + b.r) / 2, b.t + 0.001f) < 160)
+        assertTrue("and not beside them", blueAt(b.r + 0.05f, 0.5f) > 240)
+        f.delete(); copy.delete()
     }
 
     private companion object {
